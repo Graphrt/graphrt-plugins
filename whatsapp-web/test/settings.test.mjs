@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { join, resolve } from "node:path";
 import { resolveSettings } from "../lib/settings.mjs";
 import { installShutdownHandlers } from "../lib/shutdown.mjs";
 
+// Paths are built with the system's separator (backslashes on Windows), as the plugin builds them.
 test("settings defaults: profile under ~/.graphrt, 15 min idle, 30 s interval, 50 a day, no file dirs", () => {
   assert.deepEqual(resolveSettings({ HOME: "/Users/someone" }), {
-    profileDirectory: "/Users/someone/.graphrt/whatsapp-web/profile",
+    profileDirectory: join("/Users/someone", ".graphrt", "whatsapp-web", "profile"),
     idleTimeoutMs: 900000,
     minSendIntervalMs: 30000,
     dailySendLimit: 50,
@@ -24,11 +26,11 @@ test("settings read every variable and expand ~", () => {
     WHATSAPP_WEB_ALLOWED_FILE_DIRS: "~/Outbox, /srv/share",
   });
   assert.deepEqual(settings, {
-    profileDirectory: "/Users/someone/wa",
+    profileDirectory: join("/Users/someone", "wa"),
     idleTimeoutMs: 120000,
     minSendIntervalMs: 10000,
     dailySendLimit: 5,
-    allowedFileDirectories: ["/Users/someone/Outbox", "/srv/share"],
+    allowedFileDirectories: [join("/Users/someone", "Outbox"), resolve("/srv/share")],
   });
 });
 
