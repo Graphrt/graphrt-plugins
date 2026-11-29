@@ -65,10 +65,17 @@ const FORBIDDEN_PATH_PATTERNS = [
 ];
 
 /**
- * Largest `index.json` the graphrt-builder-desktop app downloads (its `MAX_CATALOG_BYTES`). A bigger
- * catalog fails there and the app silently keeps its saved copy, so publishing refuses one.
+ * Largest `index.json` the graphrt-builder-desktop app downloads (its `MAX_CATALOG_BYTES`: 16 MiB since Desktop
+ * 0.1.1). A bigger catalog fails there and the app silently keeps its saved copy, so the full catalog must fit.
  */
-export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+export const MAX_CATALOG_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The 2 MiB `MAX_CATALOG_BYTES` of Desktop 0.1.0. The published `index.json` stays within it (without node schemas
+ * when the full catalog is larger, see renderCatalogTextWithinLimit), so that release keeps loading the catalog
+ * instead of silently keeping an old copy.
+ */
+export const LEGACY_MAX_CATALOG_BYTES = 2 * 1024 * 1024;
 
 /**
  * Serialises the catalog as compact JSON (node config schemas make the indented form ~75% larger).
@@ -90,13 +97,14 @@ export function renderCatalogText(catalog, maxBytes = MAX_CATALOG_BYTES) {
 /**
  * Serialises the v1 catalog so that it always fits: in full while it fits in `maxBytes`, else without the
  * nodes' `config_schema` and `outputs` (v1 readers treat both as optional; v2 detail files carry them).
+ * The default is the legacy 2 MiB, so that every released Desktop can download the published `index.json`.
  *
  * @param catalog - Catalog from buildCatalog (object)
- * @param maxBytes - Size limit (number, default MAX_CATALOG_BYTES)
+ * @param maxBytes - Size limit (number, default LEGACY_MAX_CATALOG_BYTES)
  * @returns `{catalogText, withoutSchemas, fullSizeBytes}`; withoutSchemas is true when the schemas were dropped (object)
  * @throws Error - When even the catalog without schemas is larger than maxBytes
  */
-export function renderCatalogTextWithinLimit(catalog, maxBytes = MAX_CATALOG_BYTES) {
+export function renderCatalogTextWithinLimit(catalog, maxBytes = LEGACY_MAX_CATALOG_BYTES) {
   const fullText = `${JSON.stringify(catalog)}\n`;
   const fullSizeBytes = Buffer.byteLength(fullText);
   if (fullSizeBytes <= maxBytes) return { catalogText: fullText, withoutSchemas: false, fullSizeBytes };

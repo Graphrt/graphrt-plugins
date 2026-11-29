@@ -4,8 +4,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { readPluginIcon } from "../lib/plugin-icons.mjs";
-import { CATALOG_TAG, MAX_CATALOG_BYTES, buildCatalog, buildCatalogEntry, isShippedSourcePath, listPluginNames, releaseAssetUrl, renderCatalogText } from "../lib/plugin-package.mjs";
-import { writeCatalogFiles } from "../pack-plugins.mjs";
+import { CATALOG_TAG, LEGACY_MAX_CATALOG_BYTES, MAX_CATALOG_BYTES, buildCatalog, buildCatalogEntry, isShippedSourcePath, listPluginNames, releaseAssetUrl, renderCatalogText, renderCatalogTextWithinLimit } from "../lib/plugin-package.mjs";
+import { measureCatalogSizes, writeCatalogFiles } from "../pack-plugins.mjs";
+import { MAX_CATALOG_V2_BYTES, MAX_PLUGIN_DETAIL_BYTES, buildPluginDetail, renderPluginDetail } from "../lib/catalog-v2.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
 
 const ICON_ASSET_URL_PATTERN = new RegExp(`^https://github\\.com/[^/]+/[^/]+/releases/download/${CATALOG_TAG}/icon-[a-z0-9-]+-[0-9a-f]{12}\\.svg$`);
@@ -28,7 +29,7 @@ test("gives every catalog entry an icon_url on the catalog release, named by con
   }), /no icon\.svg/);
 });
 
-test("the full catalog with icon URLs stays under the desktop app's size limit", () => {
+test("the full catalog with icon URLs stays under the desktop app's size limit, and what released apps get under theirs", () => {
   const catalogEntries = listPluginNames().map((pluginName) => {
     const manifest = JSON.parse(readFileSync(join(REPO_ROOT, pluginName, "graphrt-plugin.json"), "utf8"));
     return buildCatalogEntry(manifest, { sha256: "f".repeat(64), sizeBytes: 1_000_000, readmeText: readFileSync(join(REPO_ROOT, pluginName, "README.md"), "utf8") });
@@ -36,6 +37,9 @@ test("the full catalog with icon URLs stays under the desktop app's size limit",
   const catalogText = renderCatalogText(buildCatalog(catalogEntries, new Date()));
   // renderCatalogText already refuses more than MAX_CATALOG_BYTES; the icon URLs add about 110 bytes per plugin.
   assert.ok(Buffer.byteLength(catalogText) <= MAX_CATALOG_BYTES, `catalog is ${Buffer.byteLength(catalogText)} bytes`);
+  // The published index.json (stripped of node schemas once the full one passes 2 MiB) still loads in Desktop 0.1.0.
+  const published = renderCatalogTextWithinLimit(buildCatalog(catalogEntries, new Date()));
+  assert.ok(Buffer.byteLength(published.catalogText) <= LEGACY_MAX_CATALOG_BYTES, `published index.json is ${Buffer.byteLength(published.catalogText)} bytes`);
   assert.equal(catalogText.includes("<svg"), false, "icons are linked, never inlined");
   for (const entry of catalogEntries) assert.match(entry.icon_url, ICON_ASSET_URL_PATTERN, entry.name);
   assert.equal(new Set(catalogEntries.map((entry) => entry.icon_url)).size, catalogEntries.length, "icon URLs are unique per plugin");
@@ -63,4 +67,19 @@ test("stages each catalog icon under its asset name and lists it in SHA256SUMS",
   } finally {
     rmSync(outputDirectory, { recursive: true, force: true });
   }
+});
+
+test("index-v2.json and every plugin's detail file fit the desktop app's 4 MiB and 1 MiB", () => {
+  assert.equal(MAX_CATALOG_V2_BYTES, 4 * 1024 * 1024);
+  assert.equal(MAX_PLUGIN_DETAIL_BYTES, 1024 * 1024);
+  const releasedPlugins = listPluginNames().map((pluginName) => {
+    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, pluginName, "graphrt-plugin.json"), "utf8"));
+    const catalogEntry = buildCatalogEntry(manifest, { sha256: "f".repeat(64), sizeBytes: 1_000_000, readmeText: readFileSync(join(REPO_ROOT, pluginName, "README.md"), "utf8") });
+    // renderPluginDetail refuses a detail file over the limit.
+    const detail = renderPluginDetail(buildPluginDetail(manifest));
+    assert.ok(detail.sizeBytes <= MAX_PLUGIN_DETAIL_BYTES, `${pluginName}: ${detail.sizeBytes} bytes`);
+    return { manifest, catalogEntry };
+  });
+  const { v2Bytes } = measureCatalogSizes(releasedPlugins, new Date(), []);
+  assert.ok(v2Bytes <= MAX_CATALOG_V2_BYTES, `index-v2.json is ${v2Bytes} bytes`);
 });

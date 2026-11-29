@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-  MAX_CATALOG_BYTES, pruneDependencyExtras, renderCatalogText,
+  LEGACY_MAX_CATALOG_BYTES, MAX_CATALOG_BYTES, pruneDependencyExtras, renderCatalogText, renderCatalogTextWithinLimit,
   assertAllowedPath, buildCatalog, buildCatalogEntry, describeTarballBytes, extractCatalogWarning, findCatalogRegressions, formatSha256Sums,
   isMcpPreset, isPinnedPath, releaseTagFor, sha256Hex, tarballNameFor, withChecksums,
 } from "../lib/plugin-package.mjs";
@@ -238,10 +238,31 @@ test("drops dependencies' own test folders, .bin and caches, but keeps their run
 test("writes the catalog as compact JSON and refuses one the desktop app could not download", () => {
   const catalog = { schema: 1, plugins: [{ name: "a", nodes: [{ kind: "a.b" }] }] };
   assert.equal(renderCatalogText(catalog), '{"schema":1,"plugins":[{"name":"a","nodes":[{"kind":"a.b"}]}]}\n');
-  // graphrt-builder-desktop refuses a larger index.json and silently keeps its saved copy.
-  assert.equal(MAX_CATALOG_BYTES, 2 * 1024 * 1024);
+  // graphrt-builder-desktop refuses a larger index.json and silently keeps its saved copy: 16 MiB since 0.1.1,
+  // 2 MiB in 0.1.0.
+  assert.equal(MAX_CATALOG_BYTES, 16 * 1024 * 1024);
+  assert.equal(LEGACY_MAX_CATALOG_BYTES, 2 * 1024 * 1024);
   const oversized = { schema: 1, plugins: [{ name: "a", description: "x".repeat(MAX_CATALOG_BYTES) }] };
-  assert.throws(() => renderCatalogText(oversized), /index\.json is \d+ bytes; the desktop app accepts at most 2097152/);
+  assert.throws(() => renderCatalogText(oversized), /index\.json is \d+ bytes; the desktop app accepts at most 16777216/);
+  assert.equal(renderCatalogText({ schema: 1, plugins: [{ name: "a", description: "x".repeat(LEGACY_MAX_CATALOG_BYTES) }] }).length > LEGACY_MAX_CATALOG_BYTES, true);
+});
+
+test("the published index.json fits the released apps' 2 MiB: in full while it fits, else without node schemas", () => {
+  const node = (index) => ({ kind: `a.op${index}`, title: "Op", description: "d", config_schema: { type: "object", properties: { text: { type: "string", description: "x".repeat(300) } } }, outputs: [{ name: "data", type: "any" }] });
+  const small = { schema: 1, plugins: [{ name: "a", nodes: [node(0)] }] };
+  assert.deepEqual(renderCatalogTextWithinLimit(small), { catalogText: renderCatalogText(small), withoutSchemas: false, fullSizeBytes: Buffer.byteLength(renderCatalogText(small)) });
+  // A catalog between 2 MiB and 16 MiB: allowed in full, published without schemas so Desktop 0.1.0 loads it.
+  const large = { schema: 1, plugins: [{ name: "a", nodes: Array.from({ length: 8000 }, (_, index) => node(index)) }] };
+  const fullBytes = Buffer.byteLength(renderCatalogText(large));
+  assert.ok(fullBytes > LEGACY_MAX_CATALOG_BYTES && fullBytes <= MAX_CATALOG_BYTES, String(fullBytes));
+  const published = renderCatalogTextWithinLimit(large);
+  assert.equal(published.withoutSchemas, true);
+  assert.equal(published.fullSizeBytes, fullBytes);
+  assert.ok(Buffer.byteLength(published.catalogText) <= LEGACY_MAX_CATALOG_BYTES);
+  assert.deepEqual(JSON.parse(published.catalogText).plugins[0].nodes[1], { kind: "a.op1", title: "Op", description: "d" });
+  // Even the stripped catalog must fit; publishing refuses rather than ship one the released apps drop.
+  const huge = { schema: 1, plugins: [{ name: "a", nodes: Array.from({ length: 70000 }, (_, index) => ({ ...node(index), description: "y".repeat(30) })) }] };
+  assert.throws(() => renderCatalogTextWithinLimit(huge), /the desktop app accepts at most 2097152/);
 });
 
 test("lists the WebAssembly builds of wasm/builds.json as runtimes, the Node.js plugin first", () => {

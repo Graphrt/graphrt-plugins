@@ -182,5 +182,5 @@ archive expecting the single top-level directory `<name>/`; then graphrt's own i
 - `skills` is an additive field of schema 2: a reader that does not know it ignores it, and the `plugins` list is
   byte for byte what it would be without skills.
 - `index.json` (schema 1, for older apps) does not list skills. No reader of v1 knows skills, and v1 has little
-  room left under its 2 MiB limit.
+  room left under the 2 MiB that Desktop 0.1.0 accepts.
 - The signed trusted comment is unchanged (`plugins=<count> generated_at=<time>`).

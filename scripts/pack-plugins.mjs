@@ -20,7 +20,7 @@ import { pathToFileURL } from "node:url";
 import { basename, join, resolve } from "node:path";
 import { REPO_ROOT } from "./plugins.mjs";
 import {
-  COMMUNITY_SOURCE, MANIFEST_FILE_NAME, MAX_CATALOG_BYTES, buildCatalog, buildCatalogEntry, formatSha256Sums, listPluginNames, packPlugin,
+  COMMUNITY_SOURCE, LEGACY_MAX_CATALOG_BYTES, MANIFEST_FILE_NAME, buildCatalog, buildCatalogEntry, formatSha256Sums, listPluginNames, packPlugin,
   renderCatalogTextWithinLimit, sha256Hex, stripCatalogEntrySchemas,
 } from "./lib/plugin-package.mjs";
 import {
@@ -128,12 +128,12 @@ export function measureCatalogSizes(releasedPlugins, generatedAt, skillEntries =
  * @param releasedPlugins - As for writeCatalogFiles (object[])
  * @param options - Limits
  * @param options.generatedAt - Generation time (Date)
- * @param options.maxV1Bytes - index.json limit (number, default MAX_CATALOG_BYTES)
+ * @param options.maxV1Bytes - index.json limit (number, default LEGACY_MAX_CATALOG_BYTES, so Desktop 0.1.0 loads it)
  * @param options.maxV2Bytes - index-v2.json limit (number, default MAX_CATALOG_V2_BYTES)
  * @param options.skillEntries - The `skills[]` entries index-v2.json will carry; their bytes count toward its limit (object[], optional)
  * @returns `{kept, dropped}`; dropped holds `{name, source: "community", reason}` (object)
  */
-export function fitCommunityPluginsIntoCatalog(releasedPlugins, { generatedAt, maxV1Bytes = MAX_CATALOG_BYTES, maxV2Bytes = MAX_CATALOG_V2_BYTES, skillEntries = undefined }) {
+export function fitCommunityPluginsIntoCatalog(releasedPlugins, { generatedAt, maxV1Bytes = LEGACY_MAX_CATALOG_BYTES, maxV2Bytes = MAX_CATALOG_V2_BYTES, skillEntries = undefined }) {
   const isCommunity = ({ catalogEntry }) => catalogEntry.source === COMMUNITY_SOURCE;
   if (!releasedPlugins.some(isCommunity)) return { kept: releasedPlugins, dropped: [] };
   const officialPlugins = releasedPlugins.filter((released) => !isCommunity(released));
@@ -163,14 +163,14 @@ function findCatalogOverflow(sizes, { officialNeedsStripping, maxV1Bytes, maxV2B
  * Writes the catalog files into a directory: `index.json` (v1), `index-v2.json`, the detail files it links
  * (in `details/`), the icons both indexes name (in `icons/`, under their release asset names) and
  * `SHA256SUMS` (tarballs, skill archives, icons, detail files and both indexes). v1 is written without node schemas when
- * the full one would exceed MAX_CATALOG_BYTES; that and an index-v2.json above its warning size are logged.
+ * the full one would exceed LEGACY_MAX_CATALOG_BYTES (what Desktop 0.1.0 downloads); that and an index-v2.json above its warning size are logged.
  *
  * @param outputDirectory - Target directory (string)
  * @param releasedPlugins - `{tarballName, sha256, manifest, catalogEntry, icon?}` per plugin; `manifest` is the released
  *   manifest the detail file is derived from; `icon` (`{assetName, bytes, sha256}`) is set for community plugins,
  *   whose icon is not in this repo (object[])
  * @param options - Options
- * @param options.maxV1Bytes - index.json limit for fitCommunityPluginsIntoCatalog (number, default: the desktop app's)
+ * @param options.maxV1Bytes - index.json limit (number, default: LEGACY_MAX_CATALOG_BYTES, Desktop 0.1.0's limit)
  * @param options.maxV2Bytes - index-v2.json limit (number, default: the desktop app's)
  * @param options.releasedSkills - `{tarballName, sha256, catalogEntry}` per published agent skill (object[], optional;
  *   publish-plugins.mjs passes them). When given, even empty, index-v2.json carries the entries as `skills` and
@@ -189,7 +189,7 @@ export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signInd
   const { kept: releasedPlugins, dropped } = fitCommunityPluginsIntoCatalog(allReleasedPlugins, { generatedAt, skillEntries, ...limits });
   dropped.forEach(({ name, reason }) => console.error(`community ${name}: ${reason}`));
   const v1Catalog = renderCatalogTextWithinLimit(buildCatalog(releasedPlugins.map((released) => released.catalogEntry), generatedAt), limits.maxV1Bytes);
-  if (v1Catalog.withoutSchemas) console.error(`warning: index.json would be ${v1Catalog.fullSizeBytes} bytes (limit ${MAX_CATALOG_BYTES}); written without node config_schema/outputs (they are in the v2 detail files)`);
+  if (v1Catalog.withoutSchemas) console.error(`warning: index.json would be ${v1Catalog.fullSizeBytes} bytes (limit ${limits.maxV1Bytes ?? LEGACY_MAX_CATALOG_BYTES}); written without node config_schema/outputs (they are in the v2 detail files)`);
   const detailFiles = stageDetailFiles(resolve(outputDirectory, DETAIL_STAGING_DIRECTORY_NAME), releasedPlugins);
   const v2Entries = releasedPlugins.map(({ catalogEntry }, index) => buildCatalogV2Entry(catalogEntry, detailFiles[index]));
   const v2Catalog = renderCatalogV2Text(buildCatalogV2(v2Entries, generatedAt, skillEntries));
