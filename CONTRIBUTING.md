@@ -396,6 +396,8 @@ CI runs on Linux. A plugin that works with local files, fonts or child processes
 Windows and macOS once: add the label `windows` and/or `macos` to the pull request, and
 [`os-tests.yml`](.github/workflows/os-tests.yml) runs the tests of the plugins the pull request changes on that
 system. It is never required, and maintainers can also run it by hand for any plugin.
+[`os-nightly.yml`](.github/workflows/os-nightly.yml) runs the full suite (`npm run check` and `npm test`) of `main`
+on Windows and macOS every night, and by hand. It is not a pull request check either; a red night is a bug to fix.
 
 The `ci-ok` check sums up the run: it passes when every job passed or was skipped, and it is the check a merge
 needs. The merge queue runs everything again on top of `main` and the pull requests queued ahead.

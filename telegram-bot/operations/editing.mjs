@@ -18,8 +18,14 @@ import { createBotMethodRunner } from "../lib/client.mjs";
 const TEXT_LIMIT = 4096;
 const CALLBACK_TEXT_LIMIT = 200;
 
-// A message is addressed either by chat_id + message_id or by inline_message_id, never both.
-function buildEditTarget(args) {
+/**
+ * The message an edit addresses: chat_id + message_id or inline_message_id, never both.
+ *
+ * @param args - edit_message_text arguments (object)
+ * @returns `{chat_id, message_id}` or `{inline_message_id}` (object)
+ * @throws PluginError kind `invalid_input` - Neither or both ways, or a malformed chat id
+ */
+export function buildEditTarget(args) {
   const hasChatMessage = args.chat_id !== undefined || args.message_id !== undefined;
   if (args.inline_message_id !== undefined && hasChatMessage) rejectInput("Pass `chat_id` + `message_id` or `inline_message_id`, not both");
   if (args.inline_message_id !== undefined) return { inline_message_id: args.inline_message_id };

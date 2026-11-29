@@ -1,0 +1,67 @@
+# The full suite on Windows and macOS, every night and by hand. ci.yml tests everything on Linux only, and
+# os-tests.yml runs only the plugins a pull request changes (when it has the `windows` or `macos` label), so this
+# run is what shows that all of main works on the other two systems.
+#
+# Never a required check and never on pull requests: a red night is a bug to fix, not a blocked merge.
+# Integration tests that need ffmpeg, tesseract, a browser, sshd or a database skip cleanly here, as in ci.yml.
+name: Full suite on Windows and macOS (nightly)
+
+on:
+  schedule:
+    # 19:17 UTC is 02:17 in Jakarta, outside working hours; an odd minute avoids the top-of-hour queue.
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Where to run"
+        type: choice
+        options: [windows macos, windows, macos]
+        default: windows macos
+
+permissions:
+  contents: read
+
+# One run at a time per ref; a manual run while the night's run is going waits instead of cancelling it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-suite:
+    name: npm test (${{ matrix.system }})
+    # Scheduled runs only in the upstream repository, not in forks.
+    if: ${{ github.event_name != 'schedule' || github.repository == 'Graphrt/graphrt-plugins' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both on a schedule (no inputs); a manual run picks.
+        system: ${{ fromJSON(inputs.systems == 'windows' && '["windows"]' || inputs.systems == 'macos' && '["macos"]' || '["windows","macos"]') }}
+    runs-on: ${{ matrix.system }}-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Windows runners turn LF into CRLF on checkout, which would make every generated-file check fail.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+
+      - name: Install plugin dependencies
+        run: scripts/install-plugin-dependencies.sh
+
+      - name: Check generated files
+        run: npm run check
+
+      # Shared tests, every plugin's tests, the sync check and the reserved-parameter check.
+      - name: Test
+        run: npm test

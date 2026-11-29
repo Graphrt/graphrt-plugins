@@ -8,6 +8,9 @@ import { pluginDefinition } from "../definition.mjs";
 import { LOGIN_SETTLE_MS } from "../lib/whatsapp-page.mjs";
 import { createFakeDriver, createTestRunner } from "./helpers.mjs";
 
+// Tool sends allowed to +62 812 3456 789 only.
+const TOOL_SEND_ENVIRONMENT = { WHATSAPP_WEB_TOOL_ALLOW_SEND: "1", WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST: "+628123456789" };
+
 async function withRunner(runnerOptions, testBody) {
   const runner = await createTestRunner(runnerOptions);
   try {
@@ -24,6 +27,8 @@ test("manifest: login is a node only, every other operation is also a tool, one 
   assert.equal(manifest.limits.max_concurrency, 1);
   assert.ok(manifest.permissions.env.includes("WHATSAPP_WEB_PROFILE_DIR"));
   assert.ok(manifest.permissions.env.includes("WHATSAPP_WEB_DAILY_SEND_LIMIT"));
+  assert.ok(manifest.permissions.env.includes("WHATSAPP_WEB_TOOL_ALLOW_SEND"));
+  assert.ok(manifest.permissions.env.includes("WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST"));
 });
 
 test("login timeout_seconds is capped so page load + scan + settle stay under the manifest timeout", () => {
@@ -48,14 +53,14 @@ const DRIVER_CASES = [
   ["search_chats", { query: "kantor" }, "tool", "searchChats", { query: "kantor", limit: 20 }],
   ["read_messages", { phone: "+62 812-3456-789", limit: 3 }, "tool", "readMessages", { target: { phone: "628123456789" }, limit: 3 }],
   ["read_messages", { chat_name: " Ibu " }, "tool", "readMessages", { target: { name: "Ibu" }, limit: 20 }],
-  ["send_message", { chat_name: "Ibu", text: "halo" }, "tool", "sendText", { target: { name: "Ibu" }, text: "halo" }],
+  ["send_message", { chat_name: "Ibu", text: "halo" }, "node", "sendText", { target: { name: "Ibu" }, text: "halo" }],
   ["send_message", { phone: "+628123456789", text: "a\nb" }, "node", "sendText", { target: { phone: "628123456789" }, text: "a\nb" }],
   ["send_message", { phone: "0062 812 3456 789", text: "hi" }, "tool", "sendText", { target: { phone: "628123456789" }, text: "hi" }],
 ];
 
 for (const [operationName, args, source, driverMethod, expectedOptions] of DRIVER_CASES) {
   test(`${operationName} ${JSON.stringify(args)} calls driver.${driverMethod}`, () =>
-    withRunner({}, async ({ runOperation, driver }) => {
+    withRunner({ environment: TOOL_SEND_ENVIRONMENT }, async ({ runOperation, driver }) => {
       await runOperation(operationName, args, source);
       assert.equal(driver.calls.length, 1);
       const [calledMethod, calledOptions] = driver.calls[0];
@@ -83,7 +88,8 @@ const INVALID_INPUT_CASES = [
 for (const [operationName, args] of INVALID_INPUT_CASES) {
   test(`${operationName} ${JSON.stringify(args).slice(0, 60)} is invalid_input and sends nothing`, () =>
     withRunner({}, async ({ runOperation, driver }) => {
-      await assert.rejects(runOperation(operationName, args), { kind: "invalid_input" });
+      // As a node: tool sends by chat_name are refused before these checks (agent-policy.test.mjs).
+      await assert.rejects(runOperation(operationName, args, "node"), { kind: "invalid_input" });
       assert.equal(driver.calls.length, 0);
     }));
 }
@@ -100,7 +106,7 @@ test("get_status reports the login state and today's usage", () =>
 
 test("send_message shapes the result and counts the send in the profile directory", () =>
   withRunner({}, async ({ runOperation, profileDirectory }) => {
-    const { data, next_cursor } = await runOperation("send_message", { chat_name: "Ibu", text: "halo" });
+    const { data, next_cursor } = await runOperation("send_message", { chat_name: "Ibu", text: "halo" }, "node");
     assert.equal(next_cursor, null);
     assert.deepEqual(data, {
       sent: true,
@@ -118,8 +124,8 @@ test("send_message shapes the result and counts the send in the profile director
 
 test("the daily cap stops a send before the message is typed", () =>
   withRunner({ environment: { WHATSAPP_WEB_DAILY_SEND_LIMIT: "1" } }, async ({ runOperation, driver }) => {
-    await runOperation("send_message", { chat_name: "Ibu", text: "one" });
-    await assert.rejects(runOperation("send_message", { chat_name: "Ibu", text: "two" }), { kind: "rate_limited" });
+    await runOperation("send_message", { chat_name: "Ibu", text: "one" }, "node");
+    await assert.rejects(runOperation("send_message", { chat_name: "Ibu", text: "two" }, "node"), { kind: "rate_limited" });
     assert.equal(driver.calls.length, 2, "the driver ran beforeSend, which threw before sendText could type");
   }));
 
@@ -134,7 +140,7 @@ test("a failed send is not retried", () =>
       },
     },
     async ({ runOperation, driver }) => {
-      await assert.rejects(runOperation("send_message", { chat_name: "Ibu", text: "x" }), { kind: "browser_error" });
+      await assert.rejects(runOperation("send_message", { chat_name: "Ibu", text: "x" }, "node"), { kind: "browser_error" });
       assert.equal(driver.calls.length, 1);
     },
   ));

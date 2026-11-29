@@ -4,6 +4,8 @@ import { pluginDefinition } from "../definition.mjs";
 
 export const TEST_TOKEN = "123456:TEST-secret_token-value";
 export const TEST_ENVIRONMENT = { TELEGRAM_BOT_TOKEN: TEST_TOKEN };
+// Tool sends allowed to chat "1" only.
+export const SEND_ALLOWED_ENVIRONMENT = { ...TEST_ENVIRONMENT, TELEGRAM_TOOL_ALLOW_SEND: "1", TELEGRAM_TOOL_RECIPIENT_ALLOWLIST: "1" };
 export const BOT_PATH = `/bot${TEST_TOKEN}`;
 
 /**

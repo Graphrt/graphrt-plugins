@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Your personal WhatsApp through WhatsApp Web in a headless browser: read chats and messages, send text and files (low volume, rate limited)",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -16,7 +16,9 @@
       "WHATSAPP_WEB_IDLE_MINUTES",
       "WHATSAPP_WEB_MIN_SEND_INTERVAL_SECONDS",
       "WHATSAPP_WEB_DAILY_SEND_LIMIT",
-      "WHATSAPP_WEB_ALLOWED_FILE_DIRS"
+      "WHATSAPP_WEB_ALLOWED_FILE_DIRS",
+      "WHATSAPP_WEB_TOOL_ALLOW_SEND",
+      "WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST"
     ]
   },
   "limits": {
@@ -211,7 +213,7 @@
     {
       "kind": "whatsapp-web.send_message",
       "title": "Send WhatsApp message",
-      "description": "Send a text message from your personal WhatsApp to a phone number or an existing chat (exact name). Rate limited; confirms the message appears as sent.",
+      "description": "Send a text message from your personal WhatsApp to a phone number or an existing chat (exact name). Rate limited; confirms the message appears as sent. (as an agent tool only when WHATSAPP_WEB_TOOL_ALLOW_SEND=1 and every recipient is in WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -254,7 +256,7 @@
     {
       "kind": "whatsapp-web.send_file",
       "title": "Send WhatsApp file",
-      "description": "Send a photo, video or document (local path inside WHATSAPP_WEB_ALLOWED_FILE_DIRS, or an https URL) with an optional caption to a phone number or an existing chat.",
+      "description": "Send a photo, video or document (local path inside WHATSAPP_WEB_ALLOWED_FILE_DIRS, or an https URL) with an optional caption to a phone number or an existing chat. (as an agent tool only when WHATSAPP_WEB_TOOL_ALLOW_SEND=1 and every recipient is in WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -384,7 +386,7 @@
     },
     {
       "name": "send_message",
-      "description": "Send a text message from your personal WhatsApp to a phone number or an existing chat (exact name). Rate limited; confirms the message appears as sent.",
+      "description": "Send a text message from your personal WhatsApp to a phone number or an existing chat (exact name). Rate limited; confirms the message appears as sent. (as an agent tool only when WHATSAPP_WEB_TOOL_ALLOW_SEND=1 and every recipient is in WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -409,7 +411,7 @@
     },
     {
       "name": "send_file",
-      "description": "Send a photo, video or document (local path inside WHATSAPP_WEB_ALLOWED_FILE_DIRS, or an https URL) with an optional caption to a phone number or an existing chat.",
+      "description": "Send a photo, video or document (local path inside WHATSAPP_WEB_ALLOWED_FILE_DIRS, or an https URL) with an optional caption to a phone number or an existing chat. (as an agent tool only when WHATSAPP_WEB_TOOL_ALLOW_SEND=1 and every recipient is in WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {

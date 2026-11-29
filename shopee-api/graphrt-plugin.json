@@ -1,6 +1,6 @@
 {
   "name": "shopee-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shopee seller shop via the Shopee Open Platform v2: products, stock and prices, orders, shipping and seller chat",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -17,7 +17,9 @@
       "SHOPEE_PARTNER_KEY",
       "SHOPEE_SHOP_ID",
       "SHOPEE_REFRESH_TOKEN",
-      "SHOPEE_ENV"
+      "SHOPEE_ENV",
+      "SHOPEE_TOOL_ALLOW_SEND",
+      "SHOPEE_TOOL_RECIPIENT_ALLOWLIST"
     ]
   },
   "limits": {
@@ -585,7 +587,7 @@
     {
       "kind": "shopee-api.sellerchat_send_message",
       "title": "Send a Shopee chat message",
-      "description": "Send one message to a buyer: text, an image URL, an item card or an order card. Not for bulk messages. If this fails with a network error the message may have been sent: check sellerchat_get_message before retrying.",
+      "description": "Send one message to a buyer: text, an image URL, an item card or an order card. Not for bulk messages. If this fails with a network error the message may have been sent: check sellerchat_get_message before retrying. (as an agent tool only when SHOPEE_TOOL_ALLOW_SEND=1 and every recipient is in SHOPEE_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -1001,7 +1003,7 @@
     },
     {
       "name": "sellerchat_send_message",
-      "description": "Send one message to a buyer: text, an image URL, an item card or an order card. Not for bulk messages. If this fails with a network error the message may have been sent: check sellerchat_get_message before retrying.",
+      "description": "Send one message to a buyer: text, an image URL, an item card or an order card. Not for bulk messages. If this fails with a network error the message may have been sent: check sellerchat_get_message before retrying. (as an agent tool only when SHOPEE_TOOL_ALLOW_SEND=1 and every recipient is in SHOPEE_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {

@@ -1,6 +1,6 @@
 {
   "name": "youtube-api",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "YouTube channel, videos, comments and live chat via the official YouTube Data API v3",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -16,6 +16,8 @@
       "YOUTUBE_REFRESH_TOKEN",
       "YOUTUBE_CLIENT_ID",
       "YOUTUBE_CLIENT_SECRET",
+      "YOUTUBE_TOOL_ALLOW_SEND",
+      "YOUTUBE_TOOL_ALLOW_EDIT",
       "YOUTUBE_API_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -147,7 +149,7 @@
     {
       "kind": "youtube-api.update_video_metadata",
       "title": "Update YouTube video metadata",
-      "description": "Change a video's title, description, tags or category. Reads the current snippet first, so fields you omit keep their values.",
+      "description": "Change a video's title, description, tags or category. Reads the current snippet first, so fields you omit keep their values. (as an agent tool only when YOUTUBE_TOOL_ALLOW_EDIT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -373,7 +375,7 @@
     {
       "kind": "youtube-api.post_comment",
       "title": "Post YouTube comment",
-      "description": "Post a new top-level comment on a video.",
+      "description": "Post a new top-level comment on a video. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -416,7 +418,7 @@
     {
       "kind": "youtube-api.reply_to_comment",
       "title": "Reply to YouTube comment",
-      "description": "Reply to a top-level comment.",
+      "description": "Reply to a top-level comment. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -456,7 +458,7 @@
     {
       "kind": "youtube-api.update_comment",
       "title": "Edit YouTube comment",
-      "description": "Change the text of a comment the authenticated user wrote.",
+      "description": "Change the text of a comment the authenticated user wrote. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -530,7 +532,7 @@
     {
       "kind": "youtube-api.set_comment_moderation_status",
       "title": "Moderate YouTube comments",
-      "description": "Publish, hold for review or reject up to 50 comments on your channel; optionally ban the author when rejecting.",
+      "description": "Publish, hold for review or reject up to 50 comments on your channel; optionally ban the author when rejecting. (as an agent tool only when YOUTUBE_TOOL_ALLOW_EDIT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -631,7 +633,7 @@
     {
       "kind": "youtube-api.send_live_chat_message",
       "title": "Send YouTube live chat message",
-      "description": "Post a text message to a live chat as the authenticated channel.",
+      "description": "Post a text message to a live chat as the authenticated channel. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -794,7 +796,7 @@
     },
     {
       "name": "update_video_metadata",
-      "description": "Change a video's title, description, tags or category. Reads the current snippet first, so fields you omit keep their values.",
+      "description": "Change a video's title, description, tags or category. Reads the current snippet first, so fields you omit keep their values. (as an agent tool only when YOUTUBE_TOOL_ALLOW_EDIT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -826,22 +828,6 @@
           "category_id": {
             "type": "string",
             "description": "Video category id, e.g. 22 (People & Blogs)"
-          }
-        },
-        "required": [
-          "video_id"
-        ]
-      }
-    },
-    {
-      "name": "delete_video",
-      "description": "Permanently delete one of the authenticated channel's videos.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "video_id": {
-            "type": "string",
-            "description": "Video id, e.g. dQw4w9WgXcQ"
           }
         },
         "required": [
@@ -948,7 +934,7 @@
     },
     {
       "name": "post_comment",
-      "description": "Post a new top-level comment on a video.",
+      "description": "Post a new top-level comment on a video. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -973,7 +959,7 @@
     },
     {
       "name": "reply_to_comment",
-      "description": "Reply to a top-level comment.",
+      "description": "Reply to a top-level comment. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -995,7 +981,7 @@
     },
     {
       "name": "update_comment",
-      "description": "Change the text of a comment the authenticated user wrote.",
+      "description": "Change the text of a comment the authenticated user wrote. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1016,24 +1002,8 @@
       }
     },
     {
-      "name": "delete_comment",
-      "description": "Delete a comment the authenticated user wrote.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "comment_id": {
-            "type": "string",
-            "description": "Comment id"
-          }
-        },
-        "required": [
-          "comment_id"
-        ]
-      }
-    },
-    {
       "name": "set_comment_moderation_status",
-      "description": "Publish, hold for review or reject up to 50 comments on your channel; optionally ban the author when rejecting.",
+      "description": "Publish, hold for review or reject up to 50 comments on your channel; optionally ban the author when rejecting. (as an agent tool only when YOUTUBE_TOOL_ALLOW_EDIT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1098,7 +1068,7 @@
     },
     {
       "name": "send_live_chat_message",
-      "description": "Post a text message to a live chat as the authenticated channel.",
+      "description": "Post a text message to a live chat as the authenticated channel. (as an agent tool only when YOUTUBE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {

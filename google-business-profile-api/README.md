@@ -51,6 +51,8 @@ Set **one** of these credential options.
 | `GOOGLE_CLIENT_SECRET` | OAuth client secret |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | **Path** to a service account JSON key file |
 | `GOOGLE_ACCESS_TOKEN` | A ready OAuth access token (expires after about an hour) |
+| `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND` | `1` lets **agent tools** call `reply_to_review` and `create_local_post` (see [Agent policy](#agent-policy)). Workflow nodes don't need it |
+| `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT` | `1` lets **agent tools** call `update_location` |
 
 - **Refresh trio (recommended):** the plugin exchanges the refresh token at `https://oauth2.googleapis.com/token`,
   caches the access token until a minute before it expires, and refreshes once on a 401.
@@ -126,6 +128,14 @@ tool_context:
 - The token is redacted from tool results and errors and never logged. The other tool limits above still apply.
 - Unset (or `env`) keeps the default: tools use the env credential. Any other value refuses every tool call.
 
+## Agent policy
+- Reads are tools. `api_request` is GET only for tools.
+- `reply_to_review` and `create_local_post` (public replies and posts) are tools only with `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1`.
+- `update_location` (the public listing) is a tool only with `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1`.
+- `delete_review_reply` and `delete_local_post` are node only.
+- A refused call fails with `permission_denied` and reaches no API. Workflow nodes are not limited by these
+  settings.
+
 ## Errors
 | Kind | When |
 |------|------|
@@ -143,6 +153,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 copies in `google-sheets/`.
 
 ## Changelog
+### 0.2.0
+- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default):
+  `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1` for `reply_to_review` and `create_local_post`, `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1` for `update_location`.
+  `delete_review_reply` and `delete_local_post` are node only. Workflow nodes are unchanged.
+
 ### 0.1.0 (unreleased)
 - **Breaking:** `list_accounts` parameter `type` is now `account_type` (still sent as the API `filter=type=...`). graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `account_type`.
 
