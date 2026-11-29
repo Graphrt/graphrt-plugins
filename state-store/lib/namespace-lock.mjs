@@ -41,6 +41,10 @@ const BOOT_TIME_MARGIN_MS = 60000;
 // On Windows a rename over a file that another process has open fails with one of these for a moment; the lock
 // is then unchanged, so the takeover is retried like any other contended claim.
 const WINDOWS_BUSY_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+// Reading a lock file that another process is renaming over or deleting fails the same way on Windows for a
+// moment; the read is tried again before it counts as a storage error.
+const WINDOWS_BUSY_READ_ATTEMPTS = 20;
+const WINDOWS_BUSY_READ_DELAY_MS = 10;
 
 /**
  * Creates a locker. Every dependency is injectable so tests can fake pids, liveness and timing.
@@ -257,15 +261,19 @@ function isSameStaleFile(settings, staleObservation, current) {
 // Stats before and after the read: `isSettled` is false when the file changed (or was replaced) meanwhile,
 // so `content` and `identity` always describe the same file version when it is true.
 async function readLockFile(settings, targetPath) {
-  try {
-    const statsBefore = await settings.fileSystem.stat(targetPath);
-    const content = await settings.fileSystem.readFile(targetPath, "utf8");
-    const statsAfter = await settings.fileSystem.stat(targetPath);
-    const identity = describeFileIdentity(statsAfter);
-    return { content, identity, mtimeMs: statsAfter.mtimeMs, isSettled: identity === describeFileIdentity(statsBefore), holder: parseLockRecord(content) };
-  } catch (readError) {
-    if (readError.code === "ENOENT") return null;
-    throw storageError(`Could not read the lock ${targetPath}`, readError);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const statsBefore = await settings.fileSystem.stat(targetPath);
+      const content = await settings.fileSystem.readFile(targetPath, "utf8");
+      const statsAfter = await settings.fileSystem.stat(targetPath);
+      const identity = describeFileIdentity(statsAfter);
+      return { content, identity, mtimeMs: statsAfter.mtimeMs, isSettled: identity === describeFileIdentity(statsBefore), holder: parseLockRecord(content) };
+    } catch (readError) {
+      if (readError.code === "ENOENT") return null;
+      const isBusy = settings.platform === "win32" && WINDOWS_BUSY_RENAME_CODES.has(readError.code);
+      if (!isBusy || attempt >= WINDOWS_BUSY_READ_ATTEMPTS) throw storageError(`Could not read the lock ${targetPath}`, readError);
+      await settings.sleep(WINDOWS_BUSY_READ_DELAY_MS);
+    }
   }
 }
 

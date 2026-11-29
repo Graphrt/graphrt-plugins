@@ -138,6 +138,8 @@ Namespaces match `^[a-z0-9][a-z0-9_.-]{0,63}$`. Each one is `<namespace>.json` i
 ### 0.1.1
 - Windows: taking over a stale lock no longer fails with `storage_error` (EPERM) when another process has the lock
   file open at that moment; the takeover is retried like any other contended lock.
+- Windows: reading a lock or state file while another process renames over it or deletes it no longer fails with
+  `storage_error` (EPERM); the read is tried again for up to about 200 ms.
 
 ## License
 Apache-2.0

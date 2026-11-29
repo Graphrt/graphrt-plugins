@@ -40,7 +40,7 @@ export function resolveStoreDirectory(environment, homeDirectory = homedir()) {
  * Creates a client bound to one store directory.
  *
  * @param environment - Environment variables (object)
- * @param dependencies - `{locker, namespaceQueue, now, fileSystem?, homeDirectory?, logWarning?, maxFileBytes?}` (object)
+ * @param dependencies - `{locker, namespaceQueue, now, fileSystem?, homeDirectory?, logWarning?, maxFileBytes?, platform?}` (object)
  * @returns `{now, readNamespace, updateNamespace, removeNamespace, listNamespaceFiles}` (object)
  *
  * @example
@@ -48,7 +48,13 @@ export function resolveStoreDirectory(environment, homeDirectory = homedir()) {
  */
 export function createStateStoreClient(environment, dependencies) {
   const storeDirectory = resolveStoreDirectory(environment, dependencies.homeDirectory);
-  const context = { ...dependencies, fileSystem: dependencies.fileSystem ?? nodeFileSystem, logWarning: dependencies.logWarning ?? logToStderr, storeDirectory };
+  const context = {
+    ...dependencies,
+    fileSystem: dependencies.fileSystem ?? nodeFileSystem,
+    logWarning: dependencies.logWarning ?? logToStderr,
+    platform: dependencies.platform ?? process.platform,
+    storeDirectory,
+  };
   return {
     now: () => dependencies.now(),
     readNamespace: (namespace) => readNamespaceState(context, namespace),
@@ -63,16 +69,25 @@ function describePaths(context, namespace) {
   return { dataPath, lockPath: join(context.storeDirectory, `${namespace}.lock`) };
 }
 
+// A read without the lock can meet a writer renaming the new file over this one. On Windows the open then fails
+// with one of these for a moment, so it is tried again before it counts as a storage error.
+const WINDOWS_BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+const WINDOWS_BUSY_READ_ATTEMPTS = 20;
+const WINDOWS_BUSY_READ_DELAY_MS = 10;
+
 async function readNamespaceState(context, namespace) {
   const { dataPath } = describePaths(context, namespace);
-  let fileText;
-  try {
-    fileText = await context.fileSystem.readFile(dataPath, "utf8");
-  } catch (readError) {
-    if (readError.code === "ENOENT") return createEmptyState(namespace);
-    throw storageError(`Could not read ${dataPath}`, readError);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return parseState(await context.fileSystem.readFile(dataPath, "utf8"), namespace, dataPath);
+    } catch (readError) {
+      if (readError.code === "ENOENT") return createEmptyState(namespace);
+      if (readError instanceof PluginError) throw readError;
+      const isBusy = context.platform === "win32" && WINDOWS_BUSY_CODES.has(readError.code);
+      if (!isBusy || attempt >= WINDOWS_BUSY_READ_ATTEMPTS) throw storageError(`Could not read ${dataPath}`, readError);
+      await new Promise((resolve) => setTimeout(resolve, WINDOWS_BUSY_READ_DELAY_MS));
+    }
   }
-  return parseState(fileText, namespace, dataPath);
 }
 
 async function runLocked(context, namespace, signal, task) {
