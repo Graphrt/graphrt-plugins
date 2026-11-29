@@ -91,7 +91,8 @@ for (const [operationName, args] of [
       throw new TypeError("fetch failed", { cause: new Error("ECONNRESET") });
     };
     const runOperation = createOperationRunner(pluginDefinition, TEST_ENVIRONMENT, { fetchImpl: failingFetch });
-    const source = pluginDefinition.operations.find((operation) => operation.name === operationName).nodeOnly ? "node" : "tool";
+    // As nodes: retries do not depend on the caller, and tool sends need the opt-in (agent-policy.test.mjs).
+    const source = "node";
     await assert.rejects(runOperation(operationName, args, { source }), (error) => error.kind === "network_error" && error.retryable === false);
     assert.equal(attempts, 1);
   });

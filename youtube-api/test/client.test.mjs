@@ -55,7 +55,7 @@ test("quotaExceeded is attempted exactly once", async () => {
   const { pluginDefinition } = await import("../definition.mjs");
   const recordingFetch = createRecordingFetch([{ status: 403, body: googleError(403, "quotaExceeded") }, { body: {} }]);
   const runOperation = createOperationRunner(pluginDefinition, { YOUTUBE_ACCESS_TOKEN: "yt-token" }, { fetchImpl: recordingFetch });
-  await assert.rejects(runOperation("delete_comment", { comment_id: "c1" }, { source: "tool" }), (error) => error.kind === "rate_limited");
+  await assert.rejects(runOperation("delete_comment", { comment_id: "c1" }, { source: "node" }), (error) => error.kind === "rate_limited");
   assert.equal(recordingFetch.calls.length, 1);
 });
 

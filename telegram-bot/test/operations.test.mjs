@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pluginDefinition } from "../definition.mjs";
 import { buildManifest } from "../lib/shared/operations.mjs";
-import { BOT_PATH, okResponse, runWithResponses, runExpectingFailure } from "./helpers.mjs";
+import { BOT_PATH, SEND_ALLOWED_ENVIRONMENT, okResponse, runWithResponses, runExpectingFailure } from "./helpers.mjs";
 
 const INLINE_KEYBOARD = { inline_keyboard: [[{ text: "Yes", callback_data: "yes" }]] };
 
@@ -94,12 +94,14 @@ const REQUEST_CASES = [
 ];
 
 const NODE_ONLY_OPERATIONS = new Set(["set_webhook", "delete_webhook", "get_webhook_info"]);
+// Request shapes of sends are checked as nodes; agent-policy.test.mjs covers the tool gates.
+const GATED_OPERATIONS = new Set(["send_message", "send_photo", "send_document", "forward_message", "edit_message_text", "delete_message"]);
 
 for (const [operationName, args, expected] of REQUEST_CASES) {
   test(`${operationName} ${JSON.stringify(args)} sends ${expected.method} ${expected.botMethod}`, async () => {
     // Writes through api_request are workflow-only (agents may only call get* methods).
     const isApiWrite = operationName === "api_request" && expected.method !== "GET";
-    const source = NODE_ONLY_OPERATIONS.has(operationName) || isApiWrite ? "node" : "tool";
+    const source = NODE_ONLY_OPERATIONS.has(operationName) || GATED_OPERATIONS.has(operationName) || isApiWrite ? "node" : "tool";
     const { calls } = await runWithResponses(operationName, args, [okResponse([])], { source });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].method, expected.method);
@@ -187,7 +189,7 @@ const INVALID_INPUT_CASES = [
 
 for (const [operationName, args] of INVALID_INPUT_CASES) {
   test(`${operationName} ${JSON.stringify(args).slice(0, 80)} is rejected as invalid_input before any request`, async () => {
-    const { error, calls } = await runExpectingFailure(operationName, args, [okResponse()]);
+    const { error, calls } = await runExpectingFailure(operationName, args, [okResponse()], { environment: SEND_ALLOWED_ENVIRONMENT });
     assert.equal(error.kind, "invalid_input", error.message);
     assert.equal(calls.length, 0);
   });
@@ -230,7 +232,11 @@ test("webhook operations are node-only: not tools, and refused when called as a 
 
 test("manifest asks for network, secrets and the Telegram env vars only", () => {
   const manifest = buildManifest(pluginDefinition);
-  assert.deepEqual(manifest.permissions, { network: true, secrets: true, env: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"] });
+  assert.deepEqual(manifest.permissions, {
+    network: true,
+    secrets: true,
+    env: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "TELEGRAM_TOOL_ALLOW_SEND", "TELEGRAM_TOOL_RECIPIENT_ALLOWLIST"],
+  });
 });
 
 // --- review fixes ---

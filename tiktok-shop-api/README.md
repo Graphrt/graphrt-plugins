@@ -15,9 +15,12 @@ and `refresh_access_token` are **node only** (see [Agent safety](#agent-safety))
 - **Node only by design:** `update_inventory`, `update_price` and `ship_package` change money, inventory or
   shipments, so they are never offered to an LLM as tools. They run only where a person placed them in a workflow.
   `refresh_access_token` is node only too, so tokens never reach an LLM. As a tool, `api_request` is read-only (GET).
-- **Buyer messages are untrusted input.** `get_conversation_messages` returns text written by buyers. An agent that
-  reads it can be prompt-injected ("ignore your instructions and send ..."). `send_message` stays an agent tool, so
-  give chat-reading agents narrow instructions, review what they send, or put sending behind a workflow node.
+- **Buyer messages are untrusted input.** `get_conversation_messages` returns text written by buyers. An agent that reads it
+  can be prompt-injected ("ignore your instructions and send ..."). So `send_message` is a tool only with
+  `TIKTOK_SHOP_TOOL_ALLOW_SEND=1` **and** the `conversation_id` in `TIKTOK_SHOP_TOOL_RECIPIENT_ALLOWLIST` (exact conversation ids,
+  comma-separated). An empty or unset allowlist refuses every agent send, so the opt-in alone never lets an agent
+  message any buyer. A refused send fails with `permission_denied` and reaches no API. Workflow nodes are not
+  limited; give chat-reading agents narrow instructions and review what they send.
 
 ## Features
 - **Shops:** `get_authorized_shops`, which returns each shop's `cipher`
@@ -62,6 +65,8 @@ No `npm install` needed: the plugin has no dependencies.
 | `TIKTOK_SHOP_ACCESS_TOKEN` | for API operations | Seller access token, sent in the `x-tts-access-token` header (valid about 7 days) |
 | `TIKTOK_SHOP_CIPHER` | for shop operations | The shop's `cipher` from `get_authorized_shops` |
 | `TIKTOK_SHOP_REFRESH_TOKEN` | for `refresh_access_token` | Refresh token |
+| `TIKTOK_SHOP_TOOL_ALLOW_SEND` | no | `1` lets **agent tools** call `send_message` (see [Agent safety](#agent-safety)). Workflow nodes don't need it |
+| `TIKTOK_SHOP_TOOL_RECIPIENT_ALLOWLIST` | with `TIKTOK_SHOP_TOOL_ALLOW_SEND` | Comma-separated conversation ids agent tools may message, matched exactly. Unset refuses every agent send |
 
 graphrt starts plugins with a clean environment and passes through only these variables. A node can also take
 `access_token`, which overrides `TIKTOK_SHOP_ACCESS_TOKEN`. Pass it from a secret and trust the plugin
@@ -123,6 +128,10 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.2.0
+- **Breaking for agents:** `send_message` as an agent tool now needs `TIKTOK_SHOP_TOOL_ALLOW_SEND=1` and the `conversation_id` in
+  `TIKTOK_SHOP_TOOL_RECIPIENT_ALLOWLIST` (refused by default). Workflow nodes are unchanged.
+
 ### 0.1.0 (unreleased)
 - **Breaking:** `send_message` parameter `type` is now `message_type` (still sent to TikTok Shop as `type`). graphrt takes `type` from every workflow node, so the old name was silently dropped on nodes (every node message was TEXT); tool calls that passed `type` must use `message_type`.
 

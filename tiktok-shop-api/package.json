@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-tiktok-shop-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "graphrt plugin: TikTok Shop Partner API (products, orders, fulfillment, returns, customer service)",
   "type": "module",

@@ -45,6 +45,8 @@ Set **either** an access token **or** the refresh trio.
 | `YOUTUBE_REFRESH_TOKEN` | OAuth refresh token (needs `access_type=offline` when you authorize) |
 | `YOUTUBE_CLIENT_ID` | OAuth client id that issued the refresh token |
 | `YOUTUBE_CLIENT_SECRET` | OAuth client secret |
+| `YOUTUBE_TOOL_ALLOW_SEND` | `1` lets **agent tools** call `post_comment`, `reply_to_comment`, `update_comment` and `send_live_chat_message` (see [Agent policy](#agent-policy)). Workflow nodes don't need it |
+| `YOUTUBE_TOOL_ALLOW_EDIT` | `1` lets **agent tools** call `update_video_metadata` and `set_comment_moderation_status` |
 
 - With the trio, the plugin fetches an access token from `https://oauth2.googleapis.com/token` on the first call,
   caches it until a minute before it expires, and refreshes once when YouTube answers 401.
@@ -104,6 +106,14 @@ tool_context:
 - The token is redacted from tool results and errors and never logged. The other tool limits above still apply.
 - Unset (or `env`) keeps the default: tools use the env credential. Any other value refuses every tool call.
 
+## Agent policy
+- Reads are tools. `api_request` is GET only for tools.
+- `post_comment`, `reply_to_comment`, `update_comment` and `send_live_chat_message` (public comments and chat) are tools only with `YOUTUBE_TOOL_ALLOW_SEND=1`.
+- `update_video_metadata` and `set_comment_moderation_status` (public video details, hiding or publishing comments) are tools only with `YOUTUBE_TOOL_ALLOW_EDIT=1`.
+- `delete_video` and `delete_comment` are node only.
+- A refused call fails with `permission_denied` and reaches no API. Workflow nodes are not limited by these
+  settings.
+
 ## Errors
 | Kind | When |
 |------|------|
@@ -119,6 +129,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.3.0
+- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default):
+  `YOUTUBE_TOOL_ALLOW_SEND=1` for `post_comment`, `reply_to_comment`, `update_comment` and `send_live_chat_message`, `YOUTUBE_TOOL_ALLOW_EDIT=1` for `update_video_metadata` and `set_comment_moderation_status`.
+  `delete_video` and `delete_comment` are node only. Workflow nodes are unchanged.
+
 ### 0.2.0
 - **Breaking:** `update_video_metadata` parameter `title` is now `video_title` (still sent to YouTube as `snippet.title`). graphrt takes `title` from every workflow node, so the old name was silently dropped on nodes; tool calls that passed `title` must use `video_title`.
 

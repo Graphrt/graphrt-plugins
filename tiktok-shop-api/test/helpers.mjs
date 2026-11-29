@@ -3,6 +3,9 @@ import { createOperationRunner } from "../lib/shared/operations.mjs";
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
+// Run as nodes by default: agent-policy.test.mjs covers their tool gates.
+const TOOL_GATED_OPERATIONS = new Set(["send_message"]);
+
 export const TEST_ENVIRONMENT = {
   TIKTOK_SHOP_APP_KEY: "app-key-test",
   TIKTOK_SHOP_APP_SECRET: "app-secret-for-tests",
@@ -43,7 +46,7 @@ export function expectedSignature(call, appSecret = TEST_ENVIRONMENT.TIKTOK_SHOP
 export async function runWithResponses(operationName, args, responses = [tiktokShopOk()], environment = TEST_ENVIRONMENT, source = undefined) {
   const recordingFetch = createRecordingFetch(responses);
   const runOperation = createOperationRunner(pluginDefinition, environment, { fetchImpl: recordingFetch });
-  const isNodeOnly = pluginDefinition.operations.find((operation) => operation.name === operationName)?.nodeOnly;
+  const isNodeOnly = pluginDefinition.operations.find((operation) => operation.name === operationName)?.nodeOnly || TOOL_GATED_OPERATIONS.has(operationName);
   const output = await runOperation(operationName, args, { source: source ?? (isNodeOnly ? "node" : "tool") });
   return { output, calls: recordingFetch.calls };
 }
@@ -56,7 +59,7 @@ export async function runWithResponses(operationName, args, responses = [tiktokS
 export async function runExpectingError(operationName, args, responses = [], environment = TEST_ENVIRONMENT, source = undefined) {
   const recordingFetch = createRecordingFetch(responses);
   const runOperation = createOperationRunner(pluginDefinition, environment, { fetchImpl: recordingFetch });
-  const isNodeOnly = pluginDefinition.operations.find((operation) => operation.name === operationName)?.nodeOnly;
+  const isNodeOnly = pluginDefinition.operations.find((operation) => operation.name === operationName)?.nodeOnly || TOOL_GATED_OPERATIONS.has(operationName);
   try {
     await runOperation(operationName, args, { source: source ?? (isNodeOnly ? "node" : "tool") });
   } catch (error) {

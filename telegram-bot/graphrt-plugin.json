@@ -1,6 +1,6 @@
 {
   "name": "telegram-bot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Telegram Bot API: read updates, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -13,7 +13,9 @@
     "secrets": true,
     "env": [
       "TELEGRAM_BOT_TOKEN",
-      "TELEGRAM_WEBHOOK_SECRET"
+      "TELEGRAM_WEBHOOK_SECRET",
+      "TELEGRAM_TOOL_ALLOW_SEND",
+      "TELEGRAM_TOOL_RECIPIENT_ALLOWLIST"
     ]
   },
   "limits": {
@@ -80,7 +82,7 @@
     {
       "kind": "telegram-bot.send_message",
       "title": "Send Telegram message",
-      "description": "Send a text message to a chat, optionally formatted, as a reply, silent, or with an inline/reply keyboard. Never resent automatically.",
+      "description": "Send a text message to a chat, optionally formatted, as a reply, silent, or with an inline/reply keyboard. Never resent automatically. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -152,7 +154,7 @@
     {
       "kind": "telegram-bot.send_photo",
       "title": "Send Telegram photo",
-      "description": "Send a photo by http(s) URL (Telegram downloads it, max 5 MB) or by file_id. Local files are not supported.",
+      "description": "Send a photo by http(s) URL (Telegram downloads it, max 5 MB) or by file_id. Local files are not supported. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -228,7 +230,7 @@
     {
       "kind": "telegram-bot.send_document",
       "title": "Send Telegram document",
-      "description": "Send a file by http(s) URL (Telegram downloads it, max 20 MB, PDF or ZIP only) or by file_id. Local files are not supported.",
+      "description": "Send a file by http(s) URL (Telegram downloads it, max 20 MB, PDF or ZIP only) or by file_id. Local files are not supported. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -355,7 +357,7 @@
     {
       "kind": "telegram-bot.edit_message_text",
       "title": "Edit Telegram message text",
-      "description": "Replace the text (and inline keyboard) of a message the bot sent, by chat_id + message_id or inline_message_id.",
+      "description": "Replace the text (and inline keyboard) of a message the bot sent, by chat_id + message_id or inline_message_id. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -457,7 +459,7 @@
     {
       "kind": "telegram-bot.forward_message",
       "title": "Forward Telegram message",
-      "description": "Forward a message from one chat to another. Messages with protected content cannot be forwarded.",
+      "description": "Forward a message from one chat to another. Messages with protected content cannot be forwarded. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -864,7 +866,7 @@
     },
     {
       "name": "send_message",
-      "description": "Send a text message to a chat, optionally formatted, as a reply, silent, or with an inline/reply keyboard. Never resent automatically.",
+      "description": "Send a text message to a chat, optionally formatted, as a reply, silent, or with an inline/reply keyboard. Never resent automatically. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -918,7 +920,7 @@
     },
     {
       "name": "send_photo",
-      "description": "Send a photo by http(s) URL (Telegram downloads it, max 5 MB) or by file_id. Local files are not supported.",
+      "description": "Send a photo by http(s) URL (Telegram downloads it, max 5 MB) or by file_id. Local files are not supported. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -976,7 +978,7 @@
     },
     {
       "name": "send_document",
-      "description": "Send a file by http(s) URL (Telegram downloads it, max 20 MB, PDF or ZIP only) or by file_id. Local files are not supported.",
+      "description": "Send a file by http(s) URL (Telegram downloads it, max 20 MB, PDF or ZIP only) or by file_id. Local files are not supported. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1067,7 +1069,7 @@
     },
     {
       "name": "edit_message_text",
-      "description": "Replace the text (and inline keyboard) of a message the bot sent, by chat_id + message_id or inline_message_id.",
+      "description": "Replace the text (and inline keyboard) of a message the bot sent, by chat_id + message_id or inline_message_id. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1111,29 +1113,8 @@
       }
     },
     {
-      "name": "delete_message",
-      "description": "Delete a message sent less than 48 h ago: the bot's own messages, incoming messages in private chats, or any message where the bot is an admin with delete rights.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "chat_id": {
-            "type": "string",
-            "description": "Chat id (e.g. \"123456789\" or \"-1001234567890\") or \"@channelusername\""
-          },
-          "message_id": {
-            "type": "integer",
-            "description": "Message id in the chat"
-          }
-        },
-        "required": [
-          "chat_id",
-          "message_id"
-        ]
-      }
-    },
-    {
       "name": "forward_message",
-      "description": "Forward a message from one chat to another. Messages with protected content cannot be forwarded.",
+      "description": "Forward a message from one chat to another. Messages with protected content cannot be forwarded. (as an agent tool only when TELEGRAM_TOOL_ALLOW_SEND=1 and every recipient is in TELEGRAM_TOOL_RECIPIENT_ALLOWLIST)",
       "parameters": {
         "type": "object",
         "properties": {

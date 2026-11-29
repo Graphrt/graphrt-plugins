@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-google-business-profile-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "graphrt plugin: Google Business Profile accounts, locations, reviews, posts and performance via the official APIs",
   "type": "module",

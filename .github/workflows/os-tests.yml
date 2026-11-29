@@ -2,7 +2,8 @@
 # files, fonts or child processes (paths, line endings, file locking, case-insensitive file systems, killing a
 # worker) can break on the other two.
 #
-# Never required and never automatic, to keep CI time small:
+# Never required and never automatic on pull requests, to keep CI time small (os-nightly.yml runs the full suite
+# on both systems every night):
 # - on a pull request, add the label `windows` and/or `macos`: the plugins that pull request changes are tested
 #   on that system, again on every push while the label is there;
 # - or run it by hand (workflow_dispatch) for the plugins you name.

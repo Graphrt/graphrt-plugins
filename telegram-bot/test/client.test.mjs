@@ -114,7 +114,7 @@ test("sends are never retried after a 5xx (unknown outcome)", async () => {
   const { error, calls } = await runExpectingFailure("send_message", { chat_id: "1", text: "hi" }, [
     { status: 502, body: { text: "Bad gateway" } },
     okResponse({ message_id: 1 }),
-  ]);
+  ], { source: "node" });
   assert.equal(calls.length, 1);
   assert.equal(error.retryable, false);
   assert.match(error.message, /outcome unknown/);
@@ -126,7 +126,7 @@ test("sends are never retried after a network error", async () => {
     attempts += 1;
     throw new TypeError("fetch failed");
   };
-  const { error } = await runExpectingFailure("send_message", { chat_id: "1", text: "hi" }, failingFetch);
+  const { error } = await runExpectingFailure("send_message", { chat_id: "1", text: "hi" }, failingFetch, { source: "node" });
   assert.equal(attempts, 1);
   assert.equal(error.kind, "network_error");
   assert.equal(error.retryable, false);
@@ -136,7 +136,7 @@ test("a 429 with retry_after is retried after the wait, even for sends", async (
   const { output, calls } = await runWithResponses("send_message", { chat_id: "1", text: "hi" }, [
     { status: 429, body: failure(429, "Too Many Requests: retry after 0", { retry_after: 0 }) },
     okResponse({ message_id: 9 }),
-  ]);
+  ], { source: "node" });
   assert.equal(calls.length, 2);
   assert.deepEqual(output.data, { message_id: 9 });
 });

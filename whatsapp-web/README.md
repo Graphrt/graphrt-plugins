@@ -121,6 +121,8 @@ from git, run the `npm`/`npx` commands inside the installed copy (`~/.graphrt/pl
 | `WHATSAPP_WEB_MIN_SEND_INTERVAL_SECONDS` | `30` | Minimum gap between two sends. Bursts of sends from a personal account risk a ban, so keep it high. Waits of up to 60 s happen inline; a longer wait fails with `rate_limited` |
 | `WHATSAPP_WEB_DAILY_SEND_LIMIT` | `50` | Sends per local calendar day. `0` disables sending |
 | `WHATSAPP_WEB_ALLOWED_FILE_DIRS` | *(none)* | Comma-separated directories `send_file` may read local files from. When it is unset, only https URLs work |
+| `WHATSAPP_WEB_TOOL_ALLOW_SEND` | *(none)* | `1` lets **agent tools** send (see [Agent policy](#agent-policy)). Workflow nodes don't need it |
+| `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST` | *(none)* | Comma-separated numbers agent tools may message: full E.164 numbers (`+6281234567890`, matched exactly) or prefixes with at least 4 digits (`+62812*`). Unset refuses every agent send |
 
 Treat the profile directory like a password: anyone with a copy of it can read and send your WhatsApp
 messages. To log out, unlink the device on your phone, or delete the directory.
@@ -139,6 +141,17 @@ messages. To log out, unlink the device on your phone, or delete the directory.
 
 **Uncertain sends:** a send that fails after Enter was pressed (``step `confirm sent` failed``) might still
 have been delivered. Check WhatsApp before you send again.
+
+## Agent policy
+- `get_status`, `list_chats`, `search_chats` and `read_messages` are tools. `login` is node only.
+- `send_message` and `send_file` are tools only with `WHATSAPP_WEB_TOOL_ALLOW_SEND=1` **and** the `phone` in
+  `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST`. The allowlist holds full E.164 numbers, matched exactly after formatting
+  is stripped, or prefixes ending in `*` with at least 4 digits after `+`; broader prefixes (`+62*`) are refused
+  as a configuration error. An empty or unset allowlist refuses every agent send.
+- Agent tools cannot send by `chat_name`: a contact or group name is not something an allowlist can pin down. Use
+  `phone`, or send to groups from a workflow node.
+- A refused send fails with `permission_denied`, opens no chat and does not count toward the daily limit.
+  Workflow nodes are not limited by these settings.
 
 ## Limitations
 - The plugin's profile is its own linked device, so WhatsApp Web in your normal browser keeps working.
@@ -161,6 +174,12 @@ npm test   # fakes only: no browser starts, nothing is sent
 ```
 `lib/selectors.mjs` holds the selectors. `lib/dom-probes.mjs` holds the functions that run in the page.
 `lib/parse.mjs` holds the pure parsers, which the tests feed with sample DOM data.
+
+## Changelog
+### 0.3.0
+- **Breaking for agents:** `send_message` and `send_file` as agent tools now need `WHATSAPP_WEB_TOOL_ALLOW_SEND=1`
+  and the number in `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST` (refused by default); tools can no longer send by
+  `chat_name`. Workflow nodes are unchanged.
 
 ## License
 Apache-2.0

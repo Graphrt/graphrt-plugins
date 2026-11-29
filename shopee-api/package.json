@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-shopee-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "graphrt plugin: Shopee Open Platform v2 (shop, products, orders, logistics, seller chat)",
   "type": "module",

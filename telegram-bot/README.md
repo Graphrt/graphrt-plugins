@@ -35,6 +35,8 @@ No `npm install` needed: the plugin has no dependencies.
 |---------|----------|-------------|
 | `TELEGRAM_BOT_TOKEN` | yes | Bot token `"<bot id>:<secret>"` from @BotFather |
 | `TELEGRAM_WEBHOOK_SECRET` | no | Sent by `set_webhook` as `secret_token`: Telegram puts it in the `X-Telegram-Bot-Api-Secret-Token` header of every webhook call (1-256 of `A-Z a-z 0-9 _ -`) |
+| `TELEGRAM_TOOL_ALLOW_SEND` | no | `1` lets **agent tools** send, forward and edit messages (see [Agent policy](#agent-policy)). Workflow nodes don't need it |
+| `TELEGRAM_TOOL_RECIPIENT_ALLOWLIST` | with `TELEGRAM_TOOL_ALLOW_SEND` | Comma-separated chats agent tools may write to: numeric chat ids (`123456789`, `-1001234567890`) or `@channelusername`, matched exactly. Unset refuses every agent send |
 
 graphrt starts plugins with a clean environment, and only these variables are passed through. A node can take
 `access_token` to use another bot's token. Pass it from a secret and trust the plugin (`--trust-plugin telegram-bot`).
@@ -80,6 +82,17 @@ The example only calls `get_me`; it sends nothing.
   upload is not supported in this version.
 - `reply_to_message_id` is sent as `reply_parameters.message_id`.
 
+### Agent policy
+- Reads (`get_updates`, `get_me`, `get_chat`, `get_chat_member_count`), `send_chat_action` and
+  `answer_callback_query` are tools. `api_request` is limited to `get*` methods for tools.
+- `send_message`, `send_photo`, `send_document`, `forward_message` and `edit_message_text` are tools only with
+  `TELEGRAM_TOOL_ALLOW_SEND=1` **and** the target `chat_id` in `TELEGRAM_TOOL_RECIPIENT_ALLOWLIST`. An empty or unset
+  allowlist refuses every agent send, so the opt-in alone never lets an agent write to any chat the bot is in.
+  For `forward_message` the target is `chat_id`, not `from_chat_id`. Tools cannot edit inline messages
+  (`inline_message_id`), which name no chat to check.
+- A refused call fails with `permission_denied` and reaches no API.
+- `delete_message` and the webhook operations are node only.
+
 ### Webhooks
 `set_webhook`, `delete_webhook` and `get_webhook_info` are node only, because they change where the bot's updates
 go. graphrt plugins can't receive webhooks, so use them only when your own receiver handles the updates.
@@ -100,6 +113,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.2.0
+- **Breaking for agents:** sending, forwarding and editing messages as an agent tool now needs
+  `TELEGRAM_TOOL_ALLOW_SEND=1` and the chat in `TELEGRAM_TOOL_RECIPIENT_ALLOWLIST` (refused by default), and
+  `delete_message` is node only. Workflow nodes are unchanged.
+
 ### 0.1.0 (unreleased)
 - **Breaking:** `get_updates` parameter `timeout` is now `long_poll_seconds` (still sent to Telegram as `timeout`). graphrt takes `timeout` from every workflow node, so the old name was silently dropped on nodes (every node poll returned at once); tool calls that passed `timeout` must use `long_poll_seconds`.
 

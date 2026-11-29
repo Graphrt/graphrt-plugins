@@ -14,9 +14,12 @@ Every operation is a workflow node. Most are also agent tools; `update_stock`, `
 - **Node only by design:** `update_stock`, `update_price` and `ship_order` change money, inventory or shipments, so
   they are never offered to an LLM as tools. They run only where a person placed them in a workflow.
   `refresh_access_token` is node only too, so tokens never reach an LLM. As a tool, `api_request` is read-only (GET).
-- **Buyer chats are untrusted input.** `sellerchat_get_message` returns text written by buyers. An agent that reads
-  it can be prompt-injected ("ignore your instructions and send ..."). `sellerchat_send_message` stays an agent tool,
-  so give chat-reading agents narrow instructions, review what they send, or put sending behind a workflow node.
+- **Buyer messages are untrusted input.** `sellerchat_get_message` returns text written by buyers. An agent that reads it
+  can be prompt-injected ("ignore your instructions and send ..."). So `sellerchat_send_message` is a tool only with
+  `SHOPEE_TOOL_ALLOW_SEND=1` **and** the `to_id` in `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` (exact buyer user ids,
+  comma-separated). An empty or unset allowlist refuses every agent send, so the opt-in alone never lets an agent
+  message any buyer. A refused send fails with `permission_denied` and reaches no API. Workflow nodes are not
+  limited; give chat-reading agents narrow instructions and review what they send.
 
 ## Features
 - **Shop:** `get_shop_info`
@@ -59,6 +62,8 @@ No `npm install` needed: the plugin has no dependencies.
 | `SHOPEE_ACCESS_TOKEN` | for shop operations | Shop access token. It is valid for 4 hours |
 | `SHOPEE_REFRESH_TOKEN` | for `refresh_access_token` | Refresh token. It is valid for 30 days and can be used once |
 | `SHOPEE_ENV` | no | `live` (default, `partner.shopeemobile.com`) or `test` (sandbox, `openplatform.sandbox.test-stable.shopee.sg`) |
+| `SHOPEE_TOOL_ALLOW_SEND` | no | `1` lets **agent tools** call `sellerchat_send_message` (see [Agent safety](#agent-safety)). Workflow nodes don't need it |
+| `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` | with `SHOPEE_TOOL_ALLOW_SEND` | Comma-separated buyer user ids agent tools may message, matched exactly. Unset refuses every agent send |
 
 graphrt starts plugins with a clean environment and passes through only these variables. A node can also take
 `access_token`, which overrides `SHOPEE_ACCESS_TOKEN`. Pass it from a secret and trust the plugin (`--trust-plugin shopee-api`).
@@ -123,6 +128,10 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.2.0
+- **Breaking for agents:** `sellerchat_send_message` as an agent tool now needs `SHOPEE_TOOL_ALLOW_SEND=1` and the `to_id` in
+  `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` (refused by default). Workflow nodes are unchanged.
+
 ### 0.1.0 (unreleased)
 - **Breaking:** `sellerchat_get_conversation_list` parameter `type` is now `conversation_type` (still sent to Shopee as `type`). graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `conversation_type`.
 

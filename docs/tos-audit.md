@@ -60,6 +60,8 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
   - Sends are spaced at least 30 s apart by default, with a persistent daily cap. Sending is blocked if the counter is
     corrupt.
   - Sends are never retried.
+  - whatsapp-web 0.3.0: agent tool sends need `WHATSAPP_WEB_TOOL_ALLOW_SEND=1` and the number in
+    `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST`; tools cannot send by chat name.
 - **Missing:** nothing technical makes it compliant. It stays experimental and is for low-volume personal use only.
 
 ## computer-control
@@ -91,7 +93,9 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
   permission to edit the video".
 - **Mitigation in the plugin:** youtube-transcript uses only `captions.list` and `captions.download`. It answers
   `permission_denied` for videos the user can't edit and explains why it does not scrape `timedtext`. `parse_captions`
-  works only on files the user already has. youtube-api uses the Data API only.
+  works only on files the user already has. youtube-api uses the Data API only. youtube-api 0.3.0: comments, replies
+  and live chat messages need `YOUTUBE_TOOL_ALLOW_SEND=1` as agent tools, video edits and comment moderation
+  `YOUTUBE_TOOL_ALLOW_EDIT=1`, and deletes are node only.
 
 ## x-api
 - **Risk: medium.**
@@ -188,6 +192,8 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
   - Signed official APIs.
   - Price, stock and shipping writes and token refresh are node only.
   - `api_request` is GET-only for tools.
+  - Buyer messages from agent tools (shopee-api 0.2.0, tiktok-shop-api 0.2.0) need `*_TOOL_ALLOW_SEND=1` and the
+    buyer or conversation id in `*_TOOL_RECIPIENT_ALLOWLIST`.
 - **Missing:** none for ToS. All three are experimental because their request signing has never been accepted by a
   live account.
 

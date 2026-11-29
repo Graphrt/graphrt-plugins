@@ -1,6 +1,6 @@
 {
   "name": "google-business-profile-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Google Business Profile accounts, locations, reviews, posts and performance metrics via the official Business Profile APIs",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -17,6 +17,8 @@
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "GOOGLE_SERVICE_ACCOUNT_JSON",
+      "GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND",
+      "GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT",
       "GOOGLE_BUSINESS_PROFILE_API_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -182,7 +184,7 @@
     {
       "kind": "google-business-profile-api.update_location",
       "title": "Update Business Profile location",
-      "description": "Update only the given fields of a location: description, primary/additional phones, regular hours (replaces all periods) and special hours (replaces all). Times are HH:MM, dates YYYY-MM-DD. Safe to resend after a failure.",
+      "description": "Update only the given fields of a location: description, primary/additional phones, regular hours (replaces all periods) and special hours (replaces all). Times are HH:MM, dates YYYY-MM-DD. Safe to resend after a failure. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -356,7 +358,7 @@
     {
       "kind": "google-business-profile-api.reply_to_review",
       "title": "Reply to Google Business Profile review",
-      "description": "Post the owner's public reply to a review, or replace the existing reply.",
+      "description": "Post the owner's public reply to a review, or replace the existing reply. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -500,7 +502,7 @@
     {
       "kind": "google-business-profile-api.create_local_post",
       "title": "Create Google Business Profile post",
-      "description": "Publish a post on a location's Business Profile: STANDARD (update), EVENT or OFFER, with an optional button and photo URL. Never retried after an unknown outcome: check list_local_posts first.",
+      "description": "Publish a post on a location's Business Profile: STANDARD (update), EVENT or OFFER, with an optional button and photo URL. Never retried after an unknown outcome: check list_local_posts first. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -892,7 +894,7 @@
     },
     {
       "name": "update_location",
-      "description": "Update only the given fields of a location: description, primary/additional phones, regular hours (replaces all periods) and special hours (replaces all). Times are HH:MM, dates YYYY-MM-DD. Safe to resend after a failure.",
+      "description": "Update only the given fields of a location: description, primary/additional phones, regular hours (replaces all periods) and special hours (replaces all). Times are HH:MM, dates YYYY-MM-DD. Safe to resend after a failure. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1012,7 +1014,7 @@
     },
     {
       "name": "reply_to_review",
-      "description": "Post the owner's public reply to a review, or replace the existing reply.",
+      "description": "Post the owner's public reply to a review, or replace the existing reply. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1039,32 +1041,6 @@
           "location_id",
           "review_id",
           "comment"
-        ]
-      }
-    },
-    {
-      "name": "delete_review_reply",
-      "description": "Delete the owner's reply to a review.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "account_id": {
-            "type": "string",
-            "description": "Account id from list_accounts, e.g. \"123\", \"accounts/123\" or a full resource name"
-          },
-          "location_id": {
-            "type": "string",
-            "description": "Location id from list_locations, e.g. \"456\", \"locations/456\" or \"accounts/1/locations/456\""
-          },
-          "review_id": {
-            "type": "string",
-            "description": "Review id (reviewId from list_reviews)"
-          }
-        },
-        "required": [
-          "account_id",
-          "location_id",
-          "review_id"
         ]
       }
     },
@@ -1102,7 +1078,7 @@
     },
     {
       "name": "create_local_post",
-      "description": "Publish a post on a location's Business Profile: STANDARD (update), EVENT or OFFER, with an optional button and photo URL. Never retried after an unknown outcome: check list_local_posts first.",
+      "description": "Publish a post on a location's Business Profile: STANDARD (update), EVENT or OFFER, with an optional button and photo URL. Never retried after an unknown outcome: check list_local_posts first. (as an agent tool only when GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1187,32 +1163,6 @@
         "required": [
           "account_id",
           "location_id"
-        ]
-      }
-    },
-    {
-      "name": "delete_local_post",
-      "description": "Delete a post from a location's Business Profile.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "account_id": {
-            "type": "string",
-            "description": "Account id from list_accounts, e.g. \"123\", \"accounts/123\" or a full resource name"
-          },
-          "location_id": {
-            "type": "string",
-            "description": "Location id from list_locations, e.g. \"456\", \"locations/456\" or \"accounts/1/locations/456\""
-          },
-          "local_post_id": {
-            "type": "string",
-            "description": "Post id: the last part of the post's name"
-          }
-        },
-        "required": [
-          "account_id",
-          "location_id",
-          "local_post_id"
         ]
       }
     },
