@@ -2,7 +2,7 @@
 # (each pull request runs CI). Majors still come one by one. Security updates are not limited by this file.
 #
 # npm: the repository root and every plugin with a package-lock.json (scripts/install-plugin-dependencies.sh
-# installs those in CI); add a new plugin's directory here when it gains dependencies.
+# installs those in CI); add a new plugin's directory here when it gains dependencies or devDependencies.
 # cargo: a bump changes what the committed .wasm modules are built from; rebuild them on macOS arm64 (wasm/crates/*/build.sh) before merging.
 version: 2
 updates:
@@ -30,6 +30,7 @@ updates:
       - /qr-code
       - /redis
       - /sftp
+      - /short-video
       - /sqlite
       - /web-browser
       - /whatsapp-web

@@ -92,7 +92,8 @@ from a node. Rename it and keep the API's field name with `wireName`.
 - API plugins have no npm dependencies.
 - A plugin that needs packages (a driver, `sharp`, Playwright) declares them in its own `package.json` and
   commits its `package-lock.json`.
-- `scripts/install-plugin-dependencies.sh` (used by CI) runs `npm ci` for every plugin with dependencies and
+- `scripts/install-plugin-dependencies.sh` (used by CI) runs `npm ci` for every plugin with dependencies or
+  devDependencies (a plugin with ready-made agents has `yaml` as one) and
   fails if the lockfile is missing. Run it locally before `npm test` if your plugin has dependencies.
 - Release tarballs include production dependencies, so add only what you need.
 
@@ -384,7 +385,8 @@ to update the READMEs and the table.
 [`ci.yml`](.github/workflows/ci.yml) runs on every pull request, on every merge queue entry and on pushes to
 `main` (Ubuntu, Node 22):
 
-1. `scripts/install-plugin-dependencies.sh`: `npm ci` for plugins with dependencies (fails on a missing lockfile).
+1. `scripts/install-plugin-dependencies.sh`: `npm ci` for plugins with dependencies or devDependencies (fails on a
+   missing lockfile).
 2. `npm run check`: `shared/lib` copies, manifests, `OPERATIONS.md` and status labels are in sync, and the
    [agent skills](docs/skills.md) under `skills/` are valid.
 3. `npm test`: shared tests, every plugin's tests, the sync and status checks and the reserved-parameter check.
