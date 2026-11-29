@@ -1,0 +1,12 @@
+{
+  "id": "space-facts",
+  "name": "Space in 30",
+  "language": "en",
+  "topic": "Mind-blowing but accurate facts about space, planets and astronomy, explained simply",
+  "tone": "curious, energetic, wonder-filled",
+  "duration_seconds": 30,
+  "visual": { "style": "pop", "palette": ["#020617", "#1E1B4B", "#0E7490"], "accent": "#38BDF8", "background": "spiral", "handle": "@spacein30" },
+  "voice": { "provider": "openai", "voice": "nova" },
+  "publish": { "platforms": ["youtube", "tiktok", "instagram"], "visibility": "private", "hashtags": ["#space", "#astronomy"], "youtube_category_id": "28" },
+  "schedule": { "timezone": "America/New_York", "slots": ["tue 17:00", "sat 10:00"] }
+}

@@ -1,0 +1,165 @@
+# Agent siap pakai "Buat video pendek": tidak ada langkah yang memakai model AI dari graphrt; naskah ditulis
+# oleh operasi plugin sendiri (OpenAI) setelah Anda setuju.
+# Alurnya: periksa niche -> minta persetujuan (biaya kecil) -> tulis naskah -> buat video (suara, caption,
+# grafik bergerak) -> tunjukkan video dan naskahnya -> minta persetujuan lagi -> unggah sebagai privat/draf.
+# Selama SHORT_VIDEO_PUBLISH_DRY_RUN belum diisi 0, unggahan hanya simulasi (tidak ada yang terkirim).
+# Bisa dijalankan dari pemicu `post_time` (jadwal posting niche): kolom niche dan topic terisi otomatis.
+#   graphrt run short-video/agents/buat-video-pendek.yaml --plugins . -i niche=fakta-unik -i topic=""
+version: "1"
+name: buat-video-pendek
+description: Membuat satu video pendek vertikal dari niche Anda, lalu mengunggahnya sebagai privat atau draf setelah Anda setujui.
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: niche, type: text-input, required: true, max_length: 64, label: "Niche (nama file niche, misalnya fakta-unik)", default: fakta-unik }
+        - { variable: topic, type: text-input, required: false, max_length: 300, label: "Topik video (kosongkan agar dipilihkan dari niche)" }
+
+    - id: check_niche
+      type: short-video.get_niche
+      title: Periksa niche
+      niche: "{{#start.niche#}}"
+
+    - id: is_ok
+      type: if-else
+      title: Apakah niche-nya benar?
+      cases:
+        - case_id: ok
+          logical_operator: and
+          conditions:
+            - { variable_selector: [check_niche, data, problem], comparison_operator: empty }
+
+    - id: approve_make
+      type: human-input
+      title: Tanya sebelum membuat video
+      prompt: "Buat satu video pendek untuk niche \"{{#check_niche.data.niche.name#}}\"? Topik: {{#start.topic#}} (bila kosong, dipilihkan dari niche).\n\nNaskah, suara dan caption memakai OpenAI, kira-kira US$0,03 per video. Video disimpan di komputer Anda; sebelum diunggah ke {{#check_niche.data.platforms_text#}} Anda akan ditanya lagi."
+      actions:
+        - { id: make, title: Buat video }
+        - { id: cancel, title: Batal }
+
+    - id: write_script
+      type: short-video.generate_script
+      title: Tulis naskah
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      topic: "{{#start.topic#}}"
+
+    - id: make_video
+      type: short-video.render_video
+      title: Buat video
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      script: "{{#write_script.data.script#}}"
+
+    - id: approve_post
+      type: human-input
+      title: Tanya sebelum mengunggah
+      prompt: "Videonya sudah jadi ({{#make_video.data.duration_seconds#}} detik):\n{{#make_video.data.path#}}\n\nNaskah:\n{{#write_script.data.summary#}}\n\nUnggah ke {{#check_niche.data.platforms_text#}} sebagai privat/draf? YouTube: video privat. TikTok: draf di kotak masuk aplikasi. Instagram tidak punya Reels privat, jadi dilewati."
+      actions:
+        - { id: post, title: Unggah sebagai privat }
+        - { id: keep, title: Simpan saja }
+
+    - id: post_video
+      type: short-video.publish_video
+      title: Unggah video
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      video: "{{#make_video.data.path#}}"
+      video_title: "{{#make_video.data.title#}}"
+      caption: "{{#make_video.data.caption#}}"
+      hashtags: "{{#make_video.data.hashtags#}}"
+      visibility: private
+
+    - id: write_posted
+      type: template-transform
+      title: Beri tahu hasil unggahan
+      template: "{% if dry_run %}Simulasi saja (SHORT_VIDEO_PUBLISH_DRY_RUN belum 0), tidak ada yang diunggah.\n{% endif %}Video: {{ path }}\n{{ summary }}"
+      variables:
+        - { variable: dry_run, value_selector: [post_video, data, dry_run] }
+        - { variable: path, value_selector: [make_video, data, path] }
+        - { variable: summary, value_selector: [post_video, data, summary] }
+
+    - id: write_kept
+      type: template-transform
+      title: Beri tahu di mana videonya
+      template: "Video disimpan tanpa diunggah:\n{{ path }}\nSampul: {{ cover }}"
+      variables:
+        - { variable: path, value_selector: [make_video, data, path] }
+        - { variable: cover, value_selector: [make_video, data, cover, path] }
+
+    - id: write_cancelled
+      type: template-transform
+      title: Beri tahu bahwa tidak ada yang dibuat
+      template: "Tidak ada video yang dibuat dan tidak ada biaya yang terpakai."
+      variables: []
+
+    - id: write_problem
+      type: template-transform
+      title: Beri tahu apa yang perlu diperbaiki
+      template: "Tidak ada video yang dibuat, karena niche-nya perlu diperbaiki:\n{{ problem }}"
+      variables:
+        - { variable: problem, value_selector: [check_niche, data, problem] }
+
+    - id: write_script_failed
+      type: template-transform
+      title: Beri tahu bahwa naskah gagal ditulis
+      template: "Naskah tidak bisa ditulis, jadi tidak ada video:\n{{ error }}"
+      variables:
+        - { variable: error, value_selector: [write_script, error_message] }
+
+    - id: write_video_failed
+      type: template-transform
+      title: Beri tahu bahwa video gagal dibuat
+      template: "Video tidak bisa dibuat:\n{{ error }}"
+      variables:
+        - { variable: error, value_selector: [make_video, error_message] }
+
+    - id: write_post_failed
+      type: template-transform
+      title: Beri tahu bahwa unggahan gagal
+      template: "Video sudah jadi tetapi tidak bisa diunggah:\n{{ error }}\nVideo: {{ path }}"
+      variables:
+        - { variable: error, value_selector: [post_video, error_message] }
+        - { variable: path, value_selector: [make_video, data, path] }
+
+    - id: result
+      type: variable-aggregator
+      title: Hasil
+      variables:
+        - [write_posted, output]
+        - [write_kept, output]
+        - [write_cancelled, output]
+        - [write_problem, output]
+        - [write_script_failed, output]
+        - [write_video_failed, output]
+        - [write_post_failed, output]
+
+    - id: end
+      type: end
+      outputs:
+        - { variable: summary, value_selector: [result, output] }
+
+  edges:
+    - { source: start, target: check_niche }
+    - { source: check_niche, target: is_ok }
+    - { source: is_ok, target: approve_make, handle: ok }
+    - { source: is_ok, target: write_problem, handle: "false" }
+    - { source: approve_make, target: write_script, handle: make }
+    - { source: approve_make, target: write_cancelled, handle: cancel }
+    - { source: write_script, target: make_video }
+    - { source: write_script, target: write_script_failed, handle: fail-branch }
+    - { source: make_video, target: approve_post }
+    - { source: make_video, target: write_video_failed, handle: fail-branch }
+    - { source: approve_post, target: post_video, handle: post }
+    - { source: approve_post, target: write_kept, handle: keep }
+    - { source: post_video, target: write_posted }
+    - { source: post_video, target: write_post_failed, handle: fail-branch }
+    - { source: write_posted, target: result }
+    - { source: write_kept, target: result }
+    - { source: write_cancelled, target: result }
+    - { source: write_problem, target: result }
+    - { source: write_script_failed, target: result }
+    - { source: write_video_failed, target: result }
+    - { source: write_post_failed, target: result }
+    - { source: result, target: end }

@@ -1,0 +1,417 @@
+{
+  "name": "short-video",
+  "version": "0.1.0",
+  "description": "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": false,
+    "env": [
+      "SHORT_VIDEO_OUTPUT_DIR",
+      "SHORT_VIDEO_INPUT_DIRS",
+      "SHORT_VIDEO_NICHES_DIR",
+      "SHORT_VIDEO_FFMPEG_BINARY",
+      "SHORT_VIDEO_PUBLISH_DRY_RUN",
+      "SHORT_VIDEO_TOOL_ALLOW_PUBLISH",
+      "COMPOSIO_USER_ID",
+      "COMPOSIO_ACCOUNT_IDS",
+      "SHORT_VIDEO_INSTAGRAM_USER_ID",
+      "OPENAI_API_KEY",
+      "OPENAI_API_KEY_PATH",
+      "ELEVENLABS_API_KEY",
+      "COMPOSIO_API_KEY",
+      "COMPOSIO_API_KEY_PATH"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 900000,
+    "max_concurrency": 2
+  },
+  "nodes": [
+    {
+      "kind": "short-video.get_niche",
+      "title": "Get a niche",
+      "description": "Checks a niche (faults in `problem`); without one, lists all",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.generate_script",
+      "title": "Write a video script",
+      "description": "Writes a video script for a niche with OpenAI (paid, ~US$0.002)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Empty: picked from the niche"
+          }
+        },
+        "required": [
+          "niche"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.render_video",
+      "title": "Make the video",
+      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "script": {
+            "type": "object",
+            "description": "From generate_script"
+          },
+          "music": {
+            "type": "string",
+            "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          }
+        },
+        "required": [
+          "niche",
+          "script"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.publish_video",
+      "title": "Publish the video",
+      "description": "Posts a video via Composio, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "video": {
+            "type": "string",
+            "description": "MP4 path from render_video"
+          },
+          "video_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            }
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "Default: the niche's (hashtags and platforms too)"
+          }
+        },
+        "required": [
+          "niche",
+          "video",
+          "video_title"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.check_publishing",
+      "title": "Check publishing",
+      "description": "Checks the Composio key, accounts and tools without posting",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.wait_for_post_time",
+      "title": "Posting time",
+      "description": "Watch of the post_time trigger",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 280,
+            "default": 240
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_niche",
+      "description": "Checks a niche (faults in `problem`); without one, lists all",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    {
+      "name": "generate_script",
+      "description": "Writes a video script for a niche with OpenAI (paid, ~US$0.002)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Empty: picked from the niche"
+          }
+        },
+        "required": [
+          "niche"
+        ]
+      }
+    },
+    {
+      "name": "render_video",
+      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "script": {
+            "type": "object",
+            "description": "From generate_script"
+          },
+          "music": {
+            "type": "string",
+            "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          }
+        },
+        "required": [
+          "niche",
+          "script"
+        ]
+      }
+    },
+    {
+      "name": "publish_video",
+      "description": "Posts a video via Composio, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "video": {
+            "type": "string",
+            "description": "MP4 path from render_video"
+          },
+          "video_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            }
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "Default: the niche's (hashtags and platforms too)"
+          }
+        },
+        "required": [
+          "niche",
+          "video",
+          "video_title"
+        ]
+      }
+    },
+    {
+      "name": "check_publishing",
+      "description": "Checks the Composio key, accounts and tools without posting",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "post_time",
+      "title": "When it is time to post",
+      "description": "A posting slot of one of your niches has come.",
+      "watch": "short-video.wait_for_post_time",
+      "config": {
+        "timeout_seconds": 240
+      },
+      "outputs": [
+        {
+          "name": "niche",
+          "type": "string"
+        },
+        {
+          "name": "slot_at",
+          "type": "string"
+        },
+        {
+          "name": "slot_text",
+          "type": "string"
+        },
+        {
+          "name": "topic",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}
