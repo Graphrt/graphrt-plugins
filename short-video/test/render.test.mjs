@@ -53,7 +53,8 @@ test("the render arguments make H.264 + AAC 1080x1920 at 30 fps from the gradien
   assert.equal(option("-c:a"), "aac");
   assert.equal(option("-t"), "18.00");
   assert.equal(option("-movflags"), "+faststart");
-  assert.match(option("-filter_complex"), /^\[0:v\]vignette=angle=PI\/5,ass=filename=\/tmp\/m\.ass:fontsdir=.*fonts\/,format=yuv420p\[v\];\[1:a\]aresample=48000,loudnorm=I=-14:TP=-1\.5:LRA=11,apad\[a\]$/);
+  // fontsdir is the plugin's own fonts folder, a real path: on a Windows checkout it holds escaped backslashes.
+  assert.match(option("-filter_complex"), /^\[0:v\]vignette=angle=PI\/5,ass=filename=\/tmp\/m\.ass:fontsdir=.*fonts(?:\/|\\+),format=yuv420p\[v\];\[1:a\]aresample=48000,loudnorm=I=-14:TP=-1\.5:LRA=11,apad\[a\]$/);
   assert.deepEqual(args.slice(-2), ["-n", "file:/out/x.mp4"]);
   assert.equal(args.includes("-stream_loop"), false);
   const withMusic = buildRenderArguments({ visual: niche.visual, seconds: 18, seed: 7, voicePath: "/tmp/v.wav", assPath: "/tmp/m.ass", musicPath: "/music/a.mp3", outputPath: "/out/x.mp4", platform: "linux" });
