@@ -417,3 +417,27 @@ test("elsewhere a refused rename during a takeover is a storage_error, not a ret
   assert.deepEqual(await readdir(directory), ["demo.lock"]);
   await rm(directory, { recursive: true });
 });
+
+// Windows refuses to open a lock file that another process is renaming over or deleting, for a moment.
+function createBusyReadFileSystem(lockPath, failureCount) {
+  let failuresLeft = failureCount;
+  return {
+    ...realFileSystem,
+    readFile: async (filePath, ...rest) => {
+      if (String(filePath) === lockPath && failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw Object.assign(new Error(`EPERM: operation not permitted, open '${lockPath}'`), { code: "EPERM" });
+      }
+      return realFileSystem.readFile(filePath, ...rest);
+    },
+  };
+}
+
+test("on Windows a busy lock read is tried again; elsewhere it is a storage_error", async () => {
+  const directory = await createTemporaryDirectory();
+  const lockPath = join(directory, "demo.lock");
+  const handle = await createTestLocker(5003, { fileSystem: createBusyReadFileSystem(lockPath, 3), platform: "win32" }).acquire(lockPath);
+  await handle.release();
+  await assert.rejects(createTestLocker(5004, { fileSystem: createBusyReadFileSystem(lockPath, 1), platform: "linux" }).acquire(lockPath), (error) => error.kind === "storage_error" && /Could not read the lock/.test(error.message));
+  await rm(directory, { recursive: true, force: true });
+});

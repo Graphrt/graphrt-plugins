@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as realFileSystem from "node:fs/promises";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createStateStoreClient } from "../lib/client.mjs";
 import { DAY_MS, MAX_SEEN_IDS_PER_NAMESPACE } from "../lib/limits.mjs";
 import { createTestRunner, createTestStore } from "./helpers.mjs";
 
@@ -214,4 +216,30 @@ test("a long gap that purges at most half of the ids still purges", () => {
     },
     { logWarning: (message) => warnings.push(message) },
   );
+});
+
+// Windows refuses to open a state file that a writer is renaming over, for a moment; a read tries again.
+test("on Windows a busy state file read is tried again; elsewhere it is a storage_error", async () => {
+  const storeDirectory = await mkdtemp(join(tmpdir(), "state-store-busy-read-"));
+  const busyFileSystem = (failureCount) => {
+    let failuresLeft = failureCount;
+    return {
+      ...realFileSystem,
+      readFile: async (filePath, ...rest) => {
+        if (failuresLeft > 0) {
+          failuresLeft -= 1;
+          throw Object.assign(new Error(`EPERM: operation not permitted, open '${filePath}'`), { code: "EPERM" });
+        }
+        return realFileSystem.readFile(filePath, ...rest);
+      },
+    };
+  };
+  const createClient = (fileSystem, platform) => createStateStoreClient({ STATE_STORE_DIR: storeDirectory }, { fileSystem, platform, now: () => Date.now() });
+  try {
+    const state = await createClient(busyFileSystem(3), "win32").readNamespace("orders");
+    assert.equal(state.namespace, "orders");
+    await assert.rejects(createClient(busyFileSystem(1), "linux").readNamespace("orders"), (error) => error.kind === "storage_error" && /EPERM/.test(error.message));
+  } finally {
+    await rm(storeDirectory, { recursive: true, force: true });
+  }
 });
