@@ -1,0 +1,15 @@
+{
+  "id": "fakta-unik",
+  "name": "Fakta Unik",
+  "language": "id",
+  "topic": "Fakta sains dan alam yang unik, mengejutkan dan jarang diketahui, dijelaskan dengan bahasa sehari-hari",
+  "audience": "Penonton Indonesia umur 16-35 yang suka hal baru",
+  "tone": "santai, penasaran, sedikit lucu, tidak menggurui",
+  "topic_ideas": ["kenapa langit berwarna biru", "hewan yang bisa hidup tanpa air", "rahasia tidur kucing", "kenapa bawang membuat mata perih"],
+  "duration_seconds": 35,
+  "visual": { "style": "pop", "palette": ["#0B1026", "#3B1C71", "#C026D3"], "accent": "#FACC15", "background": "linear", "handle": "@faktaunik" },
+  "voice": { "provider": "openai", "voice": "coral", "speed": 1.05 },
+  "captions": { "words_per_line": 3, "uppercase": true },
+  "publish": { "platforms": ["youtube", "tiktok", "instagram"], "visibility": "private", "hashtags": ["#faktaunik", "#sains"], "youtube_category_id": "27" },
+  "schedule": { "timezone": "Asia/Jakarta", "slots": ["mon 19:00", "wed 19:00", "fri 19:00"] }
+}

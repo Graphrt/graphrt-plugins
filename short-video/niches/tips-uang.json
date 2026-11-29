@@ -1,0 +1,12 @@
+{
+  "id": "tips-uang",
+  "name": "Tips Uang Harian",
+  "language": "id",
+  "topic": "Tips keuangan pribadi yang praktis untuk anak muda Indonesia: menabung, anggaran, menghindari utang konsumtif",
+  "tone": "tegas tapi ramah, langsung ke poin, contoh dalam rupiah",
+  "duration_seconds": 40,
+  "visual": { "style": "clean", "palette": ["#052E16", "#065F46", "#0F766E"], "accent": "#A3E635", "background": "radial", "handle": "@tipsuang" },
+  "voice": { "provider": "openai", "voice": "ash", "style": "Bicara seperti teman yang paham keuangan: jelas, yakin, tempo sedang, tekankan angka penting." },
+  "publish": { "platforms": ["youtube", "tiktok"], "visibility": "private", "hashtags": ["#tipsuang", "#keuangan"], "youtube_category_id": "27" },
+  "schedule": { "timezone": "Asia/Jakarta", "slots": ["daily 12:00"] }
+}

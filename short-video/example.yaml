@@ -1,0 +1,21 @@
+# short-video example: reads the shipped "fakta-unik" niche and its next posting time. Free: no key, no network.
+#   graphrt run short-video/example.yaml --plugins .
+version: "1"
+name: short-video-example
+description: Show a niche and when it posts next
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: niche, type: text-input, required: true, max_length: 64, label: Niche, default: fakta-unik }
+    - id: niche
+      type: short-video.get_niche
+      niche: "{{#start.niche#}}"
+    - id: end
+      type: end
+      outputs:
+        - { variable: niche, value_selector: [niche, data] }
+  edges:
+    - { source: start, target: niche }
+    - { source: niche, target: end }

@@ -1,0 +1,18 @@
+{
+  "agents": [
+    {
+      "id": "make-short-video",
+      "title": "Make a short video",
+      "description": "Turns one of your niches into a 15-60 second vertical video with script, voice, captions and motion graphics, shows it to you, then uploads it as private or draft to YouTube Shorts, TikTok and Instagram Reels after you approve.",
+      "language": "en",
+      "workflow": "agents/make-short-video.yaml"
+    },
+    {
+      "id": "buat-video-pendek",
+      "title": "Buat video pendek",
+      "description": "Mengubah salah satu niche Anda menjadi video vertikal 15-60 detik lengkap dengan naskah, suara, caption dan grafik bergerak, menunjukkannya kepada Anda, lalu mengunggahnya sebagai privat atau draf ke YouTube Shorts, TikTok dan Instagram Reels setelah Anda setujui.",
+      "language": "id",
+      "workflow": "agents/buat-video-pendek.yaml"
+    }
+  ]
+}

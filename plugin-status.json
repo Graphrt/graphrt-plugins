@@ -592,6 +592,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "short-video": {
+    "status": "experimental",
+    "reason": "Script, voice and render verified live; Composio publishing tested only with fakes.",
+    "tos_risk": "low"
+  },
   "slack": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

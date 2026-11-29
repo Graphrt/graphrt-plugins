@@ -1,0 +1,16 @@
+{
+  "settings": [
+    { "name": "SHORT_VIDEO_OUTPUT_DIR", "label": "Folder for finished videos", "help": "Where the videos, their cover images and details are saved.", "kind": "folder", "required": true },
+    { "name": "OPENAI_API_KEY", "label": "OpenAI API key", "help": "Writes the scripts, speaks the voice and times the captions. About US$0.03 per video.", "kind": "secret" },
+    { "name": "OPENAI_API_KEY_PATH", "label": "File with the OpenAI API key", "help": "Instead of the key itself: a file that holds only the key.", "kind": "file" },
+    { "name": "SHORT_VIDEO_NICHES_DIR", "label": "Folder with your niches", "help": "One file per channel: topic, colours, voice, language, platforms and posting times. Copy a preset from the plugin's niches folder to start.", "kind": "folder" },
+    { "name": "SHORT_VIDEO_INPUT_DIRS", "label": "Folders with music", "help": "Folders the plugin may read background music from.", "kind": "folder", "multiple": true },
+    { "name": "SHORT_VIDEO_PUBLISH_DRY_RUN", "label": "Only pretend to publish (1 = yes, 0 = really publish)", "help": "Leave it at 1 until your Composio accounts are connected and checked; then set 0.", "default": "1" },
+    { "name": "COMPOSIO_API_KEY", "label": "Composio API key", "help": "Uploads the videos to YouTube, TikTok and Instagram through the accounts you connected in Composio.", "kind": "secret" },
+    { "name": "COMPOSIO_API_KEY_PATH", "label": "File with the Composio API key", "help": "Instead of the key itself: a file that holds only the key.", "kind": "file" },
+    { "name": "COMPOSIO_USER_ID", "label": "Composio user id", "help": "The user your accounts are connected under in Composio.", "default": "default" },
+    { "name": "SHORT_VIDEO_INSTAGRAM_USER_ID", "label": "Instagram account id", "help": "The id of your Instagram professional account, needed to post Reels." },
+    { "name": "ELEVENLABS_API_KEY", "label": "ElevenLabs API key", "help": "Only for niches that use an ElevenLabs voice.", "kind": "secret" },
+    { "name": "SHORT_VIDEO_FFMPEG_BINARY", "label": "ffmpeg program", "help": "Only when ffmpeg is not found on its own: the full path to ffmpeg.", "kind": "file" }
+  ]
+}

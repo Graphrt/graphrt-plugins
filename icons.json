@@ -683,6 +683,12 @@
     "version": "16.38.1",
     "color": "#7AB55C"
   },
+  "short-video": {
+    "source": "lucide",
+    "slug": "clapperboard",
+    "version": "1.78.0",
+    "color": "#DB2777"
+  },
   "slack": {
     "source": "lucide",
     "slug": "hash",

@@ -1,0 +1,165 @@
+# Ready-made agent "Make a short video": no step uses a graphrt AI model; the script is written by the plugin's
+# own operation (OpenAI) after you agree.
+# Flow: check the niche -> ask (small cost) -> write the script -> make the video (voice, captions, motion
+# graphics) -> show the video and script -> ask again -> upload as private/draft.
+# While SHORT_VIDEO_PUBLISH_DRY_RUN is not 0, the upload is only a dry run (nothing is sent).
+# It can start from the `post_time` trigger (a niche's posting schedule): niche and topic are filled in.
+#   graphrt run short-video/agents/make-short-video.yaml --plugins . -i niche=space-facts -i topic=""
+version: "1"
+name: make-short-video
+description: Makes one short vertical video from your niche, then uploads it as private or draft after you approve.
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: niche, type: text-input, required: true, max_length: 64, label: "Niche (the niche file name, e.g. space-facts)", default: space-facts }
+        - { variable: topic, type: text-input, required: false, max_length: 300, label: "Video topic (leave empty to pick one from the niche)" }
+
+    - id: check_niche
+      type: short-video.get_niche
+      title: Check the niche
+      niche: "{{#start.niche#}}"
+
+    - id: is_ok
+      type: if-else
+      title: Is the niche all right?
+      cases:
+        - case_id: ok
+          logical_operator: and
+          conditions:
+            - { variable_selector: [check_niche, data, problem], comparison_operator: empty }
+
+    - id: approve_make
+      type: human-input
+      title: Ask before making the video
+      prompt: "Make one short video for the niche \"{{#check_niche.data.niche.name#}}\"? Topic: {{#start.topic#}} (when empty, one is picked from the niche).\n\nThe script, voice and captions use OpenAI, about US$0.03 per video. The video is saved on your computer; you will be asked again before it is uploaded to {{#check_niche.data.platforms_text#}}."
+      actions:
+        - { id: make, title: Make the video }
+        - { id: cancel, title: Cancel }
+
+    - id: write_script
+      type: short-video.generate_script
+      title: Write the script
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      topic: "{{#start.topic#}}"
+
+    - id: make_video
+      type: short-video.render_video
+      title: Make the video
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      script: "{{#write_script.data.script#}}"
+
+    - id: approve_post
+      type: human-input
+      title: Ask before uploading
+      prompt: "The video is ready ({{#make_video.data.duration_seconds#}} seconds):\n{{#make_video.data.path#}}\n\nScript:\n{{#write_script.data.summary#}}\n\nUpload it to {{#check_niche.data.platforms_text#}} as private/draft? YouTube: a private video. TikTok: a draft in the app's inbox. Instagram has no private Reels, so it is skipped."
+      actions:
+        - { id: post, title: Upload as private }
+        - { id: keep, title: Just keep it }
+
+    - id: post_video
+      type: short-video.publish_video
+      title: Upload the video
+      on_error: { strategy: fail-branch }
+      niche: "{{#start.niche#}}"
+      video: "{{#make_video.data.path#}}"
+      video_title: "{{#make_video.data.title#}}"
+      caption: "{{#make_video.data.caption#}}"
+      hashtags: "{{#make_video.data.hashtags#}}"
+      visibility: private
+
+    - id: write_posted
+      type: template-transform
+      title: Say how the upload went
+      template: "{% if dry_run %}Dry run only (SHORT_VIDEO_PUBLISH_DRY_RUN is not 0): nothing was uploaded.\n{% endif %}Video: {{ path }}\n{{ summary }}"
+      variables:
+        - { variable: dry_run, value_selector: [post_video, data, dry_run] }
+        - { variable: path, value_selector: [make_video, data, path] }
+        - { variable: summary, value_selector: [post_video, data, summary] }
+
+    - id: write_kept
+      type: template-transform
+      title: Say where the video is
+      template: "The video was kept without uploading:\n{{ path }}\nCover: {{ cover }}"
+      variables:
+        - { variable: path, value_selector: [make_video, data, path] }
+        - { variable: cover, value_selector: [make_video, data, cover, path] }
+
+    - id: write_cancelled
+      type: template-transform
+      title: Say that nothing was made
+      template: "No video was made and nothing was spent."
+      variables: []
+
+    - id: write_problem
+      type: template-transform
+      title: Say what to fix
+      template: "No video was made, because the niche needs fixing:\n{{ problem }}"
+      variables:
+        - { variable: problem, value_selector: [check_niche, data, problem] }
+
+    - id: write_script_failed
+      type: template-transform
+      title: Say that the script failed
+      template: "The script could not be written, so there is no video:\n{{ error }}"
+      variables:
+        - { variable: error, value_selector: [write_script, error_message] }
+
+    - id: write_video_failed
+      type: template-transform
+      title: Say that the video failed
+      template: "The video could not be made:\n{{ error }}"
+      variables:
+        - { variable: error, value_selector: [make_video, error_message] }
+
+    - id: write_post_failed
+      type: template-transform
+      title: Say that the upload failed
+      template: "The video is ready but could not be uploaded:\n{{ error }}\nVideo: {{ path }}"
+      variables:
+        - { variable: error, value_selector: [post_video, error_message] }
+        - { variable: path, value_selector: [make_video, data, path] }
+
+    - id: result
+      type: variable-aggregator
+      title: Result
+      variables:
+        - [write_posted, output]
+        - [write_kept, output]
+        - [write_cancelled, output]
+        - [write_problem, output]
+        - [write_script_failed, output]
+        - [write_video_failed, output]
+        - [write_post_failed, output]
+
+    - id: end
+      type: end
+      outputs:
+        - { variable: summary, value_selector: [result, output] }
+
+  edges:
+    - { source: start, target: check_niche }
+    - { source: check_niche, target: is_ok }
+    - { source: is_ok, target: approve_make, handle: ok }
+    - { source: is_ok, target: write_problem, handle: "false" }
+    - { source: approve_make, target: write_script, handle: make }
+    - { source: approve_make, target: write_cancelled, handle: cancel }
+    - { source: write_script, target: make_video }
+    - { source: write_script, target: write_script_failed, handle: fail-branch }
+    - { source: make_video, target: approve_post }
+    - { source: make_video, target: write_video_failed, handle: fail-branch }
+    - { source: approve_post, target: post_video, handle: post }
+    - { source: approve_post, target: write_kept, handle: keep }
+    - { source: post_video, target: write_posted }
+    - { source: post_video, target: write_post_failed, handle: fail-branch }
+    - { source: write_posted, target: result }
+    - { source: write_kept, target: result }
+    - { source: write_cancelled, target: result }
+    - { source: write_problem, target: result }
+    - { source: write_script_failed, target: result }
+    - { source: write_video_failed, target: result }
+    - { source: write_post_failed, target: result }
+    - { source: result, target: end }
