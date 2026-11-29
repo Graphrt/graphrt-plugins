@@ -12,7 +12,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
-import { guardRecipients, normalizeE164, wrapOperations } from "./lib/recipient-policy.mjs";
+import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 
 export const SEND_OPT_IN_ENV = "VONAGE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "VONAGE_TOOL_RECIPIENT_ALLOWLIST";
@@ -113,7 +113,7 @@ function buildMessagesBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "vonage",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Vonage: send SMS and WhatsApp (text, image, templates, custom) through the Messages API, Number Insight and balance; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Vonage Messages API",
   baseUrl: buildMessagesBaseUrl,

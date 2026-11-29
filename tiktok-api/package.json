@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-tiktok-api",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "graphrt plugin: TikTok Open API (profile, videos, posting) and Business API (comments, messages)",
   "type": "module",

@@ -9,15 +9,15 @@
  *
  * Agent policy:
  * - send_whatsapp_template (a paid WhatsApp template message to any number) needs QONTAK_TOOL_ALLOW_SEND=1 and
- *   the recipient in QONTAK_TOOL_RECIPIENT_ALLOWLIST (exact E.164 numbers; lib/recipient-policy.mjs, copied
- *   unchanged from twilio). Nodes are not limited.
+ *   the recipient in QONTAK_TOOL_RECIPIENT_ALLOWLIST (exact E.164 numbers; lib/agent-send-policy.mjs, from
+ *   shared/optional). Nodes are not limited.
  * - CRM creates and updates need QONTAK_TOOL_ALLOW_CRM_WRITES=1; CRM deletes are node only.
  * - list_integrations strips token/secret/webhook fields from tool results; api_request as a tool may only read
  *   TOOL_READ_PATH_PREFIXES (not /integrations).
  * Bulk broadcasts (POST /broadcasts/whatsapp) are not implemented: their request body is not in Qontak's docs.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
-import { guardRecipients, normalizeE164 } from "./lib/recipient-policy.mjs";
+import { guardRecipients, normalizeE164 } from "./lib/agent-send-policy.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { baseUrlFor, createQontakAuth, QONTAK_AUTH_ENV, resolveQontakNodeToken } from "./lib/qontak-auth.mjs";
 import { stripSecretFieldsForTools } from "./lib/secret-fields.mjs";
@@ -118,7 +118,7 @@ const broadcastOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "qontak",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Mekari Qontak: WhatsApp template sends (agent opt-in + E.164 allowlist), templates, channels, rooms and broadcast logs; CRM contacts, companies, deals, tasks, notes and pipelines (agent writes opt-in, deletes node only); Mekari HMAC or bearer tokens",
   apiName: "Qontak Chat API",
   baseUrl: baseUrlFor("chat"),

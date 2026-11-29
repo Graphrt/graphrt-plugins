@@ -7,12 +7,15 @@
  *   set and hold every recipient the call names. Unset or empty refuses every tool send, so turning on the opt-in
  *   alone never lets an agent message arbitrary people. A call whose recipients cannot be told refuses too.
  * - `makeNodeOnly` hides an operation from tools altogether (deletes and other irreversible actions).
+ * - For declarative plugins, whose `toolPolicy: "optIn:<ENV>"` already checks the opt-in: `guardRecipients` checks
+ *   the recipients only, and `normalizeE164` normalises phone numbers for every caller.
  *
  * Workflow nodes are never limited: their author chose the action. Every refusal happens before any request.
  *
  * Allowlist formats (comma-separated):
  * - phone: full E.164 numbers, matched exactly ("+6281234567890"), or explicit prefixes with a trailing "*"
- *   ("+62812*"). A prefix needs at least 4 digits after "+": "+62*" would let an agent text a whole country.
+ *   ("+62812*"). A prefix needs at least 4 digits after "+": "+1*" or "+62*" would let an agent text a whole
+ *   country, the classic SMS toll-fraud (pumping) pattern, so such entries are refused.
  * - id: exact ids, e.g. Telegram chat ids "-1001234567890, @mychannel" or a buyer id "123456".
  *
  * Kept once in shared/optional and copied by `npm run sync` into the plugins shared/optional/plugins.json names.
@@ -26,6 +29,29 @@ const MIN_PREFIX_DIGITS = 4;
 const MAX_PREFIX_DIGITS = 14;
 const ID_ENTRY_PATTERN = /^[A-Za-z0-9_\-@.:]{1,100}$/;
 const ENTRY_KINDS = new Set(["phone", "id"]);
+
+/**
+ * Normalises a phone number to E.164 ("+" and 7-15 digits). The "+" is required: a national number such as
+ * "0812..." or bare digits could be read with the wrong country code and reach a stranger.
+ *
+ * @param rawNumber - Number such as "+62 812-3456-7890" (string)
+ * @param argumentName - Parameter name for the message (string)
+ * @returns E.164 number, e.g. "+6281234567890" (string)
+ * @throws PluginError kind `invalid_input` - No leading "+", or not 7-15 digits
+ *
+ * @example
+ * normalizeE164("+62 812-3456-7890", "to"); // "+6281234567890"
+ */
+export function normalizeE164(rawNumber, argumentName) {
+  const compactNumber = String(rawNumber ?? "").replace(PHONE_FORMATTING_PATTERN, "");
+  if (!E164_PATTERN.test(compactNumber)) {
+    throw new PluginError(
+      `\`${argumentName}\` must be an E.164 number starting with + and the country code (7-15 digits, e.g. "+6281234567890" rather than "081234567890"), got ${JSON.stringify(String(rawNumber ?? "").slice(0, 40))}`,
+      { kind: "invalid_input" },
+    );
+  }
+  return compactNumber;
+}
 
 /**
  * Refuses a tool call when the opt-in env is not exactly "1". Nodes always pass.
@@ -69,7 +95,7 @@ function parsePhoneEntry(entry, allowlistEnv) {
   if (E164_PATTERN.test(normalizedEntry)) return normalizedEntry;
   const prefixMatch = PHONE_PREFIX_PATTERN.exec(normalizedEntry);
   if (prefixMatch && prefixMatch[1].length < MIN_PREFIX_DIGITS) {
-    throw new PluginError(`${allowlistEnv}: prefix ${JSON.stringify(entry.slice(0, 40))} is too broad; a prefix needs at least 4 digits after "+" (e.g. "+62812*"). List exact numbers where you can`, { kind: "invalid_input" });
+    throw new PluginError(`${allowlistEnv}: prefix ${JSON.stringify(entry.slice(0, 40))} is too broad; a prefix needs at least 4 digits after "+" (e.g. "+62812*"), because a country-wide entry invites SMS toll fraud. List exact numbers where you can`, { kind: "invalid_input" });
   }
   if (prefixMatch && prefixMatch[1].length <= MAX_PREFIX_DIGITS) return normalizedEntry;
   throw new PluginError(`${allowlistEnv} must hold comma-separated E.164 numbers ("+6281234567890", matched exactly) or prefixes with a trailing * ("+62812*"); bad entry ${JSON.stringify(entry.slice(0, 40))}`, { kind: "invalid_input" });
@@ -93,22 +119,21 @@ export function isRecipientAllowed(recipient, allowlistEntries, entryKind) {
 }
 
 /**
- * Refuses a tool send unless every recipient is in the allowlist. Nodes pass; callers check the opt-in first.
+ * Refuses a tool send whose recipients are not all in the allowlist. Nodes pass. When `policy.optInEnv` is given,
+ * tool calls without that opt-in pass too, because the operation's own opt-in check refuses them with the opt-in
+ * message.
  *
  * @param context - Operation context `{source, environment}` (object)
- * @param recipients - Every recipient of the send (string[]); empty means the recipient cannot be told
- * @param policy - `{allowlistEnv, entryKind}` (object)
+ * @param recipients - Every recipient of the send (string[])
+ * @param policy - `{optInEnv?, allowlistEnv, entryKind}` (object)
  * @returns Nothing
- * @throws PluginError kind `permission_denied` - Allowlist unset, no recipient, or a recipient outside it
+ * @throws PluginError kind `permission_denied` - Allowlist unset, or a recipient outside it
  */
-export function assertToolRecipientsAllowed({ source, environment }, recipients, { allowlistEnv, entryKind }) {
-  if (source !== "tool") return;
+export function assertToolRecipientsAllowed({ source, environment }, recipients, { optInEnv, allowlistEnv, entryKind }) {
+  if (source !== "tool" || (optInEnv && environment?.[optInEnv] !== "1")) return;
   const allowlistEntries = parseAllowlist(environment?.[allowlistEnv], allowlistEnv, entryKind);
   if (allowlistEntries.length === 0) {
     throw new PluginError(`Agent tools may only send to recipients listed in ${allowlistEnv}, which is not set; set it or use a workflow node`, { kind: "permission_denied" });
-  }
-  if (recipients.length === 0) {
-    throw new PluginError(`Agent tools may only send to recipients in ${allowlistEnv}, and this call names none that can be checked; use a workflow node`, { kind: "permission_denied" });
   }
   const refused = recipients.filter((recipient) => !isRecipientAllowed(recipient, allowlistEntries, entryKind));
   if (refused.length === 0) return;
@@ -119,15 +144,18 @@ export function assertToolRecipientsAllowed({ source, environment }, recipients,
  * Wraps an operation so tool calls need the opt-in env; the description says so, as the declarative layer does.
  *
  * @param optInEnv - Env that must be "1" for tool calls (string)
+ * @param extraCondition - Further condition for the description only, e.g. "the recipient is in X_ALLOWLIST"
+ *   (string, optional; the operation checks it itself)
  * @returns `(operation) => operation` (function)
  *
  * @example
  * requireToolOptIn("YOUTUBE_TOOL_ALLOW_EDIT")(updateVideoOperation);
  */
-export function requireToolOptIn(optInEnv) {
+export function requireToolOptIn(optInEnv, extraCondition) {
+  const condition = extraCondition ? `${optInEnv}=1 and ${extraCondition}` : `${optInEnv}=1`;
   return (operation) => ({
     ...operation,
-    description: `${operation.description} (as an agent tool only when ${optInEnv}=1)`,
+    description: `${operation.description} (as an agent tool only when ${condition})`,
     run: async (context) => {
       assertToolOptIn(context, operation.name, optInEnv);
       return operation.run(context);
@@ -159,10 +187,54 @@ export function requireToolSend({ optInEnv, recipients }) {
     description: `${operation.description} (as an agent tool only when ${condition})`,
     run: async (context) => {
       assertToolOptIn(context, operation.name, optInEnv);
-      if (recipients && context.source === "tool") assertToolRecipientsAllowed(context, recipients.of(context.args ?? {}), recipients);
+      if (recipients && context.source === "tool") assertToolSendRecipients(context, recipients.of(context.args ?? {}), recipients);
       return operation.run(context);
     },
   });
+}
+
+// The opt-in already passed. Unlike a declarative plugin's send, a call whose recipient cannot be told is refused.
+function assertToolSendRecipients(context, recipients, { allowlistEnv, entryKind }) {
+  if (recipients.length === 0 && parseAllowlist(context.environment?.[allowlistEnv], allowlistEnv, entryKind).length > 0) {
+    throw new PluginError(`Agent tools may only send to recipients in ${allowlistEnv}, and this call names none that can be checked; use a workflow node`, { kind: "permission_denied" });
+  }
+  assertToolRecipientsAllowed(context, recipients, { allowlistEnv, entryKind });
+}
+
+/**
+ * Wraps an operation: arguments are prepared (recipients normalised) and the recipients checked before it runs.
+ * For declarative operations, whose `toolPolicy` checks the opt-in.
+ *
+ * @param operation - Operation to wrap (object)
+ * @param prepareSend - `(args) => {args, recipients}`; may throw invalid_input (function)
+ * @param policy - `{optInEnv, allowlistEnv, entryKind}` (object)
+ * @returns Operation with a guarded run (object)
+ */
+export function guardRecipients(operation, prepareSend, policy) {
+  return {
+    ...operation,
+    run: async (context) => {
+      const { args, recipients } = prepareSend(context.args);
+      assertToolRecipientsAllowed(context, recipients, policy);
+      return operation.run({ ...context, args });
+    },
+  };
+}
+
+/**
+ * Replaces operations of a definition with wrapped versions.
+ *
+ * @param definition - Plugin definition (object)
+ * @param wrappers - `{operationName: (operation) => operation}` (object)
+ * @returns New definition (object)
+ * @throws Error - An operation to wrap does not exist (a typo in the plugin)
+ */
+export function wrapOperations(definition, wrappers) {
+  const knownNames = new Set(definition.operations.map((operation) => operation.name));
+  for (const operationName of Object.keys(wrappers)) {
+    if (!knownNames.has(operationName)) throw new Error(`${definition.name}: no operation \`${operationName}\` to wrap`);
+  }
+  return { ...definition, operations: definition.operations.map((operation) => (wrappers[operation.name] ? wrappers[operation.name](operation) : operation)) };
 }
 
 /**

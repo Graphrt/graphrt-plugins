@@ -9,7 +9,7 @@ pushes and replies to messages, multicasts and broadcasts (node only), reads use
 info, and checks the monthly message quota.
 
 Built with the [declarative REST layer](../docs/declarative-plugins.md): [`definition.mjs`](definition.mjs).
-[`lib/recipient-policy.mjs`](lib/recipient-policy.mjs) holds the agent recipient allowlist.
+[`lib/agent-send-policy.mjs`](lib/agent-send-policy.mjs) holds the agent recipient allowlist.
 
 ## Features
 - **Send:** `push_message` (one user, group or room), `reply_message` (with a webhook reply token),
@@ -101,8 +101,12 @@ bad message objects), 401 → `auth_error`, 403 → `permission_denied` (e.g. fo
 npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite; `test/line-messaging.test.mjs` covers the allowlist,
-id checks, the retry key and node-only sends; `test/recipient-policy.test.mjs` the policy module. Verified live only
+id checks, the retry key and node-only sends; `test/agent-send-policy.test.mjs` the policy module. Verified live only
 with an invalid token (`auth_error`); no real channel was used.
+
+## Changelog
+### 0.1.1
+- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
 
 ## License
 Apache-2.0

@@ -180,6 +180,9 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.3.1
+- The agent tool policy code (`lib/agent-tool-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+
 ### 0.3.0
 - **Behaviour change for agents:** direct posts (`publish_video` / `publish_photos` with `mode=direct`),
   `create_comment` and `reply_to_comment` need `TIKTOK_TOOL_ALLOW_POST=1` as agent tools; `set_comment_hidden` and

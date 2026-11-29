@@ -1,6 +1,6 @@
 {
   "name": "meta-api",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
   "license": "Apache-2.0",
   "runtime": "process",

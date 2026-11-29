@@ -16,7 +16,7 @@ read the device status and quota, and list groups.
 > [docs/tos-audit.md](../docs/tos-audit.md#bulk-whatsapp-gateways-fonnte-wablas).
 
 Built with the [declarative REST layer](../docs/declarative-plugins.md): [`definition.mjs`](definition.mjs).
-[`lib/recipient-policy.mjs`](lib/recipient-policy.mjs) validates phone numbers (E.164) and holds the agent
+[`lib/agent-send-policy.mjs`](lib/agent-send-policy.mjs) validates phone numbers (E.164) and holds the agent
 recipient allowlist.
 
 ## Features
@@ -115,8 +115,12 @@ npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite; `test/fonnte.test.mjs` covers the header token, the
 allowlist, E.164 and single-target checks, node-only operations and `status:false` errors;
-`test/recipient-policy.test.mjs` the policy module. Verified live only with an invalid token (`auth_error`); no real
+`test/agent-send-policy.test.mjs` the policy module. Verified live only with an invalid token (`auth_error`); no real
 device was used.
+
+## Changelog
+### 0.1.1
+- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
 
 ## License
 Apache-2.0

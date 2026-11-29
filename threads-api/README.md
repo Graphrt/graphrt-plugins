@@ -145,6 +145,9 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.3.1
+- The agent tool policy code (`lib/agent-tool-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+
 ### 0.3.0
 - **Behaviour change for agents:** `publish_thread` and `repost_thread` need `THREADS_TOOL_ALLOW_POST=1` as agent
   tools, `hide_reply` and `approve_pending_reply` need `THREADS_TOOL_ALLOW_ENGAGE=1`, and `delete_thread` is node

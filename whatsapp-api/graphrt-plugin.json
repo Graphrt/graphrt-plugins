@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-api",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "WhatsApp Business Cloud API: send messages and templates, manage media, templates and the business profile",
   "license": "Apache-2.0",
   "runtime": "process",

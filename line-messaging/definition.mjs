@@ -13,7 +13,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
-import { guardRecipients, wrapOperations } from "./lib/recipient-policy.mjs";
+import { guardRecipients, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { withRetryKeyConflictsAccepted } from "./lib/retry-key-conflict.mjs";
 
 export const SEND_OPT_IN_ENV = "LINE_TOOL_ALLOW_SEND";
@@ -135,7 +135,7 @@ const sendOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "line-messaging",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "LINE Messaging API: push and reply messages, multicast and broadcast (node only), profiles, followers, groups and quota; agent pushes need an opt-in and a recipient id allowlist",
   apiName: "LINE Messaging API",
   baseUrl: "https://api.line.me",

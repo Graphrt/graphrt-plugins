@@ -135,6 +135,9 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
+### 0.2.1
+- The agent tool policy code (`lib/agent-tool-policy.mjs`, `lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+
 ### 0.2.0
 - **Behaviour change for agents:** Page posts, Instagram publishing and comment replies need
   `META_TOOL_ALLOW_POST=1` as agent tools; hiding and liking comments need `META_TOOL_ALLOW_ENGAGE=1`;

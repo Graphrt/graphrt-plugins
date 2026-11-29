@@ -1,6 +1,6 @@
 {
   "name": "x-api",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "X (Twitter) posts, replies, likes, reposts, DMs and media via the official X API v2",
   "license": "Apache-2.0",
   "runtime": "process",

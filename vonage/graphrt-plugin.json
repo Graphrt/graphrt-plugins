@@ -1,6 +1,6 @@
 {
   "name": "vonage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Vonage: send SMS and WhatsApp (text, image, templates, custom) through the Messages API, Number Insight and balance; agent sends need an opt-in and an E.164 recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
