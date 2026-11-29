@@ -124,7 +124,7 @@ too.
 - **Network failure:** the call fails with a retryable `network_error`.
 - **Cache:** results are kept per origin for an hour, up to 100 origins.
 
-**User agent:** a normal Chrome user agent with `graphrt-web-browser/0.2.1 (+https://github.com/Graphrt/graphrt-plugins)`
+**User agent:** a normal Chrome user agent with `graphrt-web-browser/0.2.2 (+https://github.com/Graphrt/graphrt-plugins)`
 appended, so sites can identify the plugin. You can replace it with `WEB_BROWSER_USER_AGENT`.
 
 ## Prerequisites
@@ -222,6 +222,12 @@ from every kind of worker, built-in tampering, a busy-looping page) and check th
 - `lib/page-reader.mjs` runs them in an isolated world; `lib/snapshot-limits.mjs` re-checks their results.
 - `lib/page-hardening.mjs` is the init script that removes WebRTC and WebSockets from pages and workers.
 - `lib/egress-proxy.mjs` and `lib/request-guard.mjs` hold the network guards.
+
+## Changelog
+### 0.2.2
+- Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written
+  (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be
+  placed is skipped and written at the next interval.
 
 ## License
 Apache-2.0

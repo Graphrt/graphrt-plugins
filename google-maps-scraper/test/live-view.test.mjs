@@ -2,6 +2,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync } from "node:fs";
+import { rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -216,5 +217,58 @@ test("a screencast that cannot start turns live view off without throwing", asyn
   session.paint("frame-1");
   await sleep(20);
   assert.deepEqual(readdirSync(directory), []);
+  await liveView.stop();
+});
+
+// Windows: a viewer that has the frame open makes the rename over it fail with EPERM for a moment.
+function createBusyRename(failureCount) {
+  let failuresLeft = failureCount;
+  const renameFile = async (fromPath, toPath) => {
+    if (failuresLeft > 0) {
+      failuresLeft -= 1;
+      throw Object.assign(new Error(`EPERM: operation not permitted, rename '${fromPath}' -> '${toPath}'`), { code: "EPERM" });
+    }
+    return rename(fromPath, toPath);
+  };
+  return renameFile;
+}
+
+test("on Windows a frame whose rename is refused while a viewer reads it is placed on a retry", async (testContext) => {
+  const directory = createLiveViewDirectory();
+  const session = new FakeCdpSession();
+  const framePath = join(directory, "page.abc.jpg");
+  useFakeClock(testContext);
+  const liveView = await startLiveView(createFakePage(session), { directory, frameName: "page.abc", intervalMs: 80, platform: "win32", renameFile: createBusyRename(3) });
+  session.paint("frame-1");
+  await waitForFrameText(framePath, "frame-1");
+  await liveView.stop();
+});
+
+test("on Windows a frame that stays refused is skipped and written again at the next interval, not turned off", async (testContext) => {
+  const directory = createLiveViewDirectory();
+  const session = new FakeCdpSession();
+  const framePath = join(directory, "page.abc.jpg");
+  useFakeClock(testContext);
+  const liveView = await startLiveView(createFakePage(session), { directory, frameName: "page.abc", intervalMs: 80, platform: "win32", renameFile: createBusyRename(10) });
+  session.paint("frame-1");
+  await letRealTimePass(UNWANTED_WRITE_GRACE_MS);
+  assert.equal(readFrameText(framePath), null);
+  await waitUntil(() => readFrameText(framePath) === "frame-1", "the skipped frame to be written at the next interval", () => mock.timers.tick(80));
+  await liveView.stop();
+});
+
+test("elsewhere a refused rename turns live view off for the page", async (testContext) => {
+  const directory = createLiveViewDirectory();
+  const session = new FakeCdpSession();
+  const framePath = join(directory, "page.abc.jpg");
+  useFakeClock(testContext);
+  const liveView = await startLiveView(createFakePage(session), { directory, frameName: "page.abc", intervalMs: 80, platform: "linux", renameFile: createBusyRename(1) });
+  session.paint("frame-1");
+  await letRealTimePass(UNWANTED_WRITE_GRACE_MS);
+  mock.timers.tick(80);
+  session.paint("frame-2");
+  mock.timers.tick(80);
+  await letRealTimePass(UNWANTED_WRITE_GRACE_MS);
+  assert.equal(readFrameText(framePath), null);
   await liveView.stop();
 });

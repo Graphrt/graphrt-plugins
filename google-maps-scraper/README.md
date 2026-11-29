@@ -90,5 +90,11 @@ npm test   # unit tests for the pure parsing helpers (no browser)
 Code layout: `lib/parse.mjs` (pure helpers), `lib/scraper.mjs` (Playwright), `plugin.mjs` (protocol wiring),
 `graphrt-plugin.mjs` (vendored graphrt JS SDK).
 
+## Changelog
+### 0.2.2
+- Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written
+  (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be
+  placed is skipped and written at the next interval.
+
 ## License
 Apache-2.0

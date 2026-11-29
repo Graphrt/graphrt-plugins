@@ -35,6 +35,9 @@ const FRAME_QUALITY = 60;
 /** Longer node ids are not encoded into file names; their frames show as "unknown node". */
 const MAX_NODE_ID_LENGTH = 100;
 const INACTIVE_LIVE_VIEW = Object.freeze({ stop: async () => {} });
+// Windows refuses to rename over a file another process has open (a viewer reading the frame).
+const WINDOWS_BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+const WINDOWS_BUSY_RENAME_ATTEMPTS = 10;
 
 /**
  * Reads the live view folder from the environment.
@@ -73,6 +76,8 @@ export function buildFrameName(nodeId) {
  * @param options.intervalMs - Minimum time between two written frames (number, optional)
  * @param options.keepAliveMs - How often the frame file's time is refreshed (number, optional)
  * @param options.logPrefix - Prefix for the stderr line on failure (string, optional)
+ * @param options.platform - `process.platform` value (string, optional)
+ * @param options.renameFile - `rename` of `node:fs/promises`, injectable for tests (function, optional)
  * @returns `{stop()}`; `stop` ends the screencast and removes the frame file (Promise<object>)
  *
  * @example
@@ -84,7 +89,9 @@ export async function startLiveView(page, options = {}) {
   if (!directory || !frameName) return INACTIVE_LIVE_VIEW;
   const intervalMs = options.intervalMs ?? DEFAULT_FRAME_INTERVAL_MS;
   const keepAliveMs = options.keepAliveMs ?? DEFAULT_KEEP_ALIVE_MS;
-  const writer = createFrameWriter({ directory, frameName, intervalMs, keepAliveMs, logPrefix });
+  const platform = options.platform ?? process.platform;
+  const renameFile = options.renameFile ?? rename;
+  const writer = createFrameWriter({ directory, frameName, intervalMs, keepAliveMs, logPrefix, platform, renameFile });
   try {
     await mkdir(directory, { recursive: true });
     const session = await page.context().newCDPSession(page);
@@ -103,8 +110,26 @@ export async function startLiveView(page, options = {}) {
   return { stop: () => writer.stop() };
 }
 
+/**
+ * Renames the new frame over the old one. On Windows that fails with one of WINDOWS_BUSY_CODES while a viewer has
+ * the frame open; it is tried again a few times, and a frame that still cannot be placed is skipped (returns false)
+ * instead of turning live view off.
+ */
+async function placeFrame(renameFile, platform, temporaryPath, framePath) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await renameFile(temporaryPath, framePath);
+      return true;
+    } catch (renameError) {
+      if (platform !== "win32" || !WINDOWS_BUSY_CODES.has(renameError?.code)) throw renameError;
+      if (attempt >= WINDOWS_BUSY_RENAME_ATTEMPTS) return false;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+}
+
 /** Throttled, atomic frame writes for one page (see startLiveView). */
-function createFrameWriter({ directory, frameName, intervalMs, keepAliveMs, logPrefix }) {
+function createFrameWriter({ directory, frameName, intervalMs, keepAliveMs, logPrefix, platform, renameFile }) {
   const framePath = join(directory, `${frameName}.jpg`);
   const temporaryPath = join(directory, `.${frameName}.tmp`);
   const state = { session: null, latestFrame: null, lastWriteAt: 0, timer: null, keepAlive: null, writing: null, stopped: false };
@@ -126,8 +151,13 @@ function createFrameWriter({ directory, frameName, intervalMs, keepAliveMs, logP
     state.latestFrame = null;
     state.lastWriteAt = Date.now();
     state.writing = writeFile(temporaryPath, Buffer.from(frameData, "base64"))
-      .then(() => (state.stopped ? undefined : rename(temporaryPath, framePath)))
-      .then(startKeepAlive)
+      .then(() => (state.stopped ? true : placeFrame(renameFile, platform, temporaryPath, framePath)))
+      .then(async (placed) => {
+        if (placed) return startKeepAlive();
+        // A viewer held the old frame: write this one again at the next interval unless a newer one arrives.
+        state.latestFrame ??= frameData;
+        await rm(temporaryPath, { force: true }).catch(() => {});
+      })
       .catch((writeError) => fail(writeError));
     await state.writing;
     state.writing = null;
