@@ -39,7 +39,8 @@ export async function readFileInput(fileReference, options) {
     const { fetchImpl, resolveHostAddresses, signal, paramName, timeoutMs } = options;
     return fetchPublicHttpsBytes(fileReference, { fetchImpl, resolveHostAddresses, signal, maxBytes, timeoutMs, label: paramName });
   }
-  if (/^[a-z][a-z0-9+.-]*:/i.test(fileReference)) throw invalidFile(options.paramName, "must be an https URL or an absolute local path");
+  // Two or more letters: a one-letter "scheme" is a Windows drive ("C:\data\a.png"), an absolute local path.
+  if (/^[a-z][a-z0-9+.-]+:/i.test(fileReference)) throw invalidFile(options.paramName, "must be an https URL or an absolute local path");
   return readAllowlistedFile(fileReference, options, maxBytes);
 }
 
