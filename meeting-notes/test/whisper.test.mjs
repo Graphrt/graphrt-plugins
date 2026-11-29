@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { ensurePinnedFile, ensureWhisper, findWhisper, MODEL, PROGRAMS, whisperArguments } from "../lib/whisper.mjs";
 import { readSettings } from "../lib/settings.mjs";
 
@@ -33,7 +33,8 @@ test("downloads a pinned file once, checks its SHA-256 and makes programs execut
     const body = Buffer.from("#!/bin/sh\n");
     const path = await ensurePinnedFile(pinnedFor(body), { directory, download: fakeDownload(body, calls), executable: true });
     assert.equal(path, join(directory, "whisper-cli"));
-    assert.equal((await stat(path)).mode & 0o111, 0o111);
+    // Windows has no execute bits: any file can be run there.
+    if (process.platform !== "win32") assert.equal((await stat(path)).mode & 0o111, 0o111);
     await ensurePinnedFile(pinnedFor(body), { directory, download: fakeDownload(body, calls) });
     assert.equal(calls.length, 1);
     assert.ok(calls[0].maxBytes >= body.length);
@@ -71,10 +72,10 @@ test("pins the published whisper-cli and the Hugging Face model", () => {
 
 test("settings default under the user's data folder and are checked", () => {
   const defaults = readSettings({ HOME: "/home/u" });
-  assert.equal(defaults.meetingsDirectory, "/home/u/.local/share/graphrt-meeting-notes");
-  assert.equal(defaults.whisperDirectory, "/home/u/.local/share/graphrt-meeting-notes/whisper");
+  assert.equal(defaults.meetingsDirectory, join("/home/u", ".local", "share", "graphrt-meeting-notes"));
+  assert.equal(defaults.whisperDirectory, join("/home/u", ".local", "share", "graphrt-meeting-notes", "whisper"));
   assert.equal(defaults.autoStopSeconds, 30);
-  assert.equal(readSettings({ HOME: "/h", MEETING_NOTES_DIR: "~/notes" }).meetingsDirectory, "/h/notes");
+  assert.equal(readSettings({ HOME: "/h", MEETING_NOTES_DIR: "~/notes" }).meetingsDirectory, resolve(join("/h", "notes")));
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_DIR: "notes" }), { kind: "invalid_input" });
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_AUTO_STOP_SECONDS: "2" }), { kind: "invalid_input" });
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_LANGUAGE: "english" }), { kind: "invalid_input" });

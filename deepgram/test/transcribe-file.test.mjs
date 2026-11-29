@@ -7,6 +7,12 @@ import { buildDescriptors, createOperationRunner } from "../lib/shared/operation
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
+// A real file outside the upload directory, on every system (/etc/hosts does not exist on Windows).
+const OUTSIDE_DIRECTORY = mkdtempSync(join(tmpdir(), "deepgram-outside-"));
+const OUTSIDE_FILE = join(OUTSIDE_DIRECTORY, "hosts");
+writeFileSync(OUTSIDE_FILE, "127.0.0.1 localhost\n");
+process.on("exit", () => rmSync(OUTSIDE_DIRECTORY, { recursive: true, force: true }));
+
 const FAKE_KEY = "dg-test-key-0001";
 
 function createRunner(environment, responses) {
@@ -49,9 +55,9 @@ test("transcribe_file sends the raw file bytes with its media type and the liste
 test("transcribe_file refuses local files without DEEPGRAM_UPLOAD_DIR, outside it, or through a symlink", () =>
   withUploadDirectory(async (uploadDirectory) => {
     const linkPath = join(uploadDirectory, "escape.wav");
-    symlinkSync("/etc/hosts", linkPath);
+    symlinkSync(OUTSIDE_FILE, linkPath);
     const withoutDirectory = createRunner({}, []);
-    await assert.rejects(withoutDirectory.run("transcribe_file", { file: "/etc/hosts" }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("DEEPGRAM_UPLOAD_DIR"));
+    await assert.rejects(withoutDirectory.run("transcribe_file", { file: OUTSIDE_FILE }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("DEEPGRAM_UPLOAD_DIR"));
     const withDirectory = createRunner({ DEEPGRAM_UPLOAD_DIR: uploadDirectory }, []);
     await assert.rejects(withDirectory.run("transcribe_file", { file: linkPath }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("outside"));
     await assert.rejects(withDirectory.run("transcribe_file", { file: "relative.wav" }, { source: "tool" }), (error) => error.kind === "invalid_input");

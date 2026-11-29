@@ -38,6 +38,9 @@ const FIRST_RETRY_DELAY_MS = 5;
 const MAX_RETRY_DELAY_MS = 100;
 // Boot times are estimated (now - uptime) and may wobble by a few seconds between processes.
 const BOOT_TIME_MARGIN_MS = 60000;
+// On Windows a rename over a file that another process has open fails with one of these for a moment; the lock
+// is then unchanged, so the takeover is retried like any other contended claim.
+const WINDOWS_BUSY_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 
 /**
  * Creates a locker. Every dependency is injectable so tests can fake pids, liveness and timing.
@@ -68,6 +71,7 @@ export function createNamespaceLocker(options = {}) {
     lockTimeoutMs: options.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS,
     bootTimeMs: options.bootTimeMs ?? Date.now() - readUptimeSeconds() * 1000,
     logWarning: options.logWarning ?? ((message) => console.error(`state-store: ${message}`)),
+    platform: options.platform ?? process.platform,
     activeTokens: new Set(),
   };
   return {
@@ -122,7 +126,7 @@ async function takeOverStalePath(settings, targetPath, staleObservation, record,
   if (!(await claimPath(settings, guardPath, guardRecord, depth + 1))) return false;
   try {
     if (!isSameStaleFile(settings, staleObservation, await readLockFile(settings, targetPath))) return false;
-    await replaceAtomically(settings, targetPath, record);
+    if (!(await replaceAtomically(settings, targetPath, record))) return false;
     return verifyContent(settings, targetPath, record);
   } finally {
     await removeIfContentMatches(settings, guardPath, guardRecord);
@@ -219,13 +223,16 @@ async function writeAndSync(fileHandle, content) {
 }
 
 // Writes a complete temp file and renames it over the target, so readers never see a partial lock.
+// Returns false when Windows refused the rename because the target was open elsewhere (try again later).
 async function replaceAtomically(settings, targetPath, record) {
   const temporaryPath = `${targetPath}.${record.token}.tmp`;
   try {
     await writeAndSync(await settings.fileSystem.open(temporaryPath, "wx", 0o600), record.content);
     await settings.fileSystem.rename(temporaryPath, targetPath);
+    return true;
   } catch (renameError) {
     await settings.fileSystem.rm(temporaryPath, { force: true });
+    if (settings.platform === "win32" && WINDOWS_BUSY_RENAME_CODES.has(renameError?.code)) return false;
     throw storageError(`Could not take over the stale lock ${targetPath}`, renameError);
   }
 }

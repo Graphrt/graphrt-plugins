@@ -167,7 +167,8 @@ test("a missing file and a file outside the allowlist get the same error (existe
     assert.equal(withoutPath(outsideMissing, join(otherDirectory, "missing.txt")), withoutPath(insideMissing, join(allowedDirectory, "missing.txt")));
   }));
 
-test("a FIFO inside the allowlist is refused without blocking", () =>
+// Windows has no FIFOs (Git for Windows' mkfifo makes an emulation that Node sees as a regular file).
+test("a FIFO inside the allowlist is refused without blocking", { skip: process.platform === "win32" && "Windows has no FIFOs" }, () =>
   withDirectories(async ({ allowedDirectory }) => {
     const fifoPath = join(allowedDirectory, "pipe");
     const mkfifoResult = spawnSync("mkfifo", [fifoPath]);

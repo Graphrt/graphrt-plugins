@@ -90,8 +90,14 @@ async function letRealTimePass(realMs) {
   }
 }
 
+// On Windows a file that the writer is renaming over refuses to open (EPERM) for a moment: not there yet.
 function readFrameText(framePath) {
-  return existsSync(framePath) ? readFileSync(framePath, "utf8") : null;
+  try {
+    return existsSync(framePath) ? readFileSync(framePath, "utf8") : null;
+  } catch (readError) {
+    if (process.platform === "win32" && readError.code === "EPERM") return null;
+    throw readError;
+  }
 }
 
 async function waitForFrameText(framePath, expectedText) {

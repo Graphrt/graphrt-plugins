@@ -36,7 +36,7 @@ export function createStateStoreDefinition(dependencyOverrides = {}) {
   };
   return {
     name: "state-store",
-    version: "0.1.0",
+    version: "0.1.1",
     description: "Local state for workflows: seen-id sets with TTL for polling (filter_unseen), JSON key/values and atomic counters, in JSON files",
     tokenEnv: STATE_STORE_DIR_ENV,
     localOnly: true,

@@ -23,6 +23,10 @@ import { PluginError } from "./shared/graphrt-plugin.mjs";
 export const PROFILE_LOCK_FILE_NAME = "graphrt-whatsapp-web.lock";
 
 const MAX_TAKEOVER_ATTEMPTS = 3;
+// On Windows a lock file that is being deleted (by our own release of a closed browser, say) refuses to be opened
+// with EPERM until the deletion finishes. That is a lock on its way out: wait a moment and try again.
+const WINDOWS_DELETE_PENDING_CODE = "EPERM";
+const DELETE_PENDING_WAIT_MS = 50;
 
 /**
  * Takes the profile lock for this launch; a lock left by a dead process is replaced.
@@ -31,11 +35,12 @@ const MAX_TAKEOVER_ATTEMPTS = 3;
  * @param options - Injectable dependencies for tests (object, optional)
  * @param options.isProcessAlive - `(pid) => boolean` (function)
  * @param options.fileSystem - `{open, readFile, rm, stat}` like `node:fs/promises` (object)
+ * @param options.platform - `process.platform` value (string)
  * @returns `release()` that removes the lock if this launch still holds it (Promise<() => Promise<void>>)
  * @throws PluginError kind `browser_error` - When another live process holds or just took the profile
  */
-export async function acquireProfileLock(profileDirectory, { isProcessAlive = checkProcessAlive, fileSystem = nodeFileSystem } = {}) {
-  const lock = { path: join(profileDirectory, PROFILE_LOCK_FILE_NAME), token: `${process.pid} ${randomUUID()}`, fileSystem };
+export async function acquireProfileLock(profileDirectory, { isProcessAlive = checkProcessAlive, fileSystem = nodeFileSystem, platform = process.platform } = {}) {
+  const lock = { path: join(profileDirectory, PROFILE_LOCK_FILE_NAME), token: `${process.pid} ${randomUUID()}`, fileSystem, platform };
   for (let attempt = 1; attempt <= MAX_TAKEOVER_ATTEMPTS; attempt += 1) {
     if (await tryCreateLock(lock)) return verifyLockOwnership(lock, profileDirectory);
     const holder = await readLockIdentity(lock);
@@ -57,6 +62,7 @@ async function tryCreateLock(lock) {
     return true;
   } catch (openError) {
     if (openError.code === "EEXIST") return false;
+    if (await waitIfDeletePending(lock, openError)) return false;
     throw openError;
   }
 }
@@ -75,8 +81,15 @@ async function readLockIdentity(lock) {
     return { inode: lockStats.ino, modifiedAtMs: lockStats.mtimeMs, content, pid: Number.parseInt(content, 10) };
   } catch (readError) {
     if (readError.code === "ENOENT") return null;
+    if (await waitIfDeletePending(lock, readError)) return null;
     throw readError;
   }
+}
+
+async function waitIfDeletePending(lock, fileError) {
+  if (lock.platform !== "win32" || fileError.code !== WINDOWS_DELETE_PENDING_CODE) return false;
+  await new Promise((resolve) => setTimeout(resolve, DELETE_PENDING_WAIT_MS));
+  return true;
 }
 
 function assertHolderGone(holder, lock, { profileDirectory, isProcessAlive }) {

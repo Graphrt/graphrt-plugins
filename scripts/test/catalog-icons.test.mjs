@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { readPluginIcon } from "../lib/plugin-icons.mjs";
 import { CATALOG_TAG, MAX_CATALOG_BYTES, buildCatalog, buildCatalogEntry, isShippedSourcePath, listPluginNames, releaseAssetUrl, renderCatalogText } from "../lib/plugin-package.mjs";
 import { writeCatalogFiles } from "../pack-plugins.mjs";
@@ -59,7 +59,7 @@ test("stages each catalog icon under its asset name and lists it in SHA256SUMS",
       assert.ok(sums.includes(`${icon.sha256}  ${icon.assetName}\n`), icon.assetName);
       assert.ok(iconPaths[index].endsWith(icon.assetName));
     }
-    assert.deepEqual(readdirSync(join(outputDirectory, "icons")).sort(), iconPaths.map((iconPath) => iconPath.split("/").at(-1)).sort());
+    assert.deepEqual(readdirSync(join(outputDirectory, "icons")).sort(), iconPaths.map((iconPath) => basename(iconPath)).sort());
   } finally {
     rmSync(outputDirectory, { recursive: true, force: true });
   }

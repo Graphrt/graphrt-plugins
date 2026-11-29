@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { buildManifest } from "../lib/shared/operations.mjs";
 import { pluginDefinition } from "../definition.mjs";
 import { readMeeting, STOP_REQUEST_FILE, writeMeeting } from "../lib/store.mjs";
@@ -26,8 +26,8 @@ function fakeSupervisor(state) {
     },
     onSleep: async (clock) => {
       if (!state.folder || !existsSync(join(state.folder, STOP_REQUEST_FILE))) return;
-      const id = state.folder.split("/").at(-1);
-      const directory = state.folder.slice(0, -id.length - 1);
+      const id = basename(state.folder);
+      const directory = dirname(state.folder);
       const meeting = await readMeeting(directory, id);
       if (meeting.status === "recording") {
         await writeMeeting(directory, { ...meeting, status: "recorded", ended_at: new Date(clock.nowMs).toISOString(), stop_reason: "stopped" });
@@ -125,7 +125,7 @@ test("record, stop, the meeting_recorded event, transcribe without silence, dele
     assert.deepEqual(none.data.events, [], "each meeting is reported once");
 
     const transcript = await runOperation("transcribe", { meeting_id: started.data.meeting_id, language: "id" }, AS_NODE);
-    assert.deepEqual(whisperCalls.map((call) => call.audio.split("/").at(-1)), ["system.wav"], "the silent mic track is skipped");
+    assert.deepEqual(whisperCalls.map((call) => basename(call.audio)), ["system.wav"], "the silent mic track is skipped");
     assert.equal(whisperCalls[0].language, "id");
     assert.deepEqual(transcript.data.lines.map((line) => [line.speaker, line.text]), [["Others", "Hello everyone."]], "the line over silence is dropped");
     assert.match(transcript.data.text, /\[00:00:00\] Others: Hello everyone\./);

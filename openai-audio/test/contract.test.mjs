@@ -8,6 +8,12 @@ import { describeRestPluginContract } from "../lib/shared/rest-plugin-testing.mj
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
+// A real file outside the upload directory, on every system (/etc/hosts does not exist on Windows).
+const OUTSIDE_DIRECTORY = mkdtempSync(join(tmpdir(), "openai-audio-outside-"));
+const OUTSIDE_FILE = join(OUTSIDE_DIRECTORY, "hosts");
+writeFileSync(OUTSIDE_FILE, "127.0.0.1 localhost\n");
+process.on("exit", () => rmSync(OUTSIDE_DIRECTORY, { recursive: true, force: true }));
+
 const API = "https://api.openai.com/v1";
 const SAMPLE_URL = "https://files.contract.example/meeting.m4a";
 
@@ -82,10 +88,10 @@ test("create_transcription uploads a local file from OPENAI_AUDIO_UPLOAD_DIR wit
 test("local files outside OPENAI_AUDIO_UPLOAD_DIR (also through symlinks) are refused", () =>
   withTemporaryDirectory("openai-audio-in-", async (uploadDirectory) => {
     const linkPath = join(uploadDirectory, "escape.mp3");
-    symlinkSync("/etc/hosts", linkPath);
+    symlinkSync(OUTSIDE_FILE, linkPath);
     const { run, calls } = createRunner({ OPENAI_AUDIO_UPLOAD_DIR: uploadDirectory }, []);
     await assert.rejects(run("create_transcription", { file: linkPath }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("outside"));
-    await assert.rejects(run("create_transcription", { file: "/etc/hosts" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+    await assert.rejects(run("create_transcription", { file: OUTSIDE_FILE }, { source: "tool" }), (error) => error.kind === "invalid_input");
     assert.equal(calls.length, 0);
   }));
 

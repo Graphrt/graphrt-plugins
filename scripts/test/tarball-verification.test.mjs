@@ -1,4 +1,8 @@
 import { test } from "node:test";
+
+// These run a stand-in graphrt that is a POSIX shell script, which Windows cannot start. The release tooling runs
+// on Linux (release.yml); its other tests run everywhere.
+const POSIX_SHELL_ONLY = { skip: process.platform === "win32" ? "the stand-in graphrt is a POSIX shell script" : false };
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,7 +96,7 @@ test("extracts with our own parser, never the system tar", () => {
   });
 });
 
-test("runs graphrt plugin install into its own temporary directory, outside the extraction root", () => {
+test("runs graphrt plugin install into its own temporary directory, outside the extraction root", POSIX_SHELL_ONLY, () => {
   withScratchDirectory((scratchDirectory) => {
     const tarballPath = writeDemoTarball(scratchDirectory);
     const { graphrtPath, readCalls } = writeFakeGraphrt(scratchDirectory, "demo");
@@ -108,7 +112,7 @@ test("runs graphrt plugin install into its own temporary directory, outside the 
   });
 });
 
-test("runs graphrt with an isolated environment: no tokens, a temporary HOME, PATH kept", () => {
+test("runs graphrt with an isolated environment: no tokens, a temporary HOME, PATH kept", POSIX_SHELL_ONLY, () => {
   withScratchDirectory((scratchDirectory) => {
     const tarballPath = writeDemoTarball(scratchDirectory);
     const environmentLogPath = join(scratchDirectory, "graphrt-env.log");

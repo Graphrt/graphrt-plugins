@@ -1,14 +1,20 @@
 /**
  * run_command with real child processes: executable allowlist, argument arrays (no shell), clean environment,
  * cwd allowlist, timeout with process-group kill, output caps, secret redaction and the tool policy.
+ *
+ * Skipped on Windows: shell-exec supports macOS and Linux only (README "Prerequisites": it stops programs through
+ * process groups, and these tests run POSIX programs such as /bin/sh and /bin/echo).
  */
-import { test } from "node:test";
+import { test as nodeTest } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createOperationRunner, buildManifest } from "../lib/shared/operations.mjs";
 import { pluginDefinition } from "../definition.mjs";
+
+const POSIX_ONLY = process.platform === "win32" ? "shell-exec supports macOS and Linux only" : false;
+const test = (name, testBody) => nodeTest(name, { skip: POSIX_ONLY }, testBody);
 
 const AS_NODE = { source: "node" };
 const AS_TOOL = { source: "tool" };

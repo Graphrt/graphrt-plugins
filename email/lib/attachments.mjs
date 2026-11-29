@@ -68,7 +68,8 @@ function validateAttachmentSpec(spec, index) {
     throw invalidInput(`\`${label}\` must be an object with a \`source\` (https URL or absolute path)`);
   }
   const source = assertSingleLine(`${label}.source`, spec.source.trim());
-  if (/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^https:\/\//i.test(source)) throw invalidInput(`\`${label}.source\` URLs must use https://`);
+  // A one-letter "scheme" is a Windows drive ("C:\mail\a.pdf"), an absolute path, not a URL.
+  if (/^[a-z][a-z0-9+.-]+:/i.test(source) && !/^https:\/\//i.test(source)) throw invalidInput(`\`${label}.source\` URLs must use https://`);
   if (!/^https:\/\//i.test(source) && !isAbsolute(source)) throw invalidInput(`\`${label}.source\` must be an absolute path or an https URL`);
   const filename = spec.filename === undefined || spec.filename === null || spec.filename === "" ? null : sanitizeFileName(assertSingleLine(`${label}.filename`, String(spec.filename)));
   const contentType = spec.content_type ? String(spec.content_type).trim() : null;
