@@ -112,3 +112,39 @@ test("a late close event from an old context does not release the new context's 
     assert.equal(existsSync(lockPath), true, "the headed context still holds the profile");
     assert.equal(session.isOpen(), true);
   }));
+
+// Windows: a lock file being deleted refuses opens with EPERM until the deletion finishes.
+function deletePendingFileSystem(lockPath, refusals) {
+  let refusalsLeft = refusals;
+  const refuseOnce = () => {
+    if (refusalsLeft <= 0) return;
+    refusalsLeft -= 1;
+    throw Object.assign(new Error(`EPERM: operation not permitted, open '${lockPath}'`), { code: "EPERM" });
+  };
+  return {
+    ...fileSystemPromises,
+    open: async (filePath, ...rest) => {
+      if (filePath === lockPath) refuseOnce();
+      return fileSystemPromises.open(filePath, ...rest);
+    },
+    readFile: async (filePath, ...rest) => {
+      if (filePath === lockPath) refuseOnce();
+      return fileSystemPromises.readFile(filePath, ...rest);
+    },
+  };
+}
+
+test("on Windows a lock that is being deleted (EPERM) is waited for, not reported as an error", () =>
+  withProfile(async (profileDirectory) => {
+    const lockPath = join(profileDirectory, PROFILE_LOCK_FILE_NAME);
+    const release = await acquireProfileLock(profileDirectory, { fileSystem: deletePendingFileSystem(lockPath, 2), platform: "win32" });
+    assert.equal(await readLockPid(lockPath), process.pid);
+    await release();
+    assert.equal(existsSync(lockPath), false);
+  }));
+
+test("elsewhere EPERM on the lock file is a real error", () =>
+  withProfile(async (profileDirectory) => {
+    const lockPath = join(profileDirectory, PROFILE_LOCK_FILE_NAME);
+    await assert.rejects(acquireProfileLock(profileDirectory, { fileSystem: deletePendingFileSystem(lockPath, 1), platform: "linux" }), { code: "EPERM" });
+  }));

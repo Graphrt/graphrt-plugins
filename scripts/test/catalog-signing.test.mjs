@@ -44,7 +44,7 @@ test("the committed public key is the catalog key", () => {
 });
 
 test("without variables the key is the file under ~/.graphrt/keys; GRAPHRT_CATALOG_SIGNING_KEY_PATH points elsewhere", () => {
-  assert.match(DEFAULT_SIGNING_KEY_PATH, /\.graphrt\/keys\/catalog-minisign\.key$/);
+  assert.ok(DEFAULT_SIGNING_KEY_PATH.endsWith(join(".graphrt", "keys", "catalog-minisign.key")), DEFAULT_SIGNING_KEY_PATH);
   assert.deepEqual(withSigningKeyFile({}, (keyPath) => keyPath), DEFAULT_SIGNING_KEY_PATH);
   assert.equal(withSigningKeyFile({ GRAPHRT_CATALOG_SIGNING_KEY_PATH: "/run/key" }, (keyPath) => keyPath), "/run/key");
 });

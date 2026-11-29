@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { normalizeFieldSpecs, shapeFieldResults } from "../lib/field-specs.mjs";
 import { filterLinks, validateLinkFilter } from "../lib/link-filter.mjs";
 import { resolveSettings } from "../lib/settings.mjs";
+import { join } from "node:path";
 
 const LINKS = [
   { url: "https://example.com/blog/post-1", text: "Post 1" },
@@ -74,7 +75,7 @@ test("shapeFieldResults returns first values, arrays for all, and per-field erro
 
 test("resolveSettings applies defaults", () => {
   assert.deepEqual(resolveSettings({ HOME: "/home/test" }), {
-    screenshotDirectory: "/home/test/.graphrt/web-browser/screenshots",
+    screenshotDirectory: join("/home/test", ".graphrt", "web-browser", "screenshots"),
     respectRobots: true,
     idleTimeoutMs: 300000,
     maxConcurrentPages: 2,
@@ -96,7 +97,7 @@ test("resolveSettings reads every variable", () => {
     GRAPHRT_LIVE_VIEW_DIR: "/tmp/live-view",
   });
   assert.deepEqual(settings, {
-    screenshotDirectory: "/home/test/shots",
+    screenshotDirectory: join("/home/test", "shots"),
     respectRobots: false,
     idleTimeoutMs: 60000,
     maxConcurrentPages: 4,

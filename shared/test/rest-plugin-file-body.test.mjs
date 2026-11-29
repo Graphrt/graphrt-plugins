@@ -103,6 +103,8 @@ test("bodyMode file refuses local files outside the allowlist, symlinks out of i
 test("file inputs refuse a FIFO without blocking (file and multipart bodies)", async (testContext) => {
   await withUploadDirectory(async ({ allowedDirectory }) => {
     const fifoPath = join(allowedDirectory, "pipe.wav");
+    // Windows has no FIFOs (Git for Windows' mkfifo makes an emulation that Node sees as a regular file).
+    if (process.platform === "win32") return testContext.skip("Windows has no FIFOs");
     if (spawnSync("mkfifo", [fifoPath]).status !== 0) return testContext.skip("mkfifo is not available");
     const multipartSpec = uploadSpec({ bodyMode: "multipart", fileBody: undefined, multipart: { fileDirEnv: "PROBE_UPLOAD_DIR" } });
     for (const spec of [uploadSpec(), multipartSpec]) {

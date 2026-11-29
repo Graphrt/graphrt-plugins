@@ -7,6 +7,12 @@ import { buildDescriptors, createOperationRunner } from "../lib/shared/operation
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
+// A real file outside the upload directory, on every system (/etc/hosts does not exist on Windows).
+const OUTSIDE_DIRECTORY = mkdtempSync(join(tmpdir(), "assemblyai-outside-"));
+const OUTSIDE_FILE = join(OUTSIDE_DIRECTORY, "hosts");
+writeFileSync(OUTSIDE_FILE, "127.0.0.1 localhost\n");
+process.on("exit", () => rmSync(OUTSIDE_DIRECTORY, { recursive: true, force: true }));
+
 const FAKE_KEY = "aai-test-key-0001";
 
 function createRunner(environment, responses) {
@@ -44,12 +50,12 @@ test("upload_file posts the raw bytes as application/octet-stream with the bare 
 test("upload_file refuses files outside ASSEMBLYAI_UPLOAD_DIR, symlinks out of it, and a missing allowlist", () =>
   withUploadDirectory(async (uploadDirectory) => {
     const linkPath = join(uploadDirectory, "escape.mp3");
-    symlinkSync("/etc/hosts", linkPath);
+    symlinkSync(OUTSIDE_FILE, linkPath);
     const allowed = createRunner({ ASSEMBLYAI_UPLOAD_DIR: uploadDirectory }, []);
     await assert.rejects(allowed.run("upload_file", { file: linkPath }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("outside"));
-    await assert.rejects(allowed.run("upload_file", { file: "/etc/hosts" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+    await assert.rejects(allowed.run("upload_file", { file: OUTSIDE_FILE }, { source: "tool" }), (error) => error.kind === "invalid_input");
     const disabled = createRunner({}, []);
-    await assert.rejects(disabled.run("upload_file", { file: "/etc/hosts" }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("ASSEMBLYAI_UPLOAD_DIR"));
+    await assert.rejects(disabled.run("upload_file", { file: OUTSIDE_FILE }, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes("ASSEMBLYAI_UPLOAD_DIR"));
     assert.equal(allowed.calls.length + disabled.calls.length, 0);
   }));
 

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 import { buildSecretVariants, classifyImportError, createRedactor, redactError } from "../lib/errors.mjs";
@@ -48,7 +49,7 @@ test("settings defaults: 465/993 with TLS, IMAP user and From fall back to the S
   assert.equal(settings.from, USER);
   assert.equal(settings.dailySendLimit, 200);
   assert.deepEqual(settings.allowedFileDirectories, []);
-  assert.equal(settings.stateDirectory, "/home/budi/.graphrt/email");
+  assert.equal(settings.stateDirectory, join("/home/budi", ".graphrt", "email"));
 });
 
 test("settings overrides are parsed", () => {
@@ -67,7 +68,8 @@ test("settings overrides are parsed", () => {
   assert.equal(settings.imap.user, "other@example.com");
   assert.equal(settings.from, "Toko <toko@example.com>");
   assert.equal(settings.dailySendLimit, 0);
-  assert.deepEqual(settings.allowedFileDirectories, ["/home/budi/invoices", "/srv/files"]);
+  // Built with the system's separator, as the plugin builds them (backslashes on Windows).
+  assert.deepEqual(settings.allowedFileDirectories, [join("/home/budi", "invoices"), resolve("/srv/files")]);
 });
 
 const INVALID_SETTINGS = [

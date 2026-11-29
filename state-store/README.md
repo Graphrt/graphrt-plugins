@@ -134,5 +134,10 @@ Namespaces match `^[a-z0-9][a-z0-9_.-]{0,63}$`. Each one is `<namespace>.json` i
 - **Every write rewrites the namespace file.** Keep busy namespaces small: use one namespace per feed, not one
   for everything.
 
+## Changelog
+### 0.1.1
+- Windows: taking over a stale lock no longer fails with `storage_error` (EPERM) when another process has the lock
+  file open at that moment; the takeover is retried like any other contended lock.
+
 ## License
 Apache-2.0

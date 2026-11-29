@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { buildManifest } from "../lib/shared/operations.mjs";
 import { pluginDefinition } from "../definition.mjs";
 import { buildBrowserUserAgent, writeScreenshotFile } from "../lib/client.mjs";
@@ -291,7 +291,8 @@ test("screenshot writes a private PNG with a generated name inside the screensho
     assert.equal(dirname(data.path), screenshotDirectory);
     assert.match(data.path, /-example\.com-[0-9a-f]{8}\.png$/);
     assert.equal(await readFile(data.path, "utf8"), "PNGDATA");
-    assert.equal((await stat(data.path)).mode & 0o777, 0o600);
+    // Windows has no POSIX permission bits.
+    if (process.platform !== "win32") assert.equal((await stat(data.path)).mode & 0o777, 0o600);
     assert.equal(data.height, 3000);
     assert.equal(data.height_truncated, true);
     const context = launcher.contexts[0];
@@ -345,7 +346,7 @@ test("writing a screenshot deletes this plugin's screenshots older than 24 hours
     await utimes(join(screenshotDirectory, "notes.txt"), dayAndAHourAgo, dayAndAHourAgo);
     const newPath = await writeScreenshotFile(screenshotDirectory, Buffer.from("PNG"), "https://example.com/");
     const remaining = (await readdir(screenshotDirectory)).sort();
-    assert.deepEqual(remaining, [recentShot, newPath.split("/").pop(), "notes.txt"].sort());
+    assert.deepEqual(remaining, [recentShot, basename(newPath), "notes.txt"].sort());
   } finally {
     await rm(screenshotDirectory, { recursive: true, force: true });
   }

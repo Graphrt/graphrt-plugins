@@ -220,7 +220,8 @@ test("files are private and leave no temp or lock files behind", () =>
   withStore(async (runOperation, testStore) => {
     await runOperation("set", { namespace: "n", key: "k", value: 1 });
     assert.deepEqual(await readdir(testStore.storeDirectory), ["n.json"]);
-    assert.equal((await stat(join(testStore.storeDirectory, "n.json"))).mode & 0o777, 0o600);
+    // Windows has no POSIX permission bits (files there are private through the user profile's ACL).
+    if (process.platform !== "win32") assert.equal((await stat(join(testStore.storeDirectory, "n.json"))).mode & 0o777, 0o600);
   }));
 
 test("leftover temp files from a crashed writer are removed on the next write", () =>

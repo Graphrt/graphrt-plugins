@@ -382,3 +382,38 @@ test("a takeover never replaces a fresh empty lock that has the same content as 
   assert.deepEqual(await readdir(directory), []);
   await rm(directory, { recursive: true });
 });
+
+// Windows refuses a rename over a file another process has open (EPERM) for a moment; the takeover is retried.
+function createBusyRenameFileSystem(failureCount, code = "EPERM") {
+  let failuresLeft = failureCount;
+  return {
+    ...realFileSystem,
+    rename: async (fromPath, toPath) => {
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw Object.assign(new Error(`${code}: operation not permitted, rename`), { code });
+      }
+      return realFileSystem.rename(fromPath, toPath);
+    },
+  };
+}
+
+test("on Windows a busy rename during a takeover is retried, and leaves no temp lock behind", async () => {
+  const directory = await createTemporaryDirectory();
+  const lockPath = join(directory, "demo.lock");
+  await writeFile(lockPath, staleLockRecord());
+  const handle = await createTestLocker(5001, { fileSystem: createBusyRenameFileSystem(2), platform: "win32" }).acquire(lockPath);
+  assert.equal(JSON.parse(await readFile(lockPath, "utf8")).pid, 5001);
+  await handle.release();
+  assert.deepEqual(await readdir(directory), []);
+  await rm(directory, { recursive: true });
+});
+
+test("elsewhere a refused rename during a takeover is a storage_error, not a retry", async () => {
+  const directory = await createTemporaryDirectory();
+  const lockPath = join(directory, "demo.lock");
+  await writeFile(lockPath, staleLockRecord());
+  await assert.rejects(createTestLocker(5002, { fileSystem: createBusyRenameFileSystem(1), platform: "linux" }).acquire(lockPath), (error) => error.kind === "storage_error" && /stale lock/.test(error.message));
+  assert.deepEqual(await readdir(directory), ["demo.lock"]);
+  await rm(directory, { recursive: true });
+});

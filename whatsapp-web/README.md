@@ -176,6 +176,10 @@ npm test   # fakes only: no browser starts, nothing is sent
 `lib/parse.mjs` holds the pure parsers, which the tests feed with sample DOM data.
 
 ## Changelog
+### 0.3.1
+- Windows: opening the profile right after the browser was closed no longer fails with `EPERM` while the old lock
+  file is still being deleted; the plugin waits a moment and takes the lock.
+
 ### 0.3.0
 - **Breaking for agents:** `send_message` and `send_file` as agent tools now need `WHATSAPP_WEB_TOOL_ALLOW_SEND=1`
   and the number in `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST` (refused by default); tools can no longer send by
