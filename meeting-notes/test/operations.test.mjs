@@ -125,7 +125,7 @@ test("record, stop, the meeting_recorded event, transcribe without silence, dele
     assert.deepEqual(none.data.events, [], "each meeting is reported once");
 
     const transcript = await runOperation("transcribe", { meeting_id: started.data.meeting_id, language: "id" }, AS_NODE);
-    assert.deepEqual(whisperCalls.map((call) => call.audio.split("/").at(-1)), ["system.wav"], "the silent mic track is skipped");
+    assert.deepEqual(whisperCalls.map((call) => basename(call.audio)), ["system.wav"], "the silent mic track is skipped");
     assert.equal(whisperCalls[0].language, "id");
     assert.deepEqual(transcript.data.lines.map((line) => [line.speaker, line.text]), [["Others", "Hello everyone."]], "the line over silence is dropped");
     assert.match(transcript.data.text, /\[00:00:00\] Others: Hello everyone\./);

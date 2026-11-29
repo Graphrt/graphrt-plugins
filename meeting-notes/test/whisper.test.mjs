@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { ensurePinnedFile, ensureWhisper, findWhisper, MODEL, PROGRAMS, whisperArguments } from "../lib/whisper.mjs";
 import { readSettings } from "../lib/settings.mjs";
 
@@ -75,7 +75,7 @@ test("settings default under the user's data folder and are checked", () => {
   assert.equal(defaults.meetingsDirectory, join("/home/u", ".local", "share", "graphrt-meeting-notes"));
   assert.equal(defaults.whisperDirectory, join("/home/u", ".local", "share", "graphrt-meeting-notes", "whisper"));
   assert.equal(defaults.autoStopSeconds, 30);
-  assert.equal(readSettings({ HOME: "/h", MEETING_NOTES_DIR: "~/notes" }).meetingsDirectory, join("/h", "notes"));
+  assert.equal(readSettings({ HOME: "/h", MEETING_NOTES_DIR: "~/notes" }).meetingsDirectory, resolve(join("/h", "notes")));
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_DIR: "notes" }), { kind: "invalid_input" });
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_AUTO_STOP_SECONDS: "2" }), { kind: "invalid_input" });
   assert.throws(() => readSettings({ HOME: "/h", MEETING_NOTES_LANGUAGE: "english" }), { kind: "invalid_input" });
