@@ -20,7 +20,7 @@ Endpoints follow Qontak's official OpenAPI spec for the Mekari gateway
 | [`lib/mekari-hmac.mjs`](lib/mekari-hmac.mjs) | Signs Mekari HMAC requests |
 | [`lib/crm-operations.mjs`](lib/crm-operations.mjs) | Builds the CRM operations |
 | [`lib/secret-fields.mjs`](lib/secret-fields.mjs) | Strips secrets from integration records for agent tools |
-| [`lib/recipient-policy.mjs`](lib/recipient-policy.mjs) | Recipient allowlist, copied unchanged from `twilio` |
+| [`lib/agent-send-policy.mjs`](lib/agent-send-policy.mjs) | Recipient allowlist, shared with the other messaging plugins (from `shared/optional`) |
 | [`lib/api-request-allowlist.mjs`](lib/api-request-allowlist.mjs) | api_request read-path allowlist, copied unchanged from `brevo` |
 
 ## Features
@@ -173,6 +173,10 @@ The generated contract suite (with HMAC signature checks on every request) runs,
 
 Verified live only with invalid credentials. HMAC on `api.mekari.com` and bearer tokens on the older hosts both
 returned `auth_error`.
+
+## Changelog
+### 0.1.1
+- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
 
 ## License
 Apache-2.0

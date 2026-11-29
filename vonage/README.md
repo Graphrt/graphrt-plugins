@@ -9,7 +9,7 @@ A [graphrt](https://github.com/Graphrt/graphrt) plugin for Vonage: send SMS and 
 [account balance](https://developer.vonage.com/en/api/account).
 
 Built with the [declarative REST layer](../docs/declarative-plugins.md): [`definition.mjs`](definition.mjs).
-[`lib/recipient-policy.mjs`](lib/recipient-policy.mjs) validates phone numbers (E.164) and holds the agent
+[`lib/agent-send-policy.mjs`](lib/agent-send-policy.mjs) validates phone numbers (E.164) and holds the agent
 recipient allowlist.
 
 ## Features
@@ -122,8 +122,12 @@ Messages errors are RFC 7807 (`title`, `detail`): 401 → `auth_error`, 403 → 
 npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite; `test/vonage.test.mjs` covers the allowlist, E.164 and
-sender handling, regions and Number Insight status errors; `test/recipient-policy.test.mjs` the policy module.
+sender handling, regions and Number Insight status errors; `test/agent-send-policy.test.mjs` the policy module.
 Verified live only with an invalid credential (`auth_error`); no real account was used.
+
+## Changelog
+### 0.1.1
+- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
 
 ## License
 Apache-2.0

@@ -8,9 +8,8 @@
  * IGSID) in META_TOOL_RECIPIENT_ALLOWLIST. Deletes are node only. Reads are free tools; workflow nodes are never
  * limited.
  */
-import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, guardRecipients, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { createMetaClient } from "./lib/client.mjs";
-import { guardRecipients } from "./lib/recipient-policy.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { commentOperations } from "./operations/comments.mjs";
 import { instagramOperations } from "./operations/instagram.mjs";
@@ -40,7 +39,7 @@ const AGENT_POLICY = {
 
 export const pluginDefinition = {
   name: "meta-api",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
   toolUserToken: { credentialEnv: ["META_PAGE_ID", "META_IG_USER_ID"] },
   tokenEnv: "META_ACCESS_TOKEN",

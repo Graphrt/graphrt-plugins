@@ -8,7 +8,7 @@ send SMS, MMS and WhatsApp messages, read message and call logs, place outbound 
 with Lookup v2 and check the account balance.
 
 Built with the [declarative REST layer](../docs/declarative-plugins.md): [`definition.mjs`](definition.mjs).
-[`lib/recipient-policy.mjs`](lib/recipient-policy.mjs) validates phone numbers (E.164) and holds the agent
+[`lib/agent-send-policy.mjs`](lib/agent-send-policy.mjs) validates phone numbers (E.164) and holds the agent
 recipient allowlist; [`lib/twilio-paging.mjs`](lib/twilio-paging.mjs) turns Twilio's relative `next_page_uri`
 into a `cursor`.
 
@@ -120,8 +120,12 @@ A bad `TWILIO_ACCOUNT_SID` is refused before any request (`invalid_input`).
 npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite; `test/twilio.test.mjs` covers the allowlist, E.164
-checks, the WhatsApp prefix, paging cursors and error mapping; `test/recipient-policy.test.mjs` the policy module.
+checks, the WhatsApp prefix, paging cursors and error mapping; `test/agent-send-policy.test.mjs` the policy module.
 Verified live only with an invalid credential (`auth_error`); no real account was used.
+
+## Changelog
+### 0.1.1
+- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
 
 ## License
 Apache-2.0

@@ -1,6 +1,6 @@
 {
   "name": "qontak",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mekari Qontak: WhatsApp template sends (agent opt-in + E.164 allowlist), templates, channels, rooms and broadcast logs; CRM contacts, companies, deals, tasks, notes and pipelines (agent writes opt-in, deletes node only); Mekari HMAC or bearer tokens",
   "license": "Apache-2.0",
   "runtime": "process",

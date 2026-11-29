@@ -16,7 +16,7 @@ import { pathSegment } from "../lib/shared/path.mjs";
 import { checkMaxLength, rejectInput, resolveId } from "../lib/client.mjs";
 import { buildButtonsInteractive, buildListInteractive } from "../lib/interactive.mjs";
 import { normalizePhoneNumber } from "../lib/phone-number.mjs";
-import { assertToolRecipientsAllowed } from "../lib/recipient-policy.mjs";
+import { assertToolRecipientsAllowed } from "../lib/agent-send-policy.mjs";
 import { readSendsPerMinute } from "../lib/send-rate-limiter.mjs";
 
 export const SEND_OPT_IN_ENV = "WHATSAPP_TOOL_ALLOW_SEND";

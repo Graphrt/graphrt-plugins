@@ -1,6 +1,6 @@
 {
   "name": "linkedin-api",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
   "license": "Apache-2.0",
   "runtime": "process",

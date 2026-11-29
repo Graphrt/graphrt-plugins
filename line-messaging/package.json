@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-line-messaging",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "graphrt plugin: LINE Messaging API (push, reply, profiles, groups, quota)",
   "type": "module",

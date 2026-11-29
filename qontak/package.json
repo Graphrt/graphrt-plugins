@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-qontak",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "graphrt plugin: Mekari Qontak CRM and omnichannel WhatsApp (contacts, companies, deals, tasks, notes, templates, broadcasts)",
   "type": "module",

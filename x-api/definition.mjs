@@ -8,9 +8,8 @@
  * delete_post and token refresh are node only. Reads are free tools; workflow nodes are never limited.
  */
 import { createXClient, resolveXAccessToken } from "./lib/client.mjs";
-import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, guardRecipients, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { withPatternChecks } from "./lib/parameters.mjs";
-import { guardRecipients } from "./lib/recipient-policy.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { directMessageOperations } from "./operations/direct-messages.mjs";
 import { engagementOperations } from "./operations/engagement.mjs";
@@ -53,7 +52,7 @@ const operations = [
 
 export const pluginDefinition = {
   name: "x-api",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "X (Twitter) posts, replies, likes, reposts, DMs and media via the official X API v2",
   toolUserToken: { credentialEnv: ["X_USER_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN", "X_CLIENT_ID"] },
   tokenEnv: "X_ACCESS_TOKEN",

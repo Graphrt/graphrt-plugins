@@ -11,7 +11,7 @@
  * takes a StatusCallback: Twilio would post message data to that URL.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
-import { guardRecipients, normalizeE164, wrapOperations } from "./lib/recipient-policy.mjs";
+import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { withTwilioPaging } from "./lib/twilio-paging.mjs";
 
 export const SEND_OPT_IN_ENV = "TWILIO_TOOL_ALLOW_SEND";
@@ -170,7 +170,7 @@ function buildAccountBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "twilio",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
   apiName: "Twilio REST API (2010-04-01 account resources)",
   baseUrl: buildAccountBaseUrl,

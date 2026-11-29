@@ -1,9 +1,9 @@
 {
-  "lib/agent-send-policy.mjs": ["google-business-profile-api", "shopee-api", "telegram-bot", "tiktok-shop-api", "whatsapp-web", "youtube-api"],
+  "lib/agent-send-policy.mjs": ["fonnte", "google-business-profile-api", "line-messaging", "linkedin-api", "meta-api", "qontak", "shopee-api", "telegram-bot", "threads-api", "tiktok-api", "tiktok-shop-api", "twilio", "vonage", "wablas", "whatsapp-api", "whatsapp-web", "x-api", "youtube-api"],
   "lib/file-access.mjs": ["document-templates", "excel-csv", "ffmpeg", "image-tools", "local-files", "ocr-tesseract", "pdf-tools", "qr-code", "sftp"],
   "lib/isolated-task.mjs": ["document-templates", "excel-csv", "pdf-tools"],
   "lib/pdf-protection.mjs": ["document-templates", "pdf-tools"],
-  "test/agent-send-policy.test.mjs": ["google-business-profile-api", "shopee-api", "telegram-bot", "tiktok-shop-api", "whatsapp-web", "youtube-api"],
+  "test/agent-send-policy.test.mjs": ["fonnte", "google-business-profile-api", "line-messaging", "linkedin-api", "meta-api", "qontak", "shopee-api", "telegram-bot", "threads-api", "tiktok-api", "tiktok-shop-api", "twilio", "vonage", "wablas", "whatsapp-api", "whatsapp-web", "x-api", "youtube-api"],
   "test/file-access.test.mjs": ["excel-csv", "ffmpeg", "image-tools", "local-files", "ocr-tesseract", "pdf-tools", "qr-code", "sftp"],
   "test/isolated-task.test.mjs": ["document-templates", "excel-csv", "pdf-tools"],
   "test/protect-pdf.mjs": ["document-templates", "pdf-tools"]

@@ -13,7 +13,7 @@ import { createApiRequestOperation } from "./lib/shared/api-request-operation.mj
 import { accountOperations } from "./operations/account.mjs";
 import { mediaOperations } from "./operations/media.mjs";
 import { messagingOperations, RECIPIENT_ALLOWLIST_ENV, SEND_OPERATION_NAMES, SEND_OPT_IN_ENV } from "./operations/messaging.mjs";
-import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { templateOperations } from "./operations/templates.mjs";
 import { createSendRateLimiter, SEND_RATE_LIMIT_VARIABLE } from "./lib/send-rate-limiter.mjs";
 
@@ -30,7 +30,7 @@ export function createPluginDefinition(dependencies = {}) {
   const sendRateLimiter = createSendRateLimiter(dependencies.now ?? Date.now);
   return {
     name: "whatsapp-api",
-    version: "0.4.0",
+    version: "0.4.1",
     description: "WhatsApp Business Cloud API: send messages and templates, manage media, templates and the business profile",
     tokenEnv: "WHATSAPP_ACCESS_TOKEN",
     extraEnv: ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_GRAPH_VERSION", SEND_RATE_LIMIT_VARIABLE, SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV, PROFILE_OPT_IN_ENV, TEMPLATES_OPT_IN_ENV],

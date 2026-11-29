@@ -13,7 +13,7 @@
  * and liking comments need TIKTOK_TOOL_ALLOW_ENGAGE=1, send_message needs TIKTOK_TOOL_ALLOW_DM=1, and
  * delete_comment and token refresh are node only. Reads are free tools; workflow nodes are never limited.
  */
-import { applyAgentPolicy, assertToolOptIn, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, assertToolOptIn, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { createTiktokClients, resolveOpenApiToken } from "./lib/client.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { accountOperations } from "./operations/account.mjs";
@@ -61,7 +61,7 @@ const AGENT_POLICY = {
 
 export const pluginDefinition = {
   name: "tiktok-api",
-  version: "0.3.0",
+  version: "0.3.1",
   description: "TikTok profile, videos and Content Posting (Open API), plus comments and DMs (Business API), via the official TikTok APIs",
   toolUserToken: { credentialEnv: ["TIKTOK_BUSINESS_ACCESS_TOKEN", "TIKTOK_BUSINESS_ID", "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"] },
   tokenEnv: "TIKTOK_ACCESS_TOKEN",

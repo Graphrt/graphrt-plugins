@@ -12,7 +12,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
-import { guardRecipients, normalizeE164, wrapOperations } from "./lib/recipient-policy.mjs";
+import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 
 export const SEND_OPT_IN_ENV = "FONNTE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "FONNTE_TOOL_RECIPIENT_ALLOWLIST";
@@ -75,7 +75,7 @@ const operations = [
 
 const restDefinition = defineRestPlugin({
   name: "fonnte",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Fonnte WhatsApp gateway (Indonesia): send messages and files, validate numbers, device status and groups; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Fonnte API",
   baseUrl: "https://api.fonnte.com",

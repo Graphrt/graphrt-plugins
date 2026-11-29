@@ -6,7 +6,7 @@
  * THREADS_TOOL_ALLOW_POST=1 as tools, hiding and approving replies need THREADS_TOOL_ALLOW_ENGAGE=1, and
  * delete_thread and token refresh are node only. Reads are free tools; workflow nodes are never limited.
  */
-import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { createThreadsClient } from "./lib/client.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { postOperations } from "./operations/posts.mjs";
@@ -25,7 +25,7 @@ const AGENT_POLICY = {
 
 export const pluginDefinition = {
   name: "threads-api",
-  version: "0.3.0",
+  version: "0.3.1",
   description: "Threads profiles, posts, publishing, replies, mentions and search via the official Threads API",
   toolUserToken: true,
   tokenEnv: "THREADS_ACCESS_TOKEN",

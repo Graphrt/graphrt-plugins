@@ -6,7 +6,7 @@
  * and comments needs LINKEDIN_TOOL_ALLOW_POST=1 as a tool, reactions need LINKEDIN_TOOL_ALLOW_ENGAGE=1, deletes are
  * node only. Reads and upload_image are free tools; workflow nodes are never limited.
  */
-import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-tool-policy.mjs";
+import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { createLinkedInClient } from "./lib/client.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { engagementOperations } from "./operations/engagement.mjs";
@@ -33,7 +33,7 @@ const AGENT_POLICY = {
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "linkedin-api",
-    version: "0.2.0",
+    version: "0.2.1",
     description: "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
     toolUserToken: { credentialEnv: ["LINKEDIN_AUTHOR_URN"] },
     tokenEnv: "LINKEDIN_ACCESS_TOKEN",

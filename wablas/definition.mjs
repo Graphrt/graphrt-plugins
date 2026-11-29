@@ -10,7 +10,7 @@
  * recipient (the v2 batch of up to 50 rows is not exposed). Resending is node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
-import { guardRecipients, normalizeE164, wrapOperations } from "./lib/recipient-policy.mjs";
+import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { createDeviceInfoOperation, TOKEN_ENV } from "./lib/device-info.mjs";
 
 export const SEND_OPT_IN_ENV = "WABLAS_TOOL_ALLOW_SEND";
@@ -129,7 +129,7 @@ function authorizeWablas({ headers, credential, environment }) {
 
 const restDefinition = defineRestPlugin({
   name: "wablas",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Wablas WhatsApp gateway (Indonesia): send text, images, documents and videos to one number, message reports, cancel, device info; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Wablas API",
   baseUrl: buildWablasBaseUrl,
