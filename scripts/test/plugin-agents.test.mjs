@@ -138,6 +138,8 @@ test("every plugin's graphrt-agents.json is valid, and its workflows are fit to 
       yaml = createRequire(join(pluginDirectory, "package.json"))("yaml");
     } catch (loadError) {
       assert.ok(!existsSync(join(pluginDirectory, "node_modules")), `${pluginName} has ready-made agents, so its package.json needs \`yaml\` in devDependencies (${loadError.code})`);
+      // CI installs every plugin's packages (scripts/install-plugin-dependencies.sh), so there the workflows are always read.
+      assert.notEqual(process.env.CI, "true", `${pluginName}: its packages are not installed, so its agent workflows could not be checked; run scripts/install-plugin-dependencies.sh first`);
       skippedPlugins += 1;
       continue;
     }

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Installs the npm dependencies of every plugin that declares any (from its lockfile),
-# so `npm test` can run the plugins' own tests. Used by CI; safe to run locally.
+# Installs the npm packages of every plugin that declares any, dependencies or devDependencies (from its
+# lockfile), so `npm test` can run the plugins' own tests and the checks that need a plugin's dev packages
+# (the ready-made agent workflows are read with the plugin's own `yaml`). Used by CI; safe to run locally.
+# Release tarballs are unaffected: packing installs production dependencies only, in a staging copy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for manifest in */package.json; do
   plugin_directory="$(dirname "$manifest")"
-  dependency_count="$(node -p "Object.keys(require('./${plugin_directory}/package.json').dependencies || {}).length")"
+  dependency_count="$(node -p "const manifest = require('./${plugin_directory}/package.json'); Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).length")"
   [ "$dependency_count" = "0" ] && continue
   if [ ! -f "$plugin_directory/package-lock.json" ]; then
-    echo "::error::$plugin_directory declares dependencies but has no package-lock.json" >&2
+    echo "::error::$plugin_directory declares npm packages but has no package-lock.json" >&2
     exit 1
   fi
   echo "== $plugin_directory: npm ci" >&2
