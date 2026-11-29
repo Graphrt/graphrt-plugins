@@ -328,9 +328,10 @@ lists them all.
       "tools": ["get_page"],
       "readme_url": "https://github.com/Graphrt/graphrt-plugins/blob/meta-api-v0.1.0/meta-api/README.md"}]}
     ```
-    v1 must fit the desktop app's 2 MiB limit (`MAX_CATALOG_BYTES`). While it fits it is published in full; when
-    it would not, it is published without the nodes' `config_schema` and `outputs` (v1 readers treat both as
-    optional) and the publish logs a warning.
+    The full v1 must fit the desktop app's 16 MiB limit (`MAX_CATALOG_BYTES`, since Desktop 0.1.1). Desktop 0.1.0
+    accepts 2 MiB (`LEGACY_MAX_CATALOG_BYTES`), so the published v1 stays within 2 MiB: while it
+    fits it is published in full; when it would not, it is published without the nodes' `config_schema` and
+    `outputs` (v1 readers treat both as optional; the v2 detail files carry them) and the publish logs a warning.
   - **Skills (v2 only):** `index-v2.json` also carries `skills`, the published [agent skills](docs/skills.md),
     covered by the same signature:
     ```json
