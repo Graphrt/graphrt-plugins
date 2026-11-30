@@ -10,7 +10,8 @@ import { AS_NODE, AS_TOOL, createRoutingFetch, createRunner, withFolder } from "
 
 const VIDEO_BYTES = Buffer.from("pretend this is an mp4");
 const STORAGE_URL = "https://composio-files.s3.us-east-1.amazonaws.com/upload/abc?X-Amz-Signature=sig";
-const LIVE = { SHORT_VIDEO_PUBLISH_DRY_RUN: "0", COMPOSIO_API_KEY: "test-composio-key" };
+const COMPOSIO = { SHORT_VIDEO_PUBLISHER: "composio" };
+const LIVE = { SHORT_VIDEO_PUBLISH_DRY_RUN: "0", COMPOSIO_API_KEY: "test-composio-key", ...COMPOSIO };
 
 /** Composio answering every call: upload ticket, storage PUT, tool executions (by slug), listings and schemas. */
 function composioRoutes({ executeReplies = {}, uploadUrl = STORAGE_URL } = {}) {
@@ -37,10 +38,10 @@ async function withVideo(work) {
 
 const publishArguments = (video, extra = {}) => ({ niche: "fakta-unik", video, video_title: "Kenapa Bawang Bikin Mata Perih?", caption: "Penjelasan singkat.", hashtags: ["#bawang", "sains"], ...extra });
 
-test("the dry run (the default) posts nothing, needs no key, and shows the exact tool calls", async () => {
+test("the Composio dry run posts nothing, needs no key, and shows the exact tool calls", async () => {
   await withVideo(async (folder, video) => {
     const fetchImpl = createRoutingFetch([]);
-    const result = await createRunner({ SHORT_VIDEO_OUTPUT_DIR: folder }, { fetchImpl })("publish_video", publishArguments(video), AS_NODE);
+    const result = await createRunner({ SHORT_VIDEO_OUTPUT_DIR: folder, ...COMPOSIO }, { fetchImpl })("publish_video", publishArguments(video), AS_NODE);
     assert.equal(fetchImpl.calls.length, 0);
     assert.equal(result.data.dry_run, true);
     assert.equal(result.data.publisher, "dry_run");
@@ -128,7 +129,7 @@ test("a refused key stops publishing at once; a missing key is an auth_error", a
     const fetchImpl = createRoutingFetch([{ match: () => true, reply: () => ({ status: 401, json: { error: { message: "Invalid API key: tes**-key" } } }) }]);
     await assert.rejects(createRunner({ SHORT_VIDEO_OUTPUT_DIR: folder, ...LIVE }, { fetchImpl })("publish_video", publishArguments(video), AS_NODE), (error) => error.kind === "auth_error" && /Invalid API key: \[redacted\]/.test(error.message) && !error.message.includes("tes**"));
     assert.equal(fetchImpl.calls.length, 1);
-    await assert.rejects(createRunner({ SHORT_VIDEO_OUTPUT_DIR: folder, SHORT_VIDEO_PUBLISH_DRY_RUN: "0" }, { fetchImpl })("publish_video", publishArguments(video), AS_NODE), { kind: "auth_error" });
+    await assert.rejects(createRunner({ SHORT_VIDEO_OUTPUT_DIR: folder, SHORT_VIDEO_PUBLISH_DRY_RUN: "0", ...COMPOSIO }, { fetchImpl })("publish_video", publishArguments(video), AS_NODE), { kind: "auth_error" });
   });
 });
 
@@ -157,8 +158,8 @@ test("agents need the opt-in to publish, can never post publicly, and only send 
   });
 });
 
-test("check_publishing without a key says publishing is a dry run; with one it checks accounts and live tool schemas", async () => {
-  const noKey = await createRunner({}, { fetchImpl: createRoutingFetch([]) })("check_publishing", {}, AS_TOOL);
+test("Composio: check_publishing without a key says publishing is a dry run; with one it checks accounts and live tool schemas", async () => {
+  const noKey = await createRunner({ ...COMPOSIO }, { fetchImpl: createRoutingFetch([]) })("check_publishing", {}, AS_TOOL);
   assert.deepEqual([noKey.data.ready, noKey.data.composio_key, noKey.data.dry_run], [false, false, true]);
   const fetchImpl = createRoutingFetch([
     { match: (url) => url.includes("/connected_accounts") && url.includes("toolkit_slugs=youtube"), reply: () => ({ json: { items: [{ id: "ca_yt", status: "ACTIVE" }] } }) },
@@ -166,7 +167,7 @@ test("check_publishing without a key says publishing is a dry run; with one it c
     { match: (url) => url.endsWith("/tools/YOUTUBE_UPLOAD_VIDEO"), reply: () => ({ json: { input_parameters: { properties: Object.fromEntries(["title", "description", "categoryId", "tags", "privacyStatus", "videoFilePath"].map((name) => [name, {}])) } } }) },
     { match: (url) => url.endsWith("/tools/TIKTOK_UPLOAD_VIDEO"), reply: () => ({ json: { input_parameters: { properties: { file_to_upload: {}, caption: {} } } } }) },
   ]);
-  const result = await createRunner({ COMPOSIO_API_KEY: "test-composio-key" }, { fetchImpl })("check_publishing", {}, AS_TOOL);
+  const result = await createRunner({ COMPOSIO_API_KEY: "test-composio-key", ...COMPOSIO }, { fetchImpl })("check_publishing", {}, AS_TOOL);
   assert.equal(fetchImpl.calls[0].url, "https://backend.composio.dev/api/v3.1/connected_accounts?toolkit_slugs=youtube&user_ids=default&statuses=ACTIVE&limit=20");
   assert.deepEqual(result.data.platforms.map((entry) => [entry.platform, entry.ready, entry.accounts]), [["youtube", true, ["ca_yt"]], ["tiktok", false, []], ["instagram", false, []]]);
   assert.match(result.data.problem, /tiktok: no active tiktok account.*TIKTOK_UPLOAD_VIDEO no longer takes publish, privacy_level/);

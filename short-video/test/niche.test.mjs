@@ -114,7 +114,8 @@ test("graphrt-settings.json names only variables the manifest allows, with the c
   const { settings } = JSON.parse(await readFile(new URL("../graphrt-settings.json", import.meta.url), "utf8"));
   for (const setting of settings) assert.ok(ALL_VARIABLES.includes(setting.name), setting.name);
   const defaults = Object.fromEntries(settings.filter((setting) => "default" in setting).map((setting) => [setting.name, setting.default]));
-  assert.deepEqual(defaults, { SHORT_VIDEO_PUBLISH_DRY_RUN: "1", COMPOSIO_USER_ID: "default" });
+  assert.deepEqual(defaults, { SHORT_VIDEO_PUBLISH_DRY_RUN: "1", SHORT_VIDEO_PUBLISHER: "direct", COMPOSIO_USER_ID: "default" });
+  assert.equal(readSettings({}).publisher, "direct");
   assert.equal(readSettings({ SHORT_VIDEO_PUBLISH_DRY_RUN: "1" }).publishDryRun, readSettings({}).publishDryRun);
   assert.equal(readSettings({}).composio.userId, "default");
 });

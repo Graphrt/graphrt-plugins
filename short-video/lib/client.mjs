@@ -13,12 +13,13 @@ import { createOpenAiClient } from "./openai.mjs";
 import { createVoiceProvider } from "./voice.mjs";
 import { CREDENTIALS, readCredential, readSettings } from "./settings.mjs";
 import { createComposioPublisher } from "./publishers/composio.mjs";
+import { createDirectPublisher } from "./social-publisher.mjs";
 
 /**
  * Creates the client for one call.
  *
  * @param environment - Environment variables (object)
- * @param dependencies - Test overrides: `{fetchImpl, runProcess, readFile, fileAccessDependencies, nicheStoreDependencies, now, sleep}` (object, optional)
+ * @param dependencies - Test overrides: `{fetchImpl, runProcess, readFile, fileAccessDependencies, nicheStoreDependencies, now, sleep, tokenFileSystem, platform}` (object, optional)
  * @returns Client (object)
  * @throws PluginError kind `invalid_input` - When the environment is invalid
  */
@@ -49,7 +50,13 @@ export function createShortVideoClient(environment, dependencies = {}) {
         return false;
       }
     },
-    publisher: async () => createComposioPublisher({ apiKey: await credential("composio"), settings, fetchImpl: dependencies.fetchImpl, sleep: dependencies.sleep ?? defaultSleep }),
+    // The platforms' own APIs (default), or Composio when SHORT_VIDEO_PUBLISHER=composio.
+    publisher: async () => (settings.publisher === "composio"
+      ? createComposioPublisher({ apiKey: await credential("composio"), settings, fetchImpl: dependencies.fetchImpl, sleep: dependencies.sleep ?? defaultSleep })
+      : createDirectPublisher({
+        environment, fetchImpl: dependencies.fetchImpl, sleep: dependencies.sleep, now: dependencies.now, readFile: dependencies.readFile,
+        fileSystem: dependencies.tokenFileSystem, platform: dependencies.platform,
+      })),
     withScratchDirectory,
   };
 }

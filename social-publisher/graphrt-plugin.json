@@ -1,0 +1,251 @@
+{
+  "name": "social-publisher",
+  "version": "0.1.0",
+  "description": "Posts videos to YouTube Shorts, TikTok and Instagram Reels through their official APIs; private/draft by default",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": false,
+    "env": [
+      "SOCIAL_PUBLISHER_INPUT_DIRS",
+      "SOCIAL_PUBLISHER_DRY_RUN",
+      "SOCIAL_PUBLISHER_TOOL_ALLOW_PUBLISH",
+      "SOCIAL_PUBLISHER_TOKEN_DIR",
+      "SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET_PATH",
+      "SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE",
+      "SOCIAL_PUBLISHER_META_GRAPH_VERSION"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 900000,
+    "max_concurrency": 2
+  },
+  "nodes": [
+    {
+      "kind": "social-publisher.publish_video",
+      "title": "Publish a video",
+      "description": "Posts an MP4 to YouTube, TikTok and/or Instagram via their APIs, private by default; a dry run until SOCIAL_PUBLISHER_DRY_RUN=0. Agents: opt-in, private only",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "video": {
+            "type": "string",
+            "description": "MP4 path in SOCIAL_PUBLISHER_INPUT_DIRS"
+          },
+          "video_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            },
+            "description": "Default: all three"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "Default private"
+          },
+          "youtube_category_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Default 22 (People & Blogs)"
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "description": "Made with AI: disclosed on TikTok and YouTube"
+          },
+          "tiktok_interactions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "duet",
+                "stitch"
+              ]
+            },
+            "description": "Allowed on TikTok direct posts; none by default"
+          }
+        },
+        "required": [
+          "video",
+          "video_title"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "social-publisher.check_publishing",
+      "title": "Check publishing",
+      "description": "Verifies each platform connection (token, refresh, account, limits) without posting",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            },
+            "description": "Default: all three"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "publish_video",
+      "description": "Posts an MP4 to YouTube, TikTok and/or Instagram via their APIs, private by default; a dry run until SOCIAL_PUBLISHER_DRY_RUN=0. Agents: opt-in, private only",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "video": {
+            "type": "string",
+            "description": "MP4 path in SOCIAL_PUBLISHER_INPUT_DIRS"
+          },
+          "video_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            },
+            "description": "Default: all three"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "Default private"
+          },
+          "youtube_category_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Default 22 (People & Blogs)"
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "description": "Made with AI: disclosed on TikTok and YouTube"
+          },
+          "tiktok_interactions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "duet",
+                "stitch"
+              ]
+            },
+            "description": "Allowed on TikTok direct posts; none by default"
+          }
+        },
+        "required": [
+          "video",
+          "video_title"
+        ]
+      }
+    },
+    {
+      "name": "check_publishing",
+      "description": "Verifies each platform connection (token, refresh, account, limits) without posting",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "tiktok",
+                "instagram"
+              ]
+            },
+            "description": "Default: all three"
+          }
+        }
+      }
+    }
+  ]
+}

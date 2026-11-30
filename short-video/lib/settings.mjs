@@ -1,6 +1,6 @@
 /**
  * Reads the short-video plugin's environment: the output folder, the niche folder, the program path, the models,
- * the publishing switches and the three credentials.
+ * the publishing switches (which publisher: the platforms' own APIs, the default, or Composio), and the credentials.
  *
  * A credential is read from its variable (`OPENAI_API_KEY`) or, when that is empty and the credential has one, from
  * the file its `_PATH` variable names (`OPENAI_API_KEY_PATH`), so a key can live in a secrets file outside any repository. The file is
@@ -11,6 +11,8 @@ import { fileAccessVariableNames, readFileAccessSettings } from "./file-access.m
 import { expandHome, readExecutable, readText } from "./environment-readers.mjs";
 import { invalidInput, setupRequired } from "./errors.mjs";
 import { PluginError } from "./shared/graphrt-plugin.mjs";
+import { DIRECT_PUBLISHING_VARIABLES, readDirectPublishingSettings } from "./social-publisher.mjs";
+import { PUBLISHERS } from "./publishers/platforms.mjs";
 
 export const ENVIRONMENT_PREFIX = "SHORT_VIDEO";
 export const FILE_VARIABLES = fileAccessVariableNames(ENVIRONMENT_PREFIX);
@@ -21,6 +23,7 @@ export const VARIABLES = Object.freeze({
   nichesDir: "SHORT_VIDEO_NICHES_DIR",
   ffmpegBinary: "SHORT_VIDEO_FFMPEG_BINARY",
   publishDryRun: "SHORT_VIDEO_PUBLISH_DRY_RUN",
+  publisher: "SHORT_VIDEO_PUBLISHER",
   toolAllowPublish: "SHORT_VIDEO_TOOL_ALLOW_PUBLISH",
   composioUserId: "COMPOSIO_USER_ID",
   composioAccounts: "COMPOSIO_ACCOUNT_IDS",
@@ -40,6 +43,8 @@ export const ALL_VARIABLES = Object.freeze([
   FILE_VARIABLES.outputDir, FILE_VARIABLES.inputDirs,
   ...Object.values(VARIABLES),
   ...Object.values(CREDENTIALS).flatMap(({ variable, pathVariable }) => [variable, ...(pathVariable ? [pathVariable] : [])]),
+  // The direct publisher's token folder and app credential locations, shared with the social-publisher plugin.
+  ...DIRECT_PUBLISHING_VARIABLES,
 ]);
 
 const MEBIBYTE = 1024 ** 2;
@@ -74,12 +79,20 @@ export function readSettings(environment = {}) {
     ttsModel: TTS_MODEL,
     // Dry run stays on until someone turns it off on purpose: only the exact value "0" does.
     publishDryRun: readText(environment, VARIABLES.publishDryRun) !== "0",
+    publisher: readPublisher(environment),
+    direct: readDirectPublishingSettings(environment),
     composio: {
       userId: readIdentifier(environment, VARIABLES.composioUserId) ?? "default",
       connectedAccounts: readAccountIds(environment),
     },
     instagramUserId: readIdentifier(environment, VARIABLES.instagramUserId),
   };
+}
+
+function readPublisher(environment) {
+  const value = readText(environment, VARIABLES.publisher) ?? "direct";
+  if (!PUBLISHERS.includes(value)) throw invalidInput(`${VARIABLES.publisher} must be one of ${PUBLISHERS.join(", ")}`);
+  return value;
 }
 
 /**

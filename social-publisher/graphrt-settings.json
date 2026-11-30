@@ -1,0 +1,14 @@
+{
+  "settings": [
+    { "name": "SOCIAL_PUBLISHER_INPUT_DIRS", "label": "Folders with videos to post", "help": "The plugin may read videos only from these folders.", "kind": "folder", "multiple": true, "required": true },
+    { "name": "SOCIAL_PUBLISHER_DRY_RUN", "label": "Only pretend to publish (1 = yes, 0 = really publish)", "help": "Leave it at 1 until every platform is connected and checked; then set 0.", "default": "1" },
+    { "name": "SOCIAL_PUBLISHER_TOOL_ALLOW_PUBLISH", "label": "Let agents publish privately (1 = yes)", "help": "Agents can never post publicly, only privately or as drafts." },
+    { "name": "SOCIAL_PUBLISHER_TOKEN_DIR", "label": "Folder for the saved connections", "help": "Where the connect command keeps your login tokens, readable only by you. Leave empty for the default in your home folder.", "kind": "folder" },
+    { "name": "SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE", "label": "Google OAuth client file (Desktop app)", "help": "The JSON file from Google Cloud Console, for YouTube.", "kind": "file" },
+    { "name": "SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY", "label": "TikTok client key", "help": "From your app at developers.tiktok.com." },
+    { "name": "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET", "label": "TikTok client secret", "help": "From your app at developers.tiktok.com.", "kind": "secret" },
+    { "name": "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET_PATH", "label": "File with the TikTok client secret", "help": "Instead of the secret itself: a file that holds only it.", "kind": "file" },
+    { "name": "SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE", "label": "Private TikTok posts as (draft or self_only)", "help": "draft: sent to your TikTok inbox to finish in the app. self_only: posted, visible only to you.", "default": "draft" },
+    { "name": "SOCIAL_PUBLISHER_META_GRAPH_VERSION", "label": "Meta Graph API version", "help": "Only change it when Meta retires the default.", "default": "v27.0" }
+  ]
+}

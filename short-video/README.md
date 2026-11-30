@@ -1,6 +1,6 @@
 # short-video
 
-**Status:** experimental · **ToS risk:** low. Script, voice and render verified live; Composio publishing tested only with fakes. See [plugin status](../README.md#plugin-status).
+**Status:** experimental · **ToS risk:** low. Script, voice and render verified live; publishing (direct platform APIs or Composio) tested only with fakes. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that turns **one niche topic into a short vertical video**
@@ -8,9 +8,9 @@ A [graphrt](https://github.com/Graphrt/graphrt) plugin that turns **one niche to
 
 ```
 niche (JSON) ──> generate_script ──> render_video ─────────────────────────────────────> publish_video
-                 OpenAI model        voice (OpenAI gpt-4o-mini-tts │ ElevenLabs)            Composio upload tools,
-                 hook, scenes,       word timestamps (OpenAI Whisper)                       private/draft by default,
-                 caption, hashtags   motion graphics + captions (ASS, drawn by libass)      dry run until turned on
+                 OpenAI model        voice (OpenAI gpt-4o-mini-tts │ ElevenLabs)            the platforms' own APIs
+                 hook, scenes,       word timestamps (OpenAI Whisper)                       (or Composio), private/
+                 caption, hashtags   motion graphics + captions (ASS, drawn by libass)      draft, dry run until on
                                      ffmpeg: H.264 + AAC, 1080x1920, 30 fps, -14 LUFS
 ```
 
@@ -22,15 +22,16 @@ niche's posting times.
 
 APIs used: OpenAI Responses (`/v1/responses`), Speech (`/v1/audio/speech`) and Transcriptions
 (`/v1/audio/transcriptions`, `whisper-1` with word timestamps); ElevenLabs text-to-speech
-(`/v1/text-to-speech/{voice_id}`); Composio API v3.1 (`/api/v3.1/files/upload/request`,
+(`/v1/text-to-speech/{voice_id}`). Publishing, by default (`SHORT_VIDEO_PUBLISHER=direct`), uses the platforms' own
+APIs: YouTube Data API v3 resumable `videos.insert`, TikTok Content Posting API (inbox draft or Direct Post) and the
+Instagram Graph API (Reels with a resumable upload to `rupload.facebook.com`). That code is shared with the
+[social-publisher](../social-publisher/) plugin, whose connect command saves the tokens both plugins use.
+With `SHORT_VIDEO_PUBLISHER=composio` it goes through Composio API v3.1 instead (`/api/v3.1/files/upload/request`,
 `/api/v3.1/tools/execute/{tool}`, `/api/v3.1/connected_accounts`, `/api/v3.1/tools/{tool}`).
 
-> **Publishing is not yet verified against a live Composio account.** The Composio calls follow the documentation
-> and are unit-tested against fakes; the Composio tool arguments (`YOUTUBE_UPLOAD_VIDEO`, `TIKTOK_UPLOAD_VIDEO`,
-> `INSTAGRAM_POST_IG_USER_MEDIA`, `INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH`) and the file reference
-> `{name, mimetype, s3key}` are taken from Composio's docs. Run `check_publishing` once you have a key: it compares
-> the live tool schemas with what the plugin sends. Until `SHORT_VIDEO_PUBLISH_DRY_RUN=0`, `publish_video` only
-> reports what it would send.
+> **Publishing is not yet verified against live accounts.** The direct calls follow the platforms' docs (checked
+> 2026-11) and the Composio calls Composio's; both are unit-tested against fakes. Run `check_publishing` first.
+> Until `SHORT_VIDEO_PUBLISH_DRY_RUN=0`, `publish_video` only reports what it would send.
 
 ## Features
 | Operation | What it does | Cost |
@@ -38,8 +39,8 @@ APIs used: OpenAI Responses (`/v1/responses`), Speech (`/v1/audio/speech`) and T
 | `get_niche` | One niche, checked, with its next posting time; a missing or broken niche comes back as `problem` (for an if-else step). Without `niche`: every niche (yours in `SHORT_VIDEO_NICHES_DIR` and the presets) | free |
 | `generate_script` | Hook, 3-6 scenes (narration, on-screen headline, keyword), call to action, caption, hashtags; avoids the niche's last 20 titles | ~US$0.002 |
 | `render_video` | Voice, Whisper word timing, motion graphics and word-by-word captions, optional music; MP4 + cover JPEG + details JSON | ~US$0.02 per minute of voice |
-| `publish_video` | Upload to the niche's platforms through Composio; one outcome per platform | free (Composio plan) |
-| `check_publishing` | Key, connected accounts, Instagram id and live tool schemas, without posting | free |
+| `publish_video` | Upload to the niche's platforms through their own APIs (or Composio); one outcome per platform | free (Composio: its plan) |
+| `check_publishing` | Direct: each platform's connection (token, account, limits). Composio: key, connected accounts, Instagram id and live tool schemas. Never posts | free |
 | `wait_for_post_time` | Node only: the watch of the `post_time` trigger | free |
 
 The look: an animated gradient in the niche's palette with a vignette, drifting particles, a progress bar, an
@@ -64,7 +65,9 @@ font (Inter SemiBold, SIL Open Font License) ships with the plugin, so the text 
 - `ffmpeg` built with **libass**, **libx264** and the `gradients` source (any ffmpeg 5+ from `brew install ffmpeg`,
   `apt install ffmpeg`, `winget install Gyan.FFmpeg` or the static builds), on `PATH` or in
   `SHORT_VIDEO_FFMPEG_BINARY`. Without it `render_video` returns `setup_required`.
-- An OpenAI API key. For publishing: a Composio account with YouTube, TikTok and/or Instagram connected.
+- An OpenAI API key. For publishing: your own YouTube, TikTok and Meta developer apps, connected once with
+  social-publisher's connect command (see [its owner setup guide](../social-publisher/docs/owner-setup.md)), or a
+  Composio account with the platforms connected.
 
 ## Installation
 ```bash
@@ -81,10 +84,16 @@ There is nothing to `npm install` (the `yaml` dev dependency is only for the tes
 | `SHORT_VIDEO_INPUT_DIRS` | no | Comma-separated folders background music may be read from |
 | `SHORT_VIDEO_PUBLISH_DRY_RUN` | no (default on) | Anything but `0` keeps `publish_video` a dry run |
 | `SHORT_VIDEO_TOOL_ALLOW_PUBLISH` | no | `1` lets agents (tools) call `publish_video`, private only |
-| `COMPOSIO_API_KEY` or `COMPOSIO_API_KEY_PATH` | for publishing | The Composio key, or a file that holds it |
+| `SHORT_VIDEO_PUBLISHER` | no (`direct`) | `direct`: the platforms' own APIs; `composio`: through Composio |
+| `SOCIAL_PUBLISHER_TOKEN_DIR` | no | Direct: the token folder the connect command wrote (default `~/.graphrt/social-publisher`) |
+| `SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE` | direct, YouTube | The Google OAuth client JSON (Desktop app), read when the YouTube token is refreshed |
+| `SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY`, `SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET` or `..._SECRET_PATH` | direct, TikTok | The TikTok app's key and secret, for token refreshes |
+| `SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE` | no (`draft`) | Direct: private TikTok posts as inbox drafts (`draft`) or "only me" Direct Posts (`self_only`) |
+| `SOCIAL_PUBLISHER_META_GRAPH_VERSION` | no (`v27.0`) | Direct: Graph API version for Instagram |
+| `COMPOSIO_API_KEY` or `COMPOSIO_API_KEY_PATH` | Composio | The Composio key, or a file that holds it |
 | `COMPOSIO_USER_ID` | no (`default`) | The Composio user your accounts are connected under |
 | `COMPOSIO_ACCOUNT_IDS` | no | Which connected account to use per platform when there are several, e.g. `youtube=ca_1,tiktok=ca_2` |
-| `SHORT_VIDEO_INSTAGRAM_USER_ID` | for Instagram | Your Instagram professional account id (`ig_user_id`) |
+| `SHORT_VIDEO_INSTAGRAM_USER_ID` | Composio, Instagram | Your Instagram professional account id (`ig_user_id`); the direct publisher takes it from the connection |
 | `ELEVENLABS_API_KEY` | for ElevenLabs niches | The ElevenLabs key |
 | `SHORT_VIDEO_FFMPEG_BINARY` | no | Absolute path to ffmpeg |
 
@@ -147,14 +156,18 @@ before making and before posting.
 ## Credentials
 - **OpenAI:** platform.openai.com → API keys → Create new secret key. Save it in a file (e.g.
   `~/.config/graphrt-secrets/openai.key`, mode 600) and set `OPENAI_API_KEY_PATH`, or set `OPENAI_API_KEY`.
-- **Composio:** platform.composio.dev → Settings → API keys. Then, in Composio, connect your YouTube, TikTok and
+- **Direct publishing (default):** create the apps and connect each platform once as
+  [social-publisher's owner setup guide](../social-publisher/docs/owner-setup.md) says
+  (`node bin/connect.mjs youtube|tiktok|instagram` in the social-publisher folder). Set the same `SOCIAL_PUBLISHER_*`
+  variables for short-video, then run `check_publishing`. Tokens stay in the token folder (mode 0600), never here.
+- **Composio** (`SHORT_VIDEO_PUBLISHER=composio`): platform.composio.dev → Settings → API keys. Then, in Composio, connect your YouTube, TikTok and
   Instagram (professional) accounts for the user id you set in `COMPOSIO_USER_ID` (default `default`). Run
   `check_publishing`.
 - **Instagram account id:** in Composio, run the Instagram "get user info" tool, or find it in Meta Business Suite.
 - **ElevenLabs** (optional): elevenlabs.io → Profile → API keys; the voice id is in the Voice Library.
 
 ## Scopes
-- YouTube (through Composio's YouTube connection): upload (`youtube.upload`).
+- YouTube: upload (`youtube.upload`; the direct connection also asks `youtube.readonly` to name the channel).
 - TikTok: Content Posting API (`video.upload`; public posts also need `video.publish` and an app TikTok has
   audited; until then TikTok allows only private/draft posts).
 - Instagram: an Instagram professional account with `instagram_content_publish` (Instagram Graph API).
@@ -164,7 +177,8 @@ before making and before posting.
   caption timing ~US$0.004 (whisper-1 at US$0.006 per minute). Together about **US$0.02-0.03**; check
   platform.openai.com/usage.
 - ElevenLabs: by characters on your plan (~600 characters per video).
-- Composio: per its plan (tool executions). The platforms themselves charge nothing to post.
+- Composio (only with `SHORT_VIDEO_PUBLISHER=composio`): per its plan (tool executions). The platforms themselves
+  charge nothing to post; their limits are listed in [social-publisher](../social-publisher/README.md#pricing).
 - Rendering is local and free.
 
 ## Agent policy
@@ -176,19 +190,21 @@ before making and before posting.
 | `wait_for_post_time` | node only | Trigger watch |
 
 - `publish_video` is a dry run until `SHORT_VIDEO_PUBLISH_DRY_RUN=0`, whoever calls it.
-- Private means: YouTube private video; TikTok draft in the app inbox (`publish: false`); Instagram is **skipped**
-  (its API has no private or draft Reels).
+- Private means: YouTube private video; TikTok draft in the app inbox (or, direct with `self_only`, an "only me"
+  post); Instagram is **skipped** (its API has no private or draft Reels).
 - The video uploaded must be an `.mp4` inside the allowed folders; music only from `SHORT_VIDEO_INPUT_DIRS` (realpath
-  check, no links out, no devices). The Composio key goes only to `backend.composio.dev`; the video bytes go only to
-  an https presigned URL on a known storage host (S3, Azure Blob, R2, GCS, composio.dev), without the key.
-- AI-generated content: TikTok uploads set `is_aigc: true`. Check each platform's rules on AI content and
+  check, no links out, no devices). Direct: tokens go only to the platforms' API hosts, and upload addresses are
+  checked (`www.googleapis.com`, `*.tiktokapis.com`, `rupload.facebook.com`). Composio: the key goes only to
+  `backend.composio.dev`, and the video bytes go only to an https presigned URL on a known storage host (S3, Azure
+  Blob, R2, GCS, composio.dev), without the key.
+- AI-generated content: TikTok uploads set `is_aigc: true` and YouTube uploads `containsSyntheticMedia: true`. Check each platform's rules on AI content and
   disclosure; the scripts are told to state only well-established facts, but read them before you post.
 
 ## Errors
 | Kind | When |
 |------|------|
-| `auth_error` | A key is missing or refused (OpenAI, ElevenLabs, Composio) |
-| `setup_required` | Output folder, ffmpeg (with libass/libx264), a key file or the Instagram id missing |
+| `auth_error` | A key is missing or refused (OpenAI, ElevenLabs, Composio), or a direct connection expired (that platform fails; connect it again) |
+| `setup_required` | Output folder, ffmpeg (with libass/libx264), a key file, the Instagram id, or a direct connection missing |
 | `invalid_input` | A broken niche, a script that is too long or malformed, a voice too long even at 1.25x |
 | `not_found` | Unknown niche, or a file outside the allowed folders |
 | `permission_denied` | An agent tried to publish without the opt-in, or publicly |

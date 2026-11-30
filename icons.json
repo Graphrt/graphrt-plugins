@@ -701,6 +701,12 @@
     "version": "16.38.1",
     "color": "#29B5E8"
   },
+  "social-publisher": {
+    "source": "lucide",
+    "slug": "send",
+    "version": "1.78.0",
+    "color": "#2563EB"
+  },
   "sqlite": {
     "source": "simple-icons",
     "slug": "sqlite",
