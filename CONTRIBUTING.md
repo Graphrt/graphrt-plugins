@@ -119,8 +119,10 @@ operation that is node only or opt-in.
   `auto_approve`; older hosts ignore the field. `npm run check` (`scripts/check-tool-effects.mjs`) fails when a
   tool behind a send gate (a recipient allowlist, or an opt-in env `*_TOOL_ALLOW_SEND`, `_POST`, `_DM` or
   `_PUBLISH`) lacks `send`, or a tool behind a payment gate (`*_TOOL_ALLOW_PAYMENT(S)`, `_PAYMENT_INTENTS`,
-  `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets `toolOptInEnv` itself so the
-  check sees the gate.
+  `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets
+  `toolOptInEnv` itself so the check sees the gate. `withToolEffects` also gives the manifest
+  `min_graphrt_version` 1.0.0, so older hosts refuse the plugin and the release waits for that graphrt (see
+  [Minimum graphrt version](README.md#minimum-graphrt-version)).
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or
   third-party place (public repos or channels, sharing, adding external users, extra folders) need a target
@@ -450,6 +452,9 @@ Maintainers do the releasing; contributors never tag or publish.
 - To ship a change, **bump the version** in `definition.mjs` (the manifest is generated from it) or, for a plugin
   without a definition such as `google-maps-scraper`, in `graphrt-plugin.json`. Mention the bump and a short
   changelog in the PR. A new plugin starts at `0.1.0`.
+- A version whose `min_graphrt_version` is newer than the newest graphrt release is held back by the publish
+  (the catalog keeps the previous release) until that graphrt is out; see
+  [Minimum graphrt version](README.md#minimum-graphrt-version).
 - Pushing the tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag matches the manifest
   version, re-checks the generated files, tests the release tooling, then tests, packs and verifies the plugin
   and refreshes the `catalog` release (`index.json`, `index-v2.json`, their minisign signatures, `SHA256SUMS`, new
