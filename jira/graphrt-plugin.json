@@ -1,6 +1,6 @@
 {
   "name": "jira",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Jira Cloud REST API v3: JQL search, issues (create, update, assign, transition), comments, projects and issue types",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -790,7 +790,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_issues",
@@ -839,7 +842,10 @@
         "required": [
           "jql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_issue",
@@ -867,7 +873,10 @@
         "required": [
           "issue_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_issue",
@@ -925,7 +934,10 @@
           "issue_type",
           "summary"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_issue",
@@ -977,7 +989,10 @@
         "required": [
           "issue_key"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "assign_issue",
@@ -998,7 +1013,10 @@
           "issue_key",
           "account_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_transitions",
@@ -1014,7 +1032,10 @@
         "required": [
           "issue_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "transition_issue",
@@ -1038,7 +1059,10 @@
           "issue_key",
           "transition_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_comments",
@@ -1071,7 +1095,10 @@
         "required": [
           "issue_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_comment",
@@ -1095,7 +1122,10 @@
         "required": [
           "issue_key"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_projects",
@@ -1123,7 +1153,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project",
@@ -1139,7 +1172,10 @@
         "required": [
           "project_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_issue_types",
@@ -1165,7 +1201,10 @@
         "required": [
           "project_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "find_assignable_users",
@@ -1196,7 +1235,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1231,7 +1273,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

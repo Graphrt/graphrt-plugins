@@ -14,6 +14,7 @@ import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./lib/shared/rest-response.mjs";
 import { restrictApiRequestForTools, stripBearerLinks, toResourceUri, toResourceUuid } from "./lib/calendly-resources.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const calendlyPage = { dataPath: "collection", cursorPath: "pagination.next_page_token", cursorParam: "page_token", limitParam: "count", maxLimit: 100, defaultLimit: 20 };
 const reference = (location, label, required = false) => ({ in: location, type: "string", ...(required ? { required: true } : {}), description: `${label}: uuid or https://api.calendly.com/... URI` });
@@ -153,7 +154,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "calendly",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Calendly: current user, event types and open times, scheduled events and invitees, availability and busy times, single-use links and bookings (agent opt-in), cancel (node only)",
   apiName: "Calendly API",
   baseUrl: "https://api.calendly.com",
@@ -226,4 +227,15 @@ export function decorateCalendlyDefinition(definition, { restrictApiRequest = tr
   return { ...definition, operations: definition.operations.map(wrapOperation) };
 }
 
-export const pluginDefinition = decorateCalendlyDefinition(restDefinition);
+const basePluginDefinition = decorateCalendlyDefinition(restDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "get_user", "list_organization_memberships", "list_event_types", "get_event_type",
+    "list_available_times", "list_scheduled_events", "get_scheduled_event", "list_invitees", "get_invitee",
+    "list_availability_schedules", "list_busy_times", "api_request",
+  ],
+  write: ["create_scheduling_link", "book_meeting"],
+  send: ["book_meeting"],
+});

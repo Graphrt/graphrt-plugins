@@ -1,6 +1,6 @@
 {
   "name": "notion-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -691,7 +691,10 @@
             "description": "`next_cursor` from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_page",
@@ -707,7 +710,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_page_property",
@@ -741,7 +747,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_page",
@@ -782,7 +791,10 @@
             "description": "Emoji icon, e.g. 📞"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_page_properties",
@@ -806,7 +818,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "archive_page",
@@ -822,7 +837,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "restore_page",
@@ -838,7 +856,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_database",
@@ -854,7 +875,10 @@
         "required": [
           "database_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_data_source",
@@ -871,7 +895,10 @@
             "description": "Database id or URL; used when the database has exactly one data source (otherwise pass data_source_id)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_database",
@@ -906,7 +933,10 @@
             "description": "`next_cursor` from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_block_children",
@@ -932,7 +962,10 @@
         "required": [
           "block_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "append_paragraphs",
@@ -965,7 +998,10 @@
           "block_id",
           "paragraphs"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_comment",
@@ -993,7 +1029,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1028,7 +1067,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "google-calendar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Google Calendar via the official Calendar API v3: calendars, free/busy, free-slot search and events with Google Meet",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -801,7 +801,10 @@
             "description": "next_cursor from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_free_busy",
@@ -837,7 +840,10 @@
           "time_min",
           "time_max"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "find_free_slots",
@@ -925,7 +931,10 @@
           "time_max",
           "duration_minutes"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_events",
@@ -990,7 +999,10 @@
             "description": "next_cursor from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_event",
@@ -1015,7 +1027,10 @@
         "required": [
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_event",
@@ -1128,7 +1143,11 @@
         "required": [
           "start"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "update_event",
@@ -1231,7 +1250,11 @@
         "required": [
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "delete_event",
@@ -1262,7 +1285,11 @@
         "required": [
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "quick_add",
@@ -1294,7 +1321,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1329,7 +1359,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

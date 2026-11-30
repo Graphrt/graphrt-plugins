@@ -9,6 +9,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestForTools, withoutUserSecrets } from "./lib/todoist-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const PROJECT_ID = { in: "path", type: "string", required: true, description: "Project id (from list_projects)" };
 const TASK_ID = { in: "path", type: "string", required: true, description: "Task id (from list_tasks)" };
@@ -207,7 +208,7 @@ const labelAndCommentOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "todoist",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Todoist (API v1): projects, sections, tasks (filter, completed, create, quick add, update, move, complete, reopen), labels and comments; deletes are node only",
   apiName: "Todoist API v1",
   baseUrl: "https://api.todoist.com/api/v1",
@@ -227,4 +228,17 @@ export const restDefinition = defineRestPlugin({
 });
 
 const wrappers = { get_user: withoutUserSecrets, api_request: restrictApiRequestForTools };
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_user", "list_projects", "get_project", "list_sections", "list_tasks", "filter_tasks", "list_completed_tasks",
+    "get_task", "list_labels", "list_comments", "api_request",
+  ],
+  write: [
+    "create_project", "update_project", "create_section", "create_task", "quick_add_task", "update_task", "move_task",
+    "close_task", "reopen_task",
+  ],
+  send: ["add_comment"],
+});

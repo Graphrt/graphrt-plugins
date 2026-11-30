@@ -12,6 +12,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolAssignee } from "./lib/assignee-policy.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const gidParam = (description) => ({ in: "path", type: "string", required: true, description });
 const TASK_GID = gidParam("Task gid");
@@ -201,7 +202,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "asana",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Asana: workspaces, projects, sections, tasks (list, search, create, update, complete, subtasks) and comments with a personal access token; deletes node only",
   apiName: "Asana API",
   baseUrl: "https://app.asana.com/api/1.0",
@@ -219,4 +220,14 @@ const wrapOperation = (operation) => {
   return ASSIGNEE_OPERATIONS.has(operation.name) ? guardToolAssignee(operation) : operation;
 };
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "list_workspaces", "list_users", "list_projects", "get_project", "list_sections", "list_tasks",
+    "get_task", "search_tasks", "list_subtasks", "list_stories", "api_request",
+  ],
+  write: ["create_task", "update_task", "complete_task", "create_subtask", "create_section", "add_task_to_section"],
+  send: ["add_comment"],
+});

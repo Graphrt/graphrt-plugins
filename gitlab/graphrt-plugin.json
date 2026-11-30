@@ -1,6 +1,6 @@
 {
   "name": "gitlab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "GitLab REST API v4 (gitlab.com or self-hosted): projects, issues, merge requests, pipelines and repository files",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1642,7 +1642,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_projects",
@@ -1711,7 +1714,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project",
@@ -1727,7 +1733,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_issues",
@@ -1809,7 +1818,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_issue",
@@ -1831,7 +1843,10 @@
           "project_id",
           "issue_iid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_issue",
@@ -1878,7 +1893,10 @@
           "project_id",
           "issue_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_issue",
@@ -1941,7 +1959,10 @@
           "project_id",
           "issue_iid"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_issue_notes",
@@ -1987,7 +2008,10 @@
           "project_id",
           "issue_iid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_issue_note",
@@ -2019,7 +2043,10 @@
           "issue_iid",
           "body"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_merge_requests",
@@ -2094,7 +2121,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_merge_request",
@@ -2116,7 +2146,10 @@
           "project_id",
           "merge_request_iid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_merge_request_diffs",
@@ -2148,7 +2181,10 @@
           "project_id",
           "merge_request_iid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_merge_request",
@@ -2206,7 +2242,10 @@
           "target_branch",
           "mr_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_merge_request_notes",
@@ -2245,7 +2284,10 @@
           "project_id",
           "merge_request_iid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_merge_request_note",
@@ -2272,7 +2314,10 @@
           "merge_request_iid",
           "body"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_pipelines",
@@ -2346,7 +2391,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_pipeline",
@@ -2368,7 +2416,10 @@
           "project_id",
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_pipeline_jobs",
@@ -2408,7 +2459,10 @@
           "project_id",
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "retry_pipeline",
@@ -2430,7 +2484,10 @@
           "project_id",
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "cancel_pipeline",
@@ -2452,7 +2509,10 @@
           "project_id",
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_file",
@@ -2478,7 +2538,10 @@
           "file_path",
           "ref"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_repository_tree",
@@ -2515,7 +2578,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -2550,7 +2616,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

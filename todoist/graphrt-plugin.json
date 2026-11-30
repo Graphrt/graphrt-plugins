@@ -1,6 +1,6 @@
 {
   "name": "todoist",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Todoist (API v1): projects, sections, tasks (filter, completed, create, quick add, update, move, complete, reopen), labels and comments; deletes are node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1102,7 +1102,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_projects",
@@ -1127,7 +1130,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project",
@@ -1143,7 +1149,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_project",
@@ -1182,7 +1191,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_project",
@@ -1221,7 +1233,10 @@
         "required": [
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_sections",
@@ -1245,7 +1260,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_section",
@@ -1268,7 +1286,10 @@
           "name",
           "project_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_tasks",
@@ -1309,7 +1330,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "filter_tasks",
@@ -1341,7 +1365,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_completed_tasks",
@@ -1383,7 +1410,10 @@
           "since",
           "until"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_task",
@@ -1399,7 +1429,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_task",
@@ -1481,7 +1514,10 @@
         "required": [
           "content"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "quick_add_task",
@@ -1510,7 +1546,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_task",
@@ -1582,7 +1621,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "move_task",
@@ -1607,7 +1649,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "close_task",
@@ -1623,7 +1668,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "reopen_task",
@@ -1639,7 +1687,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_labels",
@@ -1660,7 +1711,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_comments",
@@ -1687,7 +1741,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_comment",
@@ -1717,7 +1774,10 @@
         "required": [
           "content"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1752,7 +1812,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

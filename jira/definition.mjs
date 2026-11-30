@@ -10,6 +10,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { acceptPlainText } from "./lib/adf.mjs";
 import { requireSomeArguments } from "./lib/require-some-arguments.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:JIRA_TOOL_ALLOW_WRITE";
 const SITE_HOST_SUFFIX = ".atlassian.net";
@@ -227,7 +228,7 @@ const projectOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "jira",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Jira Cloud REST API v3: JQL search, issues (create, update, assign, transition), comments, projects and issue types",
   apiName: "Jira Cloud REST API v3",
   baseUrl: resolveJiraApiUrl,
@@ -247,7 +248,17 @@ const plainTextDefinition = acceptPlainText(restDefinition, [
 ]);
 
 // update_issue must change something; description_text counts (it becomes description).
-export const pluginDefinition = requireSomeArguments(plainTextDefinition, {
+const basePluginDefinition = requireSomeArguments(plainTextDefinition, {
   operationName: "update_issue",
   argumentNames: [...Object.keys(issueFieldParams), "description_text"],
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_myself", "search_issues", "get_issue", "list_transitions", "list_comments", "list_projects", "get_project",
+    "list_issue_types", "find_assignable_users", "api_request",
+  ],
+  write: ["create_issue", "update_issue", "assign_issue", "transition_issue"],
+  send: ["add_comment"],
 });
