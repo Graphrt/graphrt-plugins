@@ -1,0 +1,21 @@
+# social-publisher example: checks each platform connection without posting (free; reads only).
+#   SOCIAL_PUBLISHER_TOKEN_DIR=~/.graphrt/social-publisher graphrt run social-publisher/example.yaml --plugins .
+# Connect the platforms first with bin/connect.mjs (see docs/owner-setup.md); unconnected ones are reported, not failed.
+version: "1"
+name: social-publisher-example
+description: Check the YouTube, TikTok and Instagram connections
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables: []
+    - id: check
+      type: social-publisher.check_publishing
+    - id: end
+      type: end
+      outputs:
+        - { variable: ready, value_selector: [check, data, ready] }
+        - { variable: report, value_selector: [check, data] }
+  edges:
+    - { source: start, target: check }
+    - { source: check, target: end }

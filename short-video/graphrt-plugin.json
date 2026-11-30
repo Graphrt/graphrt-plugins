@@ -17,6 +17,7 @@
       "SHORT_VIDEO_NICHES_DIR",
       "SHORT_VIDEO_FFMPEG_BINARY",
       "SHORT_VIDEO_PUBLISH_DRY_RUN",
+      "SHORT_VIDEO_PUBLISHER",
       "SHORT_VIDEO_TOOL_ALLOW_PUBLISH",
       "COMPOSIO_USER_ID",
       "COMPOSIO_ACCOUNT_IDS",
@@ -25,7 +26,14 @@
       "OPENAI_API_KEY_PATH",
       "ELEVENLABS_API_KEY",
       "COMPOSIO_API_KEY",
-      "COMPOSIO_API_KEY_PATH"
+      "COMPOSIO_API_KEY_PATH",
+      "SOCIAL_PUBLISHER_TOKEN_DIR",
+      "SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET",
+      "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET_PATH",
+      "SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE",
+      "SOCIAL_PUBLISHER_META_GRAPH_VERSION"
     ]
   },
   "limits": {
@@ -137,7 +145,7 @@
     {
       "kind": "short-video.publish_video",
       "title": "Publish the video",
-      "description": "Posts a video via Composio, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
+      "description": "Posts a video to the niche's platforms, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -207,7 +215,7 @@
     {
       "kind": "short-video.check_publishing",
       "title": "Check publishing",
-      "description": "Checks the Composio key, accounts and tools without posting",
+      "description": "Checks the publisher's connections (or Composio key, accounts and tools) without posting",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -322,7 +330,7 @@
     },
     {
       "name": "publish_video",
-      "description": "Posts a video via Composio, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
+      "description": "Posts a video to the niche's platforms, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
       "parameters": {
         "type": "object",
         "properties": {
@@ -378,7 +386,7 @@
     },
     {
       "name": "check_publishing",
-      "description": "Checks the Composio key, accounts and tools without posting",
+      "description": "Checks the publisher's connections (or Composio key, accounts and tools) without posting",
       "parameters": {
         "type": "object",
         "properties": {}

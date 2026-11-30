@@ -594,7 +594,7 @@
   },
   "short-video": {
     "status": "experimental",
-    "reason": "Script, voice and render verified live; Composio publishing tested only with fakes.",
+    "reason": "Script, voice and render verified live; publishing (direct platform APIs or Composio) tested only with fakes.",
     "tos_risk": "low"
   },
   "slack": {
@@ -607,6 +607,12 @@
     "status": "beta",
     "reason": "Official SQL API; reviewed and unit-tested with fakes, checked live only with a made-up account (not_found).",
     "tos_risk": "none"
+  },
+  "social-publisher": {
+    "status": "experimental",
+    "reason": "Official YouTube, TikTok and Instagram APIs, unit-tested with fakes; not yet run against live accounts (the owner apps are not created yet).",
+    "tos_risk": "low",
+    "tos_notes": "Platform rules: TikTok unaudited apps post SELF_ONLY only and its posting guidelines apply; YouTube API terms and quota; Instagram content publishing limits and Meta Platform Terms. Private/draft and dry run by default, agents private only."
   },
   "sqlite": {
     "status": "stable",
