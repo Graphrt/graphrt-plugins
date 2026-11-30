@@ -11,6 +11,7 @@ export const NOW = Date.parse("2026-11-30T10:00:00Z");
 export const HOUR_LATER = new Date(NOW + 3600000).toISOString();
 export const HOUR_AGO = new Date(NOW - 3600000).toISOString();
 export const VIDEO_BYTES = Buffer.from("pretend this is an mp4 video file");
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 /**
  * A fake fetch that answers by route and records each call.
@@ -39,6 +40,8 @@ export function createFakeFetch(routes) {
     route.used = true;
     const reply = route.reply(call);
     if (reply instanceof Error) throw reply;
+    // Like Node's fetch: `redirect: "error"` refuses every 3xx answer, even YouTube's 308 without a Location.
+    if (init.redirect === "error" && REDIRECT_STATUSES.has(reply.status)) throw new TypeError("fetch failed", { cause: new Error("unexpected redirect") });
     const body = reply.text ?? (reply.json === undefined ? null : JSON.stringify(reply.json));
     return new Response(reply.status === 204 ? null : body, { status: reply.status ?? 200, headers: { "content-type": "application/json", ...reply.headers } });
   };

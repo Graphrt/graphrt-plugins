@@ -126,6 +126,8 @@ async function sendUploadStep(context, sessionUrl, headers, body, signal) {
   try {
     answer = await sendHttp({
       fetchImpl: context.fetchImpl, url: sessionUrl, method: "PUT", signal, secrets, service: SERVICE, timeoutMs: CHUNK_TIMEOUT_MS,
+      // 308 Resume Incomplete is not a redirect (no Location), but fetch's "error" mode refuses every 308.
+      redirect: "manual",
       // fetch sets Content-Length itself (0 for the empty status query).
       headers: { authorization: `Bearer ${accessToken}`, ...headers }, body: body ?? Buffer.alloc(0),
     });

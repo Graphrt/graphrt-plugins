@@ -14,19 +14,20 @@ const STATUS_KINDS = Object.freeze({ 400: "invalid_input", 401: "auth_error", 40
 /**
  * Sends one request.
  *
- * @param options - `{fetchImpl, url, method, headers, body, signal, timeoutMs, secrets, service}`; `service` names
- *   the API in messages ("YouTube"), `secrets` are strings to redact (object)
+ * @param options - `{fetchImpl, url, method, headers, body, signal, timeoutMs, secrets, service, redirect}`; `service`
+ *   names the API in messages ("YouTube"), `secrets` are strings to redact, `redirect` is fetch's redirect mode:
+ *   "error" (default) refuses every 3xx answer, "manual" hands it back, e.g. YouTube's 308 Resume Incomplete (object)
  * @returns `{status, ok, headers, text, json}`; json is null when the body is not JSON (Promise<object>)
  * @throws PluginError kind `cancelled` - When the caller's signal fired
  * @throws PluginError kind `network_error` (retryable) - When no answer came (including the timeout)
  */
-export async function sendHttp({ fetchImpl, url, method = "GET", headers = {}, body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, secrets = [], service }) {
+export async function sendHttp({ fetchImpl, url, method = "GET", headers = {}, body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, secrets = [], service, redirect = "error" }) {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   let response;
   let text;
   try {
-    response = await fetchImpl(url, { method, headers, body, redirect: "error", signal: combinedSignal });
+    response = await fetchImpl(url, { method, headers, body, redirect, signal: combinedSignal });
     text = await response.text();
   } catch (fetchError) {
     if (signal?.aborted) throw new PluginError(`The ${service} request was cancelled`, { kind: "cancelled" });
