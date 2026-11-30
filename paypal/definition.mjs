@@ -19,6 +19,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardPayPalShapes, MONEY_VALUE_PATTERN } from "./lib/order-shape-policy.mjs";
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const ORDER_POLICY = "optIn:PAYPAL_TOOL_ALLOW_ORDERS";
 const INVOICE_POLICY = "optIn:PAYPAL_TOOL_ALLOW_INVOICES";
@@ -181,7 +182,7 @@ const OPERATIONS = [...orderOperations, ...paymentOperations, ...invoiceOperatio
 function buildRestDefinition(baseUrl) {
   return defineRestPlugin({
     name: "paypal",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",
     apiName: "PayPal REST API",
     baseUrl,
@@ -261,8 +262,17 @@ const invoiceCappedDefinition = capToolAmounts(cappedDefinition, {
 // Outermost of the argument checks: currencies are normalized before the caps read them.
 const shapedDefinition = guardPayPalShapes(invoiceCappedDefinition);
 
-export const pluginDefinition = guardToolApiRequest(shapedDefinition, {
+const basePluginDefinition = guardToolApiRequest(shapedDefinition, {
   allowedPaths: TOOL_API_PATHS,
   extraAllowedPathsEnv: "PAYPAL_TOOL_API_EXTRA_PATHS",
   reason: "agent tools may only read orders, payments, invoices, balances, transactions, catalog products and billing plans; use a workflow node",
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_order", "get_capture", "get_refund", "get_authorization", "list_invoices", "get_invoice", "get_balances",
+    "list_transactions", "api_request",
+  ],
+  pay: ["create_order", "create_invoice"],
 });

@@ -118,7 +118,8 @@ operation that is node only or opt-in.
   1.0 makes an agent ask a person before a `send` or `pay` call unless the workflow lists the tool in
   `auto_approve`; older hosts ignore the field. `npm run check` (`scripts/check-tool-effects.mjs`) fails when a
   tool behind a send gate (a recipient allowlist, or an opt-in env `*_TOOL_ALLOW_SEND`, `_POST`, `_DM` or
-  `_PUBLISH`) lacks `send`. An operation that checks its opt-in inside `run` sets `toolOptInEnv` itself so the
+  `_PUBLISH`) lacks `send`, or a tool behind a payment gate (`*_TOOL_ALLOW_PAYMENT(S)`, `_PAYMENT_INTENTS`,
+  `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets `toolOptInEnv` itself so the
   check sees the gate.
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or
@@ -399,7 +400,7 @@ to update the READMEs and the table.
 1. `scripts/install-plugin-dependencies.sh`: `npm ci` for plugins with dependencies or devDependencies (fails on a
    missing lockfile).
 2. `npm run check`: `shared/lib` copies, manifests, `OPERATIONS.md` and status labels are in sync, every tool
-   behind a send gate declares effects `send` (`scripts/check-tool-effects.mjs`), and the
+   behind a send or payment gate declares effects `send` or `pay` (`scripts/check-tool-effects.mjs`), and the
    [agent skills](docs/skills.md) under `skills/` are valid.
 3. `npm test`: shared tests, every plugin's tests, the sync and status checks and the reserved-parameter check.
    Integration tests that need ffmpeg, tesseract, a browser, sshd or a database skip cleanly in CI.

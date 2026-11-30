@@ -18,6 +18,7 @@ import { checkBodyStatusCodes } from "./lib/body-status-errors.mjs";
 import { addKeyModeHint } from "./lib/key-mode-hint.mjs";
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const PAYMENT_POLICY = "optIn:MIDTRANS_TOOL_ALLOW_PAYMENTS";
 const HOSTS = {
@@ -137,7 +138,7 @@ const coreOperations = [
 /** The declarative definition before the wrappers; tests use it for the generated contract suite. */
 export const restDefinition = defineRestPlugin({
   name: "midtrans",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Midtrans (Indonesia): Snap payment pages and Core API transaction status; cancel, expire, refund and capture node only",
   apiName: "Midtrans Core API",
   baseUrl: (environment) => selectMidtransHosts(environment).core,
@@ -178,4 +179,10 @@ const guardedDefinition = guardToolApiRequest(cappedDefinition, {
   reason: "agent tools may only read transaction and subscription status; use a workflow node",
 });
 
-export const pluginDefinition = addKeyModeHint(guardedDefinition);
+const basePluginDefinition = addKeyModeHint(guardedDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_transaction_status", "get_b2b_transaction_status", "api_request"],
+  pay: ["create_snap_transaction"],
+});

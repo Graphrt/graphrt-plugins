@@ -20,6 +20,19 @@ test("a tool behind a send gate needs effects send", () => {
   assert.match(problems[2], /`dm` is behind the send gate DEMO_TOOL_RECIPIENT_ALLOWLIST/);
 });
 
+test("a tool behind a payment gate needs effects pay; other gates need nothing in particular", () => {
+  const problems = findToolEffectProblems({
+    name: "demo",
+    operations: [
+      tool("charge", { toolOptInEnv: "DEMO_TOOL_ALLOW_PAYMENTS", effects: ["write"] }),
+      tool("invoice", { toolOptInEnv: "DEMO_TOOL_ALLOW_INVOICES", effects: ["pay"] }),
+      tool("update", { toolOptInEnv: "DEMO_TOOL_ALLOW_WRITES", effects: ["write"] }),
+    ],
+  });
+  assert.deepEqual(problems.length, 1);
+  assert.match(problems[0], /`charge` is behind the payment gate DEMO_TOOL_ALLOW_PAYMENTS/);
+});
+
 test("a gated tool without any effects is reported, a node-only one is not", () => {
   const problems = findToolEffectProblems({
     name: "demo",

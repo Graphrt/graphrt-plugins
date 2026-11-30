@@ -17,6 +17,7 @@ import { limitToolLineItems, normalizeCurrencyArguments } from "./lib/stripe-arg
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { stripSecretFieldsForTools } from "./lib/tool-secret-fields.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const STRIPE_API_VERSION = "2026-10-28.endive";
 const WRITE_POLICY = "optIn:STRIPE_TOOL_ALLOW_WRITE";
@@ -457,7 +458,7 @@ const ledgerOperations = [
 /** The declarative definition before the agent wrappers; tests use it for the generated contract suite. */
 export const restDefinition = defineRestPlugin({
   name: "stripe",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Stripe: customers, PaymentIntents, payment links, invoices, products, prices, charges, balance, refunds, subscriptions; money movement node only",
   apiName: "Stripe API",
   baseUrl: "https://api.stripe.com",
@@ -513,4 +514,16 @@ const guardedDefinition = guardToolApiRequest(currencyDefinition, {
   reason: "agent tools may only read customers, charges, balance, invoices, catalog, subscriptions, refunds, disputes, payouts and payment links; use a workflow node",
 });
 
-export const pluginDefinition = stripSecretFieldsForTools(guardedDefinition, ["client_secret"]);
+const basePluginDefinition = stripSecretFieldsForTools(guardedDefinition, ["client_secret"]);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "list_customers", "search_customers", "get_customer", "list_payment_intents", "get_payment_intent",
+    "list_payment_links", "list_invoices", "get_invoice", "list_products", "get_product", "list_prices",
+    "list_charges", "get_charge", "get_balance", "list_balance_transactions", "list_refunds", "list_subscriptions",
+    "get_subscription", "api_request",
+  ],
+  write: ["create_customer", "update_customer", "create_product", "create_price"],
+  pay: ["create_payment_intent", "create_payment_link", "create_invoice"],
+});

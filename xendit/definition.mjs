@@ -15,6 +15,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { normalizeArguments } from "./lib/argument-normalization.mjs";
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const INVOICE_POLICY = "optIn:XENDIT_TOOL_ALLOW_INVOICES";
 const PAYMENTS_API_VERSION = "2024-11-11";
@@ -201,7 +202,7 @@ const ledgerOperations = [
 /** The declarative definition before the wrappers. */
 export const restDefinition = defineRestPlugin({
   name: "xendit",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Xendit: invoices (hosted payment pages), payment requests, balance, transactions; refunds, payouts and expiry node only",
   apiName: "Xendit API",
   baseUrl: "https://api.xendit.co",
@@ -239,8 +240,17 @@ const cappedDefinition = capToolAmounts(restDefinition, {
 // Outermost of the argument wrappers: the cap compares the uppercased currency.
 const normalizedDefinition = normalizeArguments(cappedDefinition);
 
-export const pluginDefinition = guardToolApiRequest(normalizedDefinition, {
+const basePluginDefinition = guardToolApiRequest(normalizedDefinition, {
   allowedPaths: TOOL_API_PATHS,
   extraAllowedPathsEnv: "XENDIT_TOOL_API_EXTRA_PATHS",
   reason: "agent tools may only read invoices, balance, transactions, payment requests and refunds; use a workflow node",
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_invoice", "list_invoices", "get_payment_request", "get_balance", "list_transactions", "get_refund",
+    "api_request",
+  ],
+  pay: ["create_invoice"],
 });
