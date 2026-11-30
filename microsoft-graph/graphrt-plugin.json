@@ -2,6 +2,7 @@
   "name": "microsoft-graph",
   "version": "0.2.0",
   "description": "Microsoft Graph: Outlook mail (list, read, send, drafts, replies), calendar events and users; agent sends need an opt-in and an optional recipient allowlist",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

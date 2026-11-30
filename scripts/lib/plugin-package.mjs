@@ -474,7 +474,8 @@ export function buildCatalogEntry(releasedManifest, tarball, pluginStatuses = re
  * @param listing.runtimes - Runtimes a user can pick (object[], optional; omitted from the entry when absent)
  * @param listing.declaredRequirements - Floors from plugin-requirements.json by plugin name (object, optional). With
  *   what the manifest uses they give `min_app_version`, the oldest graphrt Desktop that can use the plugin (see
- *   app-requirements.mjs); the field is left out for a plugin that runs on every release
+ *   app-requirements.mjs); the field is left out for a plugin that runs on every release. A manifest's
+ *   `min_graphrt_version` is copied as is
  * @returns A catalog `plugins[]` entry (object)
  */
 export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, readmeText = null, settingsText = null }, listing) {
@@ -509,6 +510,8 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     ...(listing.runtimes ? { runtimes: listing.runtimes } : {}),
     ...(isMcpPreset(releasedManifest) ? { mcp_server: { url: releasedManifest.mcp.url, auth: releasedManifest.mcp.auth ?? "none" } } : {}),
     ...appRequirementFields(releasedManifest, listing.declaredRequirements ?? {}),
+    // The oldest graphrt that loads the plugin, so a host can tell before a download (graphrt docs/plugin-manifest.md).
+    ...(releasedManifest.min_graphrt_version ? { min_graphrt_version: releasedManifest.min_graphrt_version } : {}),
     readme_url: listing.readmeUrl,
   };
 }

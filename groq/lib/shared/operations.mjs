@@ -17,6 +17,9 @@
  *   }
  * An operation may carry `effects` (a subset of TOOL_EFFECTS, usually set with `withToolEffects`): the manifest
  * lists them on its tool, and hosts that understand them make an agent ask a person before a `send` or `pay` call.
+ * `minGraphrtVersion` ("MAJOR.MINOR.PATCH") becomes the manifest's `min_graphrt_version`, the oldest graphrt that
+ * loads the plugin; `withToolEffects` raises it to EFFECTS_MIN_GRAPHRT_VERSION, the first graphrt that asks before
+ * `send` and `pay` (an older one would let an agent send without asking).
  * Each operation becomes node kind `<name>.<operation>` and tool `<operation>`, except operations with
  * `nodeOnly: true` (e.g. token refresh), which are never offered to an LLM as tools.
  * `run({ client, args, environment, signal, source, toolContext })` returns `{ data, next_cursor? }`; `source` is "node" or "tool". Tool calls get a deadline
@@ -55,13 +58,46 @@ const EMPTY_TOOL_CONTEXT = Object.freeze({ secrets: Object.freeze({}) });
 export const TOOL_EFFECTS = Object.freeze(["read", "write", "send", "pay"]);
 
 /**
+ * The first graphrt release that understands both tool `effects` (Graphrt/graphrt#205) and `min_graphrt_version`
+ * (Graphrt/graphrt#210). graphrt 0.6 and older refuse a manifest with `min_graphrt_version` as an unknown field,
+ * which is what keeps a plugin with effects off a host that would run its send tools without asking.
+ */
+export const EFFECTS_MIN_GRAPHRT_VERSION = "1.0.0";
+
+const GRAPHRT_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+/**
+ * Orders two graphrt versions (`MAJOR.MINOR.PATCH`), number by number as graphrt does.
+ *
+ * @param left - Version (string)
+ * @param right - Version (string)
+ * @returns Negative when left is older, 0 when equal, positive when newer (number)
+ * @throws Error - When either is not `MAJOR.MINOR.PATCH`
+ *
+ * @example
+ * compareGraphrtVersions("1.10.0", "1.2.0"); // > 0
+ */
+export function compareGraphrtVersions(left, right) {
+  const [leftParts, rightParts] = [left, right].map((version) => {
+    const match = typeof version === "string" ? GRAPHRT_VERSION_PATTERN.exec(version) : null;
+    if (!match) throw new Error(`\`${version}\` is not a graphrt version (MAJOR.MINOR.PATCH, e.g. "1.0.0")`);
+    return match.slice(1).map(Number);
+  });
+  for (let index = 0; index < 3; index += 1) {
+    if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
+  }
+  return 0;
+}
+
+/**
  * Sets `effects` on every tool operation of a definition from one table, so a plugin classifies its tools in one
  * place. Every tool (an operation without `nodeOnly`) must be listed under at least one effect, so a new tool
  * cannot ship unclassified; an operation listed under several effects gets all of them (e.g. write and send).
  *
  * @param pluginDefinition - Plugin definition (object, see module docs)
  * @param operationNamesByEffect - `{read?, write?, send?, pay?}`, each a list of operation names (object)
- * @returns A copy of the definition whose tool operations carry `effects` (object)
+ * @returns A copy of the definition whose tool operations carry `effects`, with `minGraphrtVersion` at least
+ *   EFFECTS_MIN_GRAPHRT_VERSION (object)
  * @throws Error - On an unknown effect, an unknown or node-only operation name, a name listed twice under one
  *   effect, or a tool listed under no effect
  *
@@ -86,8 +122,13 @@ export function withToolEffects(pluginDefinition, operationNamesByEffect) {
   if (unclassified.length > 0) {
     throw new Error(`${pluginDefinition.name}: tools without effects: ${unclassified.map((operation) => operation.name).join(", ")}`);
   }
+  const minGraphrtVersion = pluginDefinition.minGraphrtVersion
+    && compareGraphrtVersions(pluginDefinition.minGraphrtVersion, EFFECTS_MIN_GRAPHRT_VERSION) > 0
+    ? pluginDefinition.minGraphrtVersion
+    : EFFECTS_MIN_GRAPHRT_VERSION;
   return {
     ...pluginDefinition,
+    minGraphrtVersion,
     operations: pluginDefinition.operations.map((operation) => {
       const effects = effectsByName.get(operation.name);
       return effects ? { ...operation, effects: TOOL_EFFECTS.filter((effect) => effects.has(effect)) } : operation;
@@ -155,13 +196,16 @@ export function buildDescriptors(pluginDefinition) {
  *
  * @param pluginDefinition - Plugin definition (object)
  * @returns Manifest object (object)
+ * @throws Error - When `minGraphrtVersion` is not `MAJOR.MINOR.PATCH`
  */
 export function buildManifest(pluginDefinition) {
   const { nodes, tools } = buildDescriptors(pluginDefinition);
+  if (pluginDefinition.minGraphrtVersion !== undefined) compareGraphrtVersions(pluginDefinition.minGraphrtVersion, pluginDefinition.minGraphrtVersion);
   return {
     name: pluginDefinition.name,
     version: pluginDefinition.version,
     description: pluginDefinition.description,
+    ...(pluginDefinition.minGraphrtVersion ? { min_graphrt_version: pluginDefinition.minGraphrtVersion } : {}),
     license: "Apache-2.0",
     runtime: "process",
     command: "node",

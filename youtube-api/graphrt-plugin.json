@@ -2,6 +2,7 @@
   "name": "youtube-api",
   "version": "0.3.0",
   "description": "YouTube channel, videos, comments and live chat via the official YouTube Data API v3",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

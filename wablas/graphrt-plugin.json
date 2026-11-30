@@ -2,6 +2,7 @@
   "name": "wablas",
   "version": "0.2.0",
   "description": "Wablas WhatsApp gateway (Indonesia): send text, images, documents and videos to one number, message reports, cancel, device info; agent sends need an opt-in and an E.164 recipient allowlist",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
