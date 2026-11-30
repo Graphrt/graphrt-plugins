@@ -5,6 +5,8 @@
  * - a tool behind a send gate needs effects `send`: a recipient allowlist (`toolRecipientAllowlistEnv`, set by
  *   shared/optional/lib/agent-send-policy.mjs) or an opt-in env named `<PLUGIN>_TOOL_ALLOW_SEND|POST|DM|PUBLISH`
  *   (`toolOptInEnv`, set by the agent-send-policy wrappers and by declarative `toolPolicy`);
+ * - a tool behind a payment gate (`<PLUGIN>_TOOL_ALLOW_PAYMENT(S)|PAYMENT_INTENTS|PAYMENT_LINKS|ORDERS|INVOICES`)
+ *   needs effects `pay`;
  * - a plugin that declares effects declares them on every tool, so none is left looking harmless by omission.
  *
  * Without effects `send`, a host that understands effects would let an agent send without asking a person, even
@@ -13,6 +15,7 @@
 import { TOOL_EFFECTS, assertToolEffects } from "../../shared/lib/operations.mjs";
 
 export const SEND_GATE_ENV_PATTERN = /_TOOL_ALLOW_(SEND|POST|DM|PUBLISH)$/;
+export const PAY_GATE_ENV_PATTERN = /_TOOL_ALLOW_(PAYMENTS?|PAYMENT_INTENTS|PAYMENT_LINKS|ORDERS|INVOICES)$/;
 
 /**
  * Lists the effect problems of one plugin definition.
@@ -38,6 +41,9 @@ export function findToolEffectProblems(pluginDefinition) {
     const sendGate = tool.toolRecipientAllowlistEnv ?? (SEND_GATE_ENV_PATTERN.test(tool.toolOptInEnv ?? "") ? tool.toolOptInEnv : undefined);
     if (sendGate && !effects.includes("send")) {
       problems.push(`${pluginDefinition.name}: tool \`${tool.name}\` is behind the send gate ${sendGate} but its effects lack \`send\`, so an agent would send without asking; add it to \`send\` in withToolEffects`);
+    }
+    if (PAY_GATE_ENV_PATTERN.test(tool.toolOptInEnv ?? "") && !effects.includes("pay")) {
+      problems.push(`${pluginDefinition.name}: tool \`${tool.name}\` is behind the payment gate ${tool.toolOptInEnv} but its effects lack \`pay\`; add it to \`pay\` in withToolEffects`);
     }
   }
   const withEffects = tools.filter((tool) => tool.effects?.length);

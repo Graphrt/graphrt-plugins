@@ -1,6 +1,7 @@
 /**
  * Checks the tool `effects` of every plugin built from shared/ (see scripts/lib/tool-effects.mjs): every tool
- * behind a send gate declares `send`, and a plugin that declares effects declares them on every tool.
+ * behind a send gate declares `send`, every tool behind a payment gate `pay`, and a plugin that declares effects
+ * declares them on every tool.
  *
  * Usage: node scripts/check-tool-effects.mjs
  *   (exit 1 and a list of problems when any are found)

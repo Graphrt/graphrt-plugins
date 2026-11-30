@@ -18,6 +18,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { limitToolEnum, refuseToolArguments } from "./lib/tool-argument-policy.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { limitToolApiQuery } from "./lib/tool-query-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const PRODUCT_POLICY = "optIn:WOOCOMMERCE_TOOL_ALLOW_PRODUCTS";
 const ORDER_STATUS_POLICY = "optIn:WOOCOMMERCE_TOOL_ALLOW_ORDER_STATUS";
@@ -178,7 +179,7 @@ const customerOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "woocommerce",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "WooCommerce REST API v3: products, variations, orders, customers, refunds; product and order-status writes opt-in, prices, stock and refunds node only",
   apiName: "WooCommerce REST API",
   baseUrl: resolveWooCommerceBaseUrl,
@@ -219,8 +220,18 @@ const limitedStatuses = limitToolEnum(noPriceOrStock, {
 
 const queryLimitedDefinition = limitToolApiQuery(limitedStatuses);
 
-export const pluginDefinition = guardToolApiRequest(queryLimitedDefinition, {
+const basePluginDefinition = guardToolApiRequest(queryLimitedDefinition, {
   allowedPaths: TOOL_API_PATHS,
   extraAllowedPathsEnv: "WOOCOMMERCE_TOOL_API_EXTRA_PATHS",
   reason: "agent tools may only read products, orders, customers, coupons and reports (settings, payment gateways, system status and webhooks carry secrets); use a workflow node",
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "list_products", "get_product", "list_product_variations", "list_orders", "get_order", "list_order_refunds",
+    "list_customers", "get_customer", "api_request",
+  ],
+  write: ["update_product", "update_order_status"],
+  send: ["update_order_status"],
 });

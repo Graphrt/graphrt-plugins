@@ -1,6 +1,6 @@
 {
   "name": "woocommerce",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "WooCommerce REST API v3: products, variations, orders, customers, refunds; product and order-status writes opt-in, prices, stock and refunds node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -789,7 +789,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_product",
@@ -806,7 +809,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_product_variations",
@@ -834,7 +840,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_product",
@@ -912,7 +921,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_orders",
@@ -984,7 +996,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order",
@@ -1001,7 +1016,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_order_status",
@@ -1032,7 +1050,11 @@
           "order_id",
           "status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "list_order_refunds",
@@ -1060,7 +1082,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_customers",
@@ -1109,7 +1134,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_customer",
@@ -1126,7 +1154,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1161,7 +1192,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

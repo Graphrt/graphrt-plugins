@@ -1,6 +1,6 @@
 {
   "name": "midtrans",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Midtrans (Indonesia): Snap payment pages and Core API transaction status; cancel, expire, refund and capture node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -574,7 +574,10 @@
           "order_id",
           "gross_amount"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_transaction_status",
@@ -591,7 +594,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_b2b_transaction_status",
@@ -617,7 +623,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -652,7 +661,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

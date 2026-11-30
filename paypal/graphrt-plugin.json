@@ -1,6 +1,6 @@
 {
   "name": "paypal",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -891,7 +891,10 @@
         "required": [
           "purchase_units"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_order",
@@ -908,7 +911,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_capture",
@@ -925,7 +931,10 @@
         "required": [
           "capture_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_refund",
@@ -942,7 +951,10 @@
         "required": [
           "refund_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_authorization",
@@ -959,7 +971,10 @@
         "required": [
           "authorization_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_invoices",
@@ -979,7 +994,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_invoice",
@@ -996,7 +1014,10 @@
         "required": [
           "invoice_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_invoice",
@@ -1050,7 +1071,10 @@
         "required": [
           "currency_code"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_balances",
@@ -1067,7 +1091,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_transactions",
@@ -1116,7 +1143,10 @@
           "start_date",
           "end_date"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1151,7 +1181,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

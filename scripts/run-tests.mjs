@@ -3,7 +3,7 @@
  * shared code, generated manifests and status labels are up to date, that no manifest
  * declares a node parameter graphrt reserves, that community-plugins.json and the agent skills are valid, and that
  * the Desktop version each plugin needs can be worked out (check-app-requirements.mjs), and that every tool behind
- * a send gate declares effects `send` (check-tool-effects.mjs).
+ * a send or payment gate declares effects `send` or `pay` (check-tool-effects.mjs).
  *
  * Usage: node scripts/run-tests.mjs
  */

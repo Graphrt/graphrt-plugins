@@ -1,6 +1,6 @@
 {
   "name": "stripe",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stripe: customers, PaymentIntents, payment links, invoices, products, prices, charges, balance, refunds, subscriptions; money movement node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1685,7 +1685,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_customers",
@@ -1712,7 +1715,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_customer",
@@ -1729,7 +1735,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_customer",
@@ -1755,7 +1764,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_customer",
@@ -1788,7 +1800,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_payment_intents",
@@ -1820,7 +1835,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_payment_intent",
@@ -1837,7 +1855,10 @@
         "required": [
           "payment_intent_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_payment_intent",
@@ -1889,7 +1910,10 @@
           "amount",
           "currency"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "list_payment_links",
@@ -1912,7 +1936,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_payment_link",
@@ -1952,7 +1979,10 @@
         "required": [
           "line_items"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "list_invoices",
@@ -1996,7 +2026,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_invoice",
@@ -2013,7 +2046,10 @@
         "required": [
           "invoice_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_invoice",
@@ -2051,7 +2087,10 @@
         "required": [
           "customer"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "list_products",
@@ -2074,7 +2113,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_product",
@@ -2091,7 +2133,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_product",
@@ -2117,7 +2162,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_prices",
@@ -2146,7 +2194,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_price",
@@ -2191,7 +2242,10 @@
           "unit_amount",
           "currency"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_charges",
@@ -2225,7 +2279,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_charge",
@@ -2242,7 +2299,10 @@
         "required": [
           "charge_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_balance",
@@ -2251,7 +2311,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_balance_transactions",
@@ -2290,7 +2353,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_refunds",
@@ -2316,7 +2382,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_subscriptions",
@@ -2357,7 +2426,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_subscription",
@@ -2374,7 +2446,10 @@
         "required": [
           "subscription_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -2409,7 +2484,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }
