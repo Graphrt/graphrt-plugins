@@ -10,6 +10,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { requireAllowedTarget } from "./lib/tool-call-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:GITLAB_TOOL_ALLOW_WRITE";
 const CI_OPT_IN = "optIn:GITLAB_TOOL_ALLOW_CI";
@@ -440,7 +441,7 @@ const repositoryOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "gitlab",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "GitLab REST API v4 (gitlab.com or self-hosted): projects, issues, merge requests, pipelines and repository files",
   apiName: "GitLab REST API",
   baseUrl: resolveGitLabApiUrl,
@@ -461,9 +462,20 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
   reason: "agent tools may only read projects, issues, merge requests, pipelines, job metadata, repository files and groups; use a workflow node",
 });
 
-export const pluginDefinition = requireAllowedTarget(guardedDefinition, {
+const basePluginDefinition = requireAllowedTarget(guardedDefinition, {
   operationNames: restDefinition.restSpec.operations.filter((operation) => operation.toolPolicy).map((operation) => operation.name),
   envName: ALLOWED_PROJECTS_ENV,
   describeTarget: (args) => args.project_id,
   label: "project",
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_current_user", "list_projects", "get_project", "list_issues", "get_issue", "list_issue_notes",
+    "list_merge_requests", "get_merge_request", "list_merge_request_diffs", "list_merge_request_notes",
+    "list_pipelines", "get_pipeline", "list_pipeline_jobs", "get_file", "list_repository_tree", "api_request",
+  ],
+  write: ["create_issue", "update_issue", "create_merge_request", "retry_pipeline", "cancel_pipeline"],
+  send: ["create_issue_note", "create_merge_request_note"],
 });

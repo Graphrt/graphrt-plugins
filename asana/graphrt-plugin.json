@@ -1,6 +1,6 @@
 {
   "name": "asana",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Asana: workspaces, projects, sections, tasks (list, search, create, update, complete, subtasks) and comments with a personal access token; deletes node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1078,7 +1078,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_workspaces",
@@ -1099,7 +1102,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_users",
@@ -1133,7 +1139,10 @@
         "required": [
           "workspace_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_projects",
@@ -1173,7 +1182,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project",
@@ -1196,7 +1208,10 @@
         "required": [
           "project_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_sections",
@@ -1223,7 +1238,10 @@
         "required": [
           "project_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tasks",
@@ -1275,7 +1293,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_task",
@@ -1298,7 +1319,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_tasks",
@@ -1373,7 +1397,10 @@
         "required": [
           "workspace_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_subtasks",
@@ -1407,7 +1434,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_stories",
@@ -1441,7 +1471,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_task",
@@ -1500,7 +1533,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_task",
@@ -1547,7 +1583,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "complete_task",
@@ -1567,7 +1606,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_subtask",
@@ -1613,7 +1655,10 @@
           "task_gid",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_section",
@@ -1634,7 +1679,10 @@
           "project_gid",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_task_to_section",
@@ -1663,7 +1711,10 @@
           "section_gid",
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_comment",
@@ -1690,7 +1741,10 @@
         "required": [
           "task_gid"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1725,7 +1779,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

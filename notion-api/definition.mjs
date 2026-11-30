@@ -8,10 +8,11 @@ import { createApiRequestOperation } from "./lib/shared/api-request-operation.mj
 import { blockOperations } from "./operations/blocks.mjs";
 import { databaseOperations } from "./operations/databases.mjs";
 import { pageOperations } from "./operations/pages.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "notion-api",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
   toolUserToken: true,
   tokenEnv: "NOTION_TOKEN",
@@ -24,3 +25,13 @@ export const pluginDefinition = {
     createApiRequestOperation({ apiName: "Notion API", examplePath: "/users/me" }),
   ],
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "search", "get_page", "get_page_property", "get_database", "get_data_source", "query_database",
+    "get_block_children", "api_request",
+  ],
+  write: ["create_page", "update_page_properties", "archive_page", "restore_page", "append_paragraphs"],
+  send: ["add_comment"],
+});

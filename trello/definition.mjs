@@ -14,6 +14,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { API_KEY_ENV, authorizeTrello, TOKEN_ENV } from "./lib/trello-auth.mjs";
 import { BOARD_ALLOWLIST_ENV, guardToolBoardWrite } from "./lib/board-policy.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const BOARD_ID = { in: "path", type: "string", required: true, description: "Board id or short link (from the board URL)" };
 const LIST_ID = { in: "path", type: "string", required: true, description: "List id" };
@@ -187,7 +188,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "trello",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Trello: boards, lists, cards, comments, checklists, labels and members; agent writes limited to allowed boards, deletes node only",
   apiName: "Trello REST API",
   baseUrl: "https://api.trello.com/1",
@@ -224,4 +225,17 @@ const wrapOperation = (operation) => {
   return listTargets ? guardToolBoardWrite(operation, listTargets) : operation;
 };
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "list_boards", "get_board", "list_lists", "list_board_cards", "list_list_cards", "get_card", "search",
+    "list_card_actions", "list_card_checklists", "list_board_labels", "list_board_members", "api_request",
+  ],
+  write: [
+    "create_list", "create_card", "update_card", "create_checklist", "add_checklist_item", "update_checklist_item",
+    "add_label_to_card", "add_member_to_card",
+  ],
+  send: ["add_comment"],
+});

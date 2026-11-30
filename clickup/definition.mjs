@@ -9,6 +9,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const TEAM_ID = { in: "path", type: "string", required: true, description: "Workspace id (from list_teams; ClickUp v2 calls workspaces teams)" };
 const SPACE_ID = { in: "path", type: "string", required: true, description: "Space id (from list_spaces)" };
@@ -193,7 +194,7 @@ const timeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "clickup",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "ClickUp: workspaces, spaces, folders, lists, tasks (list, filter, get, create, update), comments and time entries (read); task deletes are node only",
   apiName: "ClickUp API v2",
   baseUrl: "https://api.clickup.com/api/v2",
@@ -221,7 +222,18 @@ export const restDefinition = defineRestPlugin({
   operations: [...hierarchyOperations, ...taskReads, ...taskWrites, ...commentOperations, ...timeOperations],
 });
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   ...restDefinition,
   operations: restDefinition.operations.map((operation) => (operation.name === "api_request" ? restrictApiRequestForTools(operation) : operation)),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_user", "list_teams", "list_spaces", "get_space", "list_folders", "list_lists", "list_folderless_lists",
+    "get_list", "list_tasks", "search_tasks", "get_task", "get_time_in_status", "list_comments", "list_time_entries",
+    "api_request",
+  ],
+  write: ["create_task", "update_task"],
+  send: ["add_comment"],
+});

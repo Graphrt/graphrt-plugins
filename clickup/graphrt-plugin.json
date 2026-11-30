@@ -1,6 +1,6 @@
 {
   "name": "clickup",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ClickUp: workspaces, spaces, folders, lists, tasks (list, filter, get, create, update), comments and time entries (read); task deletes are node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1110,7 +1110,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_teams",
@@ -1119,7 +1122,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_spaces",
@@ -1139,7 +1145,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_space",
@@ -1155,7 +1164,10 @@
         "required": [
           "space_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_folders",
@@ -1175,7 +1187,10 @@
         "required": [
           "space_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_lists",
@@ -1195,7 +1210,10 @@
         "required": [
           "folder_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_folderless_lists",
@@ -1215,7 +1233,10 @@
         "required": [
           "space_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_list",
@@ -1231,7 +1252,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tasks",
@@ -1314,7 +1338,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_tasks",
@@ -1418,7 +1445,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_task",
@@ -1448,7 +1478,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_time_in_status",
@@ -1472,7 +1505,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_task",
@@ -1570,7 +1606,10 @@
           "list_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_task",
@@ -1657,7 +1696,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_comments",
@@ -1689,7 +1731,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_comment",
@@ -1728,7 +1773,10 @@
           "task_id",
           "comment_text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_time_entries",
@@ -1778,7 +1826,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1813,7 +1864,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

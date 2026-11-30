@@ -8,10 +8,11 @@ import { TOOL_ALLOWED_IDS_ENV, TOOL_SEND_UPDATES_ENV } from "./lib/tool-policy.m
 import { apiRequestOperation } from "./operations/api-request.mjs";
 import { calendarOperations } from "./operations/calendars.mjs";
 import { eventOperations } from "./operations/events.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "google-calendar",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Google Calendar via the official Calendar API v3: calendars, free/busy, free-slot search and events with Google Meet",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },
   tokenEnv: "GOOGLE_ACCESS_TOKEN",
@@ -20,3 +21,10 @@ export const pluginDefinition = {
   createClient: createCalendarClient,
   operations: [...calendarOperations, ...eventOperations, apiRequestOperation],
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["list_calendars", "query_free_busy", "find_free_slots", "list_events", "get_event", "api_request"],
+  write: ["quick_add", "create_event", "update_event", "delete_event"],
+  send: ["create_event", "update_event", "delete_event"],
+});

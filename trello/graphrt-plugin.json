@@ -1,6 +1,6 @@
 {
   "name": "trello",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Trello: boards, lists, cards, comments, checklists, labels and members; agent writes limited to allowed boards, deletes node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1068,7 +1068,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_boards",
@@ -1095,7 +1098,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_board",
@@ -1115,7 +1121,10 @@
         "required": [
           "board_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_lists",
@@ -1145,7 +1154,10 @@
         "required": [
           "board_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_board_cards",
@@ -1165,7 +1177,10 @@
         "required": [
           "board_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_list_cards",
@@ -1185,7 +1200,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_card",
@@ -1205,7 +1223,10 @@
         "required": [
           "card_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -1256,7 +1277,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_card_actions",
@@ -1277,7 +1301,10 @@
         "required": [
           "card_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_card_checklists",
@@ -1293,7 +1320,10 @@
         "required": [
           "card_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_board_labels",
@@ -1309,7 +1339,10 @@
         "required": [
           "board_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_board_members",
@@ -1325,7 +1358,10 @@
         "required": [
           "board_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_list",
@@ -1350,7 +1386,10 @@
           "board_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_card",
@@ -1406,7 +1445,10 @@
           "list_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_card",
@@ -1468,7 +1510,10 @@
         "required": [
           "card_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_comment",
@@ -1490,7 +1535,10 @@
           "card_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "create_checklist",
@@ -1515,7 +1563,10 @@
           "card_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_checklist_item",
@@ -1547,7 +1598,10 @@
           "checklist_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_checklist_item",
@@ -1578,7 +1632,10 @@
           "card_id",
           "check_item_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_label_to_card",
@@ -1599,7 +1656,10 @@
           "card_id",
           "label_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_member_to_card",
@@ -1620,7 +1680,10 @@
           "card_id",
           "member_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1655,7 +1718,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }
