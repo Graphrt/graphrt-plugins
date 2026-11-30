@@ -1,6 +1,6 @@
 {
   "name": "tiktok-api",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "TikTok profile, videos and Content Posting (Open API), plus comments and DMs (Business API), via the official TikTok APIs",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1008,7 +1008,10 @@
             "description": "Comma-separated user fields"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_videos",
@@ -1033,7 +1036,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_videos",
@@ -1065,7 +1071,10 @@
         "required": [
           "video_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_creator_info",
@@ -1073,7 +1082,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "publish_video",
@@ -1143,7 +1155,10 @@
         "required": [
           "video_url"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "publish_photos",
@@ -1213,7 +1228,10 @@
         "required": [
           "photo_urls"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "get_publish_status",
@@ -1229,7 +1247,10 @@
         "required": [
           "publish_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_comments",
@@ -1284,7 +1305,10 @@
         "required": [
           "video_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_comment_replies",
@@ -1322,7 +1346,10 @@
           "video_id",
           "comment_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_comment",
@@ -1348,7 +1375,10 @@
           "video_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "reply_to_comment",
@@ -1380,7 +1410,10 @@
           "comment_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "set_comment_hidden",
@@ -1410,7 +1443,10 @@
           "comment_id",
           "hidden"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "set_comment_liked",
@@ -1435,7 +1471,10 @@
           "comment_id",
           "liked"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_conversations",
@@ -1468,7 +1507,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_messages",
@@ -1501,7 +1543,10 @@
         "required": [
           "conversation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -1534,7 +1579,10 @@
           "recipient",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1578,7 +1626,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDescriptors, createOperationRunner } from "../lib/operations.mjs";
+import { buildDescriptors, buildManifest, createOperationRunner, withToolEffects } from "../lib/operations.mjs";
 
 const pluginDefinition = {
   name: "demo",
@@ -210,4 +210,37 @@ test("runner passes a test resolveHostAddresses through to createClient", async 
   await createOperationRunner(definitionWithProbe, environment)("get_profile", {}, { source: "tool" });
   assert.equal(receivedOptions[0].resolveHostAddresses, fakeResolver);
   assert.equal("resolveHostAddresses" in receivedOptions[1], false);
+});
+
+test("withToolEffects puts each tool's effects on its manifest tool, in manifest order", () => {
+  const definition = withToolEffects(
+    { ...pluginDefinition, operations: [...pluginDefinition.operations, { ...pluginDefinition.operations[1], name: "post", nodeOnly: false }] },
+    { read: ["get_profile", "list_posts"], send: ["post"], write: ["post"] },
+  );
+  const { tools } = buildDescriptors(definition);
+  assert.deepEqual(tools.map((tool) => [tool.name, tool.effects]), [["get_profile", ["read"]], ["list_posts", ["read"]], ["post", ["write", "send"]]]);
+  assert.deepEqual(buildManifest(definition).tools[2].effects, ["write", "send"]);
+});
+
+test("a tool without effects has no effects key, so older manifests stay byte for byte the same", () => {
+  const { tools } = buildDescriptors(pluginDefinition);
+  assert.equal(Object.hasOwn(tools[0], "effects"), false);
+});
+
+test("withToolEffects refuses unknown effects and names, node-only operations, repeats and unclassified tools", () => {
+  const nodeOnlyDefinition = { ...pluginDefinition, operations: [...pluginDefinition.operations, { ...pluginDefinition.operations[0], name: "refresh", nodeOnly: true }] };
+  assert.throws(() => withToolEffects(pluginDefinition, { read: ["get_profile", "list_posts"], delete: [] }), /unknown tool effect `delete`/);
+  assert.throws(() => withToolEffects(pluginDefinition, { read: ["get_profile", "list_posts", "ghost"] }), /unknown operation `ghost`/);
+  assert.throws(() => withToolEffects(nodeOnlyDefinition, { read: ["get_profile", "list_posts", "refresh"] }), /`refresh` is node-only/);
+  assert.throws(() => withToolEffects(pluginDefinition, { read: ["get_profile", "list_posts", "list_posts"] }), /listed twice under `read`/);
+  assert.throws(() => withToolEffects(pluginDefinition, { read: ["get_profile"] }), /tools without effects: list_posts/);
+  assert.doesNotThrow(() => withToolEffects(nodeOnlyDefinition, { read: ["get_profile", "list_posts"] }));
+});
+
+test("buildDescriptors refuses effects that are not distinct known values", () => {
+  const withEffects = (effects) => ({ ...pluginDefinition, operations: [{ ...pluginDefinition.operations[0], effects }] });
+  assert.throws(() => buildDescriptors(withEffects(["read", "read"])), /effects must be distinct values/);
+  assert.throws(() => buildDescriptors(withEffects(["delete"])), /effects must be distinct values/);
+  assert.throws(() => buildDescriptors(withEffects("send")), /effects must be distinct values/);
+  assert.deepEqual(buildDescriptors(withEffects([])).tools[0].effects, undefined);
 });

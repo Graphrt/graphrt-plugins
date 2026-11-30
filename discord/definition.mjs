@@ -10,6 +10,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardMassMentions, MASS_MENTIONS_ENV } from "./lib/mention-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const SEND_POLICY = "optIn:DISCORD_TOOL_ALLOW_SEND";
 const snowflake = (description) => ({ in: "path", type: "string", required: true, description });
@@ -167,7 +168,7 @@ const writeOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "discord",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Discord bot (REST API v10): servers, channels, messages, reactions, members and threads; agent sends need an opt-in",
   apiName: "Discord REST API",
   baseUrl: "https://discord.com/api/v10",
@@ -198,4 +199,15 @@ const restDefinition = defineRestPlugin({
   operations: [...userAndGuildOperations, ...channelAndMessageReads, ...writeOperations],
 });
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => (operation.name === "send_message" ? guardMassMentions(operation) : operation)) };
+const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => (operation.name === "send_message" ? guardMassMentions(operation) : operation)) };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_current_user", "list_my_guilds", "get_guild", "list_guild_channels", "list_guild_members",
+    "search_guild_members", "get_guild_member", "get_channel", "list_messages", "get_message", "list_reactions",
+    "list_active_threads", "list_public_archived_threads", "api_request",
+  ],
+  write: ["add_reaction", "remove_own_reaction"],
+  send: ["send_message", "edit_message", "start_thread_from_message", "start_thread"],
+});

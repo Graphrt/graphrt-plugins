@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-api",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "WhatsApp Business Cloud API: send messages and templates, manage media, templates and the business profile",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1091,7 +1091,10 @@
           "to",
           "body"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_template",
@@ -1128,7 +1131,10 @@
           "to",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_media",
@@ -1180,7 +1186,10 @@
           "to",
           "media_type"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_location",
@@ -1220,7 +1229,10 @@
           "latitude",
           "longitude"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_interactive_buttons",
@@ -1263,7 +1275,10 @@
           "body",
           "buttons"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_interactive_list",
@@ -1313,7 +1328,10 @@
           "button_text",
           "sections"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_reaction",
@@ -1347,7 +1365,10 @@
           "to",
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "mark_as_read",
@@ -1372,7 +1393,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upload_media",
@@ -1412,7 +1436,10 @@
           "url",
           "media_type"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_media_url",
@@ -1432,7 +1459,10 @@
         "required": [
           "media_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_templates",
@@ -1480,7 +1510,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_template",
@@ -1499,7 +1532,10 @@
         "required": [
           "template_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_template",
@@ -1553,7 +1589,10 @@
           "language",
           "components"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_phone_numbers",
@@ -1581,7 +1620,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_business_profile",
@@ -1598,7 +1640,10 @@
             "default": "about,address,description,email,profile_picture_url,websites,vertical"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_business_profile",
@@ -1665,7 +1710,10 @@
             "description": "Handle from the Resumable Upload API"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1700,7 +1748,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

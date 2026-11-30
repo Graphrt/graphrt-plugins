@@ -16,6 +16,7 @@ import { accountLocationOperations } from "./operations/accounts-locations.mjs";
 import { localPostOperations } from "./operations/local-posts.mjs";
 import { performanceOperations } from "./operations/performance.mjs";
 import { reviewOperations } from "./operations/reviews.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const HOST_SELECTOR_PROPERTY = {
   host: {
@@ -40,7 +41,7 @@ const AGENT_POLICY = {
   ...wrapEach(NODE_ONLY_DELETES, makeNodeOnly),
 };
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "google-business-profile-api",
   version: "0.2.0",
   description: "Google Business Profile accounts, locations, reviews, posts and performance metrics via the official Business Profile APIs",
@@ -62,3 +63,13 @@ export const pluginDefinition = {
     }),
   ], AGENT_POLICY),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "list_accounts", "list_locations", "get_location", "list_reviews", "get_review", "list_local_posts",
+    "get_daily_metrics", "api_request",
+  ],
+  write: ["update_location"],
+  send: ["reply_to_review", "create_local_post"],
+});

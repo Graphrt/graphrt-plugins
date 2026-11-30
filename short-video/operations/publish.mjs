@@ -21,6 +21,8 @@ const HASHTAG = /^#?[\p{L}\p{N}_]{1,60}$/u;
 
 const publishVideoOperation = {
   name: "publish_video",
+  // run() checks this opt-in itself; named here for scripts/check-tool-effects.mjs (a send gate needs `send`).
+  toolOptInEnv: VARIABLES.toolAllowPublish,
   title: "Publish the video",
   description: "Posts a video to the niche's platforms, private by default; a dry run until SHORT_VIDEO_PUBLISH_DRY_RUN=0. Agents: opt-in, private only",
   parameters: {

@@ -13,6 +13,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { withTwilioPaging } from "./lib/twilio-paging.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "TWILIO_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "TWILIO_TOOL_RECIPIENT_ALLOWLIST";
@@ -170,7 +171,7 @@ function buildAccountBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "twilio",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
   apiName: "Twilio REST API (2010-04-01 account resources)",
   baseUrl: buildAccountBaseUrl,
@@ -194,10 +195,19 @@ const prepareMessage = (channelPrefix) => (args) => {
 };
 const prepareCall = (args) => ({ args: { ...args, to: normalizeE164(args.to, "to") }, recipients: [] });
 
-export const pluginDefinition = wrapOperations(restDefinition, {
+const basePluginDefinition = wrapOperations(restDefinition, {
   send_sms: (operation) => guardRecipients(operation, prepareMessage(""), RECIPIENT_POLICY),
   send_whatsapp: (operation) => guardRecipients(operation, prepareMessage("whatsapp:"), RECIPIENT_POLICY),
   create_call: (operation) => guardRecipients(operation, prepareCall, RECIPIENT_POLICY),
   list_messages: (operation) => withTwilioPaging(operation, "messages"),
   list_calls: (operation) => withTwilioPaging(operation, "calls"),
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "lookup_phone_number", "get_balance", "list_messages", "get_message", "list_calls", "get_call", "api_request",
+    "lookup_phone_number_data",
+  ],
+  send: ["send_sms", "send_whatsapp"],
 });

@@ -1,6 +1,6 @@
 {
   "name": "microsoft-graph",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Microsoft Graph: Outlook mail (list, read, send, drafts, replies), calendar events and users; agent sends need an opt-in and an optional recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1237,7 +1237,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_users",
@@ -1269,7 +1272,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_user",
@@ -1291,7 +1297,10 @@
         "required": [
           "user_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_mail_folders",
@@ -1312,7 +1321,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_messages",
@@ -1365,7 +1377,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_folder_messages",
@@ -1420,7 +1435,10 @@
         "required": [
           "folder_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_message",
@@ -1451,7 +1469,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_mail",
@@ -1527,7 +1548,10 @@
           "subject",
           "body"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "create_draft",
@@ -1594,7 +1618,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "reply_to_message",
@@ -1624,7 +1651,10 @@
           "reply_kind",
           "comment"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "update_message",
@@ -1657,7 +1687,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "move_message",
@@ -1678,7 +1711,10 @@
           "message_id",
           "destination_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_calendars",
@@ -1699,7 +1735,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_events",
@@ -1748,7 +1787,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "calendar_view",
@@ -1804,7 +1846,10 @@
           "start_date_time",
           "end_date_time"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_event",
@@ -1827,7 +1872,10 @@
         "required": [
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_event",
@@ -1891,7 +1939,10 @@
           "start_date_time",
           "end_date_time"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_event",
@@ -1950,7 +2001,11 @@
         "required": [
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1985,7 +2040,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "fonnte",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Fonnte WhatsApp gateway (Indonesia): send messages and files, validate numbers, device status and groups; agent sends need an opt-in and an E.164 recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -341,7 +341,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "validate_numbers",
@@ -361,7 +364,10 @@
         "required": [
           "numbers"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_whatsapp_groups",
@@ -370,7 +376,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -415,7 +424,10 @@
         "required": [
           "target"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     }
   ]
 }

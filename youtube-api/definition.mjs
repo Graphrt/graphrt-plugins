@@ -13,6 +13,7 @@ import { createApiRequestOperation } from "./lib/shared/api-request-operation.mj
 import { commentOperations } from "./operations/comments.mjs";
 import { liveChatOperations } from "./operations/live-chat.mjs";
 import { videoOperations } from "./operations/videos.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "YOUTUBE_TOOL_ALLOW_SEND";
 export const EDIT_OPT_IN_ENV = "YOUTUBE_TOOL_ALLOW_EDIT";
@@ -26,7 +27,7 @@ const AGENT_POLICY = {
   ...wrapEach(NODE_ONLY_DELETES, makeNodeOnly),
 };
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "youtube-api",
   version: "0.3.0",
   description: "YouTube channel, videos, comments and live chat via the official YouTube Data API v3",
@@ -42,3 +43,13 @@ export const pluginDefinition = {
     createApiRequestOperation({ apiName: "YouTube Data API", examplePath: "/playlists" }),
   ], AGENT_POLICY),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_my_channel", "list_my_videos", "get_videos", "list_comment_threads", "list_comment_replies",
+    "list_live_chat_messages", "api_request",
+  ],
+  write: ["update_video_metadata", "set_comment_moderation_status"],
+  send: ["post_comment", "reply_to_comment", "update_comment", "send_live_chat_message"],
+});

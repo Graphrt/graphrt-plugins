@@ -13,6 +13,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapTransactionalSend } from "./lib/transactional-email.mjs";
 import { replaceOperation } from "./lib/recipient-policy.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // api_request tool calls may read only these. Not /webhooks (credentials) and not /smtp/emails (sent email
 // content with reset links and codes); nodes are not limited.
@@ -257,7 +258,7 @@ const webhookOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "brevo",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an optional recipient allowlist), templates, delivery events and campaigns",
   apiName: "Brevo API v3",
   baseUrl: "https://api.brevo.com/v3",
@@ -302,4 +303,14 @@ export function wrapBrevoDefinition(definition, { guardApiRequestPaths = true } 
   return replaceOperation(wrapped, "api_request", (operation) => restrictApiRequestToReadPaths(operation, TOOL_READ_PATH_PREFIXES));
 }
 
-export const pluginDefinition = wrapBrevoDefinition(restDefinition);
+const basePluginDefinition = wrapBrevoDefinition(restDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_account", "list_contacts", "get_contact", "list_lists", "get_list", "list_list_contacts",
+    "list_email_templates", "list_email_events", "list_email_campaigns", "get_email_campaign", "api_request",
+  ],
+  write: ["create_contact", "update_contact", "add_contacts_to_list"],
+  send: ["send_transactional_email"],
+});

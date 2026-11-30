@@ -854,7 +854,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_products",
@@ -912,7 +915,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_product",
@@ -933,7 +939,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_orders",
@@ -1003,7 +1012,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order_detail",
@@ -1023,7 +1035,10 @@
         "required": [
           "order_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_package_shipping_document",
@@ -1060,7 +1075,10 @@
         "required": [
           "package_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_returns",
@@ -1147,7 +1165,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_conversations",
@@ -1171,7 +1192,10 @@
             "description": "Language for system messages, e.g. id-ID or en"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_conversation_messages",
@@ -1211,7 +1235,10 @@
         "required": [
           "conversation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -1251,7 +1278,10 @@
         "required": [
           "conversation_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1291,7 +1321,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

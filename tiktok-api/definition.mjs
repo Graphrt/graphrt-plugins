@@ -19,6 +19,7 @@ import { createApiRequestOperation } from "./lib/shared/api-request-operation.mj
 import { accountOperations } from "./operations/account.mjs";
 import { businessCommentOperations, businessMessageOperations } from "./operations/business.mjs";
 import { publishingOperations } from "./operations/publishing.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const API_SELECTOR_PROPERTY = {
   api: {
@@ -59,9 +60,9 @@ const AGENT_POLICY = {
   delete_comment: makeNodeOnly,
 };
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "tiktok-api",
-  version: "0.3.1",
+  version: "0.4.0",
   description: "TikTok profile, videos and Content Posting (Open API), plus comments and DMs (Business API), via the official TikTok APIs",
   toolUserToken: { credentialEnv: ["TIKTOK_BUSINESS_ACCESS_TOKEN", "TIKTOK_BUSINESS_ID", "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"] },
   tokenEnv: "TIKTOK_ACCESS_TOKEN",
@@ -82,3 +83,13 @@ export const pluginDefinition = {
     }),
   ], AGENT_POLICY),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_user_info", "list_videos", "query_videos", "get_creator_info", "get_publish_status", "list_comments",
+    "list_comment_replies", "list_conversations", "list_messages", "api_request",
+  ],
+  write: ["set_comment_hidden", "set_comment_liked"],
+  send: ["create_comment", "reply_to_comment", "send_message", "publish_video", "publish_photos"],
+});

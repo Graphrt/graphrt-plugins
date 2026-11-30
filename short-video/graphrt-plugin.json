@@ -280,7 +280,10 @@
             "maxLength": 64
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_script",
@@ -301,7 +304,10 @@
         "required": [
           "niche"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "render_video",
@@ -326,7 +332,10 @@
           "niche",
           "script"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "publish_video",
@@ -382,7 +391,10 @@
           "video",
           "video_title"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "check_publishing",
@@ -390,7 +402,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ],
   "triggers": [

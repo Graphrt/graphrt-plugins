@@ -2,7 +2,8 @@
  * Runs the shared tests and every plugin's tests, checks that copied
  * shared code, generated manifests and status labels are up to date, that no manifest
  * declares a node parameter graphrt reserves, that community-plugins.json and the agent skills are valid, and that
- * the Desktop version each plugin needs can be worked out (check-app-requirements.mjs).
+ * the Desktop version each plugin needs can be worked out (check-app-requirements.mjs), and that every tool behind
+ * a send gate declares effects `send` (check-tool-effects.mjs).
  *
  * Usage: node scripts/run-tests.mjs
  */
@@ -21,7 +22,8 @@ const reservedParameterCheck = spawnSync(process.execPath, [join(REPO_ROOT, "scr
 const communityRegistryCheck = spawnSync(process.execPath, [join(REPO_ROOT, "scripts", "check-community-plugins.mjs")], { stdio: "inherit" });
 const skillCheck = spawnSync(process.execPath, [join(REPO_ROOT, "scripts", "check-skills.mjs")], { stdio: "inherit" });
 const appRequirementCheck = spawnSync(process.execPath, [join(REPO_ROOT, "scripts", "check-app-requirements.mjs")], { stdio: "inherit" });
-let failedSuites = [syncCheck, statusLabelCheck, reservedParameterCheck, communityRegistryCheck, skillCheck, appRequirementCheck].filter((check) => check.status !== 0).length;
+const toolEffectCheck = spawnSync(process.execPath, [join(REPO_ROOT, "scripts", "check-tool-effects.mjs")], { stdio: "inherit" });
+let failedSuites = [syncCheck, statusLabelCheck, reservedParameterCheck, communityRegistryCheck, skillCheck, appRequirementCheck, toolEffectCheck].filter((check) => check.status !== 0).length;
 
 for (const testDirectory of testDirectories) {
   const testFiles = readdirSync(join(testDirectory, "test")).filter((fileName) => fileName.endsWith(".test.mjs"));

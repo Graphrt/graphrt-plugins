@@ -1,6 +1,6 @@
 {
   "name": "meta-api",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1164,7 +1164,10 @@
             "default": "id,name,about,category,followers_count,link,picture,instagram_business_account"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_page_posts",
@@ -1192,7 +1195,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_page_post",
@@ -1222,7 +1228,10 @@
             "description": "Unix time 10 minutes to 30 days ahead; implies published=false"
           }
         }
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "create_page_photo_post",
@@ -1250,7 +1259,10 @@
         "required": [
           "image_url"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "update_page_post",
@@ -1270,7 +1282,10 @@
           "post_id",
           "message"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_comments",
@@ -1317,7 +1332,10 @@
         "required": [
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "reply_to_comment",
@@ -1342,7 +1360,10 @@
           "object_id",
           "message"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "set_comment_hidden",
@@ -1362,7 +1383,10 @@
           "comment_id",
           "hidden"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "like_comment",
@@ -1378,7 +1402,10 @@
         "required": [
           "comment_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "unlike_comment",
@@ -1394,7 +1421,10 @@
         "required": [
           "comment_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_instagram_account",
@@ -1411,7 +1441,10 @@
             "default": "id,username,name,biography,profile_picture_url,followers_count,follows_count,media_count,website"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_instagram_media",
@@ -1439,7 +1472,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_instagram_publishing_limit",
@@ -1452,7 +1488,10 @@
             "description": "Instagram account id (default: META_IG_USER_ID)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "publish_instagram_media",
@@ -1503,7 +1542,10 @@
             "description": "CAROUSEL: 2-10 items, each {image_url} or {video_url}"
           }
         }
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_instagram_comments",
@@ -1533,7 +1575,10 @@
         "required": [
           "media_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_instagram_comment_replies",
@@ -1564,7 +1609,10 @@
         "required": [
           "comment_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "reply_to_instagram_comment",
@@ -1585,7 +1633,10 @@
           "comment_id",
           "message"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "set_instagram_comment_hidden",
@@ -1605,7 +1656,10 @@
           "comment_id",
           "hidden"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_conversations",
@@ -1645,7 +1699,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_conversation_messages",
@@ -1675,7 +1732,10 @@
         "required": [
           "conversation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -1733,7 +1793,10 @@
         "required": [
           "recipient_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1768,7 +1831,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "vonage",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Vonage: send SMS and WhatsApp (text, image, templates, custom) through the Messages API, Number Insight and balance; agent sends need an opt-in and an E.164 recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -412,7 +412,10 @@
           "level",
           "number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_balance",
@@ -421,7 +424,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_sms",
@@ -467,7 +473,10 @@
           "from",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_whatsapp_text",
@@ -498,7 +507,10 @@
           "from",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_whatsapp_image",
@@ -531,7 +543,10 @@
           "from",
           "image_url"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_whatsapp_template",
@@ -574,7 +589,10 @@
           "from",
           "template_name"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_whatsapp_custom",
@@ -604,7 +622,10 @@
           "from",
           "custom"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     }
   ]
 }

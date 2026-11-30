@@ -12,6 +12,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { createDeviceInfoOperation, TOKEN_ENV } from "./lib/device-info.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "WABLAS_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "WABLAS_TOOL_RECIPIENT_ALLOWLIST";
@@ -129,7 +130,7 @@ function authorizeWablas({ headers, credential, environment }) {
 
 const restDefinition = defineRestPlugin({
   name: "wablas",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "Wablas WhatsApp gateway (Indonesia): send text, images, documents and videos to one number, message reports, cancel, device info; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Wablas API",
   baseUrl: buildWablasBaseUrl,
@@ -183,4 +184,10 @@ function wrapSend(operation) {
 
 const wrappedDefinition = wrapOperations(restDefinition, Object.fromEntries(Object.keys(ROW_FIELDS).map((operationName) => [operationName, wrapSend])));
 
-export const pluginDefinition = { ...wrappedDefinition, operations: [createDeviceInfoOperation(), ...wrappedDefinition.operations] };
+const basePluginDefinition = { ...wrappedDefinition, operations: [createDeviceInfoOperation(), ...wrappedDefinition.operations] };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_device_info", "list_message_reports"],
+  send: ["send_message", "send_image", "send_document", "send_video", "cancel_message"],
+});

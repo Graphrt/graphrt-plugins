@@ -1,6 +1,6 @@
 {
   "name": "resend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Resend: send email (idempotent retries; agent sends need an opt-in and an optional recipient allowlist), batch sends, sent emails, scheduling and domains",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -520,7 +520,10 @@
           "from",
           "to"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "get_email",
@@ -536,7 +539,10 @@
         "required": [
           "email_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_emails",
@@ -557,7 +563,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "reschedule_email",
@@ -578,7 +587,10 @@
           "email_id",
           "scheduled_at"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_domains",
@@ -599,7 +611,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_domain",
@@ -615,7 +630,10 @@
         "required": [
           "domain_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -650,7 +668,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -11,6 +11,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMessage } from "./lib/gmail-compose.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 import { replaceOperation } from "./lib/recipient-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const ATTACHMENT_DIR_ENV = "GMAIL_ATTACHMENT_DIR";
 const MESSAGE_ID = { in: "path", type: "string", required: true, description: "Gmail message id" };
@@ -123,7 +124,7 @@ const draftOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "gmail-api",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and an optional recipient allowlist)",
   apiName: "Gmail API",
   baseUrl: "https://gmail.googleapis.com/gmail/v1/users/me",
@@ -135,7 +136,17 @@ const restDefinition = defineRestPlugin({
   operations: [...messageOperations, ...threadOperations, ...labelOperations, ...draftOperations],
 });
 
-export const pluginDefinition = [
+const basePluginDefinition = [
   ["send_message", wrapSendMessage],
   ["create_draft", wrapCreateDraft],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), withGoogleCredentials(restDefinition));
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_profile", "list_messages", "get_message", "get_attachment", "list_threads", "get_thread", "list_labels",
+    "get_label", "list_drafts", "get_draft", "api_request",
+  ],
+  write: ["modify_message", "modify_thread", "create_label", "create_draft"],
+  send: ["send_message"],
+});

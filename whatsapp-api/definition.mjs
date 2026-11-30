@@ -16,6 +16,7 @@ import { messagingOperations, RECIPIENT_ALLOWLIST_ENV, SEND_OPERATION_NAMES, SEN
 import { applyAgentPolicy, makeNodeOnly, requireToolOptIn, wrapEach } from "./lib/agent-send-policy.mjs";
 import { templateOperations } from "./operations/templates.mjs";
 import { createSendRateLimiter, SEND_RATE_LIMIT_VARIABLE } from "./lib/send-rate-limiter.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -30,7 +31,7 @@ export function createPluginDefinition(dependencies = {}) {
   const sendRateLimiter = createSendRateLimiter(dependencies.now ?? Date.now);
   return {
     name: "whatsapp-api",
-    version: "0.4.1",
+    version: "0.5.0",
     description: "WhatsApp Business Cloud API: send messages and templates, manage media, templates and the business profile",
     tokenEnv: "WHATSAPP_ACCESS_TOKEN",
     extraEnv: ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_GRAPH_VERSION", SEND_RATE_LIMIT_VARIABLE, SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV, PROFILE_OPT_IN_ENV, TEMPLATES_OPT_IN_ENV],
@@ -66,4 +67,16 @@ const AGENT_POLICY = {
   ...wrapEach(["delete_media", "delete_template"], makeNodeOnly),
 };
 
-export const pluginDefinition = createPluginDefinition();
+const basePluginDefinition = createPluginDefinition();
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_media_url", "list_templates", "get_template", "list_phone_numbers", "get_business_profile", "api_request",
+  ],
+  write: ["mark_as_read", "upload_media", "create_template", "update_business_profile"],
+  send: [
+    "send_text", "send_template", "send_media", "send_location", "send_interactive_buttons", "send_interactive_list",
+    "send_reaction",
+  ],
+});

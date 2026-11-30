@@ -16,6 +16,7 @@ import { chatOperations } from "./operations/chats.mjs";
 import { resolveChatTarget } from "./operations/common.mjs";
 import { sendingOperations } from "./operations/sending.mjs";
 import { sessionOperations } from "./operations/session.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "WHATSAPP_WEB_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST";
@@ -69,4 +70,10 @@ export function createPluginDefinition(dependencies = {}) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const basePluginDefinition = createPluginDefinition();
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_status", "list_chats", "search_chats", "read_messages"],
+  send: ["send_message", "send_file"],
+});

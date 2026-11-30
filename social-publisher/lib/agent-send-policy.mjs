@@ -12,6 +12,10 @@
  *
  * Workflow nodes are never limited: their author chose the action. Every refusal happens before any request.
  *
+ * The wrappers mark the operation with the envs that gate it (`toolOptInEnv`, `toolRecipientAllowlistEnv`), so
+ * `npm run check` (scripts/check-tool-effects.mjs) can require effects `send` on every tool behind a send gate.
+ * An operation that calls `assertToolOptIn` itself sets `toolOptInEnv` by hand.
+ *
  * Allowlist formats (comma-separated):
  * - phone: full E.164 numbers, matched exactly ("+6281234567890"), or explicit prefixes with a trailing "*"
  *   ("+62812*"). A prefix needs at least 4 digits after "+": "+1*" or "+62*" would let an agent text a whole
@@ -155,6 +159,7 @@ export function requireToolOptIn(optInEnv, extraCondition) {
   const condition = extraCondition ? `${optInEnv}=1 and ${extraCondition}` : `${optInEnv}=1`;
   return (operation) => ({
     ...operation,
+    toolOptInEnv: optInEnv,
     description: `${operation.description} (as an agent tool only when ${condition})`,
     run: async (context) => {
       assertToolOptIn(context, operation.name, optInEnv);
@@ -184,6 +189,8 @@ export function requireToolSend({ optInEnv, recipients }) {
   const condition = recipients ? `${optInEnv}=1 and every recipient is in ${recipients.allowlistEnv}` : `${optInEnv}=1`;
   return (operation) => ({
     ...operation,
+    toolOptInEnv: optInEnv,
+    ...(recipients ? { toolRecipientAllowlistEnv: recipients.allowlistEnv } : {}),
     description: `${operation.description} (as an agent tool only when ${condition})`,
     run: async (context) => {
       assertToolOptIn(context, operation.name, optInEnv);
@@ -213,6 +220,7 @@ function assertToolSendRecipients(context, recipients, { allowlistEnv, entryKind
 export function guardRecipients(operation, prepareSend, policy) {
   return {
     ...operation,
+    toolRecipientAllowlistEnv: policy.allowlistEnv,
     run: async (context) => {
       const { args, recipients } = prepareSend(context.args);
       assertToolRecipientsAllowed(context, recipients, policy);

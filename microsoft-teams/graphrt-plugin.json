@@ -1,6 +1,6 @@
 {
   "name": "microsoft-teams",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Microsoft Teams via Microsoft Graph: teams, channels, channel messages and replies, chats; agent sends need an opt-in",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -815,7 +815,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_joined_teams",
@@ -829,7 +832,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_team",
@@ -845,7 +851,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_team_members",
@@ -865,7 +874,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_channels",
@@ -896,7 +908,10 @@
         "required": [
           "team_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_channel",
@@ -917,7 +932,10 @@
           "team_id",
           "channel_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_channel_members",
@@ -942,7 +960,10 @@
           "team_id",
           "channel_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_channel_messages",
@@ -981,7 +1002,10 @@
           "team_id",
           "channel_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_channel_message",
@@ -1007,7 +1031,10 @@
           "channel_id",
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_message_replies",
@@ -1044,7 +1071,10 @@
           "channel_id",
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_channel_message",
@@ -1083,7 +1113,10 @@
           "channel_id",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "reply_to_channel_message",
@@ -1123,7 +1156,10 @@
           "message_id",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_chats",
@@ -1161,7 +1197,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_chat",
@@ -1177,7 +1216,10 @@
         "required": [
           "chat_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_chat_messages",
@@ -1215,7 +1257,10 @@
         "required": [
           "chat_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_chat_message",
@@ -1245,7 +1290,10 @@
           "chat_id",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1280,7 +1328,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

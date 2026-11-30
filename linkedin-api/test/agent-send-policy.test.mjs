@@ -203,3 +203,14 @@ test("wrapOperations replaces named operations and refuses unknown names", () =>
   assert.deepEqual(wrapped.operations, [{ name: "a" }, { name: "b", wrapped: true }]);
   assert.throws(() => wrapOperations(definition, { c: (operation) => operation }), /no operation `c`/);
 });
+
+test("the gates name their envs on the operation, for the tool effects check", () => {
+  const optIn = requireToolOptIn(OPT_IN_ENV)(demoOperation);
+  assert.equal(optIn.toolOptInEnv, OPT_IN_ENV);
+  assert.equal(optIn.toolRecipientAllowlistEnv, undefined);
+  const send = requireToolSend({ optInEnv: OPT_IN_ENV, recipients: ID_RECIPIENTS })(demoOperation);
+  assert.deepEqual([send.toolOptInEnv, send.toolRecipientAllowlistEnv], [OPT_IN_ENV, ALLOWLIST_ENV]);
+  assert.equal(requireToolSend({ optInEnv: OPT_IN_ENV })(demoOperation).toolRecipientAllowlistEnv, undefined);
+  const guarded = guardRecipients(demoOperation, (args) => ({ args, recipients: [] }), { allowlistEnv: ALLOWLIST_ENV, entryKind: "id" });
+  assert.equal(guarded.toolRecipientAllowlistEnv, ALLOWLIST_ENV);
+});

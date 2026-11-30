@@ -740,7 +740,10 @@
             "description": "Comma-separated resource parts"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_my_videos",
@@ -768,7 +771,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_videos",
@@ -792,7 +798,10 @@
         "required": [
           "video_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_video_metadata",
@@ -833,7 +842,10 @@
         "required": [
           "video_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_comment_threads",
@@ -894,7 +906,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_comment_replies",
@@ -930,7 +945,10 @@
         "required": [
           "parent_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "post_comment",
@@ -955,7 +973,10 @@
           "video_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "reply_to_comment",
@@ -977,7 +998,10 @@
           "parent_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "update_comment",
@@ -999,7 +1023,10 @@
           "comment_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "set_comment_moderation_status",
@@ -1032,7 +1059,10 @@
           "comment_ids",
           "moderation_status"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_live_chat_messages",
@@ -1064,7 +1094,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_live_chat_message",
@@ -1089,7 +1122,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1124,7 +1160,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -16,8 +16,9 @@ import { replaceOperation } from "./lib/recipient-policy.mjs";
 import { RESEND_ERRORS, withInvalidApiKeyAsAuthError } from "./lib/resend-errors.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapSendEmail } from "./lib/resend-mail.mjs";
 import { omitBodyFieldsForTools } from "./lib/tool-result-redaction.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
-const PLUGIN_VERSION = "0.1.0";
+const PLUGIN_VERSION = "0.2.0";
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 // No /emails: sent and received emails are read through get_email/list_emails, whose tool results omit bodies.
 const TOOL_READ_PATH_PREFIXES = ["/domains", "/audiences", "/contacts", "/broadcasts", "/templates", "/topics", "/segments"];
@@ -122,4 +123,10 @@ export function wrapResendDefinition(definition, { guardApiRequestPaths = true }
   return { ...guarded, operations: guarded.operations.map(withInvalidApiKeyAsAuthError) };
 }
 
-export const pluginDefinition = wrapResendDefinition(restDefinition);
+const basePluginDefinition = wrapResendDefinition(restDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_email", "list_emails", "list_domains", "get_domain", "api_request"],
+  send: ["send_email", "reschedule_email"],
+});

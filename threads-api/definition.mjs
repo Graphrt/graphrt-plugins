@@ -13,6 +13,7 @@ import { postOperations } from "./operations/posts.mjs";
 import { profileOperations } from "./operations/profile.mjs";
 import { publishOperations } from "./operations/publish.mjs";
 import { replyOperations } from "./operations/replies.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const POST_OPT_IN_ENV = "THREADS_TOOL_ALLOW_POST";
 export const ENGAGE_OPT_IN_ENV = "THREADS_TOOL_ALLOW_ENGAGE";
@@ -23,9 +24,9 @@ const AGENT_POLICY = {
   delete_thread: makeNodeOnly,
 };
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "threads-api",
-  version: "0.3.1",
+  version: "0.4.0",
   description: "Threads profiles, posts, publishing, replies, mentions and search via the official Threads API",
   toolUserToken: true,
   tokenEnv: "THREADS_ACCESS_TOKEN",
@@ -44,3 +45,13 @@ export const pluginDefinition = {
     AGENT_POLICY,
   ),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_profile", "lookup_profile", "get_publishing_limit", "list_threads", "list_my_replies", "list_mentions",
+    "list_replies", "list_pending_replies", "api_request", "keyword_search",
+  ],
+  write: ["hide_reply", "approve_pending_reply"],
+  send: ["repost_thread", "publish_thread"],
+});

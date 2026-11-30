@@ -11,6 +11,7 @@ import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
 import { SLACK_ERRORS } from "./lib/slack-errors.mjs";
 import { searchMessagesOperation, USER_TOKEN_ENV } from "./lib/search-messages.mjs";
 import { SEND_OPT_IN_ENV, UPLOAD_DIR_ENV, uploadFileOperation } from "./lib/upload-file.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 const JSON_UTF8 = "application/json; charset=utf-8";
@@ -183,7 +184,7 @@ const writeOperations = [
 // Exported for the generated contract tests; the plugin itself is `pluginDefinition` below.
 export const restDefinition = defineRestPlugin({
   name: "slack",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Slack Web API: conversations, history and threads, post/edit messages (opt-in for agents), reactions, users, file uploads and message search",
   apiName: "Slack Web API",
   baseUrl: "https://slack.com/api",
@@ -198,7 +199,18 @@ export const restDefinition = defineRestPlugin({
 
 // The hand-written operations go before api_request, which stays last.
 const apiRequestOperations = restDefinition.operations.filter((operation) => operation.name === "api_request").map(restrictApiRequestForTools);
-export const pluginDefinition = {
+const basePluginDefinition = {
   ...restDefinition,
   operations: [...restDefinition.operations.filter((operation) => operation.name !== "api_request"), uploadFileOperation, searchMessagesOperation, ...apiRequestOperations],
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "auth_test", "list_conversations", "get_conversation_info", "get_conversation_history", "get_thread_replies",
+    "get_permalink", "get_reactions", "list_users", "get_user_info", "lookup_user_by_email", "search_messages",
+    "api_request",
+  ],
+  write: ["add_reaction", "remove_reaction"],
+  send: ["post_message", "update_message", "upload_file"],
+});

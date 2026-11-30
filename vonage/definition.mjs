@@ -13,6 +13,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "VONAGE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "VONAGE_TOOL_RECIPIENT_ALLOWLIST";
@@ -113,7 +114,7 @@ function buildMessagesBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "vonage",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "Vonage: send SMS and WhatsApp (text, image, templates, custom) through the Messages API, Number Insight and balance; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Vonage Messages API",
   baseUrl: buildMessagesBaseUrl,
@@ -166,11 +167,17 @@ function guardPaidInsight(operation) {
   };
 }
 
-export const pluginDefinition = wrapOperations(restDefinition, {
+const basePluginDefinition = wrapOperations(restDefinition, {
   send_sms: guardSend(false),
   send_whatsapp_text: guardSend(true),
   send_whatsapp_image: guardSend(true),
   send_whatsapp_template: guardSend(true),
   send_whatsapp_custom: (operation) => guardRecipients(operation, prepareCustomSend, RECIPIENT_POLICY),
   number_insight: guardPaidInsight,
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_balance", "number_insight"],
+  send: ["send_sms", "send_whatsapp_text", "send_whatsapp_image", "send_whatsapp_template", "send_whatsapp_custom"],
 });

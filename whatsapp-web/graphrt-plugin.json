@@ -313,7 +313,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_chats",
@@ -334,7 +337,10 @@
             "description": "Only chats with unread messages"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_chats",
@@ -358,7 +364,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read_messages",
@@ -382,7 +391,10 @@
             "description": "Number of most recent messages"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -407,7 +419,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_file",
@@ -441,7 +456,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     }
   ]
 }

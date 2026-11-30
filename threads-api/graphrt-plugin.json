@@ -1,6 +1,6 @@
 {
   "name": "threads-api",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Threads profiles, posts, publishing, replies, mentions and search via the official Threads API",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -803,7 +803,10 @@
             "default": "id,username,name,threads_profile_picture_url,threads_biography,is_verified"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "lookup_profile",
@@ -820,7 +823,10 @@
         "required": [
           "username"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_publishing_limit",
@@ -828,7 +834,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_threads",
@@ -865,7 +874,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_my_replies",
@@ -897,7 +909,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_mentions",
@@ -929,7 +944,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "keyword_search",
@@ -985,7 +1003,10 @@
         "required": [
           "q"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "repost_thread",
@@ -1001,7 +1022,10 @@
         "required": [
           "media_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "publish_thread",
@@ -1083,7 +1107,10 @@
             "description": "Publish this existing container (the container_id from a failed attempt) instead of creating a new one"
           }
         }
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_replies",
@@ -1124,7 +1151,10 @@
         "required": [
           "media_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "hide_reply",
@@ -1144,7 +1174,10 @@
           "reply_id",
           "hidden"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_pending_replies",
@@ -1188,7 +1221,10 @@
         "required": [
           "media_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "approve_pending_reply",
@@ -1208,7 +1244,10 @@
           "reply_id",
           "approve"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1243,7 +1282,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

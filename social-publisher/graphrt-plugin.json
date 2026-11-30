@@ -224,7 +224,10 @@
           "video",
           "video_title"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "check_publishing",
@@ -245,7 +248,10 @@
             "description": "Default: all three"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

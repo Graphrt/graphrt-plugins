@@ -1,6 +1,6 @@
 {
   "name": "twilio",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -650,7 +650,10 @@
         "required": [
           "phone_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "lookup_phone_number_data",
@@ -689,7 +692,10 @@
           "phone_number",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_balance",
@@ -698,7 +704,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_sms",
@@ -748,7 +757,10 @@
         "required": [
           "to"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_whatsapp",
@@ -798,7 +810,10 @@
         "required": [
           "to"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_messages",
@@ -839,7 +854,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_message",
@@ -855,7 +873,10 @@
         "required": [
           "message_sid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_calls",
@@ -909,7 +930,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_call",
@@ -925,7 +949,10 @@
         "required": [
           "call_sid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -960,7 +987,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

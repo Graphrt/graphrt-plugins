@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1980,7 +1980,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_my_repos",
@@ -2030,7 +2033,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_org_repos",
@@ -2085,7 +2091,10 @@
         "required": [
           "org"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_repo",
@@ -2106,7 +2115,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_contents",
@@ -2136,7 +2148,10 @@
           "repo",
           "file_path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_issues",
@@ -2220,7 +2235,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_issue",
@@ -2247,7 +2265,10 @@
           "repo",
           "issue_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_issue",
@@ -2301,7 +2322,10 @@
           "repo",
           "issue_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_issue",
@@ -2371,7 +2395,10 @@
           "repo",
           "issue_number"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_issue_comments",
@@ -2412,7 +2439,10 @@
           "repo",
           "issue_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_issue_comment",
@@ -2445,7 +2475,10 @@
           "issue_number",
           "body"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_pulls",
@@ -2510,7 +2543,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_pull",
@@ -2537,7 +2573,10 @@
           "repo",
           "pull_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_pull_files",
@@ -2574,7 +2613,10 @@
           "repo",
           "pull_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_pull",
@@ -2620,7 +2662,10 @@
           "head",
           "base"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_pull_review_comments",
@@ -2676,7 +2721,10 @@
           "repo",
           "pull_number"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_pull_review_comment",
@@ -2754,7 +2802,10 @@
           "commit_id",
           "path"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "search_code",
@@ -2781,7 +2832,10 @@
         "required": [
           "q"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_issues",
@@ -2829,7 +2883,10 @@
         "required": [
           "q"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_releases",
@@ -2860,7 +2917,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_latest_release",
@@ -2881,7 +2941,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_release",
@@ -2908,7 +2971,10 @@
           "repo",
           "release_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_workflow_runs",
@@ -2976,7 +3042,10 @@
           "owner",
           "repo"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_workflow_run",
@@ -3003,7 +3072,10 @@
           "repo",
           "run_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "rerun_workflow_run",
@@ -3034,7 +3106,10 @@
           "repo",
           "run_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "rerun_failed_jobs",
@@ -3065,7 +3140,10 @@
           "repo",
           "run_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_notifications",
@@ -3101,7 +3179,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "mark_notification_read",
@@ -3117,7 +3198,10 @@
         "required": [
           "thread_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -3152,7 +3236,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

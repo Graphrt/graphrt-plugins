@@ -750,7 +750,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_item_list",
@@ -796,7 +799,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_item_base_info",
@@ -816,7 +822,10 @@
         "required": [
           "item_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order_list",
@@ -870,7 +879,10 @@
           "time_from",
           "time_to"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order_detail",
@@ -895,7 +907,10 @@
         "required": [
           "order_sns"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_shipping_parameter",
@@ -916,7 +931,10 @@
         "required": [
           "order_sn"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_tracking_number",
@@ -941,7 +959,10 @@
         "required": [
           "order_sn"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "sellerchat_get_conversation_list",
@@ -971,7 +992,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "sellerchat_get_message",
@@ -999,7 +1023,10 @@
         "required": [
           "conversation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "sellerchat_send_message",
@@ -1042,7 +1069,10 @@
         "required": [
           "to_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "api_request",
@@ -1086,7 +1116,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

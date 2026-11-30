@@ -17,6 +17,7 @@ import { mediaOperations } from "./operations/media.mjs";
 import { postOperations } from "./operations/posts.mjs";
 import { tokenOperations } from "./operations/token.mjs";
 import { userOperations } from "./operations/users.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const POST_OPT_IN_ENV = "X_TOOL_ALLOW_POST";
 export const DM_OPT_IN_ENV = "X_TOOL_ALLOW_DM";
@@ -50,9 +51,9 @@ const operations = [
   createApiRequestOperation({ apiName: "X API", examplePath: "/2/users/me/followers" }),
 ];
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "x-api",
-  version: "0.2.1",
+  version: "0.3.0",
   description: "X (Twitter) posts, replies, likes, reposts, DMs and media via the official X API v2",
   toolUserToken: { credentialEnv: ["X_USER_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN", "X_CLIENT_ID"] },
   tokenEnv: "X_ACCESS_TOKEN",
@@ -62,3 +63,13 @@ export const pluginDefinition = {
   // Pattern checks run first, so a malformed id is invalid_input rather than "not in the allowlist".
   operations: applyAgentPolicy(operations, AGENT_POLICY).map(withPatternChecks),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "get_user_by_username", "get_post", "list_user_posts", "list_mentions", "search_recent_posts",
+    "list_replies", "list_dm_events", "list_dm_conversation_events", "api_request",
+  ],
+  write: ["hide_reply", "like_post", "unlike_post", "upload_media"],
+  send: ["create_post", "repost", "undo_repost", "send_dm", "create_group_dm"],
+});

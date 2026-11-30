@@ -1,6 +1,6 @@
 {
   "name": "qontak",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Mekari Qontak: WhatsApp template sends (agent opt-in + E.164 allowlist), templates, channels, rooms and broadcast logs; CRM contacts, companies, deals, tasks, notes and pipelines (agent writes opt-in, deletes node only); Mekari HMAC or bearer tokens",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -2008,7 +2008,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_whatsapp_template",
@@ -2025,7 +2028,10 @@
         "required": [
           "template_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_integrations",
@@ -2039,7 +2045,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_rooms",
@@ -2074,7 +2083,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_room",
@@ -2091,7 +2103,10 @@
         "required": [
           "room_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_room_histories",
@@ -2108,7 +2123,10 @@
         "required": [
           "room_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_whatsapp_template",
@@ -2151,7 +2169,10 @@
           "message_template_id",
           "channel_integration_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_whatsapp_broadcasts",
@@ -2181,7 +2202,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_whatsapp_broadcast",
@@ -2198,7 +2222,10 @@
         "required": [
           "broadcast_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_whatsapp_broadcast_log",
@@ -2226,7 +2253,10 @@
         "required": [
           "broadcast_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_contacts",
@@ -2263,7 +2293,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_contact",
@@ -2280,7 +2313,10 @@
         "required": [
           "contact_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_contact",
@@ -2353,7 +2389,10 @@
         "required": [
           "first_name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_contact",
@@ -2431,7 +2470,10 @@
         "required": [
           "contact_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_companies",
@@ -2458,7 +2500,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_company",
@@ -2475,7 +2520,10 @@
         "required": [
           "company_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_company",
@@ -2529,7 +2577,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_company",
@@ -2588,7 +2639,10 @@
         "required": [
           "company_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_deals",
@@ -2612,7 +2666,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_deal",
@@ -2629,7 +2686,10 @@
         "required": [
           "deal_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_deal",
@@ -2704,7 +2764,10 @@
           "crm_pipeline_id",
           "crm_stage_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_deal",
@@ -2782,7 +2845,10 @@
         "required": [
           "deal_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_tasks",
@@ -2809,7 +2875,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_task",
@@ -2826,7 +2895,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_task",
@@ -2885,7 +2957,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_task",
@@ -2949,7 +3024,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_notes",
@@ -2980,7 +3058,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_note",
@@ -2997,7 +3078,10 @@
         "required": [
           "note_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_note",
@@ -3029,7 +3113,10 @@
         "required": [
           "note"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_note",
@@ -3066,7 +3153,10 @@
         "required": [
           "note_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_pipelines",
@@ -3075,7 +3165,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_pipeline",
@@ -3091,7 +3184,10 @@
         "required": [
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_pipeline_stages",
@@ -3107,7 +3203,10 @@
         "required": [
           "pipeline_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -3142,7 +3241,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

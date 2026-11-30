@@ -11,6 +11,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { refuseToolArguments, requireAllowedTarget } from "./lib/tool-call-policy.mjs";
 import { withRateLimitDetection } from "./lib/rate-limit-fetch.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:GITHUB_TOOL_ALLOW_WRITE";
 const CI_OPT_IN = "optIn:GITHUB_TOOL_ALLOW_CI";
@@ -464,7 +465,7 @@ const notificationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "github",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications",
   apiName: "GitHub REST API",
   baseUrl: "https://api.github.com",
@@ -490,4 +491,19 @@ const policedDefinition = refuseToolArguments(
   { operationNames: ["rerun_workflow_run", "rerun_failed_jobs"], argumentNames: ["enable_debug_logging"], reason: "debug logs can print secrets; use a workflow node" },
 );
 
-export const pluginDefinition = withRateLimitDetection(policedDefinition);
+const basePluginDefinition = withRateLimitDetection(policedDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_authenticated_user", "list_my_repos", "list_org_repos", "get_repo", "get_contents", "list_issues",
+    "get_issue", "list_issue_comments", "list_pulls", "get_pull", "list_pull_files", "list_pull_review_comments",
+    "search_code", "search_issues", "list_releases", "get_latest_release", "get_release", "list_workflow_runs",
+    "get_workflow_run", "list_notifications", "api_request",
+  ],
+  write: [
+    "create_issue", "update_issue", "create_pull", "rerun_workflow_run", "rerun_failed_jobs",
+    "mark_notification_read",
+  ],
+  send: ["create_issue_comment", "create_pull_review_comment"],
+});

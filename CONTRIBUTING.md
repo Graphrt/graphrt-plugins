@@ -109,6 +109,17 @@ operation that is node only or opt-in.
 - [ ] **Opt-in env for sends, posts and writes from tools.** Messages, emails, SMS, chat posts, DMs, public
   posts and other writes need `toolPolicy: "optIn:<PLUGIN>_TOOL_ALLOW_<ACTION>"` (refused unless the env is `1`;
   nodes are unaffected). Hand-written plugins implement the same check on `source === "tool"`.
+- [ ] **Tool `effects` for every tool that sends or pays.** Classify the tools at the end of `definition.mjs`
+  with `withToolEffects(definition, { read: [...], write: [...], send: [...], pay: [...] })` from
+  `lib/shared/operations.mjs`: `read` reads, `write` changes data the service keeps, `send` reaches people or the
+  public (a message, an email, a post, a comment, a review reply, an edit of one), `pay` moves money or asks for
+  it (a payment, a payment link or invoice, an order that charges). Every tool must be listed once a plugin uses
+  it, and a tool may have several effects. The manifest carries them (graphrt's `tools[].effects`), and graphrt
+  1.0 makes an agent ask a person before a `send` or `pay` call unless the workflow lists the tool in
+  `auto_approve`; older hosts ignore the field. `npm run check` (`scripts/check-tool-effects.mjs`) fails when a
+  tool behind a send gate (a recipient allowlist, or an opt-in env `*_TOOL_ALLOW_SEND`, `_POST`, `_DM` or
+  `_PUBLISH`) lacks `send`. An operation that checks its opt-in inside `run` sets `toolOptInEnv` itself so the
+  check sees the gate.
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or
   third-party place (public repos or channels, sharing, adding external users, extra folders) need a target
@@ -387,7 +398,8 @@ to update the READMEs and the table.
 
 1. `scripts/install-plugin-dependencies.sh`: `npm ci` for plugins with dependencies or devDependencies (fails on a
    missing lockfile).
-2. `npm run check`: `shared/lib` copies, manifests, `OPERATIONS.md` and status labels are in sync, and the
+2. `npm run check`: `shared/lib` copies, manifests, `OPERATIONS.md` and status labels are in sync, every tool
+   behind a send gate declares effects `send` (`scripts/check-tool-effects.mjs`), and the
    [agent skills](docs/skills.md) under `skills/` are valid.
 3. `npm test`: shared tests, every plugin's tests, the sync and status checks and the reserved-parameter check.
    Integration tests that need ffmpeg, tesseract, a browser, sshd or a database skip cleanly in CI.

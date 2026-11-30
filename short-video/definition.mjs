@@ -18,6 +18,7 @@ import { scriptOperations } from "./operations/script.mjs";
 import { videoOperations } from "./operations/video.mjs";
 import { publishOperations } from "./operations/publish.mjs";
 import { scheduleOperations } from "./operations/schedule.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -54,4 +55,11 @@ export function createPluginDefinition(dependencies = {}) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const basePluginDefinition = createPluginDefinition();
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_niche", "check_publishing"],
+  write: ["generate_script", "render_video"],
+  send: ["publish_video"],
+});
