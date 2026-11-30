@@ -11,6 +11,7 @@
  */
 import { GRAPH_ERRORS } from "./lib/graph-errors.mjs";
 import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const SEND_POLICY = "optIn:MICROSOFT_TEAMS_TOOL_ALLOW_SEND";
 const TEAM_ID = { in: "path", type: "string", required: true, description: "Team id (the Microsoft 365 group id)" };
@@ -118,7 +119,7 @@ const chatOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "microsoft-teams",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Microsoft Teams via Microsoft Graph: teams, channels, channel messages and replies, chats; agent sends need an opt-in",
   apiName: "Microsoft Graph (Teams)",
   baseUrl: "https://graph.microsoft.com/v1.0",
@@ -139,4 +140,14 @@ const buildSpec = (tokenUrl) => ({
   operations: [...teamOperations, ...channelMessageOperations, ...chatOperations],
 });
 
-export const pluginDefinition = defineTenantAwarePlugin(buildSpec);
+const basePluginDefinition = defineTenantAwarePlugin(buildSpec);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "list_joined_teams", "get_team", "list_team_members", "list_channels", "get_channel",
+    "list_channel_members", "list_channel_messages", "get_channel_message", "list_message_replies", "list_chats",
+    "get_chat", "list_chat_messages", "api_request",
+  ],
+  send: ["send_channel_message", "reply_to_channel_message", "send_chat_message"],
+});

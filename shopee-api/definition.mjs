@@ -16,6 +16,7 @@ import { authOperations } from "./operations/auth.mjs";
 import { chatOperations } from "./operations/chat.mjs";
 import { orderOperations } from "./operations/orders.mjs";
 import { productOperations } from "./operations/products.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const API_TYPE_PROPERTY = {
   api_type: {
@@ -34,7 +35,7 @@ const requireAllowedBuyer = requireToolSend({
   recipients: { allowlistEnv: RECIPIENT_ALLOWLIST_ENV, entryKind: "id", of: (args) => [String(requireIntegerId("to_id", args.to_id))] },
 });
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "shopee-api",
   version: "0.2.0",
   description: "Shopee seller shop via the Shopee Open Platform v2: products, stock and prices, orders, shipping and seller chat",
@@ -55,3 +56,13 @@ export const pluginDefinition = {
     }),
   ],
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_shop_info", "get_item_list", "get_item_base_info", "get_order_list", "get_order_detail",
+    "get_shipping_parameter", "get_tracking_number", "api_request", "sellerchat_get_conversation_list",
+    "sellerchat_get_message",
+  ],
+  send: ["sellerchat_send_message"],
+});

@@ -16,6 +16,7 @@ import { infoOperations } from "./operations/info.mjs";
 import { sendingOperations } from "./operations/sending.mjs";
 import { updateOperations } from "./operations/updates.mjs";
 import { webhookOperations } from "./operations/webhook.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "TELEGRAM_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "TELEGRAM_TOOL_RECIPIENT_ALLOWLIST";
@@ -36,7 +37,7 @@ const requireAllowedEditChat = sendPolicy((args) => {
 
 const operations = [...updateOperations, ...sendingOperations, ...editingOperations, ...infoOperations, ...webhookOperations, apiRequestOperation];
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "telegram-bot",
   version: "0.2.0",
   description: "Telegram Bot API: read updates, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook",
@@ -49,3 +50,10 @@ export const pluginDefinition = {
     delete_message: makeNodeOnly,
   }),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_updates", "get_me", "get_chat", "get_chat_member_count", "api_request"],
+  write: ["send_chat_action", "answer_callback_query"],
+  send: ["send_message", "send_photo", "send_document", "edit_message_text", "forward_message"],
+});

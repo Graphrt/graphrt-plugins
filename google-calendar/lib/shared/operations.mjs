@@ -15,6 +15,8 @@
  *     resolveToolOperations?: (environment) => operations | undefined,  // tools for this process (default: operations)
  *     toolUserToken?: { credentialEnv?: [...] },  // opt-in per-user tool tokens, see tool-user-token.mjs
  *   }
+ * An operation may carry `effects` (a subset of TOOL_EFFECTS, usually set with `withToolEffects`): the manifest
+ * lists them on its tool, and hosts that understand them make an agent ask a person before a `send` or `pay` call.
  * Each operation becomes node kind `<name>.<operation>` and tool `<operation>`, except operations with
  * `nodeOnly: true` (e.g. token refresh), which are never offered to an LLM as tools.
  * `run({ client, args, environment, signal, source, toolContext })` returns `{ data, next_cursor? }`; `source` is "node" or "tool". Tool calls get a deadline
@@ -46,6 +48,81 @@ const MIN_TOOL_DEADLINE_MS = 5000;
 const EMPTY_TOOL_CONTEXT = Object.freeze({ secrets: Object.freeze({}) });
 
 /**
+ * What a tool call does besides answering, in manifest order (graphrt docs/plugin-manifest.md, `tools[].effects`):
+ * `read` reads data, `write` changes data the service keeps, `send` reaches people or the public (a message, an
+ * email, a post, a comment, a review reply), `pay` moves money. An agent waits for approval before `send` and `pay`.
+ */
+export const TOOL_EFFECTS = Object.freeze(["read", "write", "send", "pay"]);
+
+/**
+ * Sets `effects` on every tool operation of a definition from one table, so a plugin classifies its tools in one
+ * place. Every tool (an operation without `nodeOnly`) must be listed under at least one effect, so a new tool
+ * cannot ship unclassified; an operation listed under several effects gets all of them (e.g. write and send).
+ *
+ * @param pluginDefinition - Plugin definition (object, see module docs)
+ * @param operationNamesByEffect - `{read?, write?, send?, pay?}`, each a list of operation names (object)
+ * @returns A copy of the definition whose tool operations carry `effects` (object)
+ * @throws Error - On an unknown effect, an unknown or node-only operation name, a name listed twice under one
+ *   effect, or a tool listed under no effect
+ *
+ * @example
+ * export const pluginDefinition = withToolEffects(definition, { read: ["get_updates"], send: ["send_message"] });
+ */
+export function withToolEffects(pluginDefinition, operationNamesByEffect) {
+  const operationsByName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation]));
+  const effectsByName = new Map();
+  for (const [effect, operationNames] of Object.entries(operationNamesByEffect)) {
+    if (!TOOL_EFFECTS.includes(effect)) throw new Error(`${pluginDefinition.name}: unknown tool effect \`${effect}\`; use ${TOOL_EFFECTS.join(", ")}`);
+    for (const operationName of operationNames) {
+      const operation = operationsByName.get(operationName);
+      if (!operation) throw new Error(`${pluginDefinition.name}: effect \`${effect}\` names unknown operation \`${operationName}\``);
+      if (operation.nodeOnly) throw new Error(`${pluginDefinition.name}: \`${operationName}\` is node-only, so it is no tool and has no effects`);
+      const effects = effectsByName.get(operationName) ?? new Set();
+      if (effects.has(effect)) throw new Error(`${pluginDefinition.name}: \`${operationName}\` is listed twice under \`${effect}\``);
+      effectsByName.set(operationName, effects.add(effect));
+    }
+  }
+  const unclassified = pluginDefinition.operations.filter((operation) => !operation.nodeOnly && !effectsByName.has(operation.name));
+  if (unclassified.length > 0) {
+    throw new Error(`${pluginDefinition.name}: tools without effects: ${unclassified.map((operation) => operation.name).join(", ")}`);
+  }
+  return {
+    ...pluginDefinition,
+    operations: pluginDefinition.operations.map((operation) => {
+      const effects = effectsByName.get(operation.name);
+      return effects ? { ...operation, effects: TOOL_EFFECTS.filter((effect) => effects.has(effect)) } : operation;
+    }),
+  };
+}
+
+/**
+ * Checks an operation's `effects`: absent, or a list of distinct TOOL_EFFECTS values.
+ *
+ * @param pluginName - Plugin name, for the message (string)
+ * @param operation - Operation (object)
+ * @returns Nothing
+ * @throws Error - When `effects` is not such a list
+ */
+export function assertToolEffects(pluginName, operation) {
+  if (operation.effects === undefined) return;
+  const isValid = Array.isArray(operation.effects)
+    && operation.effects.every((effect) => TOOL_EFFECTS.includes(effect))
+    && new Set(operation.effects).size === operation.effects.length;
+  if (!isValid) throw new Error(`${pluginName}: \`${operation.name}\` effects must be distinct values of ${TOOL_EFFECTS.join(", ")}, got ${JSON.stringify(operation.effects)}`);
+}
+
+// A tool descriptor: the manifest's (and initialize's) view of an operation. `effects` only when the plugin set it.
+function describeTool(pluginName, operation) {
+  assertToolEffects(pluginName, operation);
+  return {
+    name: operation.name,
+    description: operation.description,
+    parameters: operation.parameters,
+    ...(operation.effects?.length ? { effects: operation.effects } : {}),
+  };
+}
+
+/**
  * Builds node and tool descriptors for every operation.
  *
  * @param pluginDefinition - Plugin definition (object, see module docs)
@@ -69,11 +146,7 @@ export function buildDescriptors(pluginDefinition) {
   }));
   const tools = pluginDefinition.operations
     .filter((operation) => !operation.nodeOnly)
-    .map((operation) => ({
-    name: operation.name,
-    description: operation.description,
-    parameters: operation.parameters,
-  }));
+    .map((operation) => describeTool(pluginDefinition.name, operation));
   return { nodes, tools };
 }
 
@@ -199,8 +272,7 @@ export function startPlugin(pluginDefinition, environment = process.env, streams
   const runToolOperation = toolOperations ? createOperationRunner({ ...pluginDefinition, operations: toolOperations }, environment) : runOperation;
   for (const operation of toolOperations ?? pluginDefinition.operations) {
     if (operation.nodeOnly) continue;
-    const toolSpec = { name: operation.name, description: operation.description, parameters: operation.parameters };
-    plugin.tool(toolSpec, createToolHandler(runToolOperation, operation.name, toolDeadlineMs));
+    plugin.tool(describeTool(pluginDefinition.name, operation), createToolHandler(runToolOperation, operation.name, toolDeadlineMs));
   }
   return plugin.run(streams);
 }

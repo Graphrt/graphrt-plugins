@@ -1,0 +1,49 @@
+/**
+ * Rules for tool `effects` (graphrt docs/plugin-manifest.md, `tools[].effects`), checked by
+ * scripts/check-tool-effects.mjs in `npm run check`:
+ *
+ * - a tool behind a send gate needs effects `send`: a recipient allowlist (`toolRecipientAllowlistEnv`, set by
+ *   shared/optional/lib/agent-send-policy.mjs) or an opt-in env named `<PLUGIN>_TOOL_ALLOW_SEND|POST|DM|PUBLISH`
+ *   (`toolOptInEnv`, set by the agent-send-policy wrappers and by declarative `toolPolicy`);
+ * - a plugin that declares effects declares them on every tool, so none is left looking harmless by omission.
+ *
+ * Without effects `send`, a host that understands effects would let an agent send without asking a person, even
+ * though the plugin's own gate says the call reaches people.
+ */
+import { TOOL_EFFECTS, assertToolEffects } from "../../shared/lib/operations.mjs";
+
+export const SEND_GATE_ENV_PATTERN = /_TOOL_ALLOW_(SEND|POST|DM|PUBLISH)$/;
+
+/**
+ * Lists the effect problems of one plugin definition.
+ *
+ * @param pluginDefinition - Plugin definition as definition.mjs exports it (object)
+ * @returns Human-readable problems, each naming the plugin and tool; empty when it is fine (string[])
+ *
+ * @example
+ * findToolEffectProblems({ name: "x", operations: [{ name: "send", toolOptInEnv: "X_TOOL_ALLOW_SEND" }] });
+ * // ["x: tool `send` is behind the send gate X_TOOL_ALLOW_SEND but its effects lack `send` ..."]
+ */
+export function findToolEffectProblems(pluginDefinition) {
+  const tools = pluginDefinition.operations.filter((operation) => !operation.nodeOnly);
+  const problems = [];
+  for (const tool of tools) {
+    try {
+      assertToolEffects(pluginDefinition.name, tool);
+    } catch (error) {
+      problems.push(error.message);
+      continue;
+    }
+    const effects = tool.effects ?? [];
+    const sendGate = tool.toolRecipientAllowlistEnv ?? (SEND_GATE_ENV_PATTERN.test(tool.toolOptInEnv ?? "") ? tool.toolOptInEnv : undefined);
+    if (sendGate && !effects.includes("send")) {
+      problems.push(`${pluginDefinition.name}: tool \`${tool.name}\` is behind the send gate ${sendGate} but its effects lack \`send\`, so an agent would send without asking; add it to \`send\` in withToolEffects`);
+    }
+  }
+  const withEffects = tools.filter((tool) => tool.effects?.length);
+  if (withEffects.length > 0 && withEffects.length < tools.length) {
+    const missing = tools.filter((tool) => !tool.effects?.length).map((tool) => tool.name);
+    problems.push(`${pluginDefinition.name}: some tools declare effects but these do not: ${missing.join(", ")} (one of ${TOOL_EFFECTS.join(", ")} each)`);
+  }
+  return problems;
+}

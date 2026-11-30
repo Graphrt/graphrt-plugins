@@ -15,6 +15,7 @@ import { commentOperations } from "./operations/comments.mjs";
 import { instagramOperations } from "./operations/instagram.mjs";
 import { messagingOperations } from "./operations/messaging.mjs";
 import { pageOperations } from "./operations/page.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const POST_OPT_IN_ENV = "META_TOOL_ALLOW_POST";
 export const ENGAGE_OPT_IN_ENV = "META_TOOL_ALLOW_ENGAGE";
@@ -37,9 +38,9 @@ const AGENT_POLICY = {
   ...wrapEach(["delete_page_post", "delete_comment", "delete_instagram_comment"], makeNodeOnly),
 };
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "meta-api",
-  version: "0.2.1",
+  version: "0.3.0",
   description: "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
   toolUserToken: { credentialEnv: ["META_PAGE_ID", "META_IG_USER_ID"] },
   tokenEnv: "META_ACCESS_TOKEN",
@@ -57,3 +58,17 @@ export const pluginDefinition = {
     AGENT_POLICY,
   ),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_page", "list_page_posts", "list_comments", "get_instagram_account", "list_instagram_media",
+    "get_instagram_publishing_limit", "list_instagram_comments", "list_instagram_comment_replies",
+    "list_conversations", "list_conversation_messages", "api_request",
+  ],
+  write: ["set_comment_hidden", "like_comment", "unlike_comment", "set_instagram_comment_hidden"],
+  send: [
+    "create_page_post", "create_page_photo_post", "update_page_post", "reply_to_comment", "publish_instagram_media",
+    "reply_to_instagram_comment", "send_message",
+  ],
+});

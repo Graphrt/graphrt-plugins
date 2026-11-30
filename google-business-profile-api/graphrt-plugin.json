@@ -824,7 +824,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_locations",
@@ -869,7 +872,10 @@
         "required": [
           "account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_location",
@@ -890,7 +896,10 @@
         "required": [
           "location_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_location",
@@ -943,7 +952,10 @@
         "required": [
           "location_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_reviews",
@@ -984,7 +996,10 @@
           "account_id",
           "location_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_review",
@@ -1010,7 +1025,10 @@
           "location_id",
           "review_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "reply_to_review",
@@ -1042,7 +1060,10 @@
           "review_id",
           "comment"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_local_posts",
@@ -1074,7 +1095,10 @@
           "account_id",
           "location_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_local_post",
@@ -1164,7 +1188,10 @@
           "account_id",
           "location_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "get_daily_metrics",
@@ -1221,7 +1248,10 @@
           "start_date",
           "end_date"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1267,7 +1297,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

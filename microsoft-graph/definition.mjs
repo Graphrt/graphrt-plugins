@@ -14,6 +14,7 @@ import { GRAPH_ERRORS } from "./lib/graph-errors.mjs";
 import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMail } from "./lib/mail-message.mjs";
 import { assertNoAllowlistForUncheckedSend, replaceOperation } from "./lib/recipient-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 const MESSAGE_ID = { in: "path", type: "string", required: true, description: "Message id" };
@@ -207,7 +208,7 @@ const calendarOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "microsoft-graph",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Microsoft Graph: Outlook mail (list, read, send, drafts, replies), calendar events and users; agent sends need an opt-in and an optional recipient allowlist",
   apiName: "Microsoft Graph",
   baseUrl: "https://graph.microsoft.com/v1.0",
@@ -237,9 +238,19 @@ const refuseWhileAllowlisted = (operation) => ({
   },
 });
 
-export const pluginDefinition = [
+const basePluginDefinition = [
   ["send_mail", wrapSendMail],
   ["create_draft", wrapCreateDraft],
   ["reply_to_message", refuseWhileAllowlisted],
   ["update_event", refuseWhileAllowlisted],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), defineTenantAwarePlugin(buildSpec));
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_me", "list_users", "get_user", "list_mail_folders", "list_messages", "list_folder_messages", "get_message",
+    "list_calendars", "list_events", "calendar_view", "get_event", "api_request",
+  ],
+  write: ["create_draft", "update_message", "move_message", "create_event", "update_event"],
+  send: ["send_mail", "reply_to_message", "update_event"],
+});

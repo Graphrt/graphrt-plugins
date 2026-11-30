@@ -1,6 +1,6 @@
 {
   "name": "email",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Send email over SMTP and read, flag and move messages over IMAP (Gmail, Outlook or any provider) with an app password",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -432,7 +432,10 @@
             "description": "Which server to check; \"both\" checks every server that is configured"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_email",
@@ -490,7 +493,10 @@
           "to",
           "subject"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_messages",
@@ -532,7 +538,10 @@
             "description": "next_cursor from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read_message",
@@ -567,7 +576,10 @@
         "required": [
           "uid"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_mailboxes",
@@ -581,7 +593,10 @@
             "description": "Also return message and unseen counts (one STATUS per mailbox)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "mark_seen",
@@ -602,7 +617,10 @@
         "required": [
           "uids"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "mark_unseen",
@@ -623,7 +641,10 @@
         "required": [
           "uids"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "move_message",
@@ -649,7 +670,10 @@
           "uids",
           "destination"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

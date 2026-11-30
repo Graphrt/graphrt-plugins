@@ -1,6 +1,6 @@
 {
   "name": "brevo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an optional recipient allowlist), templates, delivery events and campaigns",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -1108,7 +1108,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_contacts",
@@ -1159,7 +1162,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_contact",
@@ -1195,7 +1201,10 @@
         "required": [
           "identifier"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_contact",
@@ -1234,7 +1243,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_contact",
@@ -1291,7 +1303,10 @@
         "required": [
           "identifier"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_lists",
@@ -1320,7 +1335,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_list",
@@ -1343,7 +1361,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_list_contacts",
@@ -1382,7 +1403,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_contacts_to_list",
@@ -1420,7 +1444,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "send_transactional_email",
@@ -1513,7 +1540,10 @@
         "required": [
           "to"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_email_templates",
@@ -1546,7 +1576,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_email_events",
@@ -1618,7 +1651,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_email_campaigns",
@@ -1688,7 +1724,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_email_campaign",
@@ -1718,7 +1757,10 @@
         "required": [
           "campaign_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1753,7 +1795,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

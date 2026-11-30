@@ -862,7 +862,10 @@
             "description": "Update types to receive, e.g. [\"message\",\"callback_query\"]; [] = all except chat_member and reactions; omitted = previous setting"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -916,7 +919,10 @@
           "chat_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_photo",
@@ -974,7 +980,10 @@
           "chat_id",
           "photo"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_document",
@@ -1028,7 +1037,10 @@
           "chat_id",
           "document"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_chat_action",
@@ -1065,7 +1077,10 @@
         "required": [
           "chat_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "edit_message_text",
@@ -1110,7 +1125,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "forward_message",
@@ -1148,7 +1166,10 @@
           "from_chat_id",
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "answer_callback_query",
@@ -1181,7 +1202,10 @@
         "required": [
           "callback_query_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_me",
@@ -1189,7 +1213,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_chat",
@@ -1205,7 +1232,10 @@
         "required": [
           "chat_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_chat_member_count",
@@ -1221,7 +1251,10 @@
         "required": [
           "chat_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1256,7 +1289,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

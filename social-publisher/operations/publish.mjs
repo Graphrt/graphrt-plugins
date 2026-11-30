@@ -19,6 +19,8 @@ const MAX_HASHTAGS = 15;
 
 const publishVideoOperation = {
   name: "publish_video",
+  // run() checks this opt-in itself; named here for scripts/check-tool-effects.mjs (a send gate needs `send`).
+  toolOptInEnv: VARIABLES.toolAllowPublish,
   title: "Publish a video",
   description: "Posts an MP4 to YouTube, TikTok and/or Instagram via their APIs, private by default; a dry run until SOCIAL_PUBLISHER_DRY_RUN=0. Agents: opt-in, private only",
   parameters: {

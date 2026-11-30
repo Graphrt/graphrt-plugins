@@ -9,6 +9,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { requireSomeArguments } from "./lib/require-some-arguments.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:LINEAR_TOOL_ALLOW_WRITE";
 const GRAPHQL_PATH = "/graphql";
@@ -237,7 +238,7 @@ const projectOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "linear",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Linear GraphQL API: issues (list, search, create, update), comments, projects, teams, workflow states and users",
   apiName: "Linear GraphQL API",
   baseUrl: "https://api.linear.app",
@@ -256,4 +257,14 @@ const restDefinition = defineRestPlugin({
 });
 
 // An update without input fields would send an empty IssueUpdateInput.
-export const pluginDefinition = requireSomeArguments(restDefinition, { operationName: "update_issue", argumentNames: Object.keys(issueInputParams) });
+const basePluginDefinition = requireSomeArguments(restDefinition, { operationName: "update_issue", argumentNames: Object.keys(issueInputParams) });
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "api_request", "get_viewer", "list_teams", "get_team", "list_workflow_states", "list_users", "list_issues",
+    "search_issues", "get_issue", "list_comments", "list_projects", "get_project",
+  ],
+  write: ["create_issue", "update_issue"],
+  send: ["create_comment"],
+});

@@ -15,6 +15,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { guardRecipients, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { withRetryKeyConflictsAccepted } from "./lib/retry-key-conflict.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "LINE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "LINE_TOOL_RECIPIENT_ALLOWLIST";
@@ -135,7 +136,7 @@ const sendOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "line-messaging",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "LINE Messaging API: push and reply messages, multicast and broadcast (node only), profiles, followers, groups and quota; agent pushes need an opt-in and a recipient id allowlist",
   apiName: "LINE Messaging API",
   baseUrl: "https://api.line.me",
@@ -168,7 +169,18 @@ const preparePush = (args) => {
 };
 const prepareMulticast = (args) => ({ args: { ...args, to: args.to.map((recipientId, index) => requireLineId(recipientId, `to[${index}]`, USER_ID_PATTERN)) }, recipients: [] });
 
-export const pluginDefinition = withRetryKeyConflictsAccepted(wrapOperations(restDefinition, {
+const basePluginDefinition = withRetryKeyConflictsAccepted(wrapOperations(restDefinition, {
   push_message: (operation) => guardRecipients(operation, preparePush, RECIPIENT_POLICY),
   multicast_message: (operation) => guardRecipients(operation, prepareMulticast, RECIPIENT_POLICY),
 }));
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_bot_info", "get_profile", "list_followers", "get_group_summary", "get_group_member_count",
+    "get_group_member_profile", "get_quota", "get_quota_consumption", "get_push_message_count", "api_request",
+    "validate_push_messages",
+  ],
+  write: ["show_loading_animation"],
+  send: ["push_message", "reply_message"],
+});

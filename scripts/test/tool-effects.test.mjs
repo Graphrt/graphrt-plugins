@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { findToolEffectProblems } from "../lib/tool-effects.mjs";
+
+const tool = (name, fields = {}) => ({ name, description: name, parameters: { type: "object" }, run: async () => ({ data: null }), ...fields });
+
+test("a tool behind a send gate needs effects send", () => {
+  const problems = findToolEffectProblems({
+    name: "demo",
+    operations: [
+      tool("send_message", { toolOptInEnv: "DEMO_TOOL_ALLOW_SEND", effects: ["write"] }),
+      tool("post", { toolOptInEnv: "DEMO_TOOL_ALLOW_POST", effects: ["read"] }),
+      tool("dm", { toolRecipientAllowlistEnv: "DEMO_TOOL_RECIPIENT_ALLOWLIST", effects: ["write"] }),
+      tool("publish", { toolOptInEnv: "DEMO_TOOL_ALLOW_PUBLISH", effects: ["send"] }),
+    ],
+  });
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /demo: tool `send_message` is behind the send gate DEMO_TOOL_ALLOW_SEND/);
+  assert.match(problems[1], /`post` is behind the send gate DEMO_TOOL_ALLOW_POST/);
+  assert.match(problems[2], /`dm` is behind the send gate DEMO_TOOL_RECIPIENT_ALLOWLIST/);
+});
+
+test("a gated tool without any effects is reported, a node-only one is not", () => {
+  const problems = findToolEffectProblems({
+    name: "demo",
+    operations: [tool("send_message", { toolOptInEnv: "DEMO_TOOL_ALLOW_SEND" }), tool("delete", { toolOptInEnv: "DEMO_TOOL_ALLOW_SEND", nodeOnly: true })],
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /`send_message`/);
+});
+
+test("a plugin that declares effects declares them on every tool", () => {
+  const problems = findToolEffectProblems({ name: "demo", operations: [tool("get", { effects: ["read"] }), tool("update")] });
+  assert.deepEqual(problems.length, 1);
+  assert.match(problems[0], /these do not: update/);
+  assert.deepEqual(findToolEffectProblems({ name: "demo", operations: [tool("get"), tool("update")] }), []);
+});
+
+test("invalid effects are reported instead of thrown", () => {
+  const problems = findToolEffectProblems({ name: "demo", operations: [tool("get", { effects: ["read", "read"] })] });
+  assert.match(problems[0], /effects must be distinct values/);
+});

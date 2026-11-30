@@ -22,6 +22,7 @@ import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { baseUrlFor, createQontakAuth, QONTAK_AUTH_ENV, resolveQontakNodeToken } from "./lib/qontak-auth.mjs";
 import { stripSecretFieldsForTools } from "./lib/secret-fields.mjs";
 import { crmOperations, CRM_WRITES_OPT_IN_ENV } from "./lib/crm-operations.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "QONTAK_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "QONTAK_TOOL_RECIPIENT_ALLOWLIST";
@@ -118,7 +119,7 @@ const broadcastOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "qontak",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "Mekari Qontak: WhatsApp template sends (agent opt-in + E.164 allowlist), templates, channels, rooms and broadcast logs; CRM contacts, companies, deals, tasks, notes and pipelines (agent writes opt-in, deletes node only); Mekari HMAC or bearer tokens",
   apiName: "Qontak Chat API",
   baseUrl: baseUrlFor("chat"),
@@ -156,4 +157,19 @@ export function wrapQontakDefinition(definition, { guardApiRequestPaths = true }
   return { ...definition, operations, resolveAccessToken: resolveQontakNodeToken };
 }
 
-export const pluginDefinition = wrapQontakDefinition(restDefinition);
+const basePluginDefinition = wrapQontakDefinition(restDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "list_whatsapp_templates", "get_whatsapp_template", "list_integrations", "list_rooms", "get_room",
+    "list_room_histories", "list_whatsapp_broadcasts", "get_whatsapp_broadcast", "get_whatsapp_broadcast_log",
+    "list_contacts", "get_contact", "list_companies", "get_company", "list_deals", "get_deal", "list_tasks",
+    "get_task", "list_notes", "get_note", "list_pipelines", "get_pipeline", "list_pipeline_stages", "api_request",
+  ],
+  write: [
+    "create_contact", "update_contact", "create_company", "update_company", "create_deal", "update_deal",
+    "create_task", "update_task", "create_note", "update_note",
+  ],
+  send: ["send_whatsapp_template"],
+});

@@ -17,6 +17,7 @@ import { authOperations } from "./operations/auth.mjs";
 import { customerServiceOperations } from "./operations/customer-service.mjs";
 import { orderOperations } from "./operations/orders.mjs";
 import { productOperations } from "./operations/products.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const SHOP_CIPHER_SELECTOR = {
   include_shop_cipher: {
@@ -34,7 +35,7 @@ const requireAllowedConversation = requireToolSend({
   recipients: { allowlistEnv: RECIPIENT_ALLOWLIST_ENV, entryKind: "id", of: (args) => [String(requireNumericId("conversation_id", args.conversation_id))] },
 });
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "tiktok-shop-api",
   version: "0.2.0",
   description: "TikTok Shop seller API (Partner API 202309+): products, inventory and prices, orders, shipping, returns and buyer messages",
@@ -57,3 +58,13 @@ export const pluginDefinition = {
     }),
   ],
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_authorized_shops", "search_products", "get_product", "search_orders", "get_order_detail",
+    "get_package_shipping_document", "search_returns", "get_conversations", "get_conversation_messages",
+    "api_request",
+  ],
+  send: ["send_message"],
+});

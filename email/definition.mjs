@@ -13,6 +13,7 @@ import { connectionOperations } from "./operations/connection.mjs";
 import { organizingOperations } from "./operations/organizing.mjs";
 import { readingOperations } from "./operations/reading.mjs";
 import { sendingOperations } from "./operations/sending.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -25,7 +26,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...connectionOperations, ...sendingOperations, ...readingOperations, ...organizingOperations];
   return {
     name: "email",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Send email over SMTP and read, flag and move messages over IMAP (Gmail, Outlook or any provider) with an app password",
     tokenEnv: "EMAIL_PASSWORD",
     extraEnv: [
@@ -74,4 +75,11 @@ function withRedactedErrors(operation) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const basePluginDefinition = createPluginDefinition();
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["verify_connection", "list_messages", "read_message", "list_mailboxes"],
+  write: ["mark_seen", "mark_unseen", "move_message"],
+  send: ["send_email"],
+});

@@ -11,6 +11,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // Scopes for the service account grant: edit forms (forms.body also covers reads and watches) and read responses.
 const FORMS_SCOPES = "https://www.googleapis.com/auth/forms.body https://www.googleapis.com/auth/forms.responses.readonly";
@@ -120,7 +121,7 @@ const watchOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-forms",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",
   apiName: "Google Forms API",
   baseUrl: "https://forms.googleapis.com/v1",
@@ -139,7 +140,14 @@ const createUnpublishedForTools = (operation) => ({
 });
 
 const googleDefinition = withGoogleCredentials(restDefinition);
-export const pluginDefinition = {
+const basePluginDefinition = {
   ...googleDefinition,
   operations: googleDefinition.operations.map((operation) => (operation.name === "create_form" ? createUnpublishedForTools(operation) : operation)),
 };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_form", "list_responses", "get_response", "list_watches", "api_request"],
+  write: ["create_form", "batch_update"],
+  send: ["set_publish_settings"],
+});

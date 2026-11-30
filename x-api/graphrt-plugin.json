@@ -1,6 +1,6 @@
 {
   "name": "x-api",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "X (Twitter) posts, replies, likes, reposts, DMs and media via the official X API v2",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -995,7 +995,10 @@
             "description": "Extra query parameters merged into the request, e.g. {\"tweet.fields\": \"created_at,public_metrics\", \"expansions\": \"author_id\"}"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_user_by_username",
@@ -1016,7 +1019,10 @@
         "required": [
           "username"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_post",
@@ -1070,7 +1076,10 @@
             "description": "Who can reply (default: everyone)"
           }
         }
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "get_post",
@@ -1091,7 +1100,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_user_posts",
@@ -1131,7 +1143,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_mentions",
@@ -1160,7 +1175,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_recent_posts",
@@ -1199,7 +1217,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_replies",
@@ -1238,7 +1259,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "hide_reply",
@@ -1259,7 +1283,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "like_post",
@@ -1276,7 +1303,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "unlike_post",
@@ -1293,7 +1323,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "repost",
@@ -1310,7 +1343,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "undo_repost",
@@ -1327,7 +1363,10 @@
         "required": [
           "post_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_dm_events",
@@ -1360,7 +1399,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_dm_conversation_events",
@@ -1403,7 +1445,10 @@
             "description": "next_cursor from a previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_dm",
@@ -1431,7 +1476,10 @@
             "description": "Media id from upload_media (media_category dm_image)"
           }
         }
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "create_group_dm",
@@ -1461,7 +1509,10 @@
         "required": [
           "participant_ids"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "upload_media",
@@ -1486,7 +1537,10 @@
         "required": [
           "image_url"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1521,7 +1575,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

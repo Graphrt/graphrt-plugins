@@ -14,6 +14,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { replaceOperation } from "./lib/recipient-policy.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapSendMail } from "./lib/sendgrid-mail.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const REGION_ENV = "SENDGRID_REGION";
 const HOSTS_BY_REGION = { global: "https://api.sendgrid.com/v3", eu: "https://api.eu.sendgrid.com/v3" };
@@ -130,7 +131,7 @@ const statsAndSuppressionOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "sendgrid",
-  version: "0.1.0",
+  version: "0.2.0",
   description: "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and an optional recipient allowlist), templates, stats and suppression lists",
   apiName: "SendGrid v3 API",
   baseUrl: resolveRegionalBaseUrl,
@@ -145,7 +146,16 @@ export const restDefinition = defineRestPlugin({
 
 const guardApiRequest = (operation) => restrictApiRequestToReadPaths(operation, TOOL_READ_PATH_PREFIXES);
 
-export const pluginDefinition = [
+const basePluginDefinition = [
   ["send_mail", wrapSendMail],
   ["api_request", guardApiRequest],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), restDefinition);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "list_templates", "get_template", "get_global_stats", "list_bounces", "list_blocks", "list_spam_reports",
+    "list_invalid_emails", "list_global_unsubscribes", "list_unsubscribe_groups", "api_request",
+  ],
+  send: ["send_mail"],
+});

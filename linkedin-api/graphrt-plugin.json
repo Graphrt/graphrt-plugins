@@ -1,6 +1,6 @@
 {
   "name": "linkedin-api",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -720,7 +720,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_post",
@@ -782,7 +785,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "get_post",
@@ -798,7 +804,10 @@
         "required": [
           "post_urn"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_organization_posts",
@@ -830,7 +839,10 @@
             "description": "next_cursor from a previous call (a start offset)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_post",
@@ -857,7 +869,10 @@
           "post_urn",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "upload_image",
@@ -877,7 +892,10 @@
         "required": [
           "image_url"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_comments",
@@ -904,7 +922,10 @@
         "required": [
           "target_urn"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_comment",
@@ -934,7 +955,10 @@
           "target_urn",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "update_comment",
@@ -965,7 +989,10 @@
           "comment_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "add_reaction",
@@ -997,7 +1024,10 @@
         "required": [
           "target_urn"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "remove_reaction",
@@ -1017,7 +1047,10 @@
         "required": [
           "target_urn"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_reactions",
@@ -1052,7 +1085,10 @@
         "required": [
           "target_urn"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1087,7 +1123,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

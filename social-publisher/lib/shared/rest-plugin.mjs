@@ -170,6 +170,8 @@ function buildOperation(operation, settings) {
     title: operation.title,
     description: describeOperation(operation),
     nodeOnly: operation.nodeOnly === true,
+    // The env that gates tool calls, for scripts/check-tool-effects.mjs (a send gate needs effects `send`).
+    ...(operation.toolPolicy ? { toolOptInEnv: TOOL_POLICY_PATTERN.exec(operation.toolPolicy)[1] } : {}),
     parameters: buildParameterSchema(operation),
     run: async (context) => {
       const result = await runOperation(operation, context, settings);

@@ -11,6 +11,7 @@ import { createLinkedInClient } from "./lib/client.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
 import { engagementOperations } from "./operations/engagement.mjs";
 import { postOperations } from "./operations/posts.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const POST_OPT_IN_ENV = "LINKEDIN_TOOL_ALLOW_POST";
 export const ENGAGE_OPT_IN_ENV = "LINKEDIN_TOOL_ALLOW_ENGAGE";
@@ -33,7 +34,7 @@ const AGENT_POLICY = {
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "linkedin-api",
-    version: "0.2.1",
+    version: "0.3.0",
     description: "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
     toolUserToken: { credentialEnv: ["LINKEDIN_AUTHOR_URN"] },
     tokenEnv: "LINKEDIN_ACCESS_TOKEN",
@@ -47,4 +48,11 @@ export function createPluginDefinition(dependencies = {}) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const basePluginDefinition = createPluginDefinition();
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_userinfo", "get_post", "list_organization_posts", "list_comments", "list_reactions", "api_request"],
+  write: ["upload_image", "add_reaction", "remove_reaction"],
+  send: ["create_post", "update_post", "create_comment", "update_comment"],
+});

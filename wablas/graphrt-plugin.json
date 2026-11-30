@@ -1,6 +1,6 @@
 {
   "name": "wablas",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Wablas WhatsApp gateway (Indonesia): send text, images, documents and videos to one number, message reports, cancel, device info; agent sends need an opt-in and an E.164 recipient allowlist",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -379,7 +379,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_message_reports",
@@ -425,7 +428,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -451,7 +457,10 @@
           "phone",
           "message"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_image",
@@ -480,7 +489,10 @@
           "phone",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_document",
@@ -509,7 +521,10 @@
           "phone",
           "document"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "send_video",
@@ -539,7 +554,10 @@
           "video",
           "caption"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "cancel_message",
@@ -555,7 +573,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     }
   ]
 }

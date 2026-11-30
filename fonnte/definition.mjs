@@ -13,6 +13,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SEND_OPT_IN_ENV = "FONNTE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "FONNTE_TOOL_RECIPIENT_ALLOWLIST";
@@ -75,7 +76,7 @@ const operations = [
 
 const restDefinition = defineRestPlugin({
   name: "fonnte",
-  version: "0.1.1",
+  version: "0.2.0",
   description: "Fonnte WhatsApp gateway (Indonesia): send messages and files, validate numbers, device status and groups; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Fonnte API",
   baseUrl: "https://api.fonnte.com",
@@ -148,4 +149,10 @@ const guardedDefinition = wrapOperations(restDefinition, {
   validate_numbers: withNormalizedNumbers,
 });
 
-export const pluginDefinition = { ...guardedDefinition, operations: guardedDefinition.operations.map(rejectCapitalisedStatusFalse) };
+const basePluginDefinition = { ...guardedDefinition, operations: guardedDefinition.operations.map(rejectCapitalisedStatusFalse) };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_device", "validate_numbers", "list_whatsapp_groups"],
+  send: ["send_message"],
+});

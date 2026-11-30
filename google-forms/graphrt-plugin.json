@@ -1,6 +1,6 @@
 {
   "name": "google-forms",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -518,7 +518,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_form",
@@ -543,7 +546,10 @@
         "required": [
           "form_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "batch_update",
@@ -576,7 +582,10 @@
           "form_id",
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "set_publish_settings",
@@ -600,7 +609,10 @@
           "is_published",
           "is_accepting_responses"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "list_responses",
@@ -631,7 +643,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_response",
@@ -652,7 +667,10 @@
           "form_id",
           "response_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_watches",
@@ -668,7 +686,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -703,7 +724,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

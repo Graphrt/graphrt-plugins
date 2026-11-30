@@ -1,6 +1,6 @@
 {
   "name": "gmail-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and an optional recipient allowlist)",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -896,7 +896,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_messages",
@@ -931,7 +934,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_message",
@@ -964,7 +970,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_attachment",
@@ -985,7 +994,10 @@
           "message_id",
           "attachment_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "send_message",
@@ -1054,7 +1066,10 @@
           "to",
           "subject"
         ]
-      }
+      },
+      "effects": [
+        "send"
+      ]
     },
     {
       "name": "modify_message",
@@ -1084,7 +1099,10 @@
         "required": [
           "message_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_threads",
@@ -1119,7 +1137,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_thread",
@@ -1151,7 +1172,10 @@
         "required": [
           "thread_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "modify_thread",
@@ -1181,7 +1205,10 @@
         "required": [
           "thread_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_labels",
@@ -1190,7 +1217,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_label",
@@ -1206,7 +1236,10 @@
         "required": [
           "label_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_label",
@@ -1238,7 +1271,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_drafts",
@@ -1263,7 +1299,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_draft",
@@ -1288,7 +1327,10 @@
         "required": [
           "draft_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_draft",
@@ -1354,7 +1396,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1389,7 +1434,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }
