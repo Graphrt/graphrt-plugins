@@ -2,7 +2,7 @@
   "name": "tiktok-shop-api",
   "version": "0.2.0",
   "description": "TikTok Shop seller API (Partner API 202309+): products, inventory and prices, orders, shipping, returns and buyer messages",
-  "min_graphrt_version": "1.0.0",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

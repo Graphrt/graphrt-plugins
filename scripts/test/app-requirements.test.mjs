@@ -143,10 +143,10 @@ test("a community entry gets its version from its manifest, never from this repo
 test("a plugin with min_graphrt_version needs Desktop 0.3.0, and the catalog copies the field into v1 and v2", () => {
   const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
   const slack = repoManifest("slack");
-  assert.equal(slack.min_graphrt_version, "1.0.0");
+  assert.equal(slack.min_graphrt_version, "0.7.0");
   const slackEntry = buildCatalogEntry(slack, tarball);
   assert.equal(slackEntry.min_app_version, "0.3.0");
-  assert.equal(slackEntry.min_graphrt_version, "1.0.0");
-  assert.equal(buildCatalogV2Entry(slackEntry, renderPluginDetail(buildPluginDetail(slack))).min_graphrt_version, "1.0.0");
+  assert.equal(slackEntry.min_graphrt_version, "0.7.0");
+  assert.equal(buildCatalogV2Entry(slackEntry, renderPluginDetail(buildPluginDetail(slack))).min_graphrt_version, "0.7.0");
   assert.ok(!Object.hasOwn(buildCatalogEntry(repoManifest("open-meteo"), tarball), "min_graphrt_version"));
 });

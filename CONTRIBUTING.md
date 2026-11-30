@@ -121,7 +121,7 @@ operation that is node only or opt-in.
   `_PUBLISH`) lacks `send`, or a tool behind a payment gate (`*_TOOL_ALLOW_PAYMENT(S)`, `_PAYMENT_INTENTS`,
   `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets
   `toolOptInEnv` itself so the check sees the gate. `withToolEffects` also gives the manifest
-  `min_graphrt_version` 1.0.0, so older hosts refuse the plugin and the release waits for that graphrt (see
+  `min_graphrt_version` 0.7.0, so older hosts refuse the plugin (see
   [Minimum graphrt version](README.md#minimum-graphrt-version)).
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or

@@ -254,11 +254,11 @@ too old for they show their own error, which a catalog field cannot change.
 
 ## Minimum graphrt version
 A plugin whose tools declare `effects` (see [CONTRIBUTING](CONTRIBUTING.md#agent-safety-checklist)) has
-`"min_graphrt_version": "1.0.0"` in its manifest: graphrt 1.0.0 is the first release whose agents ask a person
+`"min_graphrt_version": "0.7.0"` in its manifest: graphrt 0.7.0 is the first release whose agents ask a person
 before a `send` or `pay` tool, and an older graphrt would let an agent send without asking. The field is set by
 `withToolEffects`, never by hand, and it keeps such a plugin off every older host:
 
-- graphrt 1.0.0 and newer compare it and refuse a plugin that needs a newer graphrt, naming both versions;
+- graphrt 0.7.0 and newer compare it and refuse a plugin that needs a newer graphrt, naming both versions;
 - graphrt 0.6 and older do not know the field, so they refuse the manifest as an unknown key (nothing is
   installed). They would otherwise load the plugin and ignore its effects;
 - the catalog copies the field into the plugin's entry next to `min_app_version`, which is 0.3.0 for such a
@@ -269,7 +269,7 @@ The catalog holds one version per plugin, so a host cannot fall back to an older
 needs a graphrt nobody can install yet is therefore not published:** `scripts/publish-plugins.mjs` reads the
 newest Graphrt/graphrt release and holds back every plugin whose `min_graphrt_version` is newer (a notice in the
 run, `skipped` in its summary), and the catalog keeps that plugin's newest published release. The held versions
-go out with the first publish after that graphrt is released. `GRAPHRT_RELEASED_VERSION=1.0.0` overrides the
+go out with the first publish after that graphrt is released. `GRAPHRT_RELEASED_VERSION=0.7.0` overrides the
 lookup, for example in a dry run.
 
 ## Prerequisites

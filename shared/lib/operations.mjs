@@ -59,10 +59,11 @@ export const TOOL_EFFECTS = Object.freeze(["read", "write", "send", "pay"]);
 
 /**
  * The first graphrt release that understands both tool `effects` (Graphrt/graphrt#205) and `min_graphrt_version`
- * (Graphrt/graphrt#210). graphrt 0.6 and older refuse a manifest with `min_graphrt_version` as an unknown field,
- * which is what keeps a plugin with effects off a host that would run its send tools without asking.
+ * (Graphrt/graphrt#210): both shipped in graphrt 0.7.0. graphrt 0.6 and older refuse a manifest with
+ * `min_graphrt_version` as an unknown field, which is what keeps a plugin with effects off a host that would run
+ * its send tools without asking.
  */
-export const EFFECTS_MIN_GRAPHRT_VERSION = "1.0.0";
+export const EFFECTS_MIN_GRAPHRT_VERSION = "0.7.0";
 
 const GRAPHRT_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
