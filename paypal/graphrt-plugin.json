@@ -2,7 +2,7 @@
   "name": "paypal",
   "version": "0.2.0",
   "description": "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",
-  "min_graphrt_version": "1.0.0",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

@@ -90,7 +90,7 @@ export const MANIFEST_FEATURES = Object.freeze([
     // instead of failing the install.
     id: "min-graphrt-version",
     minAppVersion: "0.3.0",
-    reason: "needs the graphrt 1.0 runtime (manifest `min_graphrt_version`, e.g. tools that ask before they send or pay)",
+    reason: "needs the graphrt 0.7 runtime (manifest `min_graphrt_version`, e.g. tools that ask before they send or pay)",
     manifestKeys: ["min_graphrt_version"],
     uses: (manifest) => Object.hasOwn(manifest, "min_graphrt_version"),
   },

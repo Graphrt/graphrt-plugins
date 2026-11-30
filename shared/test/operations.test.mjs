@@ -247,10 +247,10 @@ test("buildDescriptors refuses effects that are not distinct known values", () =
 
 test("withToolEffects makes the manifest need the first graphrt that asks before send and pay", () => {
   const effects = { read: ["get_profile", "list_posts"] };
-  assert.equal(EFFECTS_MIN_GRAPHRT_VERSION, "1.0.0");
-  assert.equal(buildManifest(withToolEffects(pluginDefinition, effects)).min_graphrt_version, "1.0.0");
+  assert.equal(EFFECTS_MIN_GRAPHRT_VERSION, "0.7.0");
+  assert.equal(buildManifest(withToolEffects(pluginDefinition, effects)).min_graphrt_version, "0.7.0");
   assert.equal(buildManifest(withToolEffects({ ...pluginDefinition, minGraphrtVersion: "1.2.0" }, effects)).min_graphrt_version, "1.2.0");
-  assert.equal(buildManifest(withToolEffects({ ...pluginDefinition, minGraphrtVersion: "0.6.0" }, effects)).min_graphrt_version, "1.0.0");
+  assert.equal(buildManifest(withToolEffects({ ...pluginDefinition, minGraphrtVersion: "0.6.0" }, effects)).min_graphrt_version, "0.7.0");
   assert.equal(Object.hasOwn(buildManifest(pluginDefinition), "min_graphrt_version"), false);
   assert.throws(() => buildManifest({ ...pluginDefinition, minGraphrtVersion: ">=1.0" }), /not a graphrt version/);
 });

@@ -2,7 +2,7 @@
   "name": "github",
   "version": "0.2.0",
   "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications",
-  "min_graphrt_version": "1.0.0",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

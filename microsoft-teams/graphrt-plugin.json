@@ -2,7 +2,7 @@
   "name": "microsoft-teams",
   "version": "0.2.0",
   "description": "Microsoft Teams via Microsoft Graph: teams, channels, channel messages and replies, chats; agent sends need an opt-in",
-  "min_graphrt_version": "1.0.0",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
