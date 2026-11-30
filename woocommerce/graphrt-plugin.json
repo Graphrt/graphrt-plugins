@@ -2,6 +2,7 @@
   "name": "woocommerce",
   "version": "0.2.0",
   "description": "WooCommerce REST API v3: products, variations, orders, customers, refunds; product and order-status writes opt-in, prices, stock and refunds node only",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

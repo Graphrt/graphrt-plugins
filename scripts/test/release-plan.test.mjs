@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import {
   findUploadedDigestMismatches,
   ghRetryDelayMilliseconds,
+  graphrtVersionFromTag,
   isRetryableGhFailure,
+  listReleasedVersions,
   planCatalogUploadBatches,
+  planGraphrtHolds,
   planReleaseAction,
 } from "../lib/release-plan.mjs";
+import { compareGraphrtVersions } from "../../shared/lib/operations.mjs";
 
 test("a release without its asset is resumed by uploading the asset, never refused", () => {
   assert.equal(planReleaseAction(null, "demo-1.0.0.tar.gz"), "create");
@@ -59,4 +63,30 @@ test("network failures are retried for every idempotent gh command", () => {
 test("waits longer before each further retry", () => {
   assert.equal(ghRetryDelayMilliseconds(1), 2000);
   assert.equal(ghRetryDelayMilliseconds(2), 4000);
+});
+
+test("a plugin that needs a graphrt newer than the newest release is held back; others are released", () => {
+  const manifests = [
+    { name: "slack", min_graphrt_version: "1.0.0" },
+    { name: "open-meteo" },
+    { name: "old-floor", min_graphrt_version: "0.6.5" },
+  ];
+  assert.deepEqual(planGraphrtHolds(manifests, "0.6.5", compareGraphrtVersions), {
+    releasable: ["open-meteo", "old-floor"],
+    held: [{ name: "slack", needs: "1.0.0", released: "0.6.5" }],
+  });
+  assert.deepEqual(planGraphrtHolds(manifests, "1.0.0", compareGraphrtVersions).held, []);
+  assert.deepEqual(planGraphrtHolds([{ name: "x", min_graphrt_version: "1.10.0" }], "1.2.0", compareGraphrtVersions).held.length, 1);
+});
+
+test("graphrt release tags read as versions; pre-releases and other tags do not", () => {
+  assert.equal(graphrtVersionFromTag("v0.6.5"), "0.6.5");
+  assert.equal(graphrtVersionFromTag("1.0.0"), "1.0.0");
+  assert.equal(graphrtVersionFromTag("v1.0.0-rc.1"), null);
+  assert.equal(graphrtVersionFromTag(""), null);
+});
+
+test("released versions of one plugin come from its tags, newest first", () => {
+  const refs = ["refs/tags/slack-v0.1.0", "refs/tags/slack-v0.10.0", "refs/tags/slack-v0.2.0", "refs/tags/slack-api-v9.0.0", "refs/tags/slack-vbad"];
+  assert.deepEqual(listReleasedVersions("slack", refs), ["0.10.0", "0.2.0", "0.1.0"]);
 });

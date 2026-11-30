@@ -2,6 +2,7 @@
   "name": "notion-api",
   "version": "0.2.0",
   "description": "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

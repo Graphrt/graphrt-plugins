@@ -2,6 +2,7 @@
   "name": "tiktok-api",
   "version": "0.4.0",
   "description": "TikTok profile, videos and Content Posting (Open API), plus comments and DMs (Business API), via the official TikTok APIs",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

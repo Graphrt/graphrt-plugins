@@ -84,6 +84,16 @@ export const MANIFEST_FEATURES = Object.freeze([
     manifestKeys: ["services"],
     uses: (manifest) => Object.hasOwn(manifest, "services"),
   },
+  {
+    // graphrt 0.6 and older (Desktop 0.2.1 pins one) refuse the key as unknown. The first Desktop on a graphrt
+    // with Graphrt/graphrt#210 is the next release, 0.3.0; Desktop 0.2.1 reads this floor and offers the update
+    // instead of failing the install.
+    id: "min-graphrt-version",
+    minAppVersion: "0.3.0",
+    reason: "needs the graphrt 1.0 runtime (manifest `min_graphrt_version`, e.g. tools that ask before they send or pay)",
+    manifestKeys: ["min_graphrt_version"],
+    uses: (manifest) => Object.hasOwn(manifest, "min_graphrt_version"),
+  },
 ]);
 
 /**

@@ -2,6 +2,7 @@
   "name": "shopee-api",
   "version": "0.2.0",
   "description": "Shopee seller shop via the Shopee Open Platform v2: products, stock and prices, orders, shipping and seller chat",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

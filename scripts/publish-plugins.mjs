@@ -63,10 +63,14 @@ import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import {
   findUploadedDigestMismatches,
   ghRetryDelayMilliseconds,
+  graphrtVersionFromTag,
   isRetryableGhFailure,
+  listReleasedVersions,
   planCatalogUploadBatches,
+  planGraphrtHolds,
   planReleaseAction,
 } from "./lib/release-plan.mjs";
+import { compareGraphrtVersions } from "../shared/lib/operations.mjs";
 import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-plugins.mjs";
 import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary } from "./lib/community-ingest.mjs";
 import { runTestSuite } from "./lib/plugin-test-runner.mjs";
@@ -218,19 +222,35 @@ function publishPluginReleases(packedPlugins, { targetCommit, outputDirectory, d
   return released;
 }
 
-/** Adds already-published releases of plugins that were not packed this run (e.g. skipped ones). */
+/**
+ * Adds already-published releases of plugins that were not packed this run (skipped or held ones). A plugin whose
+ * repo version has no release yet keeps its newest published release, so holding a new version back never drops
+ * the plugin from the catalog.
+ */
 function collectOtherPublishedPlugins(packedNames, outputDirectory) {
   const released = [];
   for (const pluginName of listPluginNames().filter((name) => !packedNames.has(name))) {
     const version = JSON.parse(readFileSync(join(REPO_ROOT, pluginName, MANIFEST_FILE_NAME), "utf8")).version;
-    const releaseTag = releaseTagFor(pluginName, version);
-    const releaseAction = planReleaseAction(viewRelease(releaseTag), tarballNameFor(pluginName, version));
-    if (releaseAction === "upload") console.error(`${releaseTag}: release exists without its tarball; a publish of ${pluginName} resumes it`);
-    if (releaseAction !== "exists") continue;
-    const published = describePublishedTarball(releaseTag, tarballNameFor(pluginName, version), outputDirectory);
+    const publishedVersion = findPublishedVersion(pluginName, version);
+    if (!publishedVersion) continue;
+    if (publishedVersion !== version) console.error(`${pluginName}: ${version} is not released; the catalog keeps ${publishedVersion}`);
+    const published = describePublishedTarball(releaseTagFor(pluginName, publishedVersion), tarballNameFor(pluginName, publishedVersion), outputDirectory);
     released.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
   }
   return released;
+}
+
+/** The repo version when it is released, else the newest released version of the plugin, else null. */
+function findPublishedVersion(pluginName, repoVersion) {
+  const isPublished = (version) => {
+    const releaseTag = releaseTagFor(pluginName, version);
+    const releaseAction = planReleaseAction(viewRelease(releaseTag), tarballNameFor(pluginName, version));
+    if (releaseAction === "upload") console.error(`${releaseTag}: release exists without its tarball; a publish of ${pluginName} resumes it`);
+    return releaseAction === "exists";
+  };
+  if (isPublished(repoVersion)) return repoVersion;
+  const tagRefs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/${pluginName}-v`, "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
+  return listReleasedVersions(pluginName, tagRefs).find((version) => version !== repoVersion && isPublished(version)) ?? null;
 }
 
 const ASSET_UPLOAD_BATCH_SIZE = 50;
@@ -460,8 +480,37 @@ async function collectCommunityPlugins(options, targetCommit) {
 }
 
 /** Tests, packs and verifies plugins, then publishes missing releases; returns every published plugin. */
+const GRAPHRT_REPOSITORY = "Graphrt/graphrt";
+
+/**
+ * The newest graphrt release, `MAJOR.MINOR.PATCH`. GRAPHRT_RELEASED_VERSION overrides the lookup (a dry run that
+ * pretends a release is out, or a run without GitHub access).
+ */
+function readReleasedGraphrtVersion() {
+  const override = process.env.GRAPHRT_RELEASED_VERSION;
+  const tagName = override || runGhIdempotent(["api", `repos/${GRAPHRT_REPOSITORY}/releases/latest`, "--jq", ".tag_name"]).stdout.trim();
+  const version = graphrtVersionFromTag(tagName);
+  if (!version) throw new Error(`cannot read the newest graphrt release from \`${tagName}\` (expected vMAJOR.MINOR.PATCH)`);
+  return version;
+}
+
+/** Holds back plugins whose `min_graphrt_version` no graphrt release meets yet (see planGraphrtHolds). */
+function holdPluginsForGraphrt(pluginNames) {
+  const manifests = pluginNames.map((pluginName) => JSON.parse(readFileSync(join(REPO_ROOT, pluginName, MANIFEST_FILE_NAME), "utf8")));
+  if (!manifests.some((manifest) => manifest.min_graphrt_version)) return { releasable: pluginNames, held: [] };
+  const { releasable, held } = planGraphrtHolds(manifests, readReleasedGraphrtVersion(), compareGraphrtVersions);
+  for (const { name, needs, released } of held) {
+    console.error(`${name}: held back, it needs graphrt ${needs} and the newest graphrt release is ${released}; the catalog keeps its previous release`);
+  }
+  return { releasable, held: held.map(({ name, needs, released }) => ({ name, reason: `needs graphrt ${needs}, newest graphrt release is ${released}` })) };
+}
+
 function publishPlugins(options, targetCommit) {
-  const { passing, skipped } = selectPassingPlugins(options.pluginNames);
+  const tested = selectPassingPlugins(options.pluginNames);
+  const { releasable: passing, held } = holdPluginsForGraphrt(tested.passing);
+  const skipped = [...tested.skipped, ...held];
+  // A notice, not an error: holding a plugin until graphrt is released is the intended outcome.
+  if (process.env.GITHUB_ACTIONS === "true") held.forEach(({ name, reason }) => console.log(`::notice title=plugin ${name}::held back: ${reason}`));
   passing.forEach((pluginName) => assertPluginMatchesTarget(pluginName, targetCommit));
   rmSync(options.outputDirectory, { recursive: true, force: true });
   const packedPlugins = packPlugins(passing, options.outputDirectory);

@@ -2,6 +2,7 @@
   "name": "google-business-profile-api",
   "version": "0.2.0",
   "description": "Google Business Profile accounts, locations, reviews, posts and performance metrics via the official Business Profile APIs",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

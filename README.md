@@ -240,6 +240,8 @@ Nobody types that version per plugin. It is the highest of:
 | What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0 |
 | A floor in [`plugin-requirements.json`](plugin-requirements.json), for a need the manifest cannot show | `ui-render`: the app has to draw the cards and charts it returns |
 
+`services` and `min_graphrt_version` need 0.3.0.
+
 `node scripts/check-app-requirements.mjs --list` prints every plugin that needs a minimum version, with the
 reasons. `npm test` fails when a manifest uses a key, runtime, node field or output type that has no first
 Desktop version in `MANIFEST_FEATURES`, so a new graphrt manifest feature cannot be used here without writing
@@ -249,6 +251,26 @@ The field is in the catalog, not in `graphrt-plugin.json`, on purpose: every rel
 manifest strictly and refuses a key it does not know, while unknown catalog fields are ignored. Desktop 0.2.0 and
 older therefore still read the catalog and install everything they could install before; for a plugin they are
 too old for they show their own error, which a catalog field cannot change.
+
+## Minimum graphrt version
+A plugin whose tools declare `effects` (see [CONTRIBUTING](CONTRIBUTING.md#agent-safety-checklist)) has
+`"min_graphrt_version": "1.0.0"` in its manifest: graphrt 1.0.0 is the first release whose agents ask a person
+before a `send` or `pay` tool, and an older graphrt would let an agent send without asking. The field is set by
+`withToolEffects`, never by hand, and it keeps such a plugin off every older host:
+
+- graphrt 1.0.0 and newer compare it and refuse a plugin that needs a newer graphrt, naming both versions;
+- graphrt 0.6 and older do not know the field, so they refuse the manifest as an unknown key (nothing is
+  installed). They would otherwise load the plugin and ignore its effects;
+- the catalog copies the field into the plugin's entry next to `min_app_version`, which is 0.3.0 for such a
+  plugin. Desktop 0.2.1 (whose graphrt does not know the field) shows "Needs Graphrt Desktop 0.3.0" instead of a
+  failed install; Desktop 0.2.0 and older read neither field and show graphrt's unknown-field error.
+
+The catalog holds one version per plugin, so a host cannot fall back to an older release. **A version that
+needs a graphrt nobody can install yet is therefore not published:** `scripts/publish-plugins.mjs` reads the
+newest Graphrt/graphrt release and holds back every plugin whose `min_graphrt_version` is newer (a notice in the
+run, `skipped` in its summary), and the catalog keeps that plugin's newest published release. The held versions
+go out with the first publish after that graphrt is released. `GRAPHRT_RELEASED_VERSION=1.0.0` overrides the
+lookup, for example in a dry run.
 
 ## Prerequisites
 - Node.js >= 20

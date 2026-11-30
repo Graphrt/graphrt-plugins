@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDescriptors, buildManifest, createOperationRunner, withToolEffects } from "../lib/operations.mjs";
+import { EFFECTS_MIN_GRAPHRT_VERSION, buildDescriptors, buildManifest, compareGraphrtVersions, createOperationRunner, withToolEffects } from "../lib/operations.mjs";
 
 const pluginDefinition = {
   name: "demo",
@@ -243,4 +243,22 @@ test("buildDescriptors refuses effects that are not distinct known values", () =
   assert.throws(() => buildDescriptors(withEffects(["delete"])), /effects must be distinct values/);
   assert.throws(() => buildDescriptors(withEffects("send")), /effects must be distinct values/);
   assert.deepEqual(buildDescriptors(withEffects([])).tools[0].effects, undefined);
+});
+
+test("withToolEffects makes the manifest need the first graphrt that asks before send and pay", () => {
+  const effects = { read: ["get_profile", "list_posts"] };
+  assert.equal(EFFECTS_MIN_GRAPHRT_VERSION, "1.0.0");
+  assert.equal(buildManifest(withToolEffects(pluginDefinition, effects)).min_graphrt_version, "1.0.0");
+  assert.equal(buildManifest(withToolEffects({ ...pluginDefinition, minGraphrtVersion: "1.2.0" }, effects)).min_graphrt_version, "1.2.0");
+  assert.equal(buildManifest(withToolEffects({ ...pluginDefinition, minGraphrtVersion: "0.6.0" }, effects)).min_graphrt_version, "1.0.0");
+  assert.equal(Object.hasOwn(buildManifest(pluginDefinition), "min_graphrt_version"), false);
+  assert.throws(() => buildManifest({ ...pluginDefinition, minGraphrtVersion: ">=1.0" }), /not a graphrt version/);
+});
+
+test("graphrt versions compare number by number", () => {
+  assert.ok(compareGraphrtVersions("1.10.0", "1.2.0") > 0);
+  assert.equal(compareGraphrtVersions("1.0.0", "1.0.0"), 0);
+  assert.ok(compareGraphrtVersions("0.6.5", "1.0.0") < 0);
+  assert.throws(() => compareGraphrtVersions("v1.0.0", "1.0.0"), /not a graphrt version/);
+  assert.throws(() => compareGraphrtVersions("1.0", "1.0.0"), /not a graphrt version/);
 });

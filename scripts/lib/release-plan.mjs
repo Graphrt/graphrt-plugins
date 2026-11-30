@@ -92,3 +92,62 @@ export function isRetryableGhFailure(ghArguments, stderr) {
 export function ghRetryDelayMilliseconds(attempt) {
   return 2000 * 2 ** (attempt - 1);
 }
+
+/**
+ * Reads a graphrt release tag (`v1.0.0`) as a version; pre-releases and other tags give null.
+ *
+ * @param tagName - Tag of a Graphrt/graphrt release (string)
+ * @returns `MAJOR.MINOR.PATCH`, or null (string|null)
+ *
+ * @example
+ * graphrtVersionFromTag("v0.6.5"); // "0.6.5"
+ */
+export function graphrtVersionFromTag(tagName) {
+  const match = /^v?((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))$/.exec(String(tagName ?? "").trim());
+  return match ? match[1] : null;
+}
+
+/**
+ * Splits plugins into those that may be released now and those held back because their manifest's
+ * `min_graphrt_version` is newer than the newest graphrt release: a plugin that needs a graphrt nobody can install
+ * yet would only fail for everyone (graphrt 0.6 refuses the field as unknown), so its new version waits and the
+ * catalog keeps its previous release.
+ *
+ * @param manifests - Manifests of the plugins to release (object[])
+ * @param releasedGraphrtVersion - Newest graphrt release, `MAJOR.MINOR.PATCH` (string)
+ * @param compareVersions - `(left, right) => number`, shared/lib/operations.mjs compareGraphrtVersions (function)
+ * @returns `{releasable: string[], held: [{name, needs, released}]}` (object)
+ *
+ * @example
+ * planGraphrtHolds([{ name: "slack", min_graphrt_version: "1.0.0" }], "0.6.5", compareGraphrtVersions);
+ * // { releasable: [], held: [{ name: "slack", needs: "1.0.0", released: "0.6.5" }] }
+ */
+export function planGraphrtHolds(manifests, releasedGraphrtVersion, compareVersions) {
+  const releasable = [];
+  const held = [];
+  for (const manifest of manifests) {
+    const needs = manifest.min_graphrt_version;
+    if (needs && compareVersions(needs, releasedGraphrtVersion) > 0) held.push({ name: manifest.name, needs, released: releasedGraphrtVersion });
+    else releasable.push(manifest.name);
+  }
+  return { releasable, held };
+}
+
+/**
+ * Lists a plugin's released versions from this repo's tag refs, newest first.
+ *
+ * @param pluginName - Plugin directory name (string)
+ * @param tagRefs - Refs such as `refs/tags/slack-v0.1.0` (string[])
+ * @returns Versions, e.g. `["0.2.0", "0.1.0"]` (string[])
+ */
+export function listReleasedVersions(pluginName, tagRefs) {
+  const prefix = `refs/tags/${pluginName}-v`;
+  return tagRefs
+    .filter((ref) => ref.startsWith(prefix))
+    .map((ref) => ref.slice(prefix.length))
+    .filter((version) => /^\d+\.\d+\.\d+$/.test(version))
+    .sort((left, right) => {
+      const [leftParts, rightParts] = [left, right].map((version) => version.split(".").map(Number));
+      return rightParts[0] - leftParts[0] || rightParts[1] - leftParts[1] || rightParts[2] - leftParts[2];
+    });
+}

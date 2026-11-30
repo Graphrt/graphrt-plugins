@@ -2,6 +2,7 @@
   "name": "email",
   "version": "0.2.0",
   "description": "Send email over SMTP and read, flag and move messages over IMAP (Gmail, Outlook or any provider) with an app password",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",

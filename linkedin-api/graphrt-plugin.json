@@ -2,6 +2,7 @@
   "name": "linkedin-api",
   "version": "0.3.0",
   "description": "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
+  "min_graphrt_version": "1.0.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
