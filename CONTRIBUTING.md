@@ -122,7 +122,7 @@ operation that is node only or opt-in.
   `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets
   `toolOptInEnv` itself so the check sees the gate. `withToolEffects` also gives the manifest
   `min_graphrt_version` 0.7.0, so older hosts refuse the plugin (see
-  [Minimum graphrt version](README.md#minimum-graphrt-version)).
+  [Minimum graphrt version](docs/catalog.md#minimum-graphrt-version)).
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or
   third-party place (public repos or channels, sharing, adding external users, extra folders) need a target
@@ -181,7 +181,7 @@ graphrt run <plugin>/example.yaml --plugins .    # expect a clean auth_error
 ```
 
 Put the exact error in the PR description. This is why most plugins are `beta`, not `stable` (see
-[status labels](#status-labels)).
+[status labels](#promoting-status-labels)).
 
 ## What each plugin needs
 
@@ -454,12 +454,12 @@ Maintainers do the releasing; contributors never tag or publish.
   changelog in the PR. A new plugin starts at `0.1.0`.
 - A version whose `min_graphrt_version` is newer than the newest graphrt release is held back by the publish
   (the catalog keeps the previous release) until that graphrt is out; see
-  [Minimum graphrt version](README.md#minimum-graphrt-version).
+  [Minimum graphrt version](docs/catalog.md#minimum-graphrt-version).
 - Pushing the tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag matches the manifest
   version, re-checks the generated files, tests the release tooling, then tests, packs and verifies the plugin
   and refreshes the `catalog` release (`index.json`, `index-v2.json`, their minisign signatures, `SHA256SUMS`, new
   plugin icons and the new version's immutable detail file `plugin-<name>-<version>.json`; see
-  [Install](README.md#install) for the format).
+  [docs/catalog.md](docs/catalog.md) for the format).
 - **The catalog is signed.** The publish signs both indexes with the minisign secret key, taken from (in this
   order) the `GRAPHRT_CATALOG_SIGNING_KEY` variable, which holds the key itself (the key file's text or its
   base64; it is written to a private temp file only while minisign runs), the `GRAPHRT_CATALOG_SIGNING_KEY_PATH`
@@ -469,7 +469,7 @@ Maintainers do the releasing; contributors never tag or publish.
   [`catalog-signing.pub`](catalog-signing.pub) and only then uploads. Without the key a real publish refuses to
   upload an unsigned catalog; `--dry-run` signs when the key is there and otherwise warns. The secret key never
   goes into the repo, logs or test fixtures (tests generate a throwaway key). Rotation is described in
-  [Install](README.md#install).
+  [docs/catalog.md](docs/catalog.md#key-rotation).
 - Maintainers can also run the workflow by hand (optionally as a `dry_run`) to publish every plugin whose version
   has no release yet.
 - **Agent skills** are released by the same workflow: every run that publishes also releases the skill versions

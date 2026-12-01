@@ -194,7 +194,7 @@ plugins. The PR changes only `community-plugins.json`.
 3. **Tests and a live check.** Your tests pass, and one run of `example.yaml` with an invalid credential returns
    a clean `auth_error` (or a real read for a public no-auth API).
 4. **Labels.** `status` and `tos_risk` follow the same rules as official plugins
-   ([status labels](../CONTRIBUTING.md#status-labels)). `medium` and `high` need `tos_notes` with the clauses
+   ([status labels](../CONTRIBUTING.md#promoting-status-labels)). `medium` and `high` need `tos_notes` with the clauses
    and mitigations.
 5. **Text that reaches users and LLMs.** The manifest description, node titles, descriptions and kinds, tool
    names and descriptions, schema `description`/`title` strings and the README warning are checked
