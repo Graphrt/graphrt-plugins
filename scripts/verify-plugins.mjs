@@ -75,7 +75,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const tarballPath of argumentList) {
     try {
       const verified = verifyTarball(tarballPath, { graphrtBinary });
-      console.log(`ok    ${basename(tarballPath)} (${verified.pinnedFiles} pinned files${graphrtBinary ? ", accepted by graphrt" : ""})`);
+      const graphrtNote = verified.graphrtChecked ? ", accepted by graphrt" : graphrtBinary ? `, graphrt not run (built for ${verified.platform})` : "";
+      console.log(`ok    ${basename(tarballPath)} (${verified.pinnedFiles} pinned files${graphrtNote})`);
     } catch (error) {
       failureCount += 1;
       console.log(`FAIL  ${basename(tarballPath)}: ${error.message}`);

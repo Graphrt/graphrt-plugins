@@ -27,6 +27,10 @@
  * `SHA256SUMS`. Old icons and detail files are kept so older catalogs' URLs still resolve.
  * Existing plugin releases are never modified: bump the version to ship a change.
  *
+ * A native plugin (lib/native-platforms.mjs) is released with one `<name>-<version>-<platform>.tar.gz` per
+ * platform; every one of them is verified and uploaded, its catalog entry lists them in `platforms` and its
+ * top-level tarball fields describe the linux-x64 one. A release missing some of them is resumed with the rest.
+ *
  * Community plugins (community-plugins.json, see docs/community-plugins.md) are added to every catalog: each
  * entry's tarball is taken from its mirror release `community-<name>-v<version>` in this repo or, when there is
  * none yet (not with --catalog-only), downloaded from the developer's GitHub release, checked against the
@@ -54,13 +58,14 @@ import { REPO_ROOT, findSharedPlugins } from "./plugins.mjs";
 import { DETAIL_STAGING_DIRECTORY_NAME, ICON_STAGING_DIRECTORY_NAME, packPlugins, writeCatalogFiles } from "./pack-plugins.mjs";
 import { verifyTarball } from "./verify-plugins.mjs";
 import {
-  CATALOG_TAG, COMMUNITY_SOURCE, MANIFEST_FILE_NAME, RELEASE_REPOSITORY, buildCatalogEntry, describeTarballBytes, findCatalogRegressions,
-  listPluginNames, releaseAssetUrl, releaseTagFor, sha256Hex, tarballNameFor,
+  CATALOG_TAG, COMMUNITY_SOURCE, MANIFEST_FILE_NAME, NATIVE_PLATFORMS, PRIMARY_NATIVE_PLATFORM, RELEASE_REPOSITORY, buildCatalogEntry,
+  describeTarballBytes, findCatalogRegressions, listPluginNames, parseTarballName, releaseAssetUrl, releaseTagFor, sha256Hex, tarballNameFor,
 } from "./lib/plugin-package.mjs";
 import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT, detailConflictError, planDetailUploads } from "./lib/catalog-v2.mjs";
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import {
+  findPublishedTarballs,
   findUploadedDigestMismatches,
   ghRetryDelayMilliseconds,
   graphrtVersionFromTag,
@@ -69,6 +74,7 @@ import {
   planCatalogUploadBatches,
   planGraphrtHolds,
   planReleaseAction,
+  planReleaseAssets,
 } from "./lib/release-plan.mjs";
 import { compareGraphrtVersions } from "../shared/lib/operations.mjs";
 import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-plugins.mjs";
@@ -179,10 +185,40 @@ function describePublishedTarball(releaseTag, tarballName, outputDirectory) {
   }
 }
 
+/**
+ * Downloads every published tarball of a plugin release (one, or a native plugin's platform tarballs) and
+ * describes the release from them: the first tarball (the single or the primary platform one) gives the manifest,
+ * README and top-level sha256, and `artifacts` lists them all.
+ *
+ * @throws Error - When a tarball name or its manifest does not belong to the release
+ */
+function describePublishedRelease(releaseTag, tarballNames, outputDirectory) {
+  const described = tarballNames.map((tarballName) => describePublishedTarball(releaseTag, tarballName, outputDirectory));
+  const [primary] = described;
+  const artifacts = described.map(({ tarballName, sha256, sizeBytes, manifest }) => {
+    const parsedName = parseTarballName(tarballName, primary.manifest.name, primary.manifest.version);
+    if (!parsedName || releaseTagFor(manifest.name, manifest.version) !== releaseTag) {
+      throw new Error(`${releaseTag}: published ${tarballName} holds ${manifest.name} ${manifest.version}`);
+    }
+    return { platform: parsedName.platform, tarballName, sha256, sizeBytes };
+  });
+  return { ...primary, artifacts };
+}
+
+/** Names of the tarballs a plugin version can have: the single one, the primary platform one and every platform one. */
+function pluginTarballNames(pluginName, version) {
+  return {
+    single: tarballNameFor(pluginName, version),
+    primary: tarballNameFor(pluginName, version, PRIMARY_NATIVE_PLATFORM),
+    platforms: NATIVE_PLATFORMS.map((platform) => tarballNameFor(pluginName, version, platform)),
+  };
+}
+
 function createPluginRelease(packed, targetCommit, outputDirectory) {
   const notesPath = join(outputDirectory, `${packed.tag}.notes.md`);
   writeFileSync(notesPath, renderReleaseNotes(packed));
-  const releaseArguments = ["release", "create", packed.tag, packed.tarballPath, "-R", RELEASE_REPOSITORY, "--target", targetCommit,
+  const tarballPaths = packed.artifacts.map((artifact) => artifact.tarballPath);
+  const releaseArguments = ["release", "create", packed.tag, ...tarballPaths, "-R", RELEASE_REPOSITORY, "--target", targetCommit,
     "--title", `${packed.name} ${packed.version}`, "--notes-file", notesPath, "--latest=false"];
   if (packed.version.startsWith("0.") || packed.version.includes("-")) releaseArguments.push("--prerelease");
   runCommand("gh", releaseArguments);
@@ -196,20 +232,22 @@ function uploadMissingAsset(releaseTag, assetPath) {
   runCommand("gh", ["release", "upload", releaseTag, assetPath, "-R", RELEASE_REPOSITORY]);
 }
 
-/** Publishes missing releases and returns `{tarballName, sha256, catalogEntry}` for every published plugin. */
+/** Publishes missing releases and returns `{tarballName, sha256, artifacts, catalogEntry}` for every published plugin. */
 function publishPluginReleases(packedPlugins, { targetCommit, outputDirectory, dryRun }) {
   const released = [];
   for (const packed of packedPlugins) {
-    const releaseAction = planReleaseAction(viewRelease(packed.tag), packed.tarballName);
+    const { action: releaseAction, missing } = planReleaseAssets(viewRelease(packed.tag), packed.artifacts.map((artifact) => artifact.tarballName));
     if (releaseAction === "upload") {
-      // A half-created release (the create failed after the tag): resume it with the missing asset.
-      console.error(`${packed.tag}: release exists without ${packed.tarballName}; ${dryRun ? "would upload" : "uploading"} it (${packed.sha256})`);
-      if (!dryRun) uploadMissingAsset(packed.tag, packed.tarballPath);
+      // A half-created release (the create or an upload failed after the tag): resume it with the missing assets.
+      for (const artifact of packed.artifacts.filter((candidate) => missing.includes(candidate.tarballName))) {
+        console.error(`${packed.tag}: release exists without ${artifact.tarballName}; ${dryRun ? "would upload" : "uploading"} it (${artifact.sha256})`);
+        if (!dryRun) uploadMissingAsset(packed.tag, artifact.tarballPath);
+      }
       released.push({ ...packed, catalogEntry: buildCatalogEntry(packed.manifest, packed) });
       continue;
     }
     if (releaseAction === "exists") {
-      const published = describePublishedTarball(packed.tag, packed.tarballName, outputDirectory);
+      const published = describePublishedRelease(packed.tag, packed.artifacts.map((artifact) => artifact.tarballName), outputDirectory);
       const status = published.sha256 === packed.sha256 ? "unchanged" : "differs from the local build (bump the version to ship changes)";
       console.error(`${packed.tag}: already published, ${status}`);
       released.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
@@ -231,26 +269,38 @@ function collectOtherPublishedPlugins(packedNames, outputDirectory) {
   const released = [];
   for (const pluginName of listPluginNames().filter((name) => !packedNames.has(name))) {
     const version = JSON.parse(readFileSync(join(REPO_ROOT, pluginName, MANIFEST_FILE_NAME), "utf8")).version;
-    const publishedVersion = findPublishedVersion(pluginName, version);
-    if (!publishedVersion) continue;
+    const publishedRelease = findPublishedVersion(pluginName, version);
+    if (!publishedRelease) continue;
+    const { version: publishedVersion, tarballNames } = publishedRelease;
     if (publishedVersion !== version) console.error(`${pluginName}: ${version} is not released; the catalog keeps ${publishedVersion}`);
-    const published = describePublishedTarball(releaseTagFor(pluginName, publishedVersion), tarballNameFor(pluginName, publishedVersion), outputDirectory);
+    const published = describePublishedRelease(releaseTagFor(pluginName, publishedVersion), tarballNames, outputDirectory);
     released.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
   }
   return released;
 }
 
-/** The repo version when it is released, else the newest released version of the plugin, else null. */
+/**
+ * The repo version when it is released, else the newest released version of the plugin, else null, with the
+ * names of its published tarballs (see findPublishedTarballs).
+ *
+ * @returns `{version, tarballNames}` or null (object|null)
+ */
 function findPublishedVersion(pluginName, repoVersion) {
-  const isPublished = (version) => {
+  const findTarballs = (version) => {
     const releaseTag = releaseTagFor(pluginName, version);
-    const releaseAction = planReleaseAction(viewRelease(releaseTag), tarballNameFor(pluginName, version));
-    if (releaseAction === "upload") console.error(`${releaseTag}: release exists without its tarball; a publish of ${pluginName} resumes it`);
-    return releaseAction === "exists";
+    const existingRelease = viewRelease(releaseTag);
+    const tarballNames = findPublishedTarballs(existingRelease, pluginTarballNames(pluginName, version));
+    if (existingRelease && !tarballNames) console.error(`${releaseTag}: release exists without its tarball; a publish of ${pluginName} resumes it`);
+    return tarballNames ? { version, tarballNames } : null;
   };
-  if (isPublished(repoVersion)) return repoVersion;
+  const repoRelease = findTarballs(repoVersion);
+  if (repoRelease) return repoRelease;
   const tagRefs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/${pluginName}-v`, "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
-  return listReleasedVersions(pluginName, tagRefs).find((version) => version !== repoVersion && isPublished(version)) ?? null;
+  for (const version of listReleasedVersions(pluginName, tagRefs).filter((candidate) => candidate !== repoVersion)) {
+    const olderRelease = findTarballs(version);
+    if (olderRelease) return olderRelease;
+  }
+  return null;
 }
 
 const ASSET_UPLOAD_BATCH_SIZE = 50;
@@ -514,7 +564,10 @@ function publishPlugins(options, targetCommit) {
   passing.forEach((pluginName) => assertPluginMatchesTarget(pluginName, targetCommit));
   rmSync(options.outputDirectory, { recursive: true, force: true });
   const packedPlugins = packPlugins(passing, options.outputDirectory);
-  for (const packed of packedPlugins) verifyTarball(packed.tarballPath, { graphrtBinary: process.env.GRAPHRT_BIN || null });
+  for (const artifact of packedPlugins.flatMap((packed) => packed.artifacts)) {
+    const verified = verifyTarball(artifact.tarballPath, { graphrtBinary: process.env.GRAPHRT_BIN || null });
+    if (process.env.GRAPHRT_BIN && !verified.graphrtChecked) console.error(`${artifact.tarballName}: verified without graphrt (built for ${verified.platform})`);
+  }
   const released = publishPluginReleases(packedPlugins, { targetCommit, outputDirectory: options.outputDirectory, dryRun: options.dryRun });
   released.push(...collectOtherPublishedPlugins(new Set(passing), options.outputDirectory));
   return { released, skipped };

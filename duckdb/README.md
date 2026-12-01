@@ -113,6 +113,13 @@ A spreadsheet read with `excel-csv`, joined with a CSV export, the SQL in projec
 ## Changelog
 All notable changes to this plugin. Versions match the `duckdb-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.1.1] - Unreleased
+
+#### Fixed
+- Release tarballs now carry the native binding of each platform. There is one tarball per platform (linux-x64,
+  linux-arm64, darwin-arm64, darwin-x64, win32-x64), so the plugin needs Graphrt 0.10.0 or newer to install from
+  the catalog. The 0.1.0 tarball shipped without the DuckDB binding and failed with "Cannot find module".
+
 ### [0.1.0] - Unreleased
 
 #### Added

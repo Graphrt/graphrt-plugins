@@ -6,6 +6,7 @@ see the [README](../README.md#install). Maintainers publish with `npm run publis
 [CONTRIBUTING](../CONTRIBUTING.md#releases).
 
 - [Plugin releases](#plugin-releases)
+- [Native plugins](#native-plugins)
 - [The catalog release](#the-catalog-release)
 - [Installing from the catalog](#installing-from-the-catalog)
 - [Minimum app version](#minimum-app-version)
@@ -24,10 +25,63 @@ hashes, and hashing all of Playwright before every start would slow every run.
 
 A published release is never changed. To ship a change, bump the plugin's version.
 
+A plugin with a native binding has one tarball per platform instead, see [Native plugins](#native-plugins).
+
+## Native plugins
+Some plugins load a native binding through npm: `duckdb` (`@duckdb/node-bindings-<platform>`) and `image-tools`
+(`@img/sharp-<platform>`). npm installs the binding as an optional dependency for the machine it runs on, so a
+single tarball cannot carry the right one for every user.
+
+A plugin is **native** when its production dependencies in `package-lock.json` need platform-specific packages
+(lockfile entries with `os` or `cpu`) that a package it always installs depends on. A binding that is only reached
+through an optional dependency does not count: pdf-tools gets `@napi-rs/canvas` that way from pdfjs-dist, does not
+use it, and keeps one tarball without it.
+
+A native plugin is packed once per platform, named like Node's `<process.platform>-<process.arch>`:
+
+| Platform | Asset |
+|----------|-------|
+| `linux-x64` | `<name>-<version>-linux-x64.tar.gz` |
+| `linux-arm64` | `<name>-<version>-linux-arm64.tar.gz` |
+| `darwin-arm64` | `<name>-<version>-darwin-arm64.tar.gz` |
+| `darwin-x64` | `<name>-<version>-darwin-x64.tar.gz` |
+| `win32-x64` | `<name>-<version>-win32-x64.tar.gz` |
+
+Each tarball is staged with `npm ci --omit=dev --os=<os> --cpu=<cpu> --ignore-scripts` (plus `--libc=glibc` on
+Linux, so the Linux tarballs are for glibc systems, not musl), which keeps the optional binding of that platform.
+Packing then checks that the binding is there and that nothing built for another platform is, and the release
+verification checks every tarball again. A platform for which the lockfile has no binding gets no tarball (the
+packing prints a warning), except `linux-x64`, which every native plugin must have. All tarballs of a version are
+assets of its one release `<name>-v<version>`, and all of them are listed in `SHA256SUMS`. A plugin that is not
+native keeps its one `<name>-<version>.tar.gz`.
+
+In both indexes a native entry has `platforms`, one object per tarball:
+
+```json
+{"name": "duckdb", "version": "0.1.1", "...": "...",
+ "tarball_url": "https://github.com/Graphrt/graphrt-plugins/releases/download/duckdb-v0.1.1/duckdb-0.1.1-linux-x64.tar.gz",
+ "sha256": "<hex of the linux-x64 tarball>", "size_bytes": 24056380,
+ "platforms": {
+   "linux-x64": {"tarball_url": ".../duckdb-v0.1.1/duckdb-0.1.1-linux-x64.tar.gz", "sha256": "<hex>", "size_bytes": 24056380},
+   "linux-arm64": {"tarball_url": ".../duckdb-v0.1.1/duckdb-0.1.1-linux-arm64.tar.gz", "sha256": "<hex>", "size_bytes": 21798114},
+   "darwin-arm64": {"tarball_url": ".../duckdb-v0.1.1/duckdb-0.1.1-darwin-arm64.tar.gz", "sha256": "<hex>", "size_bytes": 36949568},
+   "darwin-x64": {"tarball_url": ".../duckdb-v0.1.1/duckdb-0.1.1-darwin-x64.tar.gz", "sha256": "<hex>", "size_bytes": 36948754},
+   "win32-x64": {"tarball_url": ".../duckdb-v0.1.1/duckdb-0.1.1-win32-x64.tar.gz", "sha256": "<hex>", "size_bytes": 13819593}},
+ "min_graphrt_version": "0.10.0"}
+```
+
+A reader that knows `platforms` downloads the entry for its own `<process.platform>-<process.arch>` and checks
+its `sha256` and `size_bytes`. When its platform is missing, the plugin cannot be installed there. The top-level
+`tarball_url`, `sha256` and `size_bytes` always describe the `linux-x64` tarball, so the fields keep their meaning
+for older readers. Those readers would install the `linux-x64` tarball on any machine, so a native plugin also
+sets `min_graphrt_version` to `0.10.0`, the first Graphrt that reads `platforms` (see
+[Minimum graphrt version](#minimum-graphrt-version)), and older hosts refuse it instead of installing a binding that
+cannot load.
+
 ## The catalog release
 The `catalog` release is rebuilt from the published tarballs on every publish. It holds two indexes (both compact
-JSON), their signatures, the icons, the detail files and `SHA256SUMS`, which lists every tarball, icon, detail
-file and both indexes.
+JSON), their signatures, the icons, the detail files and `SHA256SUMS`, which lists every tarball (each platform
+tarball of a native plugin too), icon, detail file and both indexes.
 
 ### Signatures
 Both indexes are signed with [minisign](https://jedisct1.github.io/minisign/): `index-v2.json.minisig` and
@@ -77,7 +131,8 @@ lists. Publishing warns above 1 MiB and refuses above 4 MiB.
   "detail_sha256": "<hex of the detail file>", "detail_size_bytes": 23849}]}
 ```
 
-An entry that needs a newer app also has `"min_app_version": "0.2.0"` (see
+A native plugin's entry also has `platforms` (see [Native plugins](#native-plugins)). An entry that needs a newer
+app also has `"min_app_version": "0.2.0"` (see
 [Minimum app version](#minimum-app-version)); readers that do not know the field ignore it.
 
 ### Detail files
@@ -170,6 +225,8 @@ tar -xzf open-meteo-0.1.0.tar.gz
 graphrt plugin install ./open-meteo
 ```
 
+For a native plugin, download the tarball of your platform, for example `duckdb-0.1.1-darwin-arm64.tar.gz`.
+
 ## Minimum app version
 Some plugins need a newer Graphrt Desktop than others: one that starts agents on events needs an app that can
 watch for events. The catalog says so with `min_app_version` (for example `"0.2.0"`) on the plugin's entry in
@@ -206,6 +263,10 @@ before a `send` or `pay` tool, and an older release would let an agent send with
 - The catalog copies the field into the plugin's entry next to `min_app_version`, which is 0.3.0 for such a
   plugin. Desktop 0.2.1 (whose graphrt does not know the field) shows "Needs Graphrt Desktop 0.3.0" instead of a
   failed install; Desktop 0.2.0 and older read neither field and show graphrt's unknown-field error.
+
+A native plugin has `"min_graphrt_version": "0.10.0"` (set in its `definition.mjs`), because Graphrt 0.10.0 is the
+first release that picks the tarball of its platform from the catalog's `platforms` (see
+[Native plugins](#native-plugins)).
 
 The catalog holds one version per plugin, so a host cannot fall back to an older release. **A version that needs
 a Graphrt nobody can install yet is therefore not published:** `scripts/publish-plugins.mjs` reads the newest

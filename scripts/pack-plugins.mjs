@@ -8,7 +8,8 @@
  *   --plugin-dir  pack one plugin from any git-tracked directory (a community plugin in its own repository):
  *                 writes only `<out>/<name>-<version>.tar.gz`, with its root icon.svg, and prints its sha256
  *
- * Writes `<out>/<name>-<version>.tar.gz` per plugin, `<out>/index.json` (the v1
+ * Writes `<out>/<name>-<version>.tar.gz` per plugin (for a native plugin, one
+ * `<out>/<name>-<version>-<platform>.tar.gz` per platform, see lib/native-platforms.mjs), `<out>/index.json` (the v1
  * catalog for the packed plugins, with release download URLs), `<out>/index-v2.json`
  * (the slim v2 index), `<out>/details/` (one `plugin-<name>-<version>.json` per plugin),
  * `<out>/icons/` (each plugin's icon under its `catalog` release asset name) and
@@ -78,7 +79,8 @@ export function packExternalPlugin(pluginDirectory, outputDirectory, { commandEn
   const { name: pluginName } = JSON.parse(readFileSync(join(pluginDirectory, MANIFEST_FILE_NAME), "utf8"));
   if (typeof pluginName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pluginName)) throw new Error(`${pluginDirectory}: manifest name \`${pluginName}\` is not a valid plugin name`);
   mkdirSync(outputDirectory, { recursive: true });
-  const packed = packPlugin(pluginName, { outputDirectory, sourceDirectory: pluginDirectory, includeIcon: true, commandEnvironment });
+  // A community plugin is listed with one tarball, so it is never packed per platform (verification refuses a native one).
+  const packed = packPlugin(pluginName, { outputDirectory, sourceDirectory: pluginDirectory, includeIcon: true, commandEnvironment, platformBuilds: false });
   rmSync(resolve(outputDirectory, ".staging"), { recursive: true, force: true });
   return packed;
 }
@@ -162,12 +164,13 @@ function findCatalogOverflow(sizes, { officialNeedsStripping, maxV1Bytes, maxV2B
 /**
  * Writes the catalog files into a directory: `index.json` (v1), `index-v2.json`, the detail files it links
  * (in `details/`), the icons both indexes name (in `icons/`, under their release asset names) and
- * `SHA256SUMS` (tarballs, skill archives, icons, detail files and both indexes). v1 is written without node schemas when
+ * `SHA256SUMS` (every tarball, platform tarballs included, skill archives, icons, detail files and both indexes). v1 is written without node schemas when
  * the full one would exceed LEGACY_MAX_CATALOG_BYTES (what Desktop 0.1.0 downloads); that and an index-v2.json above its warning size are logged.
  *
  * @param outputDirectory - Target directory (string)
- * @param releasedPlugins - `{tarballName, sha256, manifest, catalogEntry, icon?}` per plugin; `manifest` is the released
- *   manifest the detail file is derived from; `icon` (`{assetName, bytes, sha256}`) is set for community plugins,
+ * @param releasedPlugins - `{tarballName, sha256, manifest, catalogEntry, icon?, artifacts?}` per plugin; `manifest` is the
+ *   released manifest the detail file is derived from; `artifacts` (`{tarballName, sha256}` per tarball) lists every
+ *   platform tarball of a native plugin for SHA256SUMS; `icon` (`{assetName, bytes, sha256}`) is set for community plugins,
  *   whose icon is not in this repo (object[])
  * @param options - Options
  * @param options.maxV1Bytes - index.json limit (number, default: LEGACY_MAX_CATALOG_BYTES, Desktop 0.1.0's limit)
@@ -204,7 +207,8 @@ export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signInd
     { path: indexV2Path, name: CATALOG_V2_INDEX_NAME, catalog: JSON.parse(v2Catalog.catalogText) },
     { path: indexPath, name: "index.json", catalog: JSON.parse(v1Catalog.catalogText) },
   ]);
-  const fileHashes = [...releasedPlugins, ...(releasedSkills ?? [])].map(({ tarballName, sha256 }) => ({ fileName: tarballName, sha256 }));
+  const tarballs = [...releasedPlugins.flatMap((released) => released.artifacts ?? [released]), ...(releasedSkills ?? [])];
+  const fileHashes = tarballs.map(({ tarballName, sha256 }) => ({ fileName: tarballName, sha256 }));
   fileHashes.push(...[...icons, ...detailFiles].map(({ assetName, sha256 }) => ({ fileName: assetName, sha256 })));
   fileHashes.push({ fileName: "index.json", sha256: sha256Hex(Buffer.from(v1Catalog.catalogText)) });
   fileHashes.push({ fileName: CATALOG_V2_INDEX_NAME, sha256: sha256Hex(Buffer.from(v2Catalog.catalogText)) });
@@ -250,7 +254,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { pluginNames, outputDirectory, pluginDirectory } = parsePackArguments(process.argv.slice(2));
     const packedPlugins = pluginDirectory ? [packExternalPlugin(pluginDirectory, outputDirectory)] : packPlugins(pluginNames, outputDirectory);
     for (const packed of packedPlugins) {
-      console.log(`${packed.sha256}  ${packed.tarballName}  (${packed.sizeBytes} bytes, ${Object.keys(packed.manifest.checksums).length} pinned files)`);
+      for (const artifact of packed.artifacts) {
+        console.log(`${artifact.sha256}  ${artifact.tarballName}  (${artifact.sizeBytes} bytes, ${Object.keys(packed.manifest.checksums).length} pinned files)`);
+      }
     }
   } catch (error) {
     console.error(`pack-plugins: ${error.message}`);
