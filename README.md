@@ -1,8 +1,78 @@
-# graphrt-plugins
+# Graphrt plugins
 
-## Overview
-A collection of plugins for [graphrt](https://github.com/Graphrt/graphrt). Each directory is one plugin with
-its own `graphrt-plugin.json`, and it can be installed on its own.
+[![CI](https://github.com/Graphrt/graphrt-plugins/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Graphrt/graphrt-plugins/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2DD4BF)](LICENSE)
+
+Official plugins and agent skills for [Graphrt](https://graphrt.com): each plugin adds workflow nodes and agent
+tools for one service or local capability, and installs on its own.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [What a plugin gives you](#what-a-plugin-gives-you)
+- [Plugins](#plugins)
+- [Skills](#skills)
+- [Plugin status](#plugin-status)
+- [Documentation](#documentation)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Install
+You need the Graphrt CLI ([install instructions](https://github.com/Graphrt/graphrt#install)) and Node.js 20 or
+newer, which runs the plugins. Graphrt Desktop installs plugins from the same catalog in its UI.
+
+Install a plugin by name from the signed release catalog:
+
+```bash
+graphrt plugin search weather          # browse the catalog
+graphrt plugin install open-meteo      # latest version, into ~/.graphrt/plugins
+graphrt plugin install open-meteo@0.1.0
+```
+
+Each plugin's README lists the environment variables and credentials it needs. Plugins that request plaintext
+secrets only receive them when you trust them (`--trust-plugin <name>`). The release and catalog format, and how to
+install a tarball by hand, are in [docs/catalog.md](docs/catalog.md).
+
+## Quick start
+[open-meteo](open-meteo/) needs no API key. Install it and run its example workflow (a 3-day forecast for
+Jakarta):
+
+```bash
+graphrt plugin install open-meteo
+graphrt nodes | grep open-meteo        # open-meteo.get_forecast, open-meteo.search_locations, ...
+graphrt run ~/.graphrt/plugins/open-meteo/example.yaml
+```
+
+To try plugins from a checkout of this repository without installing them, point `--plugins` at the repository:
+
+```bash
+git clone https://github.com/Graphrt/graphrt-plugins.git
+cd graphrt-plugins
+graphrt run open-meteo/example.yaml --plugins .
+```
+
+## What a plugin gives you
+- **Workflow nodes and agent tools.** Every API operation is a workflow node (`<plugin>.<operation>`) and an
+  agent tool (`<operation>`). Token refresh and high-risk writes (such as marketplace price, stock and shipping
+  changes, or WhatsApp Desktop sends) are node only, so an LLM can never call them.
+- **Read-only `api_request` for agents.** An agent calling `api_request` as a tool may only use GET; writes go
+  through a workflow node or a dedicated operation.
+- **Approval before sending or paying.** Tools that send messages or move money declare `effects`, and Graphrt
+  0.7.0 and newer ask a person before an agent runs them ([details](docs/catalog.md#minimum-graphrt-version)).
+- **Per-user tokens.** Plugins whose credential belongs to one end user (GitHub, Slack, Notion, Google Workspace,
+  Microsoft 365 and others) accept `<PLUGIN>_TOOL_TOKEN_SOURCE=context`, so agent tools act with the end user's own
+  token from the agent's `tool_context` ([details](docs/declarative-plugins.md#per-user-tool-tokens-toolusertoken)).
+- **Signed, pinned releases.** Every version is a GitHub Release whose manifest pins the plugin's files by
+  checksum, and the catalog indexes are signed with minisign ([docs/catalog.md](docs/catalog.md)).
+- **WebAssembly builds.** [`wasm/`](wasm/) has sandboxed WebAssembly builds of open-meteo, currency-rates,
+  wikipedia, web-search and supabase, for agents where starting Node.js is too slow
+  ([Picking a runtime](wasm/README.md#picking-a-runtime)). The Node.js plugin stays the default.
+- **MCP server presets.** A plugin with `runtime: mcp` ships no code: its manifest declares a remote MCP server
+  that Graphrt Desktop adds and signs in to ([upwork](upwork/) is one;
+  [manifest spec](https://github.com/Graphrt/graphrt/blob/main/docs/plugin-manifest.md#runtime-mcp)).
+
+Each plugin's `README.md` covers setup (tokens, permissions, platform limits) and its `OPERATIONS.md` lists every
+operation.
 
 ## Plugins
 | Plugin | Status | ToS risk | What it does | Operations |
@@ -161,39 +231,15 @@ its own `graphrt-plugin.json`, and it can be installed on its own.
 | [open-meteo](open-meteo/) | stable | none | Open-Meteo weather (no API key): place search for coordinates and forecasts with current, hourly and daily values; the reference [declarative plugin](docs/declarative-plugins.md) | 3 |
 | [upwork](upwork/) | beta | low | MCP server preset (no code): Upwork's official MCP server with OAuth sign-in in the desktop app, for freelancers (jobs, proposals) and clients (job posts, applicants); only find/get/list/search tools run without asking, plus a builder guide and templates | MCP |
 
-- **Node and tool:** every API operation is a workflow node (`<plugin>.<operation>`) and an agent tool (`<operation>`).
-  The exceptions are node only, so an LLM can never call them: token refresh (tokens never reach an LLM) and
-  high-risk writes such as marketplace price/stock/shipping changes and WhatsApp Desktop sends.
-- **`api_request` for agents is read-only:** an agent calling `api_request` as a tool may only use GET; writes
-  through it must be a workflow node or a dedicated operation.
-- **Operation lists:** each plugin's full list is in its `OPERATIONS.md`, and its setup (tokens, permissions,
-  platform limits) is in its `README.md`.
-
-### WebAssembly builds
-[`wasm/`](wasm/) holds sandboxed WebAssembly builds of plugins for agents where starting Node.js is too slow or too
-large (experimental, installed from a path; the Node.js plugin stays the default): [open-meteo](wasm/open-meteo/),
-[currency-rates](wasm/currency-rates/), [wikipedia](wasm/wikipedia/) and [web-search](wasm/web-search/) on
-[rest-kit](wasm/crates/rest-kit/), a declarative REST runtime that runs the Node.js plugin's own definition as data;
-[`wasm/supabase`](wasm/supabase/), every agent tool of the supabase plugin's default tool mode except
-`download_object`; and [`wasm/supabase-rpc`](wasm/supabase-rpc/), its per-user `call_function` tool
-(`SUPABASE_TOOL_MODE=user_rpc`). Their tests run the same cases against both builds, and the catalog lists them as
-the plugin's `runtimes` ([Picking a runtime](wasm/README.md#picking-a-runtime)).
-
-### MCP server presets
-A plugin with `runtime: mcp` ships no code: its manifest declares a remote MCP server (`mcp.url`, `auth: none |
-bearer | oauth`, per-tool `approval` patterns and a `guide.md` for agent builders, see the
-[manifest spec](https://github.com/Graphrt/graphrt/blob/main/docs/plugin-manifest.md#runtime-mcp)). The graphrt desktop
-app adds that server to Connections > MCP servers when the plugin is installed, signs the user in, and removes the
-server (revoking the sign-in) when the plugin is removed. The tools come from the server, so these plugins have no
-nodes, no `plugin.mjs` and no `OPERATIONS.md`; the guide is pinned in `checksums` and `templates` list starter prompts.
-[upwork](upwork/) is the first one; adding Notion, Linear or Stripe's official MCP servers is a new folder with the
-same shape.
+Plugins that drive a browser (google-maps-scraper, web-browser, whatsapp-web) need Chromium for Playwright, and
+some local tools need a system binary (for example ffmpeg or tesseract); each plugin's README says what it needs.
 
 ## Skills
-Besides plugins, the catalog offers **agent skills**: instructions (a `SKILL.md`, in the
+Besides plugins, the catalog offers **agent skills**: instructions (a `SKILL.md` in the
 [Agent Skills](https://agentskills.io/specification) format) that an agent loads only when a task needs them. They
-are text only, run no code and ask for no tools unless listed. Sources are in [`skills/`](skills/);
-[docs/skills.md](docs/skills.md) says how to add one and how they are released.
+are text only, run no code and ask for no tools unless listed. The starter skills are written in Indonesian, for
+business teams and small businesses in Indonesia. Sources are in [`skills/`](skills/); see
+[docs/skills.md](docs/skills.md) to add one.
 
 | Skill | What it helps an agent do | Tools |
 |-------|---------------------------|-------|
@@ -203,12 +249,10 @@ are text only, run no code and ask for no tools unless listed. Sources are in [`
 | [surat-penawaran](skills/surat-penawaran/SKILL.md) | Write a quotation with scope, price table, payment terms and validity | none |
 | [tagih-pembayaran](skills/tagih-pembayaran/SKILL.md) | Remind a customer of an unpaid invoice, politely and with rising firmness | none |
 
-The starter skills are written in Indonesian, for business teams and small businesses in Indonesia.
-
 ## Plugin status
 Every plugin has a maturity label and a Terms-of-Service risk rating in [`plugin-status.json`](plugin-status.json),
 with the reason for each. The table above, the status line in each plugin README and the release catalog
-(`index.json`: `status`, `status_reason`, `tos_risk`) all come from that file.
+(`status`, `status_reason`, `tos_risk`) all come from that file.
 
 | Status | Meaning |
 |--------|---------|
@@ -223,226 +267,54 @@ with the reason for each. The table above, the status line in each plugin README
 | `medium` | The provider's automation or data-protection rules restrict what agents commonly do with it; read the notes |
 | `high` | The access itself is against the provider's terms, or its terms forbid the automation the plugin enables: accounts can be banned. The README has a warning and names the official alternative |
 
-The sources and mitigations behind each rating are in [docs/tos-audit.md](docs/tos-audit.md). Edit
-`plugin-status.json`, then run `npm run sync` to update the READMEs; `npm test` fails when they are out of date.
+The sources and mitigations behind each rating are in [docs/tos-audit.md](docs/tos-audit.md).
 
-## Minimum app version
-Some plugins need a newer graphrt Desktop than others: one that starts agents on events needs an app that can
-watch for events. The catalog says so with `min_app_version` (for example `"0.2.0"`) on the plugin's entry in
-`index-v2.json` and `index.json`. Desktop 0.2.1 and newer read it: such a plugin shows "Needs Graphrt Desktop
-0.2.0 or newer" with a way to update, and cannot be installed before that. A plugin without the field runs on
-every release.
+## Documentation
+| Document | What it covers |
+|----------|----------------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Adding or changing a plugin: agent-safety checklist, tests, required files, review and releases |
+| [docs/declarative-plugins.md](docs/declarative-plugins.md) | Writing a REST plugin as a declarative definition (`defineRestPlugin`) |
+| [docs/catalog.md](docs/catalog.md) | Release tarballs, the signed catalog format, minimum app and Graphrt versions |
+| [docs/skills.md](docs/skills.md) | Adding and releasing agent skills |
+| [docs/community-plugins.md](docs/community-plugins.md) | Publishing a third-party plugin in the catalog |
+| [docs/icons.md](docs/icons.md) | Plugin icons, their sources and licences |
+| [docs/tos-audit.md](docs/tos-audit.md) | Terms-of-Service review behind each `tos_risk` |
+| [wasm/README.md](wasm/README.md) | WebAssembly builds and when to pick them |
+| [Graphrt plugin docs](https://github.com/Graphrt/graphrt/blob/main/docs/plugins.md) | How Graphrt loads, installs and runs plugins |
 
-Nobody types that version per plugin. It is the highest of:
-
-| Source | Example |
-|--------|---------|
-| What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0 |
-| A floor in [`plugin-requirements.json`](plugin-requirements.json), for a need the manifest cannot show | `ui-render`: the app has to draw the cards and charts it returns |
-
-`services` and `min_graphrt_version` need 0.3.0.
-
-`node scripts/check-app-requirements.mjs --list` prints every plugin that needs a minimum version, with the
-reasons. `npm test` fails when a manifest uses a key, runtime, node field or output type that has no first
-Desktop version in `MANIFEST_FEATURES`, so a new graphrt manifest feature cannot be used here without writing
-down which app first reads it.
-
-The field is in the catalog, not in `graphrt-plugin.json`, on purpose: every released Desktop reads the
-manifest strictly and refuses a key it does not know, while unknown catalog fields are ignored. Desktop 0.2.0 and
-older therefore still read the catalog and install everything they could install before; for a plugin they are
-too old for they show their own error, which a catalog field cannot change.
-
-## Minimum graphrt version
-A plugin whose tools declare `effects` (see [CONTRIBUTING](CONTRIBUTING.md#agent-safety-checklist)) has
-`"min_graphrt_version": "0.7.0"` in its manifest: graphrt 0.7.0 is the first release whose agents ask a person
-before a `send` or `pay` tool, and an older graphrt would let an agent send without asking. The field is set by
-`withToolEffects`, never by hand, and it keeps such a plugin off every older host:
-
-- graphrt 0.7.0 and newer compare it and refuse a plugin that needs a newer graphrt, naming both versions;
-- graphrt 0.6 and older do not know the field, so they refuse the manifest as an unknown key (nothing is
-  installed). They would otherwise load the plugin and ignore its effects;
-- the catalog copies the field into the plugin's entry next to `min_app_version`, which is 0.3.0 for such a
-  plugin. Desktop 0.2.1 (whose graphrt does not know the field) shows "Needs Graphrt Desktop 0.3.0" instead of a
-  failed install; Desktop 0.2.0 and older read neither field and show graphrt's unknown-field error.
-
-The catalog holds one version per plugin, so a host cannot fall back to an older release. **A version that
-needs a graphrt nobody can install yet is therefore not published:** `scripts/publish-plugins.mjs` reads the
-newest Graphrt/graphrt release and holds back every plugin whose `min_graphrt_version` is newer (a notice in the
-run, `skipped` in its summary), and the catalog keeps that plugin's newest published release. The held versions
-go out with the first publish after that graphrt is released. `GRAPHRT_RELEASED_VERSION=0.7.0` overrides the
-lookup, for example in a dry run.
-
-## Prerequisites
-- Node.js >= 20
-- graphrt with plugin support
-- The API plugins have no npm dependencies. `google-maps-scraper` needs Playwright and Chromium (see its README).
-
-## Install
-Every plugin version is published as a GitHub Release with a ready-to-run tarball, and one `catalog` release
-lists them all.
-
-- **Release:** tag `<name>-v<version>` (pre-release while the version is 0.x) with the asset
-  `<name>-<version>.tar.gz`. The tarball holds one directory `<name>/`: the plugin files (tests excluded),
-  `lib/shared`, production npm dependencies (no `node_modules/.bin`, no browsers) and a `graphrt-plugin.json`
-  whose `checksums` pin every `.mjs`/`.js`/`.cjs`/`.json` file outside `node_modules`. graphrt verifies them on
-  install and before every start. `node_modules` is not pinned: npm checked it against the lockfile integrity
-  hashes, and hashing all of Playwright before every start would slow every run.
-- **Catalog:** the `catalog` release, rebuilt from the published tarballs on every publish, holds two indexes
-  (both compact JSON) plus `SHA256SUMS`, which lists every tarball, icon, detail file and both indexes.
-  - **Signatures:** both indexes are signed with [minisign](https://jedisct1.github.io/minisign/):
-    `index-v2.json.minisig` and `index.json.minisig` sit next to them (and are listed in `SHA256SUMS`). The
-    public key is [`catalog-signing.pub`](catalog-signing.pub) (key id `CB1AEE339F05C2BD`):
-    ```
-    RWS9wgWfM+4ayykVUw9LH3DOjwa+g/JFaREz3FWd/U8GJaa6q4WrNd9c
-    ```
-    Verify with `minisign -V -p catalog-signing.pub -m index-v2.json` (it reads `index-v2.json.minisig`). The
-    signed trusted comment reads `graphrt-plugins index-v2.json plugins=<count> generated_at=<time>`; a reader
-    should check that `generated_at` matches the index it verified, and refuse an index older than one it has
-    already seen.
-  - **Key rotation:** readers keep a *list* of accepted public keys and accept a signature made by any of them.
-    To rotate, publish the new public key in a release of the reader first (old and new key both accepted),
-    then switch `catalog-signing.pub` and the `GRAPHRT_CATALOG_SIGNING_KEY` secret (the key itself, see
-    [CONTRIBUTING › Releases](CONTRIBUTING.md#releases)) to the new key, and drop the
-    old key from readers once every supported reader version has the new one. A compromised key is removed
-    from readers at once.
-  - **Upload order:** a publish uploads new icons and detail files first, then both signatures, then
-    `index-v2.json` and `index.json` together, then `SHA256SUMS` last, and checks the uploaded digests. GitHub
-    cannot replace several assets at once, so for a few seconds a reader may see an old index next to its new
-    signature (verification fails), one index updated and the other not, or new indexes next to the previous
-    `SHA256SUMS`; on a signature or checksum mismatch, fetch again after a short delay.
-  - **v2 (current):** `https://github.com/Graphrt/graphrt-plugins/releases/download/catalog/index-v2.json`, a
-    slim index for plugin lists (about 340 KB for 146 plugins; publishing warns above 1 MiB and refuses above 4 MiB):
-    ```json
-    {"schema": 2, "generated_at": "2026-11-21T10:00:00Z", "plugins": [{
-      "name": "meta-api", "display_name": "Facebook & Instagram", "version": "0.1.0", "description": "...",
-      "icon_url": "https://github.com/Graphrt/graphrt-plugins/releases/download/catalog/icon-meta-api-<12 hex>.svg",
-      "tarball_url": "https://github.com/Graphrt/graphrt-plugins/releases/download/meta-api-v0.1.0/meta-api-0.1.0.tar.gz",
-      "sha256": "<hex of the tarball>", "size_bytes": 29257,
-      "permissions": {"network": true, "secrets": true, "env": ["META_ACCESS_TOKEN"]},
-      "needs_browser": false, "node": ">=20", "warning": null,
-      "status": "beta", "status_reason": "...", "tos_risk": "low",
-      "source": "official", "publisher": "graphrt",
-      "repository_url": "https://github.com/Graphrt/graphrt-plugins/tree/meta-api-v0.1.0/meta-api",
-      "operations_count": 25, "tools": ["get_page"], "node_kinds": [{"kind": "meta-api.get_page", "title": "Get page"}],
-      "readme_url": "https://github.com/Graphrt/graphrt-plugins/blob/meta-api-v0.1.0/meta-api/README.md",
-      "detail_url": "https://github.com/Graphrt/graphrt-plugins/releases/download/catalog/plugin-meta-api-0.1.0.json",
-      "detail_sha256": "<hex of the detail file>", "detail_size_bytes": 23849}]}
-    ```
-    An entry that needs a newer app also has `"min_app_version": "0.2.0"` (see
-    [Minimum app version](#minimum-app-version)); readers that do not know the field ignore it.
-    Each entry links the **detail file** of its version, `plugin-<name>-<version>.json` (at most 1 MiB):
-    ```json
-    {"schema": 2, "name": "meta-api", "version": "0.1.0",
-     "nodes": [{"kind": "meta-api.get_page", "title": "...", "description": "...",
-       "config_schema": {"type": "object", "properties": {"page_id": {"type": "string"}}},
-       "outputs": [{"name": "data", "type": "any", "description": "API result"}]}],
-     "tools": [{"name": "get_page", "description": "..."}]}
-    ```
-    A detail file derives only from the released manifest of that version, so it is **immutable**: it is uploaded
-    once, before either index, and a publish that would give an existing detail file other bytes fails. Readers
-    verify `detail_sha256` and can cache it forever under `<name>-<version>`.
-  - **v1 (older apps):** `https://github.com/Graphrt/graphrt-plugins/releases/download/catalog/index.json`,
-    `schema: 1`, the same entries with `nodes` instead of `node_kinds`/`detail_*`:
-    ```json
-    {"schema": 1, "generated_at": "2026-11-18T10:00:00Z", "plugins": [{
-      "name": "meta-api", "version": "0.1.0", "...": "the v2 list fields up to operations_count",
-      "nodes": [{"kind": "meta-api.get_page", "title": "...", "description": "...",
-        "config_schema": {"type": "object", "properties": {"page_id": {"type": "string"}}},
-        "outputs": [{"name": "data", "type": "any", "description": "API result"}]}],
-      "tools": ["get_page"],
-      "readme_url": "https://github.com/Graphrt/graphrt-plugins/blob/meta-api-v0.1.0/meta-api/README.md"}]}
-    ```
-    The full v1 must fit the desktop app's 16 MiB limit (`MAX_CATALOG_BYTES`, since Desktop 0.1.1). Desktop 0.1.0
-    accepts 2 MiB (`LEGACY_MAX_CATALOG_BYTES`), so the published v1 stays within 2 MiB: while it
-    fits it is published in full; when it would not, it is published without the nodes' `config_schema` and
-    `outputs` (v1 readers treat both as optional; the v2 detail files carry them) and the publish logs a warning.
-  - **Skills (v2 only):** `index-v2.json` also carries `skills`, the published [agent skills](docs/skills.md),
-    covered by the same signature:
-    ```json
-    {"schema": 2, "generated_at": "...", "plugins": ["..."], "skills": [{
-      "name": "kebijakan-refund", "display_name": "Kebijakan Refund dan Retur", "version": "1.0.0", "description": "...",
-      "tarball_url": "https://github.com/Graphrt/graphrt-plugins/releases/download/skill-kebijakan-refund-v1.0.0/skill-kebijakan-refund-1.0.0.tar.gz",
-      "sha256": "<hex of the archive>", "size_bytes": 3535, "publisher": "graphrt"}]}
-    ```
-    Each skill version is its own release `skill-<name>-v<version>`; the archive holds one directory `<name>/`
-    with `SKILL.md` and its reference files (text only). A reader that does not know `skills` ignores the field;
-    `index.json` (v1) does not have it.
-
-  In both, a node's `config_schema` is the manifest's JSON Schema, verbatim, and `outputs` appears when the manifest
-  declares them, so a builder can write correct steps for a plugin that is not installed yet. `warning` is the
-  first `> **Warning:**` blockquote of the shipped README as one line (the Terms of Service warning of
-  `whatsapp-web` and `google-maps-scraper`), else `null`; `operations_count` is the number of nodes. `icon_url` is
-  the plugin's `icon.svg`, a 24×24 SVG published as an asset of the `catalog` release under a name that contains
-  its sha256 prefix, so the URL is immutable (see [docs/icons.md](docs/icons.md)). `source` is `"official"` (built
-  from this repo; `publisher` `"graphrt"`, `repository_url` the plugin's directory at its release tag) or
-  `"community"` (a reviewed third-party plugin from [community-plugins.json](community-plugins.json); `publisher`
-  and `repository_url` are its developer's, and its tarball is mirrored to a `community-<name>-v<version>` release
-  of this repo, see [docs/community-plugins.md](docs/community-plugins.md)); readers treat a missing `source` as
-  `"official"`. Fields added within a schema are optional: readers that do not know them ignore them.
-
-  **Asset limit and pruning:** a GitHub release holds at most 1000 assets. Old icons and detail files are kept so
-  that older indexes keep resolving, so the `catalog` release grows with every icon change and plugin version
-  (about 300 assets today). Publishing warns from 900 assets and refuses above 1000. To prune, delete by hand
-  (`gh release delete-asset catalog <name>`) the `icon-*.svg` and `plugin-*.json` assets that the live
-  `index.json` and `index-v2.json` no longer reference; never delete one they reference.
-- **Desktop app:** reads `index-v2.json` (falling back to `index.json` when it is missing or has an unknown
-  `schema`), fetches a plugin's detail file when it needs node schemas, downloads `tarball_url`, checks `sha256` (and `size_bytes`), extracts it
-  and installs the `<name>/` directory, for example with `graphrt plugin install <extracted>/<name>`. When
-  `needs_browser` is true it then installs Chromium for the bundled Playwright by running
-  `node node_modules/playwright/cli.js install chromium` inside the installed plugin directory. Plugin processes
-  get a clean environment (only `permissions.env` plus `PATH`, `HOME`, `LANG`, `TMPDIR`), so install Chromium into
-  Playwright's default cache under `HOME`, not a custom `PLAYWRIGHT_BROWSERS_PATH`. Plugins with
-  `permissions.secrets` need to be trusted (`--trust-plugin <name>`) to receive plaintext secrets.
-- **By hand:**
-  ```bash
-  curl -LO https://github.com/Graphrt/graphrt-plugins/releases/download/meta-api-v0.1.0/meta-api-0.1.0.tar.gz
-  curl -L https://github.com/Graphrt/graphrt-plugins/releases/download/catalog/SHA256SUMS | shasum -a 256 -c --ignore-missing
-  tar -xzf meta-api-0.1.0.tar.gz
-  graphrt plugin install ./meta-api
-  ```
-
-## Usage
-```bash
-graphrt run <workflow.yaml> --plugins /path/to/graphrt-plugins
-# or install a single plugin
-graphrt plugin install ./meta-api
-```
+Design notes and API research are in [`docs/superpowers/`](docs/superpowers/).
 
 ## Development
+Requires Node.js 20 or newer.
+
+```bash
+npm ci                                  # root tooling (icon sources)
+scripts/install-plugin-dependencies.sh  # npm dependencies of the plugins that have them
+npm run check                           # generated files are in sync
+npm test                                # every plugin's tests and the repository tooling tests
+```
+
 - **Shared library:** the API plugins share `shared/lib`: an HTTP client with safe retries, an origin guard and
   token redaction, plus argument validation, the operation runner, polling and `api_request`.
-- **Generated files:** `npm run sync` copies `shared/lib` into each plugin's `lib/shared/` and regenerates each
-  `graphrt-plugin.json` and `OPERATIONS.md` from `definition.mjs`, and writes the labels from `plugin-status.json` into
-  the READMEs. Never edit those generated files (or the README status lines) by hand.
-- **Tests:** `npm test` runs every suite and fails when the generated files are out of date.
-- **Icons:** `npm run icons` regenerates each `<plugin>/icon.svg` from `icons.json` (needs `npm ci` at the root);
-  see [docs/icons.md](docs/icons.md).
-- **Releases:** `npm run pack:plugins [name...]` builds tarballs, `index.json`, `index-v2.json`, detail files
-  (`details/`), icons (`icons/`) and `SHA256SUMS` in `dist/`;
-  `npm run verify:plugins dist/*.tar.gz` extracts each one and checks its checksums (add `--graphrt <binary>` to also
-  run `graphrt plugin install` into a temporary directory). `npm run publish:plugins` tests, packs and verifies every
-  plugin, creates the releases that do not exist yet and refreshes `catalog`; it never changes a published release,
-  so bump the version in `definition.mjs` (or `graphrt-plugin.json` for google-maps-scraper) to ship a change.
-  `npm run publish:plugins -- --catalog-only` only rebuilds `index.json`, `index-v2.json`, the detail files and
-  `SHA256SUMS` from the published tarballs and uploads new icons and detail files (after a catalog format, status or
-  icon change); it refuses to drop a plugin or change any version, `sha256` or `size_bytes`, and to replace a
-  published detail file with other bytes.
-  `.github/workflows/release.yml` runs the same script on a `<name>-v<version>` tag push or by hand.
-  `npm run pack:skills [name...]` packs [agent skills](docs/skills.md) into `dist/skills/` and prints their catalog
-  entries; every publish that is not `--catalog-only` releases the skill versions that have no release yet.
-  Every publish (including `--catalog-only`, which uses only already-mirrored tarballs) also lists the
-  [community plugins](docs/community-plugins.md); one that fails a check is skipped with its reason, never failing
-  the publish. `node scripts/verify-plugins.mjs --community <name>` runs those checks for one registry entry.
+- **Generated files:** `npm run sync` copies `shared/lib` into each plugin's `lib/shared/`, regenerates each
+  `graphrt-plugin.json` and `OPERATIONS.md` from `definition.mjs`, and writes the labels from `plugin-status.json`
+  into the READMEs. Never edit those generated files (or the README status lines) by hand; `npm test` fails when
+  they are out of date.
+- **Icons:** `npm run icons` regenerates each `<plugin>/icon.svg` from `icons.json`; see
+  [docs/icons.md](docs/icons.md).
+- **Running a workflow against your working tree:** `graphrt run <workflow.yaml> --plugins .` loads every plugin
+  in this checkout.
+- **Releases:** `npm run pack:plugins [name...]` builds tarballs and the catalog files into `dist/`,
+  `npm run verify:plugins dist/*.tar.gz` checks them, and `npm run publish:plugins` (also run by
+  [`release.yml`](.github/workflows/release.yml) on a `<name>-v<version>` tag) creates the missing releases and
+  refreshes the catalog. A published release is never changed, so bump the version to ship a change. Details:
+  [CONTRIBUTING: Releases](CONTRIBUTING.md#releases) and [docs/catalog.md](docs/catalog.md).
+- **Local CI:** `npm run ci:local` runs the CI job in a clean Linux container (needs Docker).
 
-### Multi-user agents
-Plugins whose credential belongs to one end user (GitHub, GitLab, Slack, Notion, Google Workspace, Microsoft 365,
-Zoom, Salesforce, HubSpot, LinkedIn, Meta, TikTok, the ads APIs and others; see each README's "Per-user tokens" section) accept
-`<PLUGIN>_TOOL_TOKEN_SOURCE=context`. Agent tools then act with the end user's own token, which graphrt passes per call
-from the `agent` node's `tool_context` as `access_token`, and never with the plugin's env credential; a call without
-one is refused. Workflow nodes keep using the env. Supabase has its own `SUPABASE_TOOL_MODE=user_rpc`. Details:
-[docs/declarative-plugins.md](docs/declarative-plugins.md#per-user-tool-tokens-toolusertoken).
-
-Want to add a plugin? Read [CONTRIBUTING.md](CONTRIBUTING.md). Design notes and API research are in `docs/superpowers/`.
+## Contributing
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. For a new plugin, check the
+[plugin table](#plugins) for an existing one first and open an issue for large plugins. Questions:
+[hello@graphrt.com](mailto:hello@graphrt.com).
 
 ## License
 Apache-2.0, see [LICENSE](LICENSE).
