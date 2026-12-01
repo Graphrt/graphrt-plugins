@@ -11,6 +11,8 @@ const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
 const MAX_INLINE_COLUMNS = 2000;
 /** Added to a table of rows: the 1-based position of each row in the list (the sheet row for `excel-csv.read` with `header_row: 0`). */
 export const ROW_NUMBER_COLUMN = "row_number";
+/** The column of rows that are single values (texts, numbers): `["a", "b"]` is a table with one column `value`. */
+export const SCALAR_COLUMN = "value";
 const FORMAT_OF_EXTENSION = { csv: "csv", tsv: "csv", txt: "csv", parquet: "parquet", json: "json", jsonl: "ndjson", ndjson: "ndjson" };
 
 /**
@@ -119,10 +121,12 @@ function selectWithPrivacy(source, { hash, drop }) {
 function readExpression(path, spec, name) {
   const format = spec.format ?? formatOfPath(path, name);
   const location = quoteString(path);
+  // The files themselves, not their content: one row per file (a glob lists several).
+  if (format === "files") return `(SELECT file AS path, parse_filename(file) AS name FROM glob(${location}))`;
   if (format === "parquet") return `read_parquet(${location})`;
   if (format === "json") return `read_json_auto(${location})`;
   if (format === "ndjson") return `read_json_auto(${location}, format = 'newline_delimited')`;
-  if (format !== "csv") throw invalidInput(`\`tables.${name}.format\` must be csv, parquet, json or ndjson`);
+  if (format !== "csv") throw invalidInput(`\`tables.${name}.format\` must be csv, parquet, json, ndjson or files`);
   const options = ["header = " + (spec.header === false ? "false" : "true"), "auto_detect = true", "sample_size = -1"];
   if (spec.delimiter !== undefined) {
     if (typeof spec.delimiter !== "string" || spec.delimiter.length !== 1) throw invalidInput(`\`tables.${name}.delimiter\` must be one character`);
@@ -163,8 +167,10 @@ export function inferColumns(rows, name) {
       for (let column = 1; column <= row.length; column += 1) addName(`column_${column}`);
     } else if (row && typeof row === "object") {
       for (const key of Object.keys(row)) addName(key);
+    } else if (row === null || ["string", "number", "boolean"].includes(typeof row)) {
+      addName(SCALAR_COLUMN);
     } else {
-      throw invalidInput(`\`tables.${name}.rows[${index}]\` must be an object or an array`);
+      throw invalidInput(`\`tables.${name}.rows[${index}]\` must be an object, an array or a single value`);
     }
     if (names.length > MAX_INLINE_COLUMNS) throw invalidInput(`\`tables.${name}.rows\` has more than ${MAX_INLINE_COLUMNS} columns`);
   }
@@ -173,6 +179,7 @@ export function inferColumns(rows, name) {
 }
 
 function cellOf(row, columnName, position) {
+  if (row === null || typeof row !== "object") return columnName === SCALAR_COLUMN ? row : null;
   const value = Array.isArray(row) ? row[position] : row[columnName];
   return value === undefined ? null : value;
 }

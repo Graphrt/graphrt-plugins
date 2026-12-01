@@ -96,6 +96,49 @@ export function toText(value) {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
+/**
+ * The path of a text that is exactly one value reference ("{{headline}}", " {{ metrics.units }} ").
+ *
+ * @param template - A text from the map, or undefined (string | undefined)
+ * @returns The path, or null for any other text: literal text around the reference, several references, a list or table mark (string | null)
+ */
+export function loneReference(template) {
+  if (typeof template !== "string") return null;
+  const single = /^\{\{\s*([^{}]+?)\s*\}\}$/.exec(template.trim());
+  if (!single) return null;
+  const { kind, path } = parseReference(single[1]);
+  return kind === "value" && splitPath(path).length > 0 ? path : null;
+}
+
+/**
+ * Sets a value at a dotted path, creating the mappings (or lists, for a number segment) on the way.
+ *
+ * @param target - The object to write into (object)
+ * @param path - Dotted path such as "summary.Kemang" or "rows[0].total" (string)
+ * @param value - The value (any)
+ * @returns Whether it was set: false when a segment is a reserved name (`__proto__`, `prototype`,
+ *   `constructor`) or the path runs through a value that is not a mapping or list (boolean)
+ */
+export function setPath(target, path, value) {
+  const segments = splitPath(path);
+  if (segments.length === 0 || segments.some((segment) => RESERVED_SEGMENTS.has(segment))) return false;
+  let container = target;
+  for (const [index, segment] of segments.entries()) {
+    if (container === null || typeof container !== "object") return false;
+    if (index === segments.length - 1) {
+      container[segment] = value;
+      return true;
+    }
+    if (!hasKey(container, segment) || container[segment] === null || container[segment] === undefined) {
+      container[segment] = /^\d+$/.test(segments[index + 1]) ? [] : {};
+    }
+    container = container[segment];
+  }
+  return false;
+}
+
+const RESERVED_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
+
 function splitPath(path) {
   return String(path).replace(/\[(\d+)\]/g, ".$1").split(".").map((segment) => segment.trim()).filter(Boolean);
 }

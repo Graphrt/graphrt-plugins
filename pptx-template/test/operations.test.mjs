@@ -85,5 +85,5 @@ test("the fill runs in the worker process too", async () => {
 test("the manifest asks for no network and no secrets", () => {
   assert.equal(pluginDefinition.localOnly, true);
   assert.equal(pluginDefinition.noCredentials, true);
-  assert.deepEqual(pluginDefinition.operations.map((operation) => operation.name), ["fill"]);
+  assert.deepEqual(pluginDefinition.operations.map((operation) => operation.name), ["fill", "read"]);
 });

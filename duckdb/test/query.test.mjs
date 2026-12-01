@@ -148,3 +148,23 @@ test("the configuration is checked before anything runs", async () => {
     await assert.rejects(query({ file: "data/sales.csv" }), (error) => error.kind === "invalid_input" && /\.sql/.test(error.message));
   });
 });
+
+test("rows of single values are a table with one column `value`, JSON texts included", async () => {
+  await withProject({}, async ({ query }) => {
+    const data = await query({
+      tables: { results: { rows: ['{"store": "Kemang", "revenue": 200.5}', '{"store": "Dago", "revenue": 45}'] } },
+      sql: "SELECT row_number, value::JSON->>'store' AS store, CAST(value::JSON->>'revenue' AS DOUBLE) AS revenue FROM results ORDER BY row_number",
+    });
+    assert.deepEqual(data.rows, [{ row_number: 1, store: "Kemang", revenue: 200.5 }, { row_number: 2, store: "Dago", revenue: 45 }]);
+  });
+});
+
+test("format files lists the files of a glob without reading them", async () => {
+  await withProject({ files: { "decks/report-2026-09.pptx": "x", "decks/report-2026-10.pptx": "y" } }, async ({ query, projectDirectory }) => {
+    const data = await query({ tables: { decks: { path: "decks/report-*.pptx", format: "files" } }, sql: "SELECT name, path FROM decks ORDER BY name" });
+    assert.deepEqual(data.rows.map((row) => row.name), ["report-2026-09.pptx", "report-2026-10.pptx"]);
+    assert.equal(data.rows[0].path, join(projectDirectory, "decks", "report-2026-09.pptx"));
+    const none = await query({ tables: { decks: { path: "decks/none-*.pptx", format: "files", optional: true, columns: ["path", "name"] } }, sql: "SELECT count(*) FROM decks" });
+    assert.equal(none.value, 0);
+  });
+});

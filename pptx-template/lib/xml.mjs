@@ -229,6 +229,24 @@ export function setTextAfterLabel(paragraph, pattern, value) {
 }
 
 /**
+ * Finds a labelled section of a text body: the first paragraph that starts with the label, and the
+ * paragraphs below it up to the next section label (or the end of the box).
+ *
+ * @param textBody - Text body element
+ * @param pattern - The section's label pattern (RegExp)
+ * @param boundaries - Label patterns of every section of the box, where a section ends (RegExp[])
+ * @returns `{header, body}`: the label's paragraph and the body paragraphs, or null when the label is missing (object | null)
+ */
+export function findSection(textBody, pattern, boundaries) {
+  const paragraphs = paragraphsOf(textBody);
+  const start = paragraphs.findIndex((paragraph) => pattern.test(paragraphText(paragraph)));
+  if (start === -1) return null;
+  let end = paragraphs.findIndex((paragraph, index) => index > start && boundaries.some((boundary) => boundary.test(paragraphText(paragraph))));
+  if (end === -1) end = paragraphs.length;
+  return { header: paragraphs[start], body: paragraphs.slice(start + 1, end) };
+}
+
+/**
  * Fills one labelled section of a text body ("Overall performance:" and the text that belongs to it). The
  * section's text is inline after the label, or in the paragraphs below it up to the next section label.
  * Body paragraphs are reused, removed or cloned so there is one paragraph per line.
@@ -240,13 +258,9 @@ export function setTextAfterLabel(paragraph, pattern, value) {
  * @returns Whether the label was found (boolean)
  */
 export function fillSection(textBody, pattern, boundaries, lines) {
-  const paragraphs = paragraphsOf(textBody);
-  const start = paragraphs.findIndex((paragraph) => pattern.test(paragraphText(paragraph)));
-  if (start === -1) return false;
-  let end = paragraphs.findIndex((paragraph, index) => index > start && boundaries.some((boundary) => boundary.test(paragraphText(paragraph))));
-  if (end === -1) end = paragraphs.length;
-  const header = paragraphs[start];
-  const body = paragraphs.slice(start + 1, end);
+  const section = findSection(textBody, pattern, boundaries);
+  if (!section) return false;
+  const { header, body } = section;
   const headerRuns = runsOf(header);
   let splitAt = headerRuns.length;
   let hadTail = false;

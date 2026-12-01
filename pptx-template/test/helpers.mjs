@@ -9,6 +9,7 @@ import PizZip from "pizzip";
 import { createOperationRunner } from "../lib/shared/operations.mjs";
 import { createPluginDefinition } from "../definition.mjs";
 import { fillDeck } from "../lib/fill-deck.mjs";
+import { readDeck as readDeckWithMap } from "../lib/read-deck.mjs";
 import { PptxPackage } from "../lib/pptx-package.mjs";
 import { listShapes, shapeText, tableTexts } from "../lib/shapes.mjs";
 import { childElements, NS, paragraphsOf, runsOf, runText, isBold, firstChild } from "../lib/xml.mjs";
@@ -91,8 +92,13 @@ export function fill(bytes, map, values) {
   return fillDeck({ bytes, map, values });
 }
 
+/** Reads a deck with a template map in-process (no worker). */
+export function readWithMap(bytes, map, values) {
+  return readDeckWithMap({ bytes, map, values });
+}
+
 /**
- * Creates temp folders and an operation runner whose fill runs in-process (or in the real worker with `worker: true`).
+ * Creates temp folders and an operation runner whose fill and read run in-process (or in the real worker with `worker: true`).
  *
  * @param options - `{environment, worker}` (object)
  * @param work - `async ({runOperation, inputDirectory, outputDirectory, outsideDirectory}) => void` (function)
@@ -101,7 +107,8 @@ export async function withDeckRunner({ environment = {}, worker = false } = {}, 
   const baseDirectory = await realpath(await mkdtemp(join(tmpdir(), "graphrt-pptx-test-")));
   const directories = { inputDirectory: join(baseDirectory, "in"), outputDirectory: join(baseDirectory, "out"), outsideDirectory: join(baseDirectory, "outside") };
   for (const directory of Object.values(directories)) await mkdir(directory);
-  const runTask = async (task, payload) => fillDeck({ bytes: Buffer.from(payload.bytes), map: payload.map, values: payload.values });
+  const tasks = { fill: fillDeck, read: readDeckWithMap };
+  const runTask = async (task, payload) => tasks[task]({ bytes: Buffer.from(payload.bytes), map: payload.map, values: payload.values });
   const runOperation = createOperationRunner(createPluginDefinition(worker ? {} : { runTask }), {
     PPTX_TEMPLATE_INPUT_DIRS: directories.inputDirectory,
     PPTX_TEMPLATE_OUTPUT_DIR: directories.outputDirectory,

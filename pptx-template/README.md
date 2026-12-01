@@ -8,7 +8,7 @@ on your own computer, and keeps the template's look: only the text of existing r
 changes (or a paragraph, table row or slide is copied), so fonts, sizes, colours, bullets and pictures stay as the
 template has them. Decks made in Google Slides work too (File > Download > Microsoft PowerPoint).
 
-One operation, `fill`, does it in two ways:
+The operation `fill` does it in two ways:
 
 - **Marks in the template (the main way).** Write `{{key}}` where a value goes, `{{list:key}}` alone in a
   paragraph for one paragraph (bullet) per item, and `{{table:key}}` in a table row for one row per item.
@@ -17,6 +17,9 @@ One operation, `fill`, does it in two ways:
   month's. A small YAML or JSON file says which slide (by a text on it), which box (by a text in it, or by being
   closest to another box), which paragraph (by its label) and which table row (by its label) each value goes to.
   A changed template means a changed map, not changed code. Format: [TEMPLATE-MAP.md](TEMPLATE-MAP.md).
+
+The second operation, `read`, is the inverse of `fill` with the same template map: it takes the texts back out
+of a deck (last month's figures, a deck someone edited by hand) in the shape of the values `fill` takes.
 
 The template is read, never changed; the filled deck is a new file. With the map, a slide can be copied once per
 item (one slide per store). Every fill also checks the deck and returns **QC flags**:
@@ -36,6 +39,9 @@ The deck is unzipped and edited as XML with [pizzip](https://github.com/open-xml
   `if_exists: overwrite` replaces an earlier deck of that name (workflow nodes only, never the template). The
   result has `deck`, `slides`, `flags` (`code`, `severity`, `slide`, `message`), `errors` (how many flags are
   errors), `table_cells`, `table_cells_changed`, `table_changes` (up to 500) and `report` (the same as Markdown).
+
+- **`read`:** `template` (.pptx) + `map` (+ optional `values`) returns `values`, `flags` and `slides`. Nothing
+  is written. See [Reading a deck back](#reading-a-deck-back).
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 
@@ -70,6 +76,39 @@ slides:
 ```
 The copies share the slide's layout and pictures; speaker notes are not copied, and a slide with a chart is
 flagged (`copy_shares_parts`) because the copies would share it.
+
+### Reading a deck back
+`read` takes the same template map as `fill`. Wherever the map would write a value from a lone reference such as
+`"{{headline}}"`, it reads the deck's current text there and puts it at that path, relative to the item in a
+`for_each` rule. `values` holds only what the map needs to choose slides and items: the lists named by `for_each`,
+with the fields used in `match`, `label` and row labels.
+
+```json
+{"template": "store-report-2026-10.pptx", "map": "map.yaml", "values": {"stores": [{"name": "Kemang"}, {"name": "Dago"}]}}
+```
+
+returns (`data`):
+
+```json
+{
+  "values": {
+    "month_name": "October 2026",
+    "stores": [
+      {"name": "Kemang", "headline": "Kemang grew 8% on weekend traffic.", "metrics": {"revenue": ["$52,400", "$48,100"]},
+       "highlights": "Coffee sales grew.\nTwo new baristas started.", "topic": "Weekend promo"},
+      {"name": "Dago", "headline": "Dago held steady through the rainy weeks.", "metrics": {"revenue": ["$31,900", "$32,300"]},
+       "highlights": "Pastry sales doubled.", "topic": "Rainy day bundle"}
+    ]
+  },
+  "flags": [],
+  "slides": 4
+}
+```
+
+What each write reads is in [TEMPLATE-MAP.md](TEMPLATE-MAP.md#reading-a-deck-with-read). Texts come back as they
+are on the slide (`"$52,400"`, not a number). A slide, box, paragraph or table row the deck lacks is left out of the
+values and flagged with the same codes as `fill` (`slide_missing`, `shape_missing`, `paragraph_missing`,
+`table_row_missing`). Filling a deck and reading it back with the same map gives the filled values again.
 
 ## Prerequisites
 - Node.js 20 or newer.
@@ -121,13 +160,13 @@ month's report) with its template map: the month on the title slide, a table by 
 ## Agent policy
 `fill` is available to agents as a tool: it reads only from the allowed folders and writes only new files in the
 output folder. `if_exists: overwrite` is for workflow nodes only (`permission_denied` for tools), and never
-replaces the template.
+replaces the template. `read` is a tool too: it reads from the allowed folders and writes nothing.
 
 ## Safety
 - Files only inside the allowed folders: realpath on both sides, a separator-suffixed prefix match, no symlinks out,
   no hard links, no FIFOs or devices; a file outside and a missing file get the same `not_found`.
-- The template's zip directory is checked before unpacking (parts and unpacked size), and the fill runs in a
-  short-lived worker process under a memory budget and a timeout.
+- The template's zip directory is checked before unpacking (parts and unpacked size), and the fill (or read) runs
+  in a short-lived worker process under a memory budget and a timeout.
 - A deck is written to a private staging file and published with `link()` (never replaces a file) or, for
   `if_exists: overwrite`, `rename()` over a plain file.
 - The template map is checked before anything is filled: unknown keys, bad patterns and missing parts are errors.
@@ -135,14 +174,32 @@ replaces the template.
 ## Errors
 | Kind | When |
 |------|------|
-| `invalid_input` | Not a .pptx, a broken template, a bad template map (the message names the key), an output name that exists or is not a plain file name |
+| `invalid_input` | Not a .pptx, a broken template, a bad template map (the message names the key), an output name that exists or is not a plain file name, `read` without a `map` |
 | `not_found` | The template or map is not in the allowed folders |
 | `setup_required` | `PPTX_TEMPLATE_INPUT_DIRS` or `PPTX_TEMPLATE_OUTPUT_DIR` is not set or not a folder, or `npm install` was not run |
 | `permission_denied` | A tool asked for `if_exists: overwrite` |
 | `timeout`, `plugin_error` | The worker passed its time or memory budget |
 
-Problems inside the deck (a slide, box or value not found) are not errors: the deck is saved and they come back as
-flags.
+Problems inside the deck (a slide, box or value not found) are not errors: the deck is saved (or read) and they come
+back as flags.
+
+## Changelog
+All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
+dates are the release dates (UTC).
+
+### [0.2.0] - Unreleased
+
+#### Added
+- `read`: the inverse of `fill` with the same template map. Returns the deck's texts where the map would write a
+  lone `{{path}}` reference (box text, paragraphs by `index`, `starts_with`, `after` and `section`, `replace`
+  matches, table rows) in the shape of the values `fill` takes, with flags for what the deck lacks. Read only, in
+  the same worker process and limits as `fill`.
+
+### [0.1.0] - Unreleased
+
+#### Added
+- First version: `fill` with `{{key}}`, list and table marks or a template map, one slide per item, `[QC]` marks
+  and QC flags.
 
 ## License
 Apache-2.0, see [LICENSE](../LICENSE).

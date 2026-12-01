@@ -1,9 +1,11 @@
 /**
- * pptx-template's one operation: fill a .pptx template with values and save the deck.
+ * pptx-template's operations: `fill` (fill a .pptx template with values and save the deck) and `read`
+ * (read-operation.mjs, its inverse with the same template map).
  */
 import { checkOutputName } from "../lib/named-output.mjs";
 import { permissionDenied } from "../lib/errors.mjs";
 import { buildReport } from "../lib/report.mjs";
+import { readOperation } from "./read-operation.mjs";
 
 const fillOperation = {
   name: "fill",
@@ -48,4 +50,4 @@ const fillOperation = {
   },
 };
 
-export const deckOperations = [fillOperation];
+export const deckOperations = [fillOperation, readOperation];

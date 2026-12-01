@@ -16,7 +16,10 @@ Each call gets a fresh in-memory database that may read only the allowed directo
   - `tables`: a name per source. A file path (a glob such as `data/sales-*.parquet` reads several), `{path, ...}`
     with options, or `{rows}`: rows of an earlier node, as objects or as arrays (columns `column_1`, `column_2`, ...).
     A `row_number` column (the 1-based position of each row) is added to rows, which is the sheet row of
-    `excel-csv.read` with `header_row: 0`.
+    `excel-csv.read` with `header_row: 0`. Rows that are single values (texts such as the JSON results of
+    earlier nodes) are a table with one column `value` (`value::JSON->>'store'`).
+  - `format: files`: the files a path or glob names, not their content (columns `path` and `name`), for
+    example to pick last month's deck of a folder.
   - `hash_columns` and `drop_columns` per table: columns with personal data (email, phone, order id) are seen by the
     SQL only as a one-way MD5 hash (still countable and joinable) or not at all.
   - `optional: true` with `columns`: a monthly export that is not there yet becomes an empty table instead of an error.
@@ -114,7 +117,7 @@ All notable changes to this plugin. Versions match the `duckdb-v<version>` tags 
 
 #### Added
 - First release: `query` with file and row tables, named queries, `$name` parameters, hashed and dropped columns,
-  optional files, nested JSON results.
+  optional files, nested JSON results, rows of single values, file listings (`format: files`).
 
 ## License
 Apache-2.0
