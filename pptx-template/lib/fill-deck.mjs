@@ -1,0 +1,470 @@
+/**
+ * Fills a .pptx template with values: first what the template map says (for templates without marks),
+ * then every `{{...}}` mark. Returns the new deck and what a person should check before sending it:
+ *
+ * - text much longer than the text it replaces (it may overflow its box), or much shorter where the map asks,
+ * - "[QC] " before every field whose path is in the `errors` list of the values, and a flag for every such
+ *   path that has no place on the deck,
+ * - slides, boxes, paragraphs, table rows and values that were not found,
+ * - every table cell that differs from the template.
+ */
+import { PptxPackage } from "./pptx-package.mjs";
+import { countStacked, findShapes, listShapes, rowCells, shapeText, tableRows, tableTexts, cellText } from "./shapes.mjs";
+import { fillTableMarks, fillTextBody, setCellText } from "./placeholders.mjs";
+import { formatLike } from "./number-format.mjs";
+import { createScope, isTruthy, lookup, parseReference, render, toText } from "./values.mjs";
+import { DEFAULT_QC_PREFIX } from "./template-map.mjs";
+import {
+  bodyText, childElements, cloneAfter, fillSection, firstChild, labelPattern, NS, paragraphsOf, paragraphText,
+  setBodyText, setParagraphText, setTextAfterLabel,
+} from "./xml.mjs";
+
+const OVERFLOW_RATIO = 1.25;
+const OVERFLOW_MIN_EXTRA_CHARS = 80;
+const UNDERFILL_RATIO = 0.6;
+const MAX_TABLE_CHANGES = 500;
+const EMU_PER_POINT = 12700;
+
+/**
+ * Fills a deck.
+ *
+ * @param input - `{bytes, map, values}`: the template (Buffer), a checked template map or null, the values (object)
+ * @returns `{bytes, slides, flags, tableCells, tableCellsChanged, tableChanges}` (object)
+ */
+export function fillDeck({ bytes, map, values }) {
+  const filler = new DeckFiller(new PptxPackage(bytes), map ?? { qcPrefix: DEFAULT_QC_PREFIX, slides: [] }, values ?? {});
+  return filler.run();
+}
+
+class DeckFiller {
+  constructor(deck, map, values) {
+    this.deck = deck;
+    this.map = map;
+    this.root = createScope(values, null, "");
+    this.scopes = [this.root];
+    this.flags = [];
+    this.touched = new Map();
+    this.marked = new Set();
+    this.used = new Map();
+    this.slideScopes = new Map();
+    this.templateTables = new Map();
+    this.itemScopes = new Map();
+  }
+
+  run() {
+    for (const slide of this.deck.slides()) this.templateTables.set(slide.partName, this.tablesOf(slide));
+    for (const rule of this.map.slides) this.applyRule(rule);
+    for (const slide of this.deck.slides()) this.fillMarks(slide, this.slideScopes.get(slide.partName) ?? this.root);
+    this.checkLengths();
+    this.flagUnplaced();
+    const slides = this.deck.slides();
+    const numberOf = new Map(slides.map((slide, index) => [slide.partName, index + 1]));
+    const flags = this.flags.map(({ slide, ...flag }) => ({ ...flag, slide: slide ? numberOf.get(slide) ?? 0 : 0 }));
+    const { cells, changes, total } = this.compareTables(slides, numberOf);
+    return { bytes: this.deck.toBuffer(), slides: slides.length, flags, tableCells: cells, tableCellsChanged: total, tableChanges: changes };
+  }
+
+  flag(code, severity, slide, message) {
+    this.flags.push({ code, severity, slide: slide?.partName ?? null, message });
+  }
+
+  // ---------------------------------------------------------------- slides
+
+  applyRule(rule) {
+    if (!rule.forEach) {
+      const slides = this.matchSlides(rule.match, this.root);
+      if (slides.length === 0 && isTruthy(rule.required, this.root)) this.flag("slide_missing", "error", null, `${rule.name}: no slide matches ${describe(rule.match)}`);
+      for (const slide of slides) this.applyToSlide(rule, slide, this.root);
+      return;
+    }
+    const { value: items, found } = lookup(this.root, rule.forEach);
+    if (!found || !Array.isArray(items)) {
+      this.flag("value_missing", "warn", null, `${rule.name}: \`${rule.forEach}\` is not a list in the values; its slides keep the template text`);
+      return;
+    }
+    const scopes = items.map((item, index) => this.itemScope(item, rule, index));
+    if (rule.duplicate) {
+      this.duplicateForItems(rule, scopes);
+      return;
+    }
+    for (const scope of scopes) {
+      const slides = this.matchSlides(rule.match, scope);
+      if (slides.length === 0 && isTruthy(rule.required, scope)) this.flag("slide_missing", "error", null, `${scope.label}: no slide matches ${describe(rule.match, scope)}`);
+      for (const slide of slides) this.applyToSlide(rule, slide, scope);
+    }
+  }
+
+  // One scope per item, shared by every rule that lists it, so its `errors` are checked once.
+  itemScope(item, rule, index) {
+    const key = item !== null && typeof item === "object" ? item : `${rule.forEach}[${index}]`;
+    if (!this.itemScopes.has(key)) {
+      const scope = createScope(item, this.root, "");
+      scope.label = rule.label ? render(rule.label, scope).text : `${rule.forEach}[${index + 1}]`;
+      this.scopes.push(scope);
+      this.itemScopes.set(key, scope);
+    }
+    return this.itemScopes.get(key);
+  }
+
+  duplicateForItems(rule, scopes) {
+    // The template slide is found by the match's literal text: its marks belong to the items.
+    const template = this.matchSlides(rule.match, createScope({}))[0];
+    if (!template) {
+      this.flag("slide_missing", "error", null, `${rule.name}: no slide matches ${describe(rule.match)}`);
+      return;
+    }
+    if (scopes.length === 0) {
+      this.flag("no_items", "warn", template, `${rule.name}: \`${rule.forEach}\` is empty; the template slide is kept as it is`);
+      return;
+    }
+    const slides = [template];
+    for (const scope of scopes.slice(1)) {
+      const { slide, sharedParts } = this.deck.duplicateSlide(template, slides[slides.length - 1]);
+      this.templateTables.set(slide.partName, this.templateTables.get(template.partName));
+      if (sharedParts > 0) this.flag("copy_shares_parts", "info", slide, `${scope.label}: the copied slide shares ${sharedParts} chart(s) or embedded object(s) with the template slide; changing one changes all`);
+      slides.push(slide);
+    }
+    scopes.forEach((scope, index) => this.applyToSlide(rule, slides[index], scope));
+  }
+
+  matchSlides(match, scope) {
+    return this.deck.slides().filter((slide, index) => {
+      if (match.index !== undefined && match.index !== index + 1) return false;
+      const shapes = listShapes(slide.document);
+      const texts = shapes.filter((shape) => shape.textBody).map((shape) => shapeText(shape));
+      if (match.title !== undefined && !texts.some((text) => text.trim() === render(match.title, scope).text)) return false;
+      if (match.contains !== undefined && !texts.some((text) => text.includes(render(match.contains, scope).text))) return false;
+      if (match.has_table !== undefined && shapes.some((shape) => shape.table) !== match.has_table) return false;
+      return true;
+    });
+  }
+
+  applyToSlide(rule, slide, scope) {
+    if (!this.slideScopes.has(slide.partName)) this.slideScopes.set(slide.partName, scope);
+    const where = scope.label || rule.name;
+    for (const spec of rule.tables) this.fillTables(spec, slide, scope, where);
+    for (const spec of rule.shapes) this.fillShapes(spec, slide, scope, where);
+    for (const check of rule.checks) this.runCheck(check, slide, scope);
+  }
+
+  // ---------------------------------------------------------------- values and [QC]
+
+  /** Renders a text; returns null (and flags it unless optional) when a reference has no value. */
+  value(template, scope, slide, where, optional) {
+    const result = render(template, scope);
+    if (result.missing.length > 0) {
+      if (!optional) this.flag("value_missing", "warn", slide, `${where}: no value for ${result.missing.map((path) => `\`${path}\``).join(", ")}; the template text is kept`);
+      return null;
+    }
+    const failed = result.references.filter((reference) => errorsOf(reference.scope).includes(reference.path));
+    for (const reference of failed) this.markFailed(reference, slide);
+    return { text: failed.length > 0 ? this.map.qcPrefix + result.text : result.text, value: result.value };
+  }
+
+  markFailed(reference, slide) {
+    if (!this.used.has(reference.scope)) this.used.set(reference.scope, new Set());
+    this.used.get(reference.scope).add(reference.path);
+    const key = `${this.scopes.indexOf(reference.scope)}:${reference.path}`;
+    if (this.marked.has(key)) return;
+    this.marked.add(key);
+    const owner = reference.scope.label ? `${reference.scope.label} ` : "";
+    this.flag("field_failed_check", "error", slide, `${owner}${reference.path} failed a check. Marked ${this.map.qcPrefix.trim()} on the slide.`);
+  }
+
+  flagUnplaced() {
+    for (const scope of this.scopes) {
+      const used = this.used.get(scope) ?? new Set();
+      for (const path of errorsOf(scope)) {
+        if (used.has(path)) continue;
+        const owner = scope.label ? `${scope.label} ` : "";
+        this.flag("qc_flag_unplaced", "error", null, `${owner}${path}: failed a check but has no place on the deck to mark ${this.map.qcPrefix.trim()}. Check it before sending the deck.`);
+      }
+    }
+  }
+
+  touch(shape, slide, where) {
+    if (!this.touched.has(shape.element)) this.touched.set(shape.element, { shape, slide, where, before: shapeText(shape), underfill: false });
+    return this.touched.get(shape.element);
+  }
+
+  // ---------------------------------------------------------------- boxes
+
+  fillShapes(spec, slide, scope, where) {
+    const shapes = findShapes(listShapes(slide.document), spec.find, scope);
+    if (shapes.length === 0) {
+      if (isTruthy(spec.required, scope)) this.flag("shape_missing", "warn", slide, `${where}: no box matches ${describe(spec.find, scope)}`);
+      return;
+    }
+    for (const shape of shapes) {
+      const record = this.touch(shape, slide, where);
+      if (spec.underfill) record.underfill = true;
+      this.applyLayout(spec, shape.textBody);
+      if (spec.replace) this.replaceInShape(spec, shape, slide, scope, where);
+      if (spec.text !== undefined) this.setShapeText(spec, shape, slide, scope, where);
+      const boundaries = spec.paragraphs.filter((item) => item.section !== undefined).map((item) => labelPattern(render(item.section, scope).text));
+      for (const item of spec.paragraphs) this.fillParagraph(item, shape, slide, scope, where, boundaries);
+    }
+  }
+
+  applyLayout(spec, textBody) {
+    const bodyProperties = firstChild(textBody, NS.a, "bodyPr");
+    if (spec.anchor && bodyProperties) bodyProperties.setAttribute("anchor", spec.anchor);
+    if (spec.insetTop !== undefined && bodyProperties) bodyProperties.setAttribute("tIns", String(spec.insetTop));
+    if (spec.space_before !== undefined) setSpaceBefore(paragraphsOf(textBody)[0], spec.space_before);
+  }
+
+  replaceInShape(spec, shape, slide, scope, where) {
+    const replacement = this.value(spec.replace.with, scope, slide, where, spec.optional);
+    if (!replacement) return;
+    const pattern = new RegExp(spec.replace.pattern);
+    for (const paragraph of paragraphsOf(shape.textBody)) {
+      const text = paragraphText(paragraph);
+      if (pattern.test(text)) setParagraphText(paragraph, text.replace(pattern, () => replacement.text));
+    }
+  }
+
+  setShapeText(spec, shape, slide, scope, where) {
+    const result = this.value(spec.text, scope, slide, where, spec.optional);
+    if (!result) return;
+    const before = bodyText(shape.textBody).trim();
+    setBodyText(shape.textBody, result.text);
+    if (spec.flag_if_changed && before !== result.text.trim()) {
+      const messageScope = createScope({ old: before, new: result.text.trim() }, scope);
+      this.flag("text_changed", "warn", slide, `${where}: ${render(spec.flag_if_changed, messageScope).text}`);
+    }
+  }
+
+  fillParagraph(item, shape, slide, scope, where, boundaries) {
+    const textBody = shape.textBody;
+    const label = [item.section, item.after, item.starts_with].find((selector) => selector !== undefined);
+    const selector = item.index !== undefined ? `paragraph ${item.index}` : `"${render(label, scope).text}"`;
+    const result = item.text === undefined ? null : this.value(item.text, scope, slide, `${where} ${selector}`, item.optional);
+    if (item.text !== undefined && !result) return;
+    let found;
+    if (item.section !== undefined) {
+      const lines = result.text.split("\n").filter((line) => line.trim() !== "");
+      found = fillSection(textBody, labelPattern(render(item.section, scope).text), boundaries, lines.length > 0 ? lines : [""]);
+    } else if (item.after !== undefined) {
+      const pattern = labelPattern(render(item.after, scope).text);
+      const paragraph = paragraphsOf(textBody).find((candidate) => pattern.test(paragraphText(candidate)));
+      found = Boolean(paragraph);
+      if (paragraph && result) setTextAfterLabel(paragraph, pattern, result.text);
+      if (paragraph && item.expect) this.expect(item, paragraph, slide, scope, where);
+    } else {
+      const prefix = item.starts_with === undefined ? null : render(item.starts_with, scope).text;
+      const paragraphs = paragraphsOf(textBody);
+      const paragraph = item.index !== undefined ? paragraphs[item.index - 1] : paragraphs.find((candidate) => paragraphText(candidate).trimStart().startsWith(prefix));
+      found = Boolean(paragraph);
+      if (paragraph && item.expect) this.expect(item, paragraph, slide, scope, where);
+      if (paragraph && result) setParagraphLines(paragraph, result.text);
+    }
+    if (!found && isTruthy(item.required, scope)) this.flag("paragraph_missing", "warn", slide, `${where}: the box has no ${selector} paragraph; ${result ? "its value was not placed" : "nothing was checked"}`);
+  }
+
+  expect(item, paragraph, slide, scope, where) {
+    const text = paragraphText(paragraph);
+    const absent = item.expect.map((expected) => render(expected, scope).text).filter((expected) => !text.includes(expected));
+    if (absent.length === 0) return;
+    const message = item.message ? render(item.message, scope).text : `the paragraph "${text.slice(0, 40)}" does not contain ${absent.map((value) => `"${value}"`).join(", ")}`;
+    this.flag("text_mismatch", "warn", slide, `${where}: ${message}`);
+  }
+
+  // ---------------------------------------------------------------- tables
+
+  fillTables(spec, slide, scope, where) {
+    const tables = findShapes(listShapes(slide.document), spec.find, scope, "table");
+    if (tables.length === 0) {
+      if (isTruthy(spec.required, scope)) this.flag("table_missing", "warn", slide, `${where}: no table matches ${describe(spec.find, scope)}`);
+      return;
+    }
+    for (const { table } of tables) {
+      const rows = tableRows(table);
+      for (const entry of spec.rows) {
+        const label = render(entry.label, scope).text.trim();
+        const result = render(entry.values, scope);
+        const required = isTruthy(entry.required, scope);
+        const row = rows.find((candidate) => {
+          const cell = rowCells(candidate)[spec.labelColumn - 1];
+          return cell !== undefined && cellText(cell).trim() === label;
+        });
+        if (result.missing.length > 0) {
+          if (row && required) this.flag("value_missing", "warn", slide, `${where}: no value for ${result.missing.map((path) => `\`${path}\``).join(", ")} (table row "${label}"); the row keeps the template text`);
+          continue;
+        }
+        if (!row) {
+          if (required) this.flag("table_row_missing", "warn", slide, `${where}: the table has no row "${label}"; its values were not placed`);
+          continue;
+        }
+        const values = Array.isArray(result.value) ? result.value : [result.value];
+        const cells = rowCells(row);
+        values.forEach((value, offset) => {
+          const cell = cells[spec.firstColumn - 1 + offset];
+          if (cell && value !== undefined) setCellText(cell, formatLike(value, cellText(cell)));
+        });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- checks
+
+  runCheck(check, slide, scope) {
+    const matches = findShapes(listShapes(slide.document), check.find, scope);
+    const count = check.stacked ? countStacked(matches) : matches.length;
+    if (count === 0) return;
+    const messageScope = createScope({ count, texts: matches.map((shape) => shapeText(shape).trim()).join(", ") }, scope);
+    this.flag(check.code, check.severity, slide, `${scope.label ? `${scope.label}: ` : ""}${render(check.message, messageScope).text}`);
+  }
+
+  checkLengths() {
+    for (const { shape, slide, where, before, underfill, marks } of this.touched.values()) {
+      const after = shapeText(shape);
+      if (marks) {
+        // A mark says nothing about how much text fits: compare with what the box can hold.
+        const capacity = estimateCapacity(shape);
+        if (capacity !== null && after.length > capacity) {
+          this.flag("text_overflow_risk", "warn", slide, `${where}: box "${shape.name}" has ${after.length} characters; about ${capacity} fit at its size and font. Check that it still fits.`);
+        }
+      } else if (after.length > OVERFLOW_RATIO * before.length && after.length - before.length > OVERFLOW_MIN_EXTRA_CHARS) {
+        this.flag("text_overflow_risk", "warn", slide, `${where}: box "${shape.name}" has ${after.length} characters vs ${before.length} in the template. Check that it still fits.`);
+      }
+      if (underfill && after.length < UNDERFILL_RATIO * before.length) {
+        this.flag("text_underfill", "info", slide, `${where}: box "${shape.name}" has ${after.length} characters vs ${before.length} in the template; part of the box stays empty.`);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- marks
+
+  fillMarks(slide, scope) {
+    const where = scope.label || `slide ${this.deck.slides().findIndex((candidate) => candidate.partName === slide.partName) + 1}`;
+    for (const shape of listShapes(slide.document)) {
+      if (shape.table) {
+        fillTableMarks(shape.table, (path) => this.resolveTable(path, scope, slide, where));
+        for (const row of tableRows(shape.table)) {
+          for (const cell of rowCells(row)) {
+            const textBody = firstChild(cell, NS.a, "txBody");
+            if (textBody && bodyText(textBody).includes("{{")) fillTextBody(textBody, (inner) => this.resolveMark(inner, scope, slide, where));
+          }
+        }
+      } else if (shape.textBody && shapeText(shape).includes("{{")) {
+        this.touch(shape, slide, where).marks = true;
+        fillTextBody(shape.textBody, (inner) => this.resolveMark(inner, scope, slide, where));
+      }
+    }
+  }
+
+  resolveMark(inner, scope, slide, where) {
+    const { kind, path } = parseReference(inner);
+    if (kind === "table") return { missing: true };
+    const result = this.value(`{{${path}}}`, scope, slide, where, false);
+    if (!result) return { missing: true };
+    if (kind === "list") {
+      const items = Array.isArray(result.value) ? result.value.map(toText) : toText(result.value).split("\n").filter((line) => line.trim() !== "");
+      if (items.length > 0 && result.text.startsWith(this.map.qcPrefix)) items[0] = this.map.qcPrefix + items[0];
+      return { items };
+    }
+    if (isFormattedNumber(result.value)) {
+      // `{"value": 0.142, "format": "0.00%"}` in a text: the number in its own format.
+      const prefix = result.text.startsWith(this.map.qcPrefix) ? this.map.qcPrefix : "";
+      return { text: prefix + formatLike(result.value, "") };
+    }
+    return { text: result.text };
+  }
+
+  resolveTable(path, scope, slide, where) {
+    const result = this.value(`{{${path}}}`, scope, slide, where, false);
+    if (!result) return { missing: true };
+    if (!Array.isArray(result.value) || !result.value.every(Array.isArray)) {
+      this.flag("value_invalid", "warn", slide, `${where}: \`${path}\` must be a list of rows (each a list of cells) for {{table:${path}}}`);
+      return { missing: true };
+    }
+    return { rows: result.value };
+  }
+
+  // ---------------------------------------------------------------- tables vs template
+
+  tablesOf(slide) {
+    return listShapes(slide.document).filter((shape) => shape.table).map((shape) => tableTexts(shape.table));
+  }
+
+  compareTables(slides, numberOf) {
+    let cells = 0;
+    const changes = [];
+    let total = 0;
+    for (const slide of slides) {
+      const before = this.templateTables.get(slide.partName) ?? [];
+      this.tablesOf(slide).forEach((table, tableIndex) => {
+        table.forEach((row, rowIndex) => {
+          cells += row.length;
+          row.forEach((text, columnIndex) => {
+            const template = before[tableIndex]?.[rowIndex]?.[columnIndex];
+            if (template === undefined || template === text) return;
+            total += 1;
+            if (changes.length < MAX_TABLE_CHANGES) {
+              changes.push({ slide: numberOf.get(slide.partName), table: tableIndex + 1, row: rowIndex + 1, column: columnIndex + 1, template, filled: text });
+            }
+          });
+        });
+      });
+    }
+    return { cells, changes, total };
+  }
+}
+
+/**
+ * About how many characters fit in a text box: an average character is half the font size wide and a line
+ * 1.2 times the font size high (the first run's size, else 18 pt). Null when the box has no size.
+ */
+function estimateCapacity(shape) {
+  const extent = firstChild(firstChild(firstChild(shape.element, NS.p, "spPr"), NS.a, "xfrm"), NS.a, "ext");
+  if (!extent) return null;
+  const sizes = [...shape.textBody.getElementsByTagNameNS(NS.a, "rPr")].map((properties) => Number(properties.getAttribute("sz"))).filter((size) => size > 0);
+  const points = (sizes[0] ?? 1800) / 100;
+  const widthPoints = Number(extent.getAttribute("cx")) / EMU_PER_POINT;
+  const heightPoints = Number(extent.getAttribute("cy")) / EMU_PER_POINT;
+  const perLine = Math.floor(widthPoints / (points * 0.5));
+  const lines = Math.max(1, Math.floor(heightPoints / (points * 1.2)));
+  return perLine > 0 ? perLine * lines : null;
+}
+
+function isFormattedNumber(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "value");
+}
+
+function errorsOf(scope) {
+  const errors = scope?.values?.errors;
+  return Array.isArray(errors) ? errors.filter((entry) => typeof entry === "string") : [];
+}
+
+function describe(selector, scope = createScope({})) {
+  const parts = Object.entries(selector).map(([key, value]) => (key === "near" ? `near (${describe(value, scope)})` : `${key} ${JSON.stringify(typeof value === "string" ? render(value, scope).text : value)}`));
+  return parts.join(", ");
+}
+
+function setParagraphLines(paragraph, text) {
+  const lines = text.split("\n");
+  setParagraphText(paragraph, lines[0]);
+  let previous = paragraph;
+  for (const line of lines.slice(1)) {
+    previous = cloneAfter(previous);
+    setParagraphText(previous, line);
+  }
+}
+
+// `<a:spcBef><a:spcPts val="..."/></a:spcBef>` in the paragraph properties, in schema order.
+function setSpaceBefore(paragraph, points) {
+  if (!paragraph) return;
+  const document = paragraph.ownerDocument;
+  let properties = firstChild(paragraph, NS.a, "pPr");
+  if (!properties) {
+    properties = document.createElementNS(NS.a, "a:pPr");
+    paragraph.insertBefore(properties, paragraph.firstChild);
+  }
+  for (const existing of childElements(properties, NS.a, "spcBef")) properties.removeChild(existing);
+  const spacing = document.createElementNS(NS.a, "a:spcBef");
+  const value = document.createElementNS(NS.a, "a:spcPts");
+  value.setAttribute("val", String(Math.round(points * 100)));
+  spacing.appendChild(value);
+  const lineSpacing = firstChild(properties, NS.a, "lnSpc");
+  properties.insertBefore(spacing, lineSpacing ? lineSpacing.nextSibling : properties.firstChild);
+}

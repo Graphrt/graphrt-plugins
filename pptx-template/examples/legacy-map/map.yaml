@@ -1,0 +1,47 @@
+# Template map for last month's deck, which has no {{...}} marks. Each slide is found by a text on it,
+# each box by a text in it (or by being closest to another box), each table row by its label.
+version: 1
+slides:
+  - name: title
+    match: {index: 1}
+    shapes:
+      - find: {pattern: "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}"}
+        replace: {pattern: "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}", with: "{{month_name}}"}
+
+  - for_each: stores
+    label: "{{name}}"
+    match: {title: "Store report - {{name}}"}
+    tables:
+      - find: {contains: "Metric"}
+        label_column: 1
+        first_column: 2
+        rows:
+          Metric: "{{columns}}"                # the header row names the months
+          Units: "{{metrics.units}}"
+          Revenue: "{{metrics.revenue}}"
+          Return rate: "{{metrics.return_rate}}"
+    shapes:
+      - find: {pattern: "^(?!Prices).{60,}"}   # the long sentence under the title, not the footnote
+        text: "{{headline}}"
+        optional: true                       # no headline: keep last month's sentence
+      - find: {starts_with: "Highlights:"}
+        anchor: top
+        underfill: true
+        paragraphs:
+          - {section: "Highlights:", text: "{{highlights}}"}
+          - {section: "Risks:", text: "{{risks}}"}
+      - find: {starts_with: "Manager:"}
+        paragraphs:
+          - {after: "Manager:", text: "{{manager}}"}
+          - {after: "Staff:", text: "{{staff}}"}
+      - find: {starts_with: "Prices in"}
+        paragraphs:
+          - {index: 1, expect: ["USD"], message: "the footnote no longer says the prices are in USD"}
+
+  - name: summary
+    match: {title: "Summary"}
+    shapes:
+      - find: {near: {text: "Summary"}}
+        paragraphs:
+          - {after: "North", text: "{{summary.North}}"}
+          - {after: "South", text: "{{summary.South}}"}

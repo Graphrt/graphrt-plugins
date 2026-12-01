@@ -1,0 +1,148 @@
+# pptx-template
+
+**Status:** beta · **ToS risk:** none. Local only; unit-tested on generated decks and run end to end on a real monthly report deck during the build. See [plugin status](../README.md#plugin-status).
+
+## Overview
+A [graphrt](https://github.com/Graphrt/graphrt) plugin that **fills a PowerPoint template (.pptx) with values**,
+on your own computer, and keeps the template's look: only the text of existing runs, paragraphs and table cells
+changes (or a paragraph, table row or slide is copied), so fonts, sizes, colours, bullets and pictures stay as the
+template has them. Decks made in Google Slides work too (File > Download > Microsoft PowerPoint).
+
+One operation, `fill`, does it in two ways:
+
+- **Marks in the template (the main way).** Write `{{key}}` where a value goes, `{{list:key}}` alone in a
+  paragraph for one paragraph (bullet) per item, and `{{table:key}}` in a table row for one row per item.
+  Nothing else to configure.
+- **A template map for a deck without marks**, such as last month's report that is the template for this
+  month's. A small YAML or JSON file says which slide (by a text on it), which box (by a text in it, or by being
+  closest to another box), which paragraph (by its label) and which table row (by its label) each value goes to.
+  A changed template means a changed map, not changed code. Format: [TEMPLATE-MAP.md](TEMPLATE-MAP.md).
+
+The template is read, never changed; the filled deck is a new file. With the map, a slide can be copied once per
+item (one slide per store). Every fill also checks the deck and returns **QC flags**:
+
+- text much longer than the text it replaces, or than its box holds (it may overflow);
+- `"[QC] "` before every field whose path is in the `errors` list of the values, with a flag, and a flag for every
+  such path that has no place on the deck;
+- slides, boxes, paragraphs, table rows and values that were not found;
+- every table cell that differs from the template (re-filling a deck with its own numbers gives none).
+
+The deck is unzipped and edited as XML with [pizzip](https://github.com/open-xml-templating/pizzip) and
+[@xmldom/xmldom](https://github.com/xmldom/xmldom); no office suite, no network.
+
+## Features
+- **`fill`:** `template` (.pptx) + `values` (+ optional `map`) becomes a new .pptx in the output folder.
+  `output_name` names it (default: the template's name with `-filled` and a timestamp, never replacing a file);
+  `if_exists: overwrite` replaces an earlier deck of that name (workflow nodes only, never the template). The
+  result has `deck`, `slides`, `flags` (`code`, `severity`, `slide`, `message`), `errors` (how many flags are
+  errors), `table_cells`, `table_cells_changed`, `table_changes` (up to 500) and `report` (the same as Markdown).
+
+Full operation reference: [OPERATIONS.md](OPERATIONS.md).
+
+### Marks
+| Mark | Where | What it does |
+|------|-------|--------------|
+| `{{store.name}}` | any text, table cell or title | the value at that path (`rows.0.total` or `rows[0].total` for list items). The text takes the formatting of the run the mark starts in, also when PowerPoint split the mark over several runs |
+| `{{key}}` alone in a paragraph | text box | a value with line breaks becomes one paragraph per line |
+| `{{list:key}}` alone in a paragraph | text box | one copy of the paragraph (its bullet and formatting) per item of a list; an empty list removes the paragraph |
+| `{{table:key}}` in a cell | table row | one copy of the row per item, each item a list of cells. The marked row's other cells are examples of the number format: `1,234`, `$1,234.50`, `12.5%`, `7x` |
+
+A mark whose value is missing stays in the deck, so you see it, and is flagged (`value_missing`). Numbers in
+tables are formatted like the template cell they replace (or like the example cell of a `{{table:...}}` row);
+percent values are ratios (`0.142` is `14.20%`), rounded half up as in spreadsheets. A cell value may also be
+`{"value": 0.142, "format": "0.00%"}`: the format is used when the template cell holds no number (`-`).
+
+### [QC] marks
+The values may hold an `errors` list of paths (at the root, and in every item a slide is filled from): fields that
+failed a check upstream (a number the narrative check could not find, for example). Such a field is written with
+`[QC] ` in front (`qc_prefix` in the map changes it), the fill reports a `field_failed_check` flag, and a path that
+no field on the deck uses is reported as `qc_flag_unplaced`, so nothing is dropped silently.
+
+### One slide per item
+```yaml
+# map.yaml: the store slide is copied once per store; {{name}} and the other marks read that store.
+version: 1
+slides:
+  - for_each: stores
+    duplicate: true
+    label: "{{name}}"
+    match: {title: "Store {{name}}"}   # the template slide's literal text
+```
+The copies share the slide's layout and pictures; speaker notes are not copied, and a slide with a chart is
+flagged (`copy_shares_parts`) because the copies would share it.
+
+## Prerequisites
+- Node.js 20 or newer.
+- `npm install` in this directory (`pizzip` 3.3.0, `@xmldom/xmldom` 0.9.12, `yaml` 2.9.1).
+- graphrt 0.1.0 or newer: the plugin uses nothing a newer host adds, so its manifest has no
+  `min_graphrt_version` (it was run with graphrt 0.1.0, 0.3.0, 0.5.0, 0.6.0 and 0.8.0). Setting the folders in
+  `graphrt.yaml` (below) needs a graphrt with `plugin_env`.
+
+## Installation
+```bash
+cd pptx-template && npm install && cd ..
+graphrt plugin install ./pptx-template
+```
+
+## Configuration
+| Variable | Required | Default | Meaning |
+|----------|----------|---------|---------|
+| `PPTX_TEMPLATE_INPUT_DIRS` | yes | (none) | Comma-separated folders (absolute or `~/...`) that templates and template maps may be read from, subfolders included. A relative `template` or `map` is read against the first one |
+| `PPTX_TEMPLATE_OUTPUT_DIR` | yes | (none) | Existing folder the filled decks are saved to (decks in it can be read too) |
+| `PPTX_TEMPLATE_MAX_INPUT_BYTES` | no | 100 MiB | Largest template |
+| `PPTX_TEMPLATE_MAX_OUTPUT_BYTES` | no | 200 MiB | Largest deck; nothing is saved above it |
+| `PPTX_TEMPLATE_MAX_UNZIPPED_BYTES` | no | 500 MiB | Most bytes a template may unpack to (zip-bomb check) |
+| `PPTX_TEMPLATE_MAX_MEMORY_MB` | no | 1024 | Memory budget of the worker process that fills the deck |
+| `PPTX_TEMPLATE_TIMEOUT_MS` | no | 90000 | Per call; the worker is killed when it passes |
+
+In a project, set them in `graphrt.yaml`, so `graphrt run` needs nothing exported (graphrt with `plugin_env`;
+`./` paths are read against the folder of `graphrt.yaml`):
+
+```yaml
+plugin_env:
+  pptx-template:
+    PPTX_TEMPLATE_INPUT_DIRS: ./templates,./data
+    PPTX_TEMPLATE_OUTPUT_DIR: ./out
+```
+
+### Credentials, scopes and pricing
+None: the plugin is local only. It asks graphrt for no network access and no secrets, and costs nothing.
+
+## Quick Start
+```bash
+PPTX_TEMPLATE_INPUT_DIRS=$PWD/pptx-template/examples/store-sales PPTX_TEMPLATE_OUTPUT_DIR=/tmp \
+  graphrt run pptx-template/example.yaml --plugins .
+```
+[example.yaml](example.yaml) fills [examples/store-sales](examples/store-sales/) (marks, a list, a table, one
+slide per store, a `[QC]` field). [examples/legacy-map](examples/legacy-map/) is a deck without marks (last
+month's report) with its template map: the month on the title slide, a table by row labels, labelled sections,
+`Label: value` lines, a footnote check and a summary paragraph per store.
+
+## Agent policy
+`fill` is available to agents as a tool: it reads only from the allowed folders and writes only new files in the
+output folder. `if_exists: overwrite` is for workflow nodes only (`permission_denied` for tools), and never
+replaces the template.
+
+## Safety
+- Files only inside the allowed folders: realpath on both sides, a separator-suffixed prefix match, no symlinks out,
+  no hard links, no FIFOs or devices; a file outside and a missing file get the same `not_found`.
+- The template's zip directory is checked before unpacking (parts and unpacked size), and the fill runs in a
+  short-lived worker process under a memory budget and a timeout.
+- A deck is written to a private staging file and published with `link()` (never replaces a file) or, for
+  `if_exists: overwrite`, `rename()` over a plain file.
+- The template map is checked before anything is filled: unknown keys, bad patterns and missing parts are errors.
+
+## Errors
+| Kind | When |
+|------|------|
+| `invalid_input` | Not a .pptx, a broken template, a bad template map (the message names the key), an output name that exists or is not a plain file name |
+| `not_found` | The template or map is not in the allowed folders |
+| `setup_required` | `PPTX_TEMPLATE_INPUT_DIRS` or `PPTX_TEMPLATE_OUTPUT_DIR` is not set or not a folder, or `npm install` was not run |
+| `permission_denied` | A tool asked for `if_exists: overwrite` |
+| `timeout`, `plugin_error` | The worker passed its time or memory budget |
+
+Problems inside the deck (a slide, box or value not found) are not errors: the deck is saved and they come back as
+flags.
+
+## License
+Apache-2.0, see [LICENSE](../LICENSE).
