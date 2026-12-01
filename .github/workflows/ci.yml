@@ -105,9 +105,12 @@ jobs:
         run: npm test
 
       # The tests that read READMEs (status lines, catalog warnings) live in scripts/test and need no plugin dependencies.
+      # plugin-agents.test.mjs is the exception: it loads the plugins' packages to check their agent workflows, and
+      # refuses to skip in CI when they are missing. A docs-only change cannot affect those workflows, so it is left
+      # out here; every other run (code changes, merge queue, main) runs it through `npm test`.
       - name: Test the repository tooling (docs-only change)
         if: env.DOCS_ONLY == 'true'
-        run: node --test --test-reporter=dot scripts/test/*.test.mjs
+        run: node --test --test-reporter=dot $(ls scripts/test/*.test.mjs | grep -v '/plugin-agents\.test\.mjs$')
 
   wasm:
     name: WebAssembly modules from source
