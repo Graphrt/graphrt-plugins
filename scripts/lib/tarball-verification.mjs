@@ -2,7 +2,9 @@
  * Verifies one plugin release tarball the way a host will use it (used by scripts/verify-plugins.mjs, the publish
  * and the community ingest): the strict reader (tar-archive.mjs) accepts it, every entry is a file or directory
  * with a safe path under one top-level `<name>/` directory, no forbidden files ship, `plugin.mjs` (or, for an MCP preset, its guide) is present and
- * pinned, every `checksums` entry matches, npm dependencies are installed and, with a graphrt binary,
+ * pinned, every `checksums` entry matches, npm dependencies are installed, a native plugin's
+ * `<name>-<version>-<platform>.tar.gz` holds the binding of its platform and nothing built for another (and a
+ * tarball without a platform belongs to a plugin that is not native, see native-platforms.mjs) and, with a graphrt binary,
  * `graphrt plugin install` and `graphrt plugin list` accept it.
  *
  * The archive is never extracted with the system `tar`: tar implementations disagree on duplicate entries, PAX
@@ -17,17 +19,19 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { buildIsolatedEnvironment } from "./isolated-environment.mjs";
-import { assertAllowedPath, assertEntrypointPinned, isMcpPreset, MANIFEST_FILE_NAME, sha256Hex } from "./plugin-package.mjs";
+import { assertAllowedPath, assertEntrypointPinned, isMcpPreset, MANIFEST_FILE_NAME, parseTarballName, sha256Hex } from "./plugin-package.mjs";
+import { assertPlatformTree } from "./native-platforms.mjs";
 import { readTarGz } from "./tar-archive.mjs";
 
 /**
  * Verifies one tarball.
  *
- * @param tarballPath - Path to `<name>-<version>.tar.gz` (string)
+ * @param tarballPath - Path to `<name>-<version>.tar.gz` or a native plugin's `<name>-<version>-<platform>.tar.gz` (string)
  * @param options - Verification options
- * @param options.graphrtBinary - graphrt binary to run install/list with, or null (string|null)
+ * @param options.graphrtBinary - graphrt binary to run install/list with, or null (string|null). It is not run for
+ *   a platform tarball of another platform than this machine's: its binding cannot load here
  * @param options.maxUnpackedBytes - Refuse a tarball that unpacks to more than this (number, default: no limit)
- * @returns `{name, version, pinnedFiles}` (object)
+ * @returns `{name, version, platform, pinnedFiles, graphrtChecked}`; platform is null for a plugin that is not native (object)
  * @throws Error - On the first failed check
  */
 export function verifyTarball(tarballPath, { graphrtBinary = null, maxUnpackedBytes = undefined } = {}) {
@@ -40,11 +44,13 @@ export function verifyTarball(tarballPath, { graphrtBinary = null, maxUnpackedBy
     const pluginDirectory = join(extractionRoot, pluginName);
     assertShippableTree(pluginDirectory);
     const manifest = JSON.parse(readFileSync(join(pluginDirectory, MANIFEST_FILE_NAME), "utf8"));
-    assertManifestMatchesTarball(manifest, pluginName, basename(tarballPath));
+    const { platform } = assertManifestMatchesTarball(manifest, pluginName, basename(tarballPath));
     assertChecksumsMatch(pluginDirectory, manifest.checksums ?? {});
     assertDependenciesInstalled(pluginDirectory);
-    if (graphrtBinary) assertGraphrtAccepts(graphrtBinary, pluginDirectory, pluginName);
-    return { name: pluginName, version: manifest.version, pinnedFiles: Object.keys(manifest.checksums).length };
+    assertPlatformTree(pluginDirectory, platform);
+    const graphrtChecked = Boolean(graphrtBinary) && (platform === null || platform === `${process.platform}-${process.arch}`);
+    if (graphrtChecked) assertGraphrtAccepts(graphrtBinary, pluginDirectory, pluginName);
+    return { name: pluginName, version: manifest.version, platform, pinnedFiles: Object.keys(manifest.checksums).length, graphrtChecked };
   } finally {
     rmSync(extractionRoot, { recursive: true, force: true });
   }
@@ -113,16 +119,17 @@ function assertShippableTree(pluginDirectory) {
   }
 }
 
+/** Checks the manifest against the directory and tarball names; returns `{platform}` from the tarball name. */
 function assertManifestMatchesTarball(manifest, pluginName, tarballFileName) {
   if (manifest.name !== pluginName) throw new Error(`manifest name \`${manifest.name}\` does not match directory \`${pluginName}\``);
-  if (tarballFileName !== `${manifest.name}-${manifest.version}.tar.gz`) {
-    throw new Error(`tarball name \`${tarballFileName}\` does not match ${manifest.name} ${manifest.version}`);
-  }
+  const parsedName = parseTarballName(tarballFileName, manifest.name, manifest.version);
+  if (!parsedName) throw new Error(`tarball name \`${tarballFileName}\` does not match ${manifest.name} ${manifest.version}`);
   if (isMcpPreset(manifest)) {
     assertEntrypointPinned(manifest, manifest.checksums ?? {});
   } else if (!manifest.checksums?.["plugin.mjs"]) {
     throw new Error("the entrypoint plugin.mjs is not pinned in checksums");
   }
+  return parsedName;
 }
 
 function assertChecksumsMatch(pluginDirectory, checksums) {

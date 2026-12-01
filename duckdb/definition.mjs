@@ -18,12 +18,13 @@ import { queryOperations } from "./operations/query.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "duckdb",
-    version: "0.1.0",
+    version: "0.1.1",
     description: "SQL over local CSV, TSV, Parquet and JSON files and rows from earlier nodes (DuckDB): named queries, $name parameters, hashed personal data columns, read only",
     extraEnv: [ALLOWED_DIRS_VARIABLE, ...LIMIT_VARIABLES],
     localOnly: true,
     noCredentials: true,
-    minGraphrtVersion: "0.8.0",
+    // The first Graphrt that reads the catalog's per-platform tarballs (this plugin ships a native binding).
+    minGraphrtVersion: "0.10.0",
     limits: { timeout_ms: CALL_TIMEOUT_MS, max_concurrency: 2 },
     createClient: ({ environment }) => createDuckDbClient(environment, dependencies),
     operations: queryOperations,

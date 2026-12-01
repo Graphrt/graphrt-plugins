@@ -91,5 +91,15 @@ Paths may be absolute, `~/...`, or relative to the first input directory. A resu
 | `timeout` / `cancelled` | The pipeline passed its timeout or the call was cancelled; nothing is kept |
 | `plugin_error` | sharp failed for another reason |
 
+## Changelog
+All notable changes to this plugin. Versions match the `image-tools-v<version>` tags and GitHub Releases, and dates are the release dates (UTC).
+
+### [0.1.3] - Unreleased
+
+#### Fixed
+- Release tarballs now carry the native binding of each platform. There is one tarball per platform (linux-x64,
+  linux-arm64, darwin-arm64, darwin-x64, win32-x64), so the plugin needs Graphrt 0.10.0 or newer to install from
+  the catalog. Earlier tarballs shipped without the sharp binding.
+
 ## License
 Apache-2.0

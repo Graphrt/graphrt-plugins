@@ -29,6 +29,38 @@ export function planReleaseAction(existingRelease, assetName) {
 }
 
 /**
+ * Decides what to do with a plugin release that should hold several assets (a native plugin's platform tarballs).
+ *
+ * @param existingRelease - `gh release view --json assets` output, or null when there is no release (object|null)
+ * @param assetNames - The assets the release must hold (string[])
+ * @returns `{action, missing}`: action as planReleaseAction ("create", "upload" when some assets are missing,
+ *   "exists" when all are there); missing lists the absent asset names (object)
+ */
+export function planReleaseAssets(existingRelease, assetNames) {
+  if (!existingRelease) return { action: "create", missing: [...assetNames] };
+  const publishedNames = new Set(existingRelease.assets.map((asset) => asset.name));
+  const missing = assetNames.filter((assetName) => !publishedNames.has(assetName));
+  return { action: missing.length === 0 ? "exists" : "upload", missing };
+}
+
+/**
+ * Finds the tarballs of a published plugin release: its one `<name>-<version>.tar.gz` or, for a native plugin,
+ * its `<name>-<version>-<platform>.tar.gz` assets.
+ *
+ * @param existingRelease - `gh release view --json assets` output, or null (object|null)
+ * @param tarballNames - `{single, primary, platforms}`: the name of the one tarball, of the primary platform tarball
+ *   and of every platform tarball (object)
+ * @returns The published tarball names (the single one, or the platform ones with the primary first), or null when
+ *   the release has neither the single nor the primary tarball (string[]|null)
+ */
+export function findPublishedTarballs(existingRelease, { single, primary, platforms }) {
+  const publishedNames = new Set((existingRelease?.assets ?? []).map((asset) => asset.name));
+  if (publishedNames.has(single)) return [single];
+  if (!publishedNames.has(primary)) return null;
+  return [primary, ...platforms.filter((assetName) => assetName !== primary && publishedNames.has(assetName))];
+}
+
+/**
  * Orders the catalog upload into sequential batches (each batch is one `gh release upload`).
  *
  * @param catalogFiles - From writeCatalogFiles: `{indexPath, indexV2Path, sumsPath, signaturePaths?}` (object)

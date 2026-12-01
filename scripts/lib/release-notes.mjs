@@ -12,7 +12,9 @@ export { extractReadmeWarnings };
  * Renders release notes: description, operation count, setup link, permissions,
  * browser requirement, README warnings and the tarball checksum.
  *
- * @param packed - A packPlugin result ({name, version, tag, tarballName, sha256, sizeBytes, manifest}) (object)
+ * @param packed - A packPlugin result ({name, version, tag, tarballName, sha256, sizeBytes, manifest, artifacts?}) (object).
+ *   A native plugin's artifacts (one tarball per platform) are all listed; the install example uses the first
+ *   (the linux-x64 one)
  * @returns Markdown (string)
  */
 export function renderReleaseNotes(packed) {
@@ -31,6 +33,13 @@ export function renderReleaseNotes(packed) {
   const pinnedNote = mcpPreset
     ? "Every shipped file is pinned in the manifest's `checksums`."
     : "Every `.mjs`/`.js`/`.cjs`/`.json` file outside `node_modules` is pinned in the manifest's `checksums`.";
+  const platformArtifacts = (packed.artifacts ?? []).filter((artifact) => artifact.platform);
+  const nativeLines = platformArtifacts.length === 0 ? [] : [
+    "",
+    "The plugin ships a native binding, so there is one tarball per platform (`<process.platform>-<process.arch>`); install the one for your machine:",
+    "",
+    ...platformArtifacts.map((artifact) => `- \`${artifact.tarballName}\` (${artifact.platform}) sha256 \`${artifact.sha256}\` (${artifact.sizeBytes} bytes)`),
+  ];
   const lines = [
     manifest.description ?? "",
     "",
@@ -50,6 +59,7 @@ export function renderReleaseNotes(packed) {
     "```",
     "",
     `\`${packed.tarballName}\` sha256 \`${packed.sha256}\` (${packed.sizeBytes} bytes). ${pinnedNote}`,
+    ...nativeLines,
     "",
   ];
   return lines.join("\n");

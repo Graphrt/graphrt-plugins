@@ -89,7 +89,7 @@ test("extracts with our own parser, never the system tar", () => {
     const originalPath = process.env.PATH;
     process.env.PATH = `${fakeBinDirectory}:${originalPath}`;
     try {
-      assert.deepEqual(verifyTarball(tarballPath), { name: "demo", version: "1.0.0", pinnedFiles: 1 });
+      assert.deepEqual(verifyTarball(tarballPath), { name: "demo", version: "1.0.0", platform: null, pinnedFiles: 1, graphrtChecked: false });
     } finally {
       process.env.PATH = originalPath;
     }

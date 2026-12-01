@@ -9,6 +9,10 @@
  * `node_modules` is not pinned: npm already verified it against the lockfile's
  * integrity hashes, and hashing thousands of Playwright files before every
  * plugin start would slow every run.
+ *
+ * A "native" plugin (its production dependencies need platform-specific packages, such as the DuckDB or sharp
+ * bindings) is packed once per platform of NATIVE_PLATFORMS into `<name>-<version>-<platform>.tar.gz`, each with
+ * the binding of that platform only (see native-platforms.mjs). Every other plugin gets one `<name>-<version>.tar.gz`.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -22,6 +26,12 @@ import { appRequirementFields, readDeclaredRequirements } from "./app-requiremen
 import { describeRuntimes, readRepositoryWasmRuntimes } from "./plugin-runtimes.mjs";
 import { SETTINGS_FILE_NAME, parsePluginSettings } from "./plugin-settings.mjs";
 import { createTarGz, readTarGz } from "./tar-archive.mjs";
+import {
+  NATIVE_PLATFORMS, PRIMARY_NATIVE_PLATFORM, assertPlatformTree, npmPlatformArguments, planNativePlatforms, pruneOtherLibcPackages,
+  pruneOrphanedOptionalPackages, readProductionLockfile,
+} from "./native-platforms.mjs";
+
+export { NATIVE_PLATFORMS, PRIMARY_NATIVE_PLATFORM };
 
 export const MANIFEST_FILE_NAME = "graphrt-plugin.json";
 export const README_FILE_NAME = "README.md";
@@ -128,9 +138,29 @@ export function releaseTagFor(pluginName, pluginVersion) {
   return `${pluginName}-v${pluginVersion}`;
 }
 
-/** @returns Asset name of a plugin tarball, e.g. `meta-api-0.1.0.tar.gz` (string) */
-export function tarballNameFor(pluginName, pluginVersion) {
-  return `${pluginName}-${pluginVersion}.tar.gz`;
+/**
+ * @param pluginName - Plugin name (string)
+ * @param pluginVersion - Plugin version (string)
+ * @param platform - A NATIVE_PLATFORMS entry for the tarball of a native plugin, or null (string|null, default null)
+ * @returns Asset name of a plugin tarball, e.g. `meta-api-0.1.0.tar.gz` or `duckdb-0.1.1-linux-x64.tar.gz` (string)
+ */
+export function tarballNameFor(pluginName, pluginVersion, platform = null) {
+  return platform ? `${pluginName}-${pluginVersion}-${platform}.tar.gz` : `${pluginName}-${pluginVersion}.tar.gz`;
+}
+
+/**
+ * Reads the platform out of a plugin tarball name.
+ *
+ * @param tarballName - Asset name (string)
+ * @param pluginName - Plugin name (string)
+ * @param pluginVersion - Plugin version (string)
+ * @returns `{platform}`, platform null for the one tarball of a plugin that is not native, or null when the name is
+ *   not a tarball of that plugin version (object|null)
+ */
+export function parseTarballName(tarballName, pluginName, pluginVersion) {
+  if (tarballName === tarballNameFor(pluginName, pluginVersion)) return { platform: null };
+  const platform = NATIVE_PLATFORMS.find((candidate) => tarballName === tarballNameFor(pluginName, pluginVersion, candidate));
+  return platform ? { platform } : null;
 }
 
 /** @returns Public download URL of a release asset (string) */
@@ -169,7 +199,8 @@ export function readSourceManifest(pluginName, sourceDirectory = join(REPO_ROOT,
 }
 
 /**
- * Packs one plugin into `<outputDirectory>/<name>-<version>.tar.gz`.
+ * Packs one plugin into `<outputDirectory>/<name>-<version>.tar.gz` or, for a native plugin, into one
+ * `<outputDirectory>/<name>-<version>-<platform>.tar.gz` per platform its lockfile has bindings for.
  *
  * @param pluginName - Plugin name (string)
  * @param options - Packing options
@@ -180,36 +211,71 @@ export function readSourceManifest(pluginName, sourceDirectory = join(REPO_ROOT,
  *   published with the catalog instead; community tarballs must carry theirs)
  * @param options.commandEnvironment - Environment of the git and npm commands (object, default: process.env; a
  *   community rebuild passes an isolated one)
- * @returns `{name, version, tag, tarballName, tarballPath, sha256, sizeBytes, manifest, readmeText, settingsText}` (object)
- * @throws Error - When npm fails, a symlink or forbidden file would be shipped, or the manifest is invalid
+ * @param options.platformBuilds - Pack a native plugin per platform (boolean, default true; community plugins are
+ *   listed with one tarball, so their packing passes false and verification refuses a native one)
+ * @param options.log - Receives warnings, such as a platform skipped for lack of a binding (function, default console.error)
+ * @returns `{name, version, tag, tarballName, tarballPath, sha256, sizeBytes, artifacts, manifest, readmeText,
+ *   settingsText}`. artifacts holds `{platform, tarballName, tarballPath, sha256, sizeBytes}` per tarball (platform
+ *   null for a plugin that is not native); the top-level tarball fields are the one tarball, or the
+ *   PRIMARY_NATIVE_PLATFORM one of a native plugin (object)
+ * @throws Error - When npm fails, a symlink or forbidden file would be shipped, the manifest is invalid, or a
+ *   native plugin has no binding for PRIMARY_NATIVE_PLATFORM or a staged tree lacks its binding
  */
-export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join(REPO_ROOT, pluginName), includeIcon = false, commandEnvironment = process.env }) {
+export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join(REPO_ROOT, pluginName), includeIcon = false, commandEnvironment = process.env, platformBuilds = true, log = console.error }) {
   const sourceManifest = readSourceManifest(pluginName, sourceDirectory);
+  const nativePlan = platformBuilds ? planNativePlatforms(readProductionLockfile(sourceDirectory)) : null;
+  if (nativePlan) {
+    nativePlan.skipped.forEach(({ platform, reason }) => log(`${pluginName}: no ${platform} tarball, ${reason}`));
+    if (!nativePlan.platforms.includes(PRIMARY_NATIVE_PLATFORM)) {
+      throw new Error(`${pluginName}: native dependencies have no ${PRIMARY_NATIVE_PLATFORM} binding in package-lock.json (the catalog's top-level tarball must be ${PRIMARY_NATIVE_PLATFORM})`);
+    }
+  }
+  const platforms = nativePlan ? nativePlan.platforms : [null];
+  // The shipped files outside node_modules (manifest, README, settings) are the same in every platform's tarball.
+  let shippedFiles = null;
+  const artifacts = platforms.map((platform) => {
+    const packed = packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform });
+    shippedFiles ??= packed.shippedFiles;
+    return packed.artifact;
+  });
+  const primary = artifacts.find((artifact) => artifact.platform === (nativePlan ? PRIMARY_NATIVE_PLATFORM : null));
+  return {
+    name: pluginName,
+    version: sourceManifest.version,
+    tag: releaseTagFor(pluginName, sourceManifest.version),
+    tarballName: primary.tarballName,
+    tarballPath: primary.tarballPath,
+    sha256: primary.sha256,
+    sizeBytes: primary.sizeBytes,
+    artifacts,
+    ...shippedFiles,
+  };
+}
+
+/** Stages, installs and archives one tarball of a plugin (platform null: the one tarball of a plugin that is not native). */
+function packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform }) {
   const stagingRoot = join(outputDirectory, ".staging");
   const stagedDirectory = join(stagingRoot, pluginName);
   rmSync(stagedDirectory, { recursive: true, force: true });
   try {
     const mcpPreset = isMcpPreset(sourceManifest);
     copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, requireEntrypoint: !mcpPreset });
-    installProductionDependencies(stagedDirectory, commandEnvironment);
+    installProductionDependencies(stagedDirectory, commandEnvironment, platform);
+    assertPlatformTree(stagedDirectory, platform);
     const stagedFiles = listStagedFiles(stagedDirectory);
     const releasedManifest = withChecksums(sourceManifest, computeChecksums(stagedDirectory, stagedFiles, { pinEveryFile: mcpPreset }));
     writeFileSync(join(stagedDirectory, MANIFEST_FILE_NAME), `${JSON.stringify(releasedManifest, null, 2)}\n`);
     const tarballBytes = createTarGz(buildArchiveEntries(stagedDirectory, pluginName), { mtimeSeconds: lastCommitTime(sourceDirectory, commandEnvironment) });
-    const tarballName = tarballNameFor(pluginName, sourceManifest.version);
+    const tarballName = tarballNameFor(pluginName, sourceManifest.version, platform);
     const tarballPath = join(outputDirectory, tarballName);
     writeFileSync(tarballPath, tarballBytes);
     return {
-      name: pluginName,
-      version: sourceManifest.version,
-      tag: releaseTagFor(pluginName, sourceManifest.version),
-      tarballName,
-      tarballPath,
-      sha256: sha256Hex(tarballBytes),
-      sizeBytes: tarballBytes.length,
-      manifest: releasedManifest,
-      readmeText: existsSync(join(stagedDirectory, README_FILE_NAME)) ? readFileSync(join(stagedDirectory, README_FILE_NAME), "utf8") : null,
-      settingsText: existsSync(join(stagedDirectory, SETTINGS_FILE_NAME)) ? readFileSync(join(stagedDirectory, SETTINGS_FILE_NAME), "utf8") : null,
+      artifact: { platform, tarballName, tarballPath, sha256: sha256Hex(tarballBytes), sizeBytes: tarballBytes.length },
+      shippedFiles: {
+        manifest: releasedManifest,
+        readmeText: existsSync(join(stagedDirectory, README_FILE_NAME)) ? readFileSync(join(stagedDirectory, README_FILE_NAME), "utf8") : null,
+        settingsText: existsSync(join(stagedDirectory, SETTINGS_FILE_NAME)) ? readFileSync(join(stagedDirectory, SETTINGS_FILE_NAME), "utf8") : null,
+      },
     };
   } finally {
     rmSync(stagedDirectory, { recursive: true, force: true });
@@ -252,10 +318,12 @@ export function isShippedSourcePath(pluginPath, { includeIcon = false } = {}) {
 }
 
 /**
- * Runs `npm ci --omit=dev` when the plugin has npm dependencies. Browser downloads
- * and install scripts are disabled: the host installs Playwright's Chromium later.
+ * Runs `npm ci --omit=dev` when the plugin has npm dependencies. Browser downloads and install scripts are
+ * disabled: the host installs Playwright's Chromium later. Optional dependencies are left out, except for a
+ * native plugin's tarball (platform set), where npm installs the optional packages of that platform only (the
+ * bindings). The other libc's variants and optional packages nothing installed needs are removed afterwards.
  */
-function installProductionDependencies(stagedDirectory, commandEnvironment) {
+function installProductionDependencies(stagedDirectory, commandEnvironment, platform = null) {
   const packageJsonPath = join(stagedDirectory, "package.json");
   if (!existsSync(packageJsonPath)) return;
   const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
@@ -263,11 +331,27 @@ function installProductionDependencies(stagedDirectory, commandEnvironment) {
   if (!existsSync(join(stagedDirectory, "package-lock.json"))) throw new Error(`${stagedDirectory}: dependencies need a package-lock.json`);
   const npmResult = spawnSync(
     "npm",
-    ["ci", "--omit=dev", "--omit=optional", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],
+    npmInstallArguments(platform),
     { cwd: stagedDirectory, stdio: ["ignore", "inherit", "inherit"], env: { ...commandEnvironment, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" } },
   );
   if (npmResult.status !== 0) throw new Error(`${stagedDirectory}: npm ci failed (exit ${npmResult.status})`);
+  if (platform) {
+    pruneOtherLibcPackages(join(stagedDirectory, "node_modules"), platform);
+    pruneOrphanedOptionalPackages(stagedDirectory);
+  }
   pruneDependencyExtras(join(stagedDirectory, "node_modules"));
+}
+
+/**
+ * The `npm ci` arguments that stage a plugin's production dependencies.
+ *
+ * @param platform - A NATIVE_PLATFORMS entry for a native plugin's tarball, or null (string|null)
+ * @returns Arguments after `npm` (string[]); without a platform they omit optional dependencies, with one they keep
+ *   them and select that platform with `--os`, `--cpu` (and `--libc` on Linux)
+ */
+export function npmInstallArguments(platform = null) {
+  const selection = platform ? npmPlatformArguments(platform) : ["--omit=optional"];
+  return ["ci", "--omit=dev", ...selection, "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"];
 }
 
 const NPM_METADATA_DIRECTORIES = new Set([".bin", ".cache"]);
@@ -439,10 +523,12 @@ export function buildCatalogEntry(releasedManifest, tarball, pluginStatuses = re
   const statusEntry = statusForPlugin(pluginStatuses, name);
   const { assetName: iconAssetName } = readIcon(name);
   const tag = releaseTagFor(name, version);
+  const { tarballName, platforms } = describeCatalogArtifacts(releasedManifest, tarball);
   return assembleCatalogEntry(releasedManifest, tarball, {
     displayName: displayNameFor(name),
     iconAssetName,
-    tarballUrl: releaseAssetUrl(tag, tarballNameFor(name, version)),
+    tarballUrl: releaseAssetUrl(tag, tarballName),
+    platforms,
     needsBrowser: needsBrowser(releasedManifest),
     statusEntry,
     source: OFFICIAL_SOURCE,
@@ -455,6 +541,34 @@ export function buildCatalogEntry(releasedManifest, tarball, pluginStatuses = re
 }
 
 /**
+ * The top-level tarball and the `platforms` map of an official catalog entry.
+ *
+ * @param releasedManifest - The released manifest (object)
+ * @param tarball - `{sha256, sizeBytes, artifacts?}`; artifacts as packPlugin or describePublishedRelease give them (object)
+ * @returns `{tarballName, platforms}`; platforms is undefined for a plugin that is not native, else
+ *   `{<platform>: {tarball_url, sha256, size_bytes}}` in NATIVE_PLATFORMS order (object)
+ * @throws Error - When a native plugin has no PRIMARY_NATIVE_PLATFORM tarball, or the top-level sha256 is not its
+ */
+export function describeCatalogArtifacts(releasedManifest, tarball) {
+  const { name, version } = releasedManifest;
+  const platformArtifacts = (tarball.artifacts ?? []).filter((artifact) => artifact.platform);
+  if (platformArtifacts.length === 0) return { tarballName: tarballNameFor(name, version), platforms: undefined };
+  const primary = platformArtifacts.find((artifact) => artifact.platform === PRIMARY_NATIVE_PLATFORM);
+  if (!primary) throw new Error(`${name} ${version}: a native plugin needs its ${PRIMARY_NATIVE_PLATFORM} tarball`);
+  if (primary.sha256 !== tarball.sha256 || primary.sizeBytes !== tarball.sizeBytes) {
+    throw new Error(`${name} ${version}: the top-level tarball must be the ${PRIMARY_NATIVE_PLATFORM} one`);
+  }
+  const tag = releaseTagFor(name, version);
+  const ordered = NATIVE_PLATFORMS.flatMap((platform) => platformArtifacts.filter((artifact) => artifact.platform === platform));
+  const platforms = Object.fromEntries(ordered.map((artifact) => [artifact.platform, {
+    tarball_url: releaseAssetUrl(tag, tarballNameFor(name, version, artifact.platform)),
+    sha256: artifact.sha256,
+    size_bytes: artifact.sizeBytes,
+  }]));
+  return { tarballName: primary.tarballName ?? tarballNameFor(name, version, PRIMARY_NATIVE_PLATFORM), platforms };
+}
+
+/**
  * Assembles a catalog entry from a released manifest, its tarball and the listing data that does not come from
  * the tarball. Shared by official entries (buildCatalogEntry) and community entries (community-ingest.mjs).
  *
@@ -464,7 +578,10 @@ export function buildCatalogEntry(releasedManifest, tarball, pluginStatuses = re
  * @param listing - Listing data (object)
  * @param listing.displayName - `display_name` (string)
  * @param listing.iconAssetName - The icon's `catalog` release asset name (string)
- * @param listing.tarballUrl - Where the published tarball is downloaded (string)
+ * @param listing.tarballUrl - Where the published tarball is downloaded (string); for a native plugin the
+ *   PRIMARY_NATIVE_PLATFORM tarball
+ * @param listing.platforms - `{<platform>: {tarball_url, sha256, size_bytes}}` of a native plugin (object, optional;
+ *   omitted from the entry when absent). The top-level tarball fields then describe its PRIMARY_NATIVE_PLATFORM entry
  * @param listing.needsBrowser - Whether the plugin depends on Playwright (boolean)
  * @param listing.statusEntry - `{status, reason, tos_risk}` (object)
  * @param listing.source - `"official"` or `"community"` (string)
@@ -492,6 +609,7 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     tarball_url: listing.tarballUrl,
     sha256,
     size_bytes: sizeBytes,
+    ...(listing.platforms ? { platforms: listing.platforms } : {}),
     permissions: { network: Boolean(permissions.network), secrets: Boolean(permissions.secrets), env: permissions.env ?? [] },
     needs_browser: listing.needsBrowser,
     // An MCP preset runs no code, so it needs no Node.js.
@@ -611,7 +729,7 @@ export function describeTarballBytes(tarballName, tarballBytes, { maxUnpackedByt
 
 /**
  * Lists how a rebuilt catalog differs from the previous one in what it must keep:
- * every previous official plugin still listed, with the same version, sha256 and size. Community
+ * every previous official plugin still listed, with the same version, sha256, size, URL and platform tarballs. Community
  * entries are not compared: they change version or disappear through community-plugins.json.
  *
  * @param previousCatalog - The catalog currently published (object)
@@ -631,6 +749,8 @@ export function findCatalogRegressions(previousCatalog, nextEntries) {
     for (const field of ["version", "sha256", "size_bytes", "tarball_url"]) {
       if (previousEntry[field] !== nextEntry[field]) regressions.push(`${previousEntry.name}: ${field} ${previousEntry[field]} -> ${nextEntry[field]}`);
     }
+    const [previousPlatforms, nextPlatforms] = [previousEntry, nextEntry].map((entry) => JSON.stringify(entry.platforms ?? null));
+    if (previousPlatforms !== nextPlatforms) regressions.push(`${previousEntry.name}: platforms ${previousPlatforms} -> ${nextPlatforms}`);
   }
   return regressions;
 }

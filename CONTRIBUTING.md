@@ -448,7 +448,10 @@ Expect change requests; most plugins go through a round or two.
 Maintainers do the releasing; contributors never tag or publish.
 
 - Each plugin version is its own GitHub Release, tagged `<plugin>-v<version>` (a pre-release while the version is
-  0.x), with the asset `<plugin>-<version>.tar.gz`. A published release is never modified.
+  0.x), with the asset `<plugin>-<version>.tar.gz`. A plugin with a native binding (such as `duckdb` or
+  `image-tools`) has one `<plugin>-<version>-<platform>.tar.gz` per platform instead and needs
+  `minGraphrtVersion: "0.10.0"` (see [Native plugins](docs/catalog.md#native-plugins)). A published release is never
+  modified.
 - To ship a change, **bump the version** in `definition.mjs` (the manifest is generated from it) or, for a plugin
   without a definition such as `google-maps-scraper`, in `graphrt-plugin.json`. Mention the bump and a short
   changelog in the PR. A new plugin starts at `0.1.0`.
