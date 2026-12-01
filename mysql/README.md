@@ -141,8 +141,20 @@ MYSQL_INTEGRATION_URL=mysql://scratch_user:pass@127.0.0.1:3306/scratch node --te
 Use a throwaway database and a user with ALL on it only (no global privileges). The tests create `graphrt_it_<random>` tables and a procedure there and drop them again; they never cancel queries (no `KILL`).
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** the `query`, `execute` and `explain` parameter `timeout_ms` is now `statement_timeout_ms`. graphrt takes `timeout_ms` from every workflow node as the node's own run timeout, so the old name never reached the plugin from a node (it limited the whole node instead of the statement); tool calls that passed `timeout_ms` must use `statement_timeout_ms`. A node may still set graphrt's `timeout_ms` alongside it.
+All notable changes to this plugin. Versions match the `mysql-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.1.1] - 2026-11-20
+
+#### Fixed
+- The release ships a lockfile that records mysql2's `@types/node` peer dependency, so `npm ci` (npm 10) accepts it. The 0.1.0 tarball worked because it bundles `node_modules` (#61).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** the `query`, `execute` and `explain` parameter `timeout_ms` is now `statement_timeout_ms`. Graphrt takes `timeout_ms` from every workflow node as the node's own run timeout, so the old name never reached the plugin from a node (it limited the whole node instead of the statement); tool calls that passed `timeout_ms` must use `statement_timeout_ms`. A node may still set Graphrt's `timeout_ms` alongside it (#35).
 
 ## License
 Apache-2.0

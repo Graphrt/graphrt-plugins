@@ -95,8 +95,15 @@ npm test          # from the repo root
 free and Pro keys (clean `auth_error`).
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `list_languages` parameter `type` is now `language_type` (still sent to DeepL as `type`). graphrt takes `type` from every workflow node, so the old name was silently dropped on nodes (they always listed target languages); tool calls that passed `type` must use `language_type`.
+All notable changes to this plugin. Versions match the `deepl-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `list_languages` parameter `type` is now `language_type` (still sent to DeepL as `type`). Graphrt takes `type` from every workflow node, so the old name was silently dropped on nodes (they always listed target languages); tool calls that passed `type` must use `language_type` (#35).
 
 ## License
 Apache-2.0

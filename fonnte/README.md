@@ -119,8 +119,21 @@ allowlist, E.164 and single-target checks, node-only operations and `status:fals
 device was used.
 
 ## Changelog
-### 0.1.1
-- The agent tool policy code (`lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+All notable changes to this plugin. Versions match the `fonnte-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+Manifest version 0.2.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`send_message`). Add `fonnte/<tool>` to `auto_approve` to skip the question (#120).
+
+#### Changed
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

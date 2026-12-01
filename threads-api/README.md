@@ -145,16 +145,28 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
-### 0.3.1
-- The agent tool policy code (`lib/agent-tool-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+All notable changes to this plugin. Versions match the `threads-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.3.0
-- **Behaviour change for agents:** `publish_thread` and `repost_thread` need `THREADS_TOOL_ALLOW_POST=1` as agent
-  tools, `hide_reply` and `approve_pending_reply` need `THREADS_TOOL_ALLOW_ENGAGE=1`, and `delete_thread` is node
-  only. Workflow nodes are unchanged.
+### [Unreleased]
+Manifest version 0.4.0, not released yet.
 
-### 0.2.0
-- **Breaking:** `publish_thread` parameter `container_id` is now `existing_container_id`. graphrt takes `container_id` from every workflow node (it marks a node's parent container), so the old name could never be set from a node; tool calls that passed `container_id` must use `existing_container_id`. The output still reports `container_id`.
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`repost_thread`, `publish_thread`). Add `threads-api/<tool>` to `auto_approve` to skip the question (#120).
+- `THREADS_API_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+#### Changed
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.3.0] - 2026-11-19
+
+#### Changed
+- **Breaking:** `publish_thread` parameter `container_id` is now `existing_container_id`. Graphrt takes `container_id` from every workflow node (it marks a node's parent container), so the old name could never be set from a node; tool calls that passed `container_id` must use `existing_container_id`. The output still reports `container_id` (#35).
+- **Behaviour change for agents:** `publish_thread` and `repost_thread` need `THREADS_TOOL_ALLOW_POST=1` as agent tools, `hide_reply` and `approve_pending_reply` need `THREADS_TOOL_ALLOW_ENGAGE=1`, and `delete_thread` is node only. Workflow nodes are unchanged (#54).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

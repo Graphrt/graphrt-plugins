@@ -129,13 +129,28 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
-### 0.3.0
-- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default):
-  `YOUTUBE_TOOL_ALLOW_SEND=1` for `post_comment`, `reply_to_comment`, `update_comment` and `send_live_chat_message`, `YOUTUBE_TOOL_ALLOW_EDIT=1` for `update_video_metadata` and `set_comment_moderation_status`.
-  `delete_video` and `delete_comment` are node only. Workflow nodes are unchanged.
+All notable changes to this plugin. Versions match the `youtube-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.2.0
-- **Breaking:** `update_video_metadata` parameter `title` is now `video_title` (still sent to YouTube as `snippet.title`). graphrt takes `title` from every workflow node, so the old name was silently dropped on nodes; tool calls that passed `title` must use `video_title`.
+### [Unreleased]
+Manifest version 0.3.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`post_comment`, `reply_to_comment`, `update_comment`, `send_live_chat_message`). Add `youtube-api/<tool>` to `auto_approve` to skip the question (#120).
+- `YOUTUBE_API_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+#### Changed
+- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default): `YOUTUBE_TOOL_ALLOW_SEND=1` for `post_comment`, `reply_to_comment`, `update_comment` and `send_live_chat_message`, `YOUTUBE_TOOL_ALLOW_EDIT=1` for `update_video_metadata` and `set_comment_moderation_status`. `delete_video` and `delete_comment` are node only. Workflow nodes are unchanged (#109).
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.2.0] - 2026-11-19
+
+#### Changed
+- **Breaking:** `update_video_metadata` parameter `title` is now `video_title` (still sent to YouTube as `snippet.title`). Graphrt takes `title` from every workflow node, so the old name was silently dropped on nodes; tool calls that passed `title` must use `video_title` (#35).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

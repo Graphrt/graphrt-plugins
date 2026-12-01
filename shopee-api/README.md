@@ -128,12 +128,25 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
-### 0.2.0
-- **Breaking for agents:** `sellerchat_send_message` as an agent tool now needs `SHOPEE_TOOL_ALLOW_SEND=1` and the `to_id` in
-  `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` (refused by default). Workflow nodes are unchanged.
+All notable changes to this plugin. Versions match the `shopee-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.1.0 (unreleased)
-- **Breaking:** `sellerchat_get_conversation_list` parameter `type` is now `conversation_type` (still sent to Shopee as `type`). graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `conversation_type`.
+### [Unreleased]
+Manifest version 0.2.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`sellerchat_send_message`). Add `shopee-api/<tool>` to `auto_approve` to skip the question (#120).
+
+#### Changed
+- **Breaking for agents:** `sellerchat_send_message` as an agent tool now needs `SHOPEE_TOOL_ALLOW_SEND=1` and the `to_id` in `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` (refused by default). Workflow nodes are unchanged (#109).
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `sellerchat_get_conversation_list` parameter `type` is now `conversation_type` (still sent to Shopee as `type`). Graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `conversation_type` (#35).
 
 ## License
 Apache-2.0

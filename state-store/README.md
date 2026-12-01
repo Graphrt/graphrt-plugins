@@ -135,11 +135,19 @@ Namespaces match `^[a-z0-9][a-z0-9_.-]{0,63}$`. Each one is `<namespace>.json` i
   for everything.
 
 ## Changelog
-### 0.1.1
-- Windows: taking over a stale lock no longer fails with `storage_error` (EPERM) when another process has the lock
-  file open at that moment; the takeover is retried like any other contended lock.
-- Windows: reading a lock or state file while another process renames over it or deletes it no longer fails with
-  `storage_error` (EPERM); the read is tried again for up to about 200 ms.
+All notable changes to this plugin. Versions match the `state-store-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+Manifest version 0.1.1, not released yet.
+
+#### Fixed
+- Windows: taking over a stale lock no longer fails with `storage_error` (EPERM) when another process has the lock file open at that moment; the takeover is retried like any other contended lock (#111).
+- Windows: reading a lock or state file while another process renames over it or deletes it no longer fails with `storage_error` (EPERM); the read is tried again for up to about 200 ms (#115).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

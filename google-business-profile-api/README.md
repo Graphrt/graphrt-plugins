@@ -153,13 +153,26 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 copies in `google-sheets/`.
 
 ## Changelog
-### 0.2.0
-- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default):
-  `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1` for `reply_to_review` and `create_local_post`, `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1` for `update_location`.
-  `delete_review_reply` and `delete_local_post` are node only. Workflow nodes are unchanged.
+All notable changes to this plugin. Versions match the `google-business-profile-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.1.0 (unreleased)
-- **Breaking:** `list_accounts` parameter `type` is now `account_type` (still sent as the API `filter=type=...`). graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `account_type`.
+### [Unreleased]
+Manifest version 0.2.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`reply_to_review`, `create_local_post`). Add `google-business-profile-api/<tool>` to `auto_approve` to skip the question (#120).
+- `GOOGLE_BUSINESS_PROFILE_API_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+#### Changed
+- **Breaking for agents:** writes as agent tools now need an opt-in (refused by default): `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND=1` for `reply_to_review` and `create_local_post`, `GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT=1` for `update_location`. `delete_review_reply` and `delete_local_post` are node only. Workflow nodes are unchanged (#109).
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `list_accounts` parameter `type` is now `account_type` (still sent as the API `filter=type=...`). Graphrt takes `type` from every workflow node, so the old name could never be set from a node; tool calls that passed `type` must use `account_type` (#35).
 
 ## License
 Apache-2.0

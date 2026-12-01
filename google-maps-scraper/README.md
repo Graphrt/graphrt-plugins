@@ -91,10 +91,28 @@ Code layout: `lib/parse.mjs` (pure helpers), `lib/scraper.mjs` (Playwright), `pl
 `graphrt-plugin.mjs` (vendored graphrt JS SDK).
 
 ## Changelog
-### 0.2.2
-- Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written
-  (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be
-  placed is skipped and written at the next interval.
+All notable changes to this plugin. Versions match the `google-maps-scraper-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+Manifest version 0.2.2, not released yet.
+
+#### Fixed
+- Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be placed is skipped and written at the next interval (#116).
+
+### [0.2.1] - 2026-11-19
+
+#### Changed
+- Live view frames are written about 6 times a second (was twice) at up to 960x720, JPEG quality 60 (was 640x480, quality 50) (#50).
+
+### [0.2.0] - 2026-11-19
+
+#### Added
+- Live view: when the host sets `GRAPHRT_LIVE_VIEW_DIR` to an absolute folder, the latest frame of each browser page is written there and deleted when the page closes. Unset, there are no frames and no overhead (#34).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

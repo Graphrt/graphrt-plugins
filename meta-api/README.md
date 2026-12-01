@@ -135,14 +135,27 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
-### 0.2.1
-- The agent tool policy code (`lib/agent-tool-policy.mjs`, `lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+All notable changes to this plugin. Versions match the `meta-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.2.0
-- **Behaviour change for agents:** Page posts, Instagram publishing and comment replies need
-  `META_TOOL_ALLOW_POST=1` as agent tools; hiding and liking comments need `META_TOOL_ALLOW_ENGAGE=1`;
-  `send_message` needs `META_TOOL_ALLOW_DM=1` and the recipient in `META_TOOL_RECIPIENT_ALLOWLIST`. Deletes
-  (`delete_page_post`, `delete_comment`, `delete_instagram_comment`) are node only. Workflow nodes are unchanged.
+### [Unreleased]
+Manifest version 0.3.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`create_page_post`, `create_page_photo_post`, `update_page_post`, `reply_to_comment`, `publish_instagram_media`, `reply_to_instagram_comment`, `send_message`). Add `meta-api/<tool>` to `auto_approve` to skip the question (#120).
+- `META_API_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#63).
+
+#### Changed
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.2.0] - 2026-11-19
+
+#### Changed
+- **Behaviour change for agents:** Page posts, Instagram publishing and comment replies need `META_TOOL_ALLOW_POST=1` as agent tools; hiding and liking comments need `META_TOOL_ALLOW_ENGAGE=1`; `send_message` needs `META_TOOL_ALLOW_DM=1` and the recipient in `META_TOOL_RECIPIENT_ALLOWLIST`. Deletes (`delete_page_post`, `delete_comment`, `delete_instagram_comment`) are node only. Workflow nodes are unchanged (#54).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

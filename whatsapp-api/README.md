@@ -168,23 +168,32 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 `lib/shared/` is a generated copy of `/shared/lib`. Don't edit it.
 
 ## Changelog
-### 0.4.1
-- The agent tool policy code (`lib/agent-tool-policy.mjs`, `lib/recipient-policy.mjs`) is now the shared `lib/agent-send-policy.mjs` (copied from `shared/optional`). No change in what agents may do: the same opt-in envs, allowlists, messages and node-only operations.
+All notable changes to this plugin. Versions match the `whatsapp-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.4.0
-- **Behaviour change for agents:** agent tool sends of every message type need `WHATSAPP_TOOL_ALLOW_SEND=1` and the
-  recipient in `WHATSAPP_TOOL_RECIPIENT_ALLOWLIST` (exact E.164 numbers or `+digits*` prefixes of at least 4 digits).
-  `mark_as_read` stays free. `delete_media` and `delete_template` are node only. Workflow nodes are unchanged.
-- **Behaviour change for agents:** `update_business_profile` needs `WHATSAPP_TOOL_ALLOW_PROFILE=1` and
-  `create_template` needs `WHATSAPP_TOOL_ALLOW_TEMPLATES=1` as agent tools. `upload_media` stays free.
+### [Unreleased]
+Manifest version 0.5.0, not released yet.
 
-### 0.3.0
-- Agent tool sends are rate limited per plugin process: `WHATSAPP_TOOL_SEND_RATE_LIMIT` per minute (default 20) and
-  one message every 6 s to the same recipient. `0` turns the limits off. Workflow nodes are unchanged.
-- The README documents Meta's current messaging limits, throughput and pair rate limit.
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`send_text`, `send_template`, `send_media`, `send_location`, `send_interactive_buttons`, `send_interactive_list`, `send_reaction`). Add `whatsapp-api/<tool>` to `auto_approve` to skip the question (#120).
 
-### 0.2.0
-- **Breaking:** `send_media` and `upload_media` parameter `type` is now `media_type` (`send_media` still sends it to WhatsApp as the message `type`). graphrt takes `type` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `type` must use `media_type`.
+#### Changed
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.4.0] - 2026-11-19
+
+#### Added
+- Agent tool sends are rate limited per plugin process: `WHATSAPP_TOOL_SEND_RATE_LIMIT` per minute (default 20) and one message every 6 s to the same recipient. `0` turns the limits off. Workflow nodes are unchanged (#53).
+- The README documents Meta's current messaging limits, throughput and pair rate limit (#53).
+
+#### Changed
+- **Breaking:** `send_media` and `upload_media` parameter `type` is now `media_type` (`send_media` still sends it to WhatsApp as the message `type`). Graphrt takes `type` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `type` must use `media_type` (#35).
+- **Behaviour change for agents:** agent tool sends of every message type need `WHATSAPP_TOOL_ALLOW_SEND=1` and the recipient in `WHATSAPP_TOOL_RECIPIENT_ALLOWLIST` (exact E.164 numbers or `+digits*` prefixes of at least 4 digits). `mark_as_read` stays free. `delete_media` and `delete_template` are node only. Workflow nodes are unchanged (#54).
+- **Behaviour change for agents:** `update_business_profile` needs `WHATSAPP_TOOL_ALLOW_PROFILE=1` and `create_template` needs `WHATSAPP_TOOL_ALLOW_TEMPLATES=1` as agent tools. `upload_media` stays free (#54).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0
