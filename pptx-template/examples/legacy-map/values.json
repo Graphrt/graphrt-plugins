@@ -1,0 +1,61 @@
+{
+  "month_name": "November 2026",
+  "columns": [
+    "November",
+    "October"
+  ],
+  "stores": [
+    {
+      "name": "North",
+      "headline": "North sold 1,310 units, its best month this year, with returns still low.",
+      "metrics": {
+        "units": [
+          1310,
+          1180
+        ],
+        "revenue": [
+          58200,
+          52400
+        ],
+        "return_rate": [
+          0.0215,
+          0.024
+        ]
+      },
+      "highlights": "Running shoes led the month again.\nWeekend traffic grew 18%.\nTwo new staff started.",
+      "risks": "Size 42 is still short.",
+      "manager": "Ana",
+      "staff": "14"
+    },
+    {
+      "name": "South",
+      "headline": null,
+      "metrics": {
+        "units": [
+          905,
+          940
+        ],
+        "revenue": [
+          37900,
+          38150
+        ],
+        "return_rate": [
+          0.031,
+          0.024
+        ]
+      },
+      "highlights": "Sandals stayed the best seller.",
+      "risks": "The mall renovation cut foot traffic.",
+      "manager": "Budi",
+      "staff": "11",
+      "errors": [
+        "risks"
+      ]
+    }
+  ],
+  "summary": {
+    "North": "grew 11% on running shoes.",
+    "South": "held steady during the mall renovation."
+  },
+  "errors": []
+}

@@ -493,6 +493,11 @@
     "reason": "Live integration tests against a temporary PostgreSQL 16 cluster (PR #28); TLS modes and Unix sockets not tested.",
     "tos_risk": "none"
   },
+  "pptx-template": {
+    "status": "beta",
+    "reason": "Local only; unit-tested on generated decks and run end to end on a real monthly report deck during the build.",
+    "tos_risk": "none"
+  },
   "qdrant": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",

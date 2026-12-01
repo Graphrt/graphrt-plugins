@@ -1,0 +1,18 @@
+{
+  "name": "graphrt-plugin-pptx-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "graphrt plugin: fill a PowerPoint template (.pptx) with values, keeping its formatting",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "pizzip": "3.3.0",
+    "yaml": "2.9.1"
+  }
+}

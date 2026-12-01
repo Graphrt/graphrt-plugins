@@ -1,0 +1,8 @@
+# Placeholder template: the {{...}} marks say where every value goes. The map only asks for one copy of
+# the store slide per store; inside a copy, {{name}} and the other marks read that store's values.
+version: 1
+slides:
+  - for_each: stores
+    duplicate: true
+    label: "{{name}}"
+    match: {title: "Store {{name}}"}

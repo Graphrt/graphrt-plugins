@@ -1,0 +1,24 @@
+{
+  "month": "November 2026",
+  "stores": [
+    {
+      "name": "North",
+      "headline": "North had its best month of the year, led by running shoes.",
+      "sales": "$58,200",
+      "growth": "+11.1%",
+      "highlights": ["Running shoes sold 420 pairs.", "Weekend traffic grew 18%.", "Two new staff started."],
+      "products": [["Running shoes", 420, 25200], ["Sandals", 310, 9300], ["Socks", 1280, 6400]]
+    },
+    {
+      "name": "South",
+      "headline": "South held steady while the mall was renovated.",
+      "sales": "$37,900",
+      "growth": "-0.7%",
+      "highlights": ["Sandals stayed the best seller."],
+      "products": [["Sandals", 290, 8700], ["Running shoes", 210, 12600]],
+      "errors": ["headline"]
+    }
+  ],
+  "summary": "Both stores met their targets. North grew on running shoes; South held steady during the renovation.",
+  "errors": []
+}

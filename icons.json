@@ -569,6 +569,12 @@
     "version": "16.38.1",
     "color": "#4169E1"
   },
+  "pptx-template": {
+    "source": "lucide",
+    "slug": "presentation",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "qdrant": {
     "source": "simple-icons",
     "slug": "qdrant",

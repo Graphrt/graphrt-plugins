@@ -1,0 +1,105 @@
+# Template maps
+
+A template map tells `pptx-template.fill` where the values go in a deck **without** `{{...}}` marks, such as last
+month's report used as this month's template. It is a YAML (or JSON) file next to the template; a changed template
+needs a changed map, not changed code. A template with marks needs no map, except to copy a slide per item.
+
+Every text in a map may hold `{{path}}` references to the values. Unknown keys are errors, so a typo fails before
+a deck is made. Numbers (`index`, `label_column`, ...) count from 1.
+
+```yaml
+version: 1
+qc_prefix: "[QC] "            # optional; written before fields whose path is in `errors`
+slides:
+  - name: title                # optional, names the rule in flags
+    match: {index: 1}
+    shapes:
+      - find: {pattern: "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}"}
+        replace: {pattern: "(January|...|December) \\d{4}", with: "{{month_name}}"}
+  - for_each: stores           # a list in the values; each item fills its own slide(s)
+    label: "{{name}}"          # how flags name the item
+    match: {title: "Store report - {{name}}"}
+    tables: [...]
+    shapes: [...]
+    checks: [...]
+```
+
+## Slides
+| Key | Meaning |
+|-----|---------|
+| `match` | Which slides: `index` (slide number), `title` (the whole text of a box on the slide), `contains` (a text in a box), `has_table` (true/false). Every slide that matches all of them is filled |
+| `for_each` | A list in the values (`stores` or `{{stores}}`). The rule runs once per item, and references read the item first, then the root values |
+| `label` | How flags name an item, e.g. `"{{name}}"` (default `stores[1]`, ...) |
+| `duplicate` | With `for_each`: copy the matched slide once per item (the first item fills the slide itself, the copies follow it). `match` is then read literally, so `title: "Store {{name}}"` finds the slide whose text is that mark |
+| `required` | `true` (default), `false`, or a reference: flag `slide_missing` when no slide matches. `required: "{{campaigns}}"` flags only when that value is not empty |
+| `shapes`, `tables`, `checks` | What to fill and check on the slide, below |
+
+## Finding a box: `find`
+All the keys given must hold: `text` (the box's whole text, trimmed), `starts_with`, `contains`, `pattern` (a
+JavaScript regular expression on the trimmed text), and `near`: another `find`, whose first match is the anchor;
+of the boxes that match the rest, the closest one to the anchor is taken (of boxes stacked on one spot, the
+visible top one). `{near: {text: "Summary"}}` alone is the box closest to the box that reads "Summary".
+
+```yaml
+find: {pattern: "^(?!Prices).{60,}"}                         # the long sentence that is not the footnote
+find: {starts_with: "Campaign Information", near: {starts_with: "MOST PERFORMING"}}
+```
+
+## Boxes: `shapes`
+| Key | Meaning |
+|-----|---------|
+| `find` | The box(es), above. Every match is filled |
+| `text` | Replace the whole text; the first paragraph's formatting is kept, a line break starts a copy of it |
+| `replace` | `{pattern, with}`: in every paragraph whose text matches, replace the match |
+| `paragraphs` | Fill single paragraphs, below |
+| `anchor` | `top`, `middle` or `bottom`: where the text sits in the box (a template's centred box with a shorter text would float) |
+| `inset_top` | Space above the text: EMU, or `"0.25in"`, `"0.6cm"`, `"18pt"` |
+| `space_before` | Points of space before the first paragraph |
+| `underfill` | Also flag (`text_underfill`, info) a text much shorter than the template's: the box keeps an empty part |
+| `flag_if_changed` | A message flagged (`text_changed`) when `text` changes the box, e.g. a picture next to it may now be stale; `{{old}}` and `{{new}}` are the texts |
+| `required` | As for slides: flag `shape_missing` when no box matches |
+| `optional` | A missing value keeps the template's text without a flag |
+
+### `paragraphs`
+Each item picks one paragraph with exactly one of:
+
+| Key | Picks | Writes |
+|-----|-------|--------|
+| `index` | the paragraph with that number | its whole text |
+| `starts_with` | the first paragraph that starts with the text | its whole text |
+| `after` | the first paragraph that starts with the label (case-insensitive, any spacing; `Topic:`, or a run such as a bold `Store A`) | the text after the label, in the run that held it, so a bold value stays bold |
+| `section` | a labelled section: the label's paragraph and the paragraphs below it up to the next `section` label of the same box | the section's text, inline after the label or one paragraph per line below it, reusing the body paragraphs |
+
+and `text` (what to write), or `expect` with `message` (a list of texts the paragraph must contain; `text_mismatch`
+when it does not, e.g. a benchmark the template quotes). `required` and `optional` work as for boxes
+(`paragraph_missing`).
+
+## Tables: `tables`
+```yaml
+tables:
+  - find: {contains: "Metric"}       # a text anywhere in the table
+    label_column: 1                  # the column whose text names a row
+    first_column: 2                  # where the values start
+    rows:
+      Metric: "{{columns}}"          # the header row can be filled too
+      Units: "{{metrics.units}}"     # a list of cells, written from first_column on
+      Returns: {values: "{{metrics.returns}}", required: "{{metrics.has_returns}}"}
+```
+A row label may hold references (`"{{store_code}}"`). A cell value is a number (formatted like the template
+cell: `$1,844`, `14.20%`, `7x`; percent values are ratios), a text, `null` (written `-`), or
+`{"value": ..., "format": "0.00%"}` (the format is used when the template cell holds no number). A row the table
+does not have is flagged `table_row_missing` unless `required` is false or a reference to an empty value.
+
+## Checks: `checks`
+```yaml
+checks:
+  - find: {pattern: "^\\d+%$"}
+    code: chart_labels_manual
+    message: "{{count}} chart label(s) ({{texts}}) have no data source. Check them by hand."
+  - find: {starts_with: "Campaign Information"}
+    stacked: true                    # count only boxes lying on top of another one
+    severity: info
+    message: "{{count}} older box(es) sit under the visible ones."
+```
+A check flags (`severity` `info`, `warn` (default) or `error`) when boxes match; `{{count}}` and `{{texts}}` are the
+matches.
