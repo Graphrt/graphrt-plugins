@@ -1,6 +1,6 @@
 {
   "name": "local-files",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Local files in allowed directories: list, stat, read (text or base64, capped), search by name or content, and staged writes that never overwrite unless a node asks; deletes are node only",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -56,7 +56,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           }
         },
         "required": [
@@ -86,7 +86,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           },
           "encoding": {
             "type": "string",
@@ -251,7 +251,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           },
           "content": {
             "type": "string",
@@ -305,7 +305,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           }
         },
         "required": [
@@ -343,7 +343,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           }
         },
         "required": [
@@ -359,7 +359,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           },
           "encoding": {
             "type": "string",
@@ -482,7 +482,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS"
+            "description": "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)"
           },
           "content": {
             "type": "string",

@@ -10,6 +10,7 @@ import { createFileAccess, fileAccessVariableNames, readFileAccessSettings } fro
 import { readInteger } from "./environment-readers.mjs";
 import { assertZipWithinLimits } from "./zip-inspection.mjs";
 import { createIsolatedTaskRunner } from "./isolated-task.mjs";
+import { directoriesOrProjectFolder } from "./project-folder.mjs";
 import { invalidInput } from "./errors.mjs";
 
 export const ENVIRONMENT_PREFIX = "EXCEL_CSV";
@@ -49,15 +50,19 @@ export function readTableSettings(environment = {}) {
 /**
  * Creates the client for one call.
  *
+ * Without EXCEL_CSV_INPUT_DIRS, a workflow node (which has a `workflowDir`) reads from its project folder: the
+ * nearest folder with a graphrt.yaml at or above the workflow file, else the workflow's folder.
+ *
  * @param environment - Environment variables (object)
- * @param dependencies - `{runTask, fileAccessDependencies}` overrides for tests (object, optional)
+ * @param dependencies - `{runTask, fileAccessDependencies, workflowDir}`: test overrides and the node's workflow folder (object, optional)
  * @returns `{settings, fileAccess, readTable, listSheets}` (object)
  */
 export function createTableClient(environment, dependencies = {}) {
   const settings = readTableSettings(environment);
+  settings.files.inputDirectories = directoriesOrProjectFolder(settings.files.inputDirectories, dependencies.workflowDir ?? null);
   const fileAccess = createFileAccess(settings.files, dependencies.fileAccessDependencies);
   const launchTask = dependencies.runTask ?? createIsolatedTaskRunner({ workerPath: WORKER_PATH, displayName: "Table parsing", memoryVariable: "EXCEL_CSV_MAX_MEMORY_MB" });
-  const runTask = (task, payload, signal) => launchTask(task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb: settings.maxMemoryMb });
+  const runTask = (task, payload, signal, maxMemoryMb = settings.maxMemoryMb) => launchTask(task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb });
   const context = { settings, fileAccess, runTask };
   return { settings, fileAccess, readTable: (request) => readTable(context, request), listSheets: (rawPath, signal) => listSheets(context, rawPath, signal) };
 }
@@ -83,17 +88,17 @@ async function readTableFile(context, rawPath) {
  * Reads raw rows from a CSV/TSV or XLSX file in the worker process.
  *
  * @param context - Client context (object)
- * @param request - `{input, sheet, range, delimiter, maxRecords, signal}` (object)
+ * @param request - `{input, sheet, range, delimiter, maxRecords, maxMemoryMb, signal}`; maxMemoryMb overrides EXCEL_CSV_MAX_MEMORY_MB (object)
  * @returns `{path, kind, sheetName, delimiter, rawRows, truncated}` (object)
  */
-async function readTable(context, { input, sheet, range, delimiter, maxRecords, signal }) {
+async function readTable(context, { input, sheet, range, delimiter, maxRecords, maxMemoryMb, signal }) {
   const file = await readTableFile(context, input);
   if (file.kind === "csv" && (sheet !== undefined || range !== undefined)) throw invalidInput("`sheet` and `range` apply to .xlsx files only");
   const defaultDelimiter = extname(file.path).toLowerCase() === ".tsv" ? "\t" : "auto";
   const budget = context.settings.budget;
   const table = file.kind === "xlsx"
-    ? await context.runTask("read_xlsx", { bytes: file.bytes, options: { sheet, range, maxRecords, budget } }, signal)
-    : await context.runTask("read_csv", { bytes: file.bytes, options: { delimiter: delimiter ?? defaultDelimiter, maxRecords, budget } }, signal);
+    ? await context.runTask("read_xlsx", { bytes: file.bytes, options: { sheet, range, maxRecords, budget } }, signal, maxMemoryMb)
+    : await context.runTask("read_csv", { bytes: file.bytes, options: { delimiter: delimiter ?? defaultDelimiter, maxRecords, budget } }, signal, maxMemoryMb);
   return { path: file.path, kind: file.kind, sheetName: table.sheetName ?? null, delimiter: table.delimiter ?? null, rawRows: table.rawRows, truncated: Boolean(table.truncated) };
 }
 

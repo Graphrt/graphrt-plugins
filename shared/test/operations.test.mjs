@@ -183,6 +183,24 @@ test("operations receive the call source (node or tool)", async () => {
   assert.deepEqual(sources, ["tool", "node"]);
 });
 
+test("a node's workflowDir reaches createClient and run; a tool's is null", async () => {
+  const seen = [];
+  const definitionWithFolder = {
+    ...pluginDefinition,
+    createClient: ({ workflowDir }) => (seen.push(["client", workflowDir]), {}),
+    operations: [{ name: "probe", title: "Probe", description: "d", parameters: { type: "object", properties: {} }, run: async ({ workflowDir }) => (seen.push(["run", workflowDir]), { data: null }) }],
+  };
+  const runOperation = createOperationRunner(definitionWithFolder, { DEMO_ACCESS_TOKEN: "t" });
+  await runOperation("probe", {}, { source: "node", workflowDir: "/srv/shop/workflows" });
+  await runOperation("probe", {}, { source: "tool", workflowDir: "/srv/shop/workflows" });
+  await runOperation("probe", {}, { source: "node" });
+  assert.deepEqual(seen, [
+    ["client", "/srv/shop/workflows"], ["run", "/srv/shop/workflows"],
+    ["client", null], ["run", null],
+    ["client", null], ["run", null],
+  ]);
+});
+
 test("noCredentials plugins use the network but ask for no secrets, need no token and offer no node access_token", async () => {
   const { buildManifest } = await import("../lib/operations.mjs");
   const publicDefinition = { ...pluginDefinition, tokenEnv: undefined, noCredentials: true, version: "0", description: "d", extraEnv: ["DEMO_REGION"] };

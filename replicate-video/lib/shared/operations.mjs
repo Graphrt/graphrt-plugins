@@ -6,7 +6,7 @@
  *     name, version, description,
  *     tokenEnv: "META_ACCESS_TOKEN",          // env var holding the default token
  *     extraEnv: ["META_PAGE_ID"],             // other env vars the plugin may read
- *     createClient: ({ accessToken, environment, fetchImpl }) => client,
+ *     createClient: ({ accessToken, environment, fetchImpl, workflowDir }) => client,  // workflowDir: see `run` below
  *     resolveAccessToken?: ({ environment, nodeToken }) => token | null,  // replaces the env lookup
  *     localOnly?: true,                       // no network, no secrets, no node `access_token` (e.g. desktop control)
  *     noCredentials?: true,                   // public API: network but no token, no secrets, no node `access_token`
@@ -22,7 +22,9 @@
  * `send` and `pay` (an older one would let an agent send without asking).
  * Each operation becomes node kind `<name>.<operation>` and tool `<operation>`, except operations with
  * `nodeOnly: true` (e.g. token refresh), which are never offered to an LLM as tools.
- * `run({ client, args, environment, signal, source, toolContext })` returns `{ data, next_cursor? }`; `source` is "node" or "tool". Tool calls get a deadline
+ * `run({ client, args, environment, signal, source, toolContext, workflowDir })` returns `{ data, next_cursor? }`; `source` is "node" or "tool".
+ * `workflowDir` is the absolute folder of the workflow file a node runs in (graphrt 0.8.0+ sends it), null for tools
+ * and older hosts: plugins that read local files resolve a node's relative paths against it. Tool calls get a deadline
  * `signal` (see resolveToolDeadlineMs) because the host cannot cancel a tool call. `toolContext` is the host's per-call
  * `{secrets}` (`tool.call` `context`, e.g. the end user's JWT); it is empty for nodes and on hosts that send none.
  * `resolveToolOperations` lets a plugin offer a different tool set per deployment (e.g. one per-user tool); the host
@@ -246,7 +248,7 @@ function listPermittedEnv(pluginDefinition) {
  * @param pluginDefinition - Plugin definition (object)
  * @param environment - Environment variables, usually process.env (object)
  * @param runnerOptions - Optional `{fetchImpl, resolveHostAddresses}` passed to createClient, for tests (object)
- * @returns `(operationName, rawArguments, {source, signal, toolContext}) => Promise<{data, next_cursor}>`
+ * @returns `(operationName, rawArguments, {source, signal, toolContext, workflowDir}) => Promise<{data, next_cursor}>`
  * @throws PluginError kinds `invalid_input` (unknown operation or bad args), `auth_error` (no token)
  * @throws Error - At creation, when a parameter name is one graphrt takes from nodes (see reserved-node-keys.mjs)
  */
@@ -254,7 +256,7 @@ export function createOperationRunner(pluginDefinition, environment, runnerOptio
   assertNoReservedParameters(pluginDefinition);
   const operationsByName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation]));
   const toolTokenMode = pluginDefinition.noCredentials ? undefined : resolveToolTokenMode(pluginDefinition, environment);
-  return async (operationName, rawArguments, { source, signal, toolContext } = {}) => {
+  return async (operationName, rawArguments, { source, signal, toolContext, workflowDir } = {}) => {
     const operation = operationsByName.get(operationName);
     if (!operation || (operation.nodeOnly && source === "tool")) {
       throw new PluginError(`Unknown operation \`${operationName}\``, { kind: "invalid_input" });
@@ -267,8 +269,9 @@ export function createOperationRunner(pluginDefinition, environment, runnerOptio
     }
     const args = validateArguments(operation.parameters, rawArguments);
     const accessToken = pluginDefinition.noCredentials ? undefined : await pickAccessToken(pluginDefinition, environment, rawArguments, source);
-    const client = pluginDefinition.createClient(buildClientOptions(accessToken, environment, runnerOptions));
-    const result = await operation.run({ client, args, environment, signal, source, toolContext: callContext });
+    const nodeWorkflowDir = source === "node" ? workflowDir ?? null : null;
+    const client = pluginDefinition.createClient({ ...buildClientOptions(accessToken, environment, runnerOptions), workflowDir: nodeWorkflowDir });
+    const result = await operation.run({ client, args, environment, signal, source, toolContext: callContext, workflowDir: nodeWorkflowDir });
     return { data: result?.data ?? null, next_cursor: result?.next_cursor ?? null };
   };
 }
@@ -310,7 +313,7 @@ export function startPlugin(pluginDefinition, environment = process.env, streams
   const plugin = new Plugin(pluginDefinition.name);
   for (const operation of pluginDefinition.operations) {
     plugin.node(`${pluginDefinition.name}.${operation.name}`, async (ctx, req) => ({
-      outputs: await runOperation(operation.name, req.config, { source: "node", signal: ctx.signal }),
+      outputs: await runOperation(operation.name, req.config, { source: "node", signal: ctx.signal, workflowDir: req.workflowDir }),
     }));
   }
   const toolOperations = pluginDefinition.resolveToolOperations?.(environment);

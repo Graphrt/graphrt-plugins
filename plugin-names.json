@@ -23,6 +23,7 @@
   "discord": "Discord",
   "document-templates": "Document Templates",
   "dropbox": "Dropbox",
+  "duckdb": "DuckDB",
   "dynamodb": "Amazon DynamoDB",
   "elasticsearch": "Elasticsearch",
   "elevenlabs": "ElevenLabs",

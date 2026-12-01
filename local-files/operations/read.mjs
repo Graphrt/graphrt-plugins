@@ -8,7 +8,7 @@ import { describeFileType } from "../lib/path-guard.mjs";
 /** Schema for a path parameter; relative paths start at the first allowed directory. */
 export const PATH_PARAMETER = {
   type: "string",
-  description: "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS",
+  description: "Absolute path, ~/..., or a path relative to the first allowed directory; must stay inside LOCAL_FILES_ALLOWED_DIRS (for a workflow node without it: its project folder, the graphrt.yaml folder)",
 };
 const DEFAULT_READ_BYTES = 262144;
 

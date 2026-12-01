@@ -8,7 +8,7 @@ import { invalidInput, permissionDenied } from "../lib/errors.mjs";
 import { normalizeRowsForWriting, shapeRows, typeNumericText } from "../lib/table-values.mjs";
 import { writeCsvBytes, writeXlsxBytes } from "../lib/table-io.mjs";
 
-const INPUT_PARAMETER = { type: "string", description: ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory" };
+const INPUT_PARAMETER = { type: "string", description: ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there" };
 const SHEET_PARAMETER = { type: "string", description: "XLSX sheet name or 1-based index (default: the first sheet)" };
 const DELIMITER_PARAMETER = { type: "string", enum: ["auto", ",", ";", "\t", "|"], description: "CSV delimiter (reading default: auto-detect, tab for .tsv; writing default: ,)" };
 const PROTECTION_PARAMETER = {
@@ -40,12 +40,14 @@ const readOperation = {
       max_rows: { type: "integer", minimum: 1, maximum: 1000000, default: 1000, description: "Most data rows returned (also capped by EXCEL_CSV_MAX_ROWS)" },
       delimiter: DELIMITER_PARAMETER,
       row_format: { type: "string", enum: ["objects", "arrays"], default: "objects", description: "Rows as objects keyed by column name, or as arrays" },
+      max_memory_mb: { type: "integer", minimum: 128, maximum: 16384, description: "Memory budget of the parsing worker for this read, for a large workbook (default EXCEL_CSV_MAX_MEMORY_MB). Only workflow nodes may set it" },
     },
     required: ["input"],
   },
-  run: async ({ client, args, signal }) => {
+  run: async ({ client, args, signal, source }) => {
+    if (args.max_memory_mb !== undefined && source !== "node") throw permissionDenied("`max_memory_mb` is for workflow nodes only");
     const maxRows = Math.min(args.max_rows, client.settings.maxRows);
-    const table = await client.readTable({ input: args.input, sheet: args.sheet, range: args.range, delimiter: args.delimiter, maxRecords: args.header_row + maxRows + 1, signal });
+    const table = await client.readTable({ input: args.input, sheet: args.sheet, range: args.range, delimiter: args.delimiter, maxRecords: args.header_row + maxRows + 1, maxMemoryMb: args.max_memory_mb, signal });
     const shaped = shapeRows(table.rawRows, { headerRow: args.header_row, maxRows, rowShape: args.row_format });
     return { data: { path: table.path, format: table.kind, sheet: table.sheetName, delimiter: table.delimiter, ...shaped, truncated: shaped.truncated || table.truncated } };
   },

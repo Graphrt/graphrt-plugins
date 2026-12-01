@@ -123,6 +123,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "duckdb": {
+    "status": "beta",
+    "reason": "Local only; the tests run the real DuckDB engine on temporary files (2026-12-01).",
+    "tos_risk": "none"
+  },
   "dynamodb": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

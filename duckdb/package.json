@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-duckdb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@duckdb/node-api": "1.5.6-r.2" }
+}

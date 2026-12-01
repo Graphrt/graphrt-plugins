@@ -68,3 +68,15 @@ test("over the protocol, tool.call context reaches the operation and resolveTool
   const defaultReplies = await talkToPlugin(definition, {}, [{ id: 1, method: "initialize", params: { protocol_version: 1 } }]);
   assert.deepEqual(defaultReplies[0].result.tools.map((tool) => tool.name), ["whoami", "other"]);
 });
+
+test("over the protocol, node.run passes workflow_dir to the operation, and null when the host sends none", async () => {
+  const folderOperation = { ...echoContextOperation, name: "folder", run: async ({ workflowDir }) => ({ data: { workflowDir } }) };
+  const definition = { ...pluginDefinition, operations: [folderOperation] };
+  const replies = await talkToPlugin(definition, {}, [
+    { id: 1, method: "node.run", params: { request_id: "1", kind: "demo.folder", config: {}, workflow_dir: "/srv/shop/workflows", run_dir: "/srv/shop" } },
+    { id: 2, method: "node.run", params: { request_id: "2", kind: "demo.folder", config: {} } },
+  ]);
+  const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
+  assert.deepEqual(byId[1].result.outputs.data, { workflowDir: "/srv/shop/workflows" });
+  assert.deepEqual(byId[2].result.outputs.data, { workflowDir: null });
+});

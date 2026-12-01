@@ -143,6 +143,12 @@
     "version": "16.38.1",
     "color": "#0061FF"
   },
+  "duckdb": {
+    "source": "simple-icons",
+    "slug": "duckdb",
+    "version": "16.38.1",
+    "color": "#FFF000"
+  },
   "dynamodb": {
     "source": "lucide",
     "slug": "database",
