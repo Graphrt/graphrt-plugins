@@ -54,9 +54,10 @@
                         "csv",
                         "parquet",
                         "json",
-                        "ndjson"
+                        "ndjson",
+                        "files"
                       ],
-                      "description": "File format (default: from the extension)"
+                      "description": "File format (default: from the extension). `files` lists the files themselves (columns path, name), e.g. the decks of a folder"
                     },
                     "delimiter": {
                       "type": "string",
@@ -102,7 +103,7 @@
                   "properties": {
                     "rows": {
                       "type": "array",
-                      "description": "Rows from an earlier node (e.g. the rows of excel-csv.read): objects, or arrays whose columns become column_1, column_2, ... A row_number column (1-based position) is added"
+                      "description": "Rows from an earlier node (e.g. the rows of excel-csv.read): objects, arrays whose columns become column_1, column_2, ..., or single values (a column `value`, e.g. JSON texts to read with `value::JSON`). A row_number column (1-based position) is added"
                     },
                     "hash_columns": {
                       "type": "array",

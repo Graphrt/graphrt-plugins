@@ -22,6 +22,7 @@ test("column types are inferred from every value of a column", () => {
   ]);
   assert.deepEqual(inferColumns([[1], [2, "x"]], "t").map((column) => column.name), ["column_1", "column_2"]);
   assert.throws(() => inferColumns([{ row_number: 1 }], "t"), /row_number/);
-  assert.throws(() => inferColumns([1], "t"), /object or an array/);
+  assert.deepEqual(inferColumns(["a", 1], "t"), [{ name: "value", type: "VARCHAR" }]);
+  assert.throws(() => inferColumns([() => 1], "t"), /single value/);
   assert.throws(() => inferColumns("x", "t"), /must be a list/);
 });

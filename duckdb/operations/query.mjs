@@ -21,7 +21,7 @@ const TABLE_SCHEMA = {
       type: "object",
       properties: {
         path: { type: "string", description: "Path of the file (or a glob); relative paths start at the first allowed directory" },
-        format: { type: "string", enum: ["csv", "parquet", "json", "ndjson"], description: "File format (default: from the extension)" },
+        format: { type: "string", enum: ["csv", "parquet", "json", "ndjson", "files"], description: "File format (default: from the extension). `files` lists the files themselves (columns path, name), e.g. the decks of a folder" },
         delimiter: { type: "string", description: "CSV delimiter (default: detected)" },
         header: { type: "boolean", description: "Whether a CSV file has a header row (default true)" },
         optional: { type: "boolean", description: "The file may be missing (an export that is not there yet): the table is then empty, with `columns`" },
@@ -34,7 +34,7 @@ const TABLE_SCHEMA = {
     {
       type: "object",
       properties: {
-        rows: { type: "array", description: "Rows from an earlier node (e.g. the rows of excel-csv.read): objects, or arrays whose columns become column_1, column_2, ... A row_number column (1-based position) is added" },
+        rows: { type: "array", description: "Rows from an earlier node (e.g. the rows of excel-csv.read): objects, arrays whose columns become column_1, column_2, ..., or single values (a column `value`, e.g. JSON texts to read with `value::JSON`). A row_number column (1-based position) is added" },
         ...PRIVACY_PROPERTIES,
       },
       required: ["rows"],

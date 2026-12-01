@@ -1,7 +1,9 @@
 # Template maps
 
 A template map tells `pptx-template.fill` where the values go in a deck **without** `{{...}}` marks, such as last
-month's report used as this month's template. It is a YAML (or JSON) file next to the template; a changed template
+month's report used as this month's template. `pptx-template.read` takes the same map and reads the texts back
+out of a deck (see [Reading a deck with `read`](#reading-a-deck-with-read)).
+It is a YAML (or JSON) file next to the template; a changed template
 needs a changed map, not changed code. A template with marks needs no map, except to copy a slide per item.
 
 Every text in a map may hold `{{path}}` references to the values. Unknown keys are errors, so a typo fails before
@@ -103,3 +105,31 @@ checks:
 ```
 A check flags (`severity` `info`, `warn` (default) or `error`) when boxes match; `{{count}}` and `{{texts}}` are the
 matches.
+
+## Reading a deck with `read`
+`read` goes through the same slides, boxes, paragraphs and table rows as `fill`, found the same way. Wherever a
+write is a lone reference such as `"{{headline}}"`, it reads the text there and puts it at that path in the
+result (relative to the item in a `for_each` rule), so the result has the shape of the values `fill` takes:
+
+| Write | What `read` returns at the path |
+|-------|---------------------------------|
+| `text` of a box | the box's whole text, its paragraphs joined with a line break, trimmed |
+| `paragraphs` with `index` or `starts_with` | that paragraph's whole text |
+| `paragraphs` with `after` | the text after the label in that paragraph, trimmed |
+| `paragraphs` with `section` | the section's text: what follows the label in its own paragraph and the paragraphs below it up to the next `section` label of the box, joined with line breaks, trimmed (the text `fill` replaces) |
+| `replace` `{pattern, with}` | the first match of the pattern in the box |
+| table `rows` | the list of cell texts of that row from `first_column` on (a cell's paragraphs joined with a space, trimmed) |
+
+The text of a paragraph joins its runs, and a line break inside a paragraph becomes a line break. Where several
+boxes or slides match, the first one is read. A `duplicate` rule is matched with the item's values, as a filled
+deck has one slide per item.
+
+`read` skips what says nothing about where a value sits: writes whose text is not a lone reference (such as
+`"USD 1 = {{rate}}"`), `expect`, `checks`, `flag_if_changed` and the layout keys (`anchor`, `inset_top`,
+`space_before`, `underfill`). A rule with nothing to read is skipped too.
+
+`values` holds only what the map needs to choose slides and items: the lists named by `for_each`, with the fields
+used in `match`, `label`, `find` and row labels (`{stores: [{name: "Kemang"}, {name: "Dago"}]}`). The items keep
+these fields and get the texts read. A slide, box, paragraph or table row the deck lacks is left out and flagged
+(`slide_missing`, `shape_missing`, `paragraph_missing`, `table_missing`, `table_row_missing`), and `required` works
+as for `fill`.

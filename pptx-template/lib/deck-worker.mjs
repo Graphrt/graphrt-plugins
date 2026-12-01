@@ -1,13 +1,15 @@
 /**
- * Child process entry for filling a deck: runs one task received over IPC and replies `{ok, result}` or
+ * Child process entry for filling or reading a deck: runs one task received over IPC and replies `{ok, result}` or
  * `{ok: false, error: {kind, message}}`, then exits. Unzipping and XML parsing live here, so a hostile file
  * can only exhaust a process the plugin kills (see isolated-task.mjs), never the plugin itself.
  */
 import { fillDeck } from "./fill-deck.mjs";
+import { readDeck } from "./read-deck.mjs";
 import { operationFailed } from "./errors.mjs";
 
 const DECK_TASKS = {
   fill: ({ bytes, map, values }) => fillDeck({ bytes: Buffer.from(bytes), map, values }),
+  read: ({ bytes, map, values }) => readDeck({ bytes: Buffer.from(bytes), map, values }),
 };
 
 process.once("message", async ({ task, payload }) => {

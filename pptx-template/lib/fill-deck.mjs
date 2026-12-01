@@ -10,6 +10,7 @@
  */
 import { PptxPackage } from "./pptx-package.mjs";
 import { countStacked, findShapes, listShapes, rowCells, shapeText, tableRows, tableTexts, cellText } from "./shapes.mjs";
+import { describe, describeParagraph, findParagraph, findTableRow, matchSlides, sectionBoundaries } from "./map-targets.mjs";
 import { fillTableMarks, fillTextBody, setCellText } from "./placeholders.mjs";
 import { formatLike } from "./number-format.mjs";
 import { createScope, isTruthy, lookup, parseReference, render, toText } from "./values.mjs";
@@ -128,15 +129,7 @@ class DeckFiller {
   }
 
   matchSlides(match, scope) {
-    return this.deck.slides().filter((slide, index) => {
-      if (match.index !== undefined && match.index !== index + 1) return false;
-      const shapes = listShapes(slide.document);
-      const texts = shapes.filter((shape) => shape.textBody).map((shape) => shapeText(shape));
-      if (match.title !== undefined && !texts.some((text) => text.trim() === render(match.title, scope).text)) return false;
-      if (match.contains !== undefined && !texts.some((text) => text.includes(render(match.contains, scope).text))) return false;
-      if (match.has_table !== undefined && shapes.some((shape) => shape.table) !== match.has_table) return false;
-      return true;
-    });
+    return matchSlides(this.deck.slides(), match, scope);
   }
 
   applyToSlide(rule, slide, scope) {
@@ -201,7 +194,7 @@ class DeckFiller {
       this.applyLayout(spec, shape.textBody);
       if (spec.replace) this.replaceInShape(spec, shape, slide, scope, where);
       if (spec.text !== undefined) this.setShapeText(spec, shape, slide, scope, where);
-      const boundaries = spec.paragraphs.filter((item) => item.section !== undefined).map((item) => labelPattern(render(item.section, scope).text));
+      const boundaries = sectionBoundaries(spec, scope);
       for (const item of spec.paragraphs) this.fillParagraph(item, shape, slide, scope, where, boundaries);
     }
   }
@@ -236,27 +229,23 @@ class DeckFiller {
 
   fillParagraph(item, shape, slide, scope, where, boundaries) {
     const textBody = shape.textBody;
-    const label = [item.section, item.after, item.starts_with].find((selector) => selector !== undefined);
-    const selector = item.index !== undefined ? `paragraph ${item.index}` : `"${render(label, scope).text}"`;
+    const selector = describeParagraph(item, scope);
     const result = item.text === undefined ? null : this.value(item.text, scope, slide, `${where} ${selector}`, item.optional);
     if (item.text !== undefined && !result) return;
     let found;
     if (item.section !== undefined) {
       const lines = result.text.split("\n").filter((line) => line.trim() !== "");
       found = fillSection(textBody, labelPattern(render(item.section, scope).text), boundaries, lines.length > 0 ? lines : [""]);
-    } else if (item.after !== undefined) {
-      const pattern = labelPattern(render(item.after, scope).text);
-      const paragraph = paragraphsOf(textBody).find((candidate) => pattern.test(paragraphText(candidate)));
-      found = Boolean(paragraph);
-      if (paragraph && result) setTextAfterLabel(paragraph, pattern, result.text);
-      if (paragraph && item.expect) this.expect(item, paragraph, slide, scope, where);
     } else {
-      const prefix = item.starts_with === undefined ? null : render(item.starts_with, scope).text;
-      const paragraphs = paragraphsOf(textBody);
-      const paragraph = item.index !== undefined ? paragraphs[item.index - 1] : paragraphs.find((candidate) => paragraphText(candidate).trimStart().startsWith(prefix));
-      found = Boolean(paragraph);
-      if (paragraph && item.expect) this.expect(item, paragraph, slide, scope, where);
-      if (paragraph && result) setParagraphLines(paragraph, result.text);
+      const target = findParagraph(textBody, item, scope);
+      found = Boolean(target);
+      if (target && item.after !== undefined) {
+        if (result) setTextAfterLabel(target.paragraph, target.pattern, result.text);
+        if (item.expect) this.expect(item, target.paragraph, slide, scope, where);
+      } else if (target) {
+        if (item.expect) this.expect(item, target.paragraph, slide, scope, where);
+        if (result) setParagraphLines(target.paragraph, result.text);
+      }
     }
     if (!found && isTruthy(item.required, scope)) this.flag("paragraph_missing", "warn", slide, `${where}: the box has no ${selector} paragraph; ${result ? "its value was not placed" : "nothing was checked"}`);
   }
@@ -278,15 +267,11 @@ class DeckFiller {
       return;
     }
     for (const { table } of tables) {
-      const rows = tableRows(table);
       for (const entry of spec.rows) {
         const label = render(entry.label, scope).text.trim();
         const result = render(entry.values, scope);
         const required = isTruthy(entry.required, scope);
-        const row = rows.find((candidate) => {
-          const cell = rowCells(candidate)[spec.labelColumn - 1];
-          return cell !== undefined && cellText(cell).trim() === label;
-        });
+        const row = findTableRow(table, spec.labelColumn, label);
         if (result.missing.length > 0) {
           if (row && required) this.flag("value_missing", "warn", slide, `${where}: no value for ${result.missing.map((path) => `\`${path}\``).join(", ")} (table row "${label}"); the row keeps the template text`);
           continue;
@@ -434,11 +419,6 @@ function isFormattedNumber(value) {
 function errorsOf(scope) {
   const errors = scope?.values?.errors;
   return Array.isArray(errors) ? errors.filter((entry) => typeof entry === "string") : [];
-}
-
-function describe(selector, scope = createScope({})) {
-  const parts = Object.entries(selector).map(([key, value]) => (key === "near" ? `near (${describe(value, scope)})` : `${key} ${JSON.stringify(typeof value === "string" ? render(value, scope).text : value)}`));
-  return parts.join(", ");
 }
 
 function setParagraphLines(paragraph, text) {

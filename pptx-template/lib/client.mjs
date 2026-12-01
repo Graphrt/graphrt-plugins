@@ -1,7 +1,7 @@
 /**
  * Settings and the client one pptx-template call works with: allowlisted reads of the template and the
- * template map, the fill itself in a killable worker process under a memory budget, and the finished deck
- * saved in PPTX_TEMPLATE_OUTPUT_DIR.
+ * template map, the fill (or read) itself in a killable worker process under a memory budget, and the
+ * finished deck saved in PPTX_TEMPLATE_OUTPUT_DIR.
  */
 import { basename } from "node:path";
 import { invalidInput } from "./errors.mjs";
@@ -43,14 +43,19 @@ export function readDeckSettings(environment = {}) {
  *
  * @param environment - Environment variables (object)
  * @param dependencies - `{runTask, fileAccessDependencies, fileSystem}` overrides for tests (object, optional)
- * @returns `{settings, fill}` (object)
+ * @returns `{settings, fill, read}` (object)
  */
 export function createDeckClient(environment, dependencies = {}) {
   const settings = readDeckSettings(environment);
   const fileAccess = createFileAccess(settings.files, dependencies.fileAccessDependencies);
-  const launchTask = dependencies.runTask ?? createIsolatedTaskRunner({ workerPath: WORKER_PATH, displayName: "Filling the deck", memoryVariable: "PPTX_TEMPLATE_MAX_MEMORY_MB" });
-  const runTask = (task, payload, signal) => launchTask(task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb: settings.maxMemoryMb });
-  return { settings, fill: (request) => fill({ settings, fileAccess, runTask, fileSystem: dependencies.fileSystem }, request) };
+  // One runner per task, so a timeout or memory error names what was being done.
+  const launchers = {
+    fill: dependencies.runTask ?? createIsolatedTaskRunner({ workerPath: WORKER_PATH, displayName: "Filling the deck", memoryVariable: "PPTX_TEMPLATE_MAX_MEMORY_MB" }),
+    read: dependencies.runTask ?? createIsolatedTaskRunner({ workerPath: WORKER_PATH, displayName: "Reading the deck", memoryVariable: "PPTX_TEMPLATE_MAX_MEMORY_MB" }),
+  };
+  const runTask = (task, payload, signal) => launchers[task](task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb: settings.maxMemoryMb });
+  const context = { settings, fileAccess, runTask, fileSystem: dependencies.fileSystem };
+  return { settings, fill: (request) => fill(context, request), read: (request) => read(context, request) };
 }
 
 /**
@@ -70,6 +75,23 @@ async function fill(context, { template, map, values, outputName, overwrite, sig
     ? await writeNamedOutput(context.settings.files, { name: outputName, bytes, overwrite, templatePath: templateFile.path }, context.fileSystem)
     : await context.fileAccess.writeOutputFile({ nameHint: `${buildNameHint(undefined, templateFile.path)}-filled`, extension: "pptx" }, bytes);
   return { ...result, bytes: undefined, output, template: templateFile.path };
+}
+
+/**
+ * Reads a deck's texts from the places a template map names. Nothing is written.
+ *
+ * @param context - Client context (object)
+ * @param request - `{template, map, values, signal}` (object)
+ * @returns `{values, flags, slides, template}` (object)
+ * @throws PluginError kind `invalid_input` - When no map is given
+ */
+async function read(context, { template, map, values, signal }) {
+  if (map === undefined || map === null || map === "") throw invalidInput("`map` is required: read takes the texts from the places the template map names");
+  const templateFile = await context.fileAccess.readInputFile(template, { parameterName: "template", extensions: ["pptx"] });
+  assertZipWithinLimits(templateFile.bytes, { maxUnzippedBytes: context.settings.maxUnzippedBytes, maxEntries: MAX_ZIP_ENTRIES });
+  const templateMap = await readTemplateMap(context, map);
+  const result = await context.runTask("read", { bytes: templateFile.bytes, map: templateMap, values }, signal);
+  return { ...result, template: templateFile.path };
 }
 
 async function readTemplateMap(context, map) {
