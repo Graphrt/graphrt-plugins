@@ -1,6 +1,6 @@
 {
   "name": "excel-csv",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Local CSV/TSV and XLSX files: list sheets, read rows (sheet, A1 range, header row, row cap; formulas as values), write and convert, with CSV-injection protection",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -40,7 +40,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           }
         },
         "required": [
@@ -70,7 +70,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           },
           "sheet": {
             "type": "string",
@@ -113,6 +113,12 @@
             ],
             "default": "objects",
             "description": "Rows as objects keyed by column name, or as arrays"
+          },
+          "max_memory_mb": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 16384,
+            "description": "Memory budget of the parsing worker for this read, for a large workbook (default EXCEL_CSV_MAX_MEMORY_MB). Only workflow nodes may set it"
           }
         },
         "required": [
@@ -215,7 +221,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           },
           "to": {
             "type": "string",
@@ -288,7 +294,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           }
         },
         "required": [
@@ -304,7 +310,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           },
           "sheet": {
             "type": "string",
@@ -347,6 +353,12 @@
             ],
             "default": "objects",
             "description": "Rows as objects keyed by column name, or as arrays"
+          },
+          "max_memory_mb": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 16384,
+            "description": "Memory budget of the parsing worker for this read, for a large workbook (default EXCEL_CSV_MAX_MEMORY_MB). Only workflow nodes may set it"
           }
         },
         "required": [
@@ -421,7 +433,7 @@
         "properties": {
           "input": {
             "type": "string",
-            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory"
+            "description": ".csv, .tsv, .txt or .xlsx file inside EXCEL_CSV_INPUT_DIRS (or EXCEL_CSV_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory. Without EXCEL_CSV_INPUT_DIRS a workflow node reads from its project folder (the graphrt.yaml folder) and relative paths start there"
           },
           "to": {
             "type": "string",

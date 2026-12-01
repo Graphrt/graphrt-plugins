@@ -88,6 +88,21 @@ test("XLSX: list sheets, read formulas as values, dates, rich text, sheet by ind
     await assert.rejects(runOperation("read", { input: "fake.xlsx" }, AS_TOOL), { kind: "invalid_input" });
   }));
 
+test("XLSX: a formula whose saved result is 0 or false reads as that value, not as an empty cell", options, () =>
+  withTableRunner({}, async ({ runOperation, inputDirectory }) => {
+    const workbook = new Excel.Workbook();
+    const orders = workbook.addWorksheet("Orders");
+    orders.addRow(["store", "revenue", "refunds", "net", "has_refunds"]);
+    orders.addRow(["Kemang", 150000, 150000, { formula: "B2-C2", result: 0 }, { formula: "C2>0", result: true }]);
+    orders.addRow(["Dago", 90000, 0, { formula: "B3-C3", result: 90000 }, { formula: "C3>0", result: false }]);
+    await writeFile(join(inputDirectory, "orders.xlsx"), Buffer.from(await workbook.xlsx.writeBuffer()));
+    const { data } = await runOperation("read", { input: "orders.xlsx" }, AS_TOOL);
+    assert.deepEqual(data.rows, [
+      { store: "Kemang", revenue: 150000, refunds: 150000, net: 0, has_refunds: true },
+      { store: "Dago", revenue: 90000, refunds: 0, net: 90000, has_refunds: false },
+    ]);
+  }));
+
 test("write CSV escapes formula triggers; only nodes may turn that off; XLSX cells stay literal", options, () =>
   withTableRunner({}, async ({ runOperation }) => {
     const rows = [{ name: "=HYPERLINK(\"http://evil\",\"x\")", amount: -5, note: "-minus" }];

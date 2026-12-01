@@ -12,7 +12,7 @@ new CSV or XLSX file, and convert between the two. It uses [exceljs](https://git
 - **`list_sheets`:** name, 1-based index, visibility (`visible`, `hidden`, `veryHidden`) and used row/column counts.
 - **`read`:** rows as objects keyed by the header row (`header_row`, default 1; 0 for none) or as arrays, from a CSV
   (delimiter auto-detected: `,` `;` tab `|`; tab for `.tsv`) or an XLSX `sheet` (name or index) and `range`
-  (`A1:F200`). Formula cells give their saved results, dates come as ISO strings, rich text as plain text. Empty or
+  (`A1:F200`). Formula cells give their saved results (0 and false included), dates come as ISO strings, rich text as plain text. Empty or
   duplicate header names become `column_N` / `name_2`. `max_rows` (default 1000) with a `truncated` flag.
 - **`write`:** `rows` as objects (keys become columns, or set `columns`) or arrays, to CSV or XLSX (`sheet_name`).
 - **`convert`:** CSV/TSV → XLSX (decimal text becomes numbers, `007` stays text, or `keep_text: true`) and XLSX sheet →
@@ -34,7 +34,7 @@ graphrt plugin install ./excel-csv
 ## Configuration
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `EXCEL_CSV_INPUT_DIRS` | (required) | Comma-separated directories (absolute or `~/...`) that files may be read from, subdirectories included |
+| `EXCEL_CSV_INPUT_DIRS` | (required for agents) | Comma-separated directories (absolute or `~/...`) that files may be read from, subdirectories included. Unset, a workflow node (graphrt 0.8.0+) reads below its project folder: the nearest folder with a `graphrt.yaml` at or above the workflow file, else the workflow's folder |
 | `EXCEL_CSV_OUTPUT_DIR` | (none) | Existing directory for outputs. Without it only `list_sheets` and `read` work. Outputs can be read back as inputs. |
 | `EXCEL_CSV_MAX_INPUT_BYTES` | 50 MiB | Largest input file |
 | `EXCEL_CSV_MAX_OUTPUT_BYTES` | 100 MiB | Largest output; nothing is written above it |
@@ -43,7 +43,7 @@ graphrt plugin install ./excel-csv
 | `EXCEL_CSV_MAX_COLUMNS` | `1000` | Most columns read; wider rows are cut (`truncated: true`) |
 | `EXCEL_CSV_MAX_CELLS` | `500000` | Most cells (rows × width, counted before padding) read in one call |
 | `EXCEL_CSV_MAX_RESULT_BYTES` | 50 MiB | Most (estimated) bytes of cell values read in one call |
-| `EXCEL_CSV_MAX_MEMORY_MB` | `1024` | Memory budget of the parsing worker: heap cap and resident-memory (RSS) watchdog |
+| `EXCEL_CSV_MAX_MEMORY_MB` | `1024` | Memory budget of the parsing worker: heap cap and resident-memory (RSS) watchdog. A workflow node may set `max_memory_mb` on `read` for one large workbook |
 | `EXCEL_CSV_TIMEOUT_MS` | `60000` | Per parse (1000 to 100000); the worker is killed when it passes |
 
 The plugin is local only: it asks graphrt for no network access and no secrets, and nodes have no `access_token`.

@@ -24,13 +24,13 @@ import { writeOperations } from "./operations/write.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "local-files",
-    version: "0.1.2",
+    version: "0.2.0",
     description: "Local files in allowed directories: list, stat, read (text or base64, capped), search by name or content, and staged writes that never overwrite unless a node asks; deletes are node only",
     extraEnv: ALL_VARIABLES,
     localOnly: true,
     noCredentials: true,
     limits: { timeout_ms: 120000, max_concurrency: 8 },
-    createClient: ({ environment }) => createLocalFilesClient(environment, dependencies),
+    createClient: ({ environment, workflowDir }) => createLocalFilesClient(environment, { ...dependencies, workflowDir }),
     operations: [...readOperations, ...browseOperations, ...writeOperations].map(withPluginErrors),
   };
 }

@@ -41,7 +41,7 @@ graphrt plugin install ./local-files
 ## Configuration
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `LOCAL_FILES_ALLOWED_DIRS` | (required) | Comma-separated directories (absolute or `~/...`), subdirectories included. Relative paths in calls start at the first one. |
+| `LOCAL_FILES_ALLOWED_DIRS` | (required for agents) | Comma-separated directories (absolute or `~/...`), subdirectories included. Relative paths in calls start at the first one. Unset, a workflow node (graphrt 0.8.0+) uses its project folder: the nearest folder with a `graphrt.yaml` at or above the workflow file, else the workflow's folder. |
 | `LOCAL_FILES_TOOL_ALLOW_WRITES` | (off) | `1` lets **agents** call `write_file` to create new files. Workflow nodes can always write. |
 | `LOCAL_FILES_MAX_READ_BYTES` | 1 MiB | Most bytes one `read_file` returns (1024 to 64 MiB); also the largest file `search_files` reads |
 | `LOCAL_FILES_MAX_WRITE_BYTES` | 10 MiB | Largest `write_file` content (1024 to 1 GiB) |

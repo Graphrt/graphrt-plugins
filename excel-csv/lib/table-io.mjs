@@ -113,6 +113,20 @@ export async function readXlsxRows(bytes, { sheet, range, maxRecords, budget }) 
   return { sheetName: worksheet.name, rawRows: fitted.rows, truncated: fitted.truncated || collected.isCut || isColumnCut };
 }
 
+/**
+ * A cell's value with the saved result of its formula. exceljs leaves a falsy result (0, false) out of
+ * `cell.value` ({formula} without `result`), which would read as an empty cell; the cell model still has it.
+ *
+ * @param cell - exceljs cell (object)
+ * @returns The cell value, with `result` for every formula that has a saved one (unknown)
+ */
+export function valueWithSavedResult(cell) {
+  const value = cell.value;
+  const isFormula = value !== null && typeof value === "object" && ("formula" in value || "sharedFormula" in value);
+  if (isFormula && value.result === undefined && cell.model?.result !== undefined) return { ...value, result: cell.model.result };
+  return value;
+}
+
 // Rows and cells that exist only; gaps between rows become empty rows, so row positions are kept.
 function collectExistingCells(worksheet, bounds, budget) {
   const collected = { rows: [], cells: 0, isCut: false, hasCellsBeyondColumns: false };
@@ -126,7 +140,7 @@ function collectExistingCells(worksheet, bounds, budget) {
         collected.hasCellsBeyondColumns = true;
         return;
       }
-      values[columnNumber - bounds.firstColumn] = toPlainCellValue(cell.value);
+      values[columnNumber - bounds.firstColumn] = toPlainCellValue(valueWithSavedResult(cell));
     });
     // A row costs its padded width (up to its last cell), which is what it becomes in the result.
     collected.cells += Math.max(1, values.length);

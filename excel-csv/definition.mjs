@@ -1,7 +1,7 @@
 /**
  * excel-csv plugin definition: list sheets, read, write and convert CSV/TSV
- * and XLSX files inside EXCEL_CSV_INPUT_DIRS, writing new files to
- * EXCEL_CSV_OUTPUT_DIR.
+ * and XLSX files inside EXCEL_CSV_INPUT_DIRS (for workflow nodes, the project
+ * folder when it is unset), writing new files to EXCEL_CSV_OUTPUT_DIR.
  *
  * There is no token and no network (`localOnly`, `noCredentials`). XLSX
  * files are checked for zip bombs before unpacking; all parsing runs in a
@@ -20,13 +20,13 @@ import { tableOperations } from "./operations/table-operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "excel-csv",
-    version: "0.1.3",
+    version: "0.2.0",
     description: "Local CSV/TSV and XLSX files: list sheets, read rows (sheet, A1 range, header row, row cap; formulas as values), write and convert, with CSV-injection protection",
     extraEnv: [FILE_VARIABLES.inputDirs, FILE_VARIABLES.outputDir, FILE_VARIABLES.maxInputBytes, FILE_VARIABLES.maxOutputBytes, ...LIMIT_VARIABLES],
     localOnly: true,
     noCredentials: true,
     limits: { timeout_ms: CALL_TIMEOUT_MS, max_concurrency: 4 },
-    createClient: ({ environment }) => createTableClient(environment, dependencies),
+    createClient: ({ environment, workflowDir }) => createTableClient(environment, { ...dependencies, workflowDir }),
     operations: tableOperations,
   };
 }

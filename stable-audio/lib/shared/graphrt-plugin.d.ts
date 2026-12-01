@@ -26,6 +26,10 @@ export interface RunRequest {
   /** Node config with variables resolved by the host. */
   config: Record<string, any>;
   resume: Resume | null;
+  /** Absolute folder of the workflow file (graphrt 0.8.0+), null when the host sent none. */
+  workflowDir: string | null;
+  /** Folder `graphrt run` was started in (graphrt 0.8.0+), null when the host sent none. */
+  runDir: string | null;
 }
 
 export interface RunResult {

@@ -1,0 +1,28 @@
+# Revenue per store of one month from a sales CSV, with the customer emails hashed.
+#   graphrt run duckdb/example.yaml --plugins . -i month=2026-10
+# Without DUCKDB_ALLOWED_DIRS the node reads below its project folder (here the folder of this file).
+version: "1"
+name: duckdb-demo
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: month, type: text-input, required: true, label: "Month YYYY-MM" }
+    - id: stores
+      type: duckdb.query
+      tables:
+        sales: { path: example-data/sales.csv, hash_columns: [customer_email] }
+      params: { month: "{{#start.month#}}" }
+      sql: |
+        SELECT store, count(DISTINCT customer_email) AS customers, sum(amount) AS revenue
+        FROM sales
+        WHERE strftime(CAST(day AS DATE), '%Y-%m') = $month
+        GROUP BY store
+        ORDER BY revenue DESC
+    - id: answer
+      type: answer
+      answer: "Top store {{#stores.data.row.store#}} ({{#stores.data.row.revenue#}}), {{#stores.data.row_count#}} store(s)"
+  edges:
+    - { source: start, target: stores }
+    - { source: stores, target: answer }
