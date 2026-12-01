@@ -128,8 +128,25 @@ the `ok:false` mapping and the api_request read-method guard. Verified live only
 (`auth_error`); no real workspace was used.
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `upload_file` parameter `title` is now `file_title` (still sent to Slack as `title`). graphrt takes `title` from every workflow node, so the old name could never be set from a node; tool calls that passed `title` must use `file_title`.
+All notable changes to this plugin. Versions match the `slack-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+Manifest version 0.2.0, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`post_message`, `update_message`, `upload_file`). Add `slack/<tool>` to `auto_approve` to skip the question (#120).
+- `SLACK_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62). `search_messages` then uses that token as the user token and `SLACK_USER_TOKEN` is hidden.
+
+#### Changed
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `upload_file` parameter `title` is now `file_title` (still sent to Slack as `title`). Graphrt takes `title` from every workflow node, so the old name could never be set from a node; tool calls that passed `title` must use `file_title` (#35).
 
 ## License
 Apache-2.0

@@ -176,14 +176,30 @@ npm test   # fakes only: no browser starts, nothing is sent
 `lib/parse.mjs` holds the pure parsers, which the tests feed with sample DOM data.
 
 ## Changelog
-### 0.3.1
-- Windows: opening the profile right after the browser was closed no longer fails with `EPERM` while the old lock
-  file is still being deleted; the plugin waits a moment and takes the lock.
+All notable changes to this plugin. Versions match the `whatsapp-web-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### 0.3.0
-- **Breaking for agents:** `send_message` and `send_file` as agent tools now need `WHATSAPP_WEB_TOOL_ALLOW_SEND=1`
-  and the number in `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST` (refused by default); tools can no longer send by
-  `chat_name`. Workflow nodes are unchanged.
+### [Unreleased]
+Manifest version 0.3.1, not released yet.
+
+#### Added
+- The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`send_message`, `send_file`). Add `whatsapp-web/<tool>` to `auto_approve` to skip the question (#120).
+
+#### Changed
+- **Breaking for agents:** `send_message` and `send_file` as agent tools now need `WHATSAPP_WEB_TOOL_ALLOW_SEND=1` and the number in `WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST` (refused by default); tools can no longer send by `chat_name`. Workflow nodes are unchanged (#109).
+- **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
+
+#### Fixed
+- Windows: opening the profile right after the browser was closed no longer fails with `EPERM` while the old lock file is still being deleted; the plugin waits a moment and takes the lock (#111).
+
+### [0.2.0] - 2026-11-19
+
+#### Changed
+- Collects the changes since 0.1.0: the operation tracker, profile lock, parsing and shared client fixes, and the renames of parameters Graphrt reserves (#35, #56).
+
+### [0.1.0] - 2026-11-18
+
+#### Added
+- First release.
 
 ## License
 Apache-2.0

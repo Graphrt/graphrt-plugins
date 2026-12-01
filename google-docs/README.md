@@ -121,8 +121,20 @@ Generated contract suite plus tests for the request builders and error mapping. 
 invalid token (`auth_error`).
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `create_document` parameter `title` is now `document_title` (still sent to the Docs API as `title`). graphrt takes `title` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `title` must use `document_title`.
+All notable changes to this plugin. Versions match the `google-docs-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+
+#### Added
+- `GOOGLE_DOCS_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `create_document` parameter `title` is now `document_title` (still sent to the Docs API as `title`). Graphrt takes `title` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `title` must use `document_title` (#35).
 
 ## License
 Apache-2.0

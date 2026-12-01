@@ -167,8 +167,15 @@ paging, streams with consumer groups, the escape hatch, a wrong password), then 
 the directory. It also checks a clean, redacted `network_error` against an unused port.
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** renamed parameters graphrt takes from every workflow node (so they could never be set from a node; tool calls must use the new names): `scan` `type` → `key_type` (still sent as `TYPE`); `xadd` `id` → `entry_id`; `xreadgroup` and `xgroup_create` `id` → `start_id`.
+All notable changes to this plugin. Versions match the `redis-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** renamed parameters Graphrt takes from every workflow node (so they could never be set from a node; tool calls must use the new names): `scan` `type` is now `key_type` (still sent as `TYPE`); `xadd` `id` is now `entry_id`; `xreadgroup` and `xgroup_create` `id` is now `start_id` (#35).
 
 ## License
 Apache-2.0

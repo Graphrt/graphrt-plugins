@@ -106,8 +106,15 @@ npm test          # from the repo root
 covers the hand-written resumable upload. Verified live with an invalid key (clean `auth_error`).
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `embed_content` parameter `title` is now `document_title` (still sent to Gemini as `title`). graphrt takes `title` from every workflow node, so the old name was silently dropped on nodes; tool calls that passed `title` must use `document_title`.
+All notable changes to this plugin. Versions match the `gemini-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `embed_content` parameter `title` is now `document_title` (still sent to Gemini as `title`). Graphrt takes `title` from every workflow node, so the old name was silently dropped on nodes; tool calls that passed `title` must use `document_title` (#35).
 
 ## License
 Apache-2.0

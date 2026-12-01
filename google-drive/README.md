@@ -135,8 +135,20 @@ Generated contract suite plus tests for query escaping, the multipart/related up
 node-only operations and the 403 rate-limit mapping. Verified live only with an invalid token (`auth_error`).
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `share_file` parameter `type` is now `grantee_type` (still sent to the Drive API as `type`). graphrt takes `type` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); `share_file` is node only, so it was unusable before.
+All notable changes to this plugin. Versions match the `google-drive-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+
+#### Added
+- `GOOGLE_DRIVE_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `share_file` parameter `type` is now `grantee_type` (still sent to the Drive API as `type`). Graphrt takes `type` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); `share_file` is node only, so it was unusable before (#35).
 
 ## License
 Apache-2.0

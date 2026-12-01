@@ -143,8 +143,20 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 copies in `google-business-profile-api/`.
 
 ## Changelog
-### 0.1.0 (unreleased)
-- **Breaking:** `create_spreadsheet` parameter `title` is now `spreadsheet_title`, and `add_sheet` parameter `title` is now `sheet_title` (both still sent to the Sheets API as `title`). graphrt takes `title` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `title` must use the new names.
+All notable changes to this plugin. Versions match the `google-sheets-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [Unreleased]
+
+#### Added
+- `GOOGLE_SHEETS_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+
+### [0.1.0] - 2026-11-19
+
+#### Added
+- First release.
+
+#### Changed
+- **Breaking:** `create_spreadsheet` parameter `title` is now `spreadsheet_title`, and `add_sheet` parameter `title` is now `sheet_title` (both still sent to the Sheets API as `title`). Graphrt takes `title` from every workflow node, so the old name could never be set from a node (the required field made the node fail to load); tool calls that passed `title` must use the new names (#35).
 
 ## License
 Apache-2.0
