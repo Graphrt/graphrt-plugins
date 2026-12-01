@@ -363,6 +363,11 @@ class DeckFiller {
       if (items.length > 0 && result.text.startsWith(this.map.qcPrefix)) items[0] = this.map.qcPrefix + items[0];
       return { items };
     }
+    if (isFormattedNumber(result.value)) {
+      // `{"value": 0.142, "format": "0.00%"}` in a text: the number in its own format.
+      const prefix = result.text.startsWith(this.map.qcPrefix) ? this.map.qcPrefix : "";
+      return { text: prefix + formatLike(result.value, "") };
+    }
     return { text: result.text };
   }
 
@@ -420,6 +425,10 @@ function estimateCapacity(shape) {
   const perLine = Math.floor(widthPoints / (points * 0.5));
   const lines = Math.max(1, Math.floor(heightPoints / (points * 1.2)));
   return perLine > 0 ? perLine * lines : null;
+}
+
+function isFormattedNumber(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "value");
 }
 
 function errorsOf(scope) {

@@ -19,6 +19,12 @@ test("{{key}} marks are filled even when split over runs, keeping the first run'
   assert.deepEqual(codes(result), ["value_missing"]);
 });
 
+test("a {value, format} cell in a text mark is written in its format", () => {
+  const deck = buildDeck([[textBox(2, ["Rate {{rate}}, sales {{sales}}"])]]);
+  const result = fill(deck, null, { rate: { value: 0.1423, format: "0.00%" }, sales: { value: 1844.5, format: "$1,234" } });
+  assert.deepEqual(readDeck(result.bytes)[0].texts, ["Rate 14.23%, sales $1,845"]);
+});
+
 test("{{list:key}} gives one paragraph per item and {{table:key}} one row per item", () => {
   const deck = buildDeck([[
     textBox(2, ["Highlights", "{{list:points}}", "{{list:none}}", "end"]),
