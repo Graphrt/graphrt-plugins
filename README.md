@@ -235,6 +235,7 @@ operation.
 | [telegram-bot](telegram-bot/) | beta | low | Telegram Bot API: read updates by long polling, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook | 16 |
 | [open-meteo](open-meteo/) | stable | none | Open-Meteo weather (no API key): place search for coordinates and forecasts with current, hourly and daily values; the reference [declarative plugin](docs/declarative-plugins.md) | 3 |
 | [upwork](upwork/) | beta | low | MCP server preset (no code): Upwork's official MCP server with OAuth sign-in in the desktop app, for freelancers (jobs, proposals) and clients (job posts, applicants); only find/get/list/search tools run without asking, plus a builder guide and templates | MCP |
+| [business-templates](business-templates/) | beta | none | Starter prompts in Indonesian for business people (no code, no credentials): monthly report, ad campaign recap, data quality check, customer feedback summary, release notes and posts, weekly content calendar; appear on the New agent screen | 0 |
 
 Plugins that drive a browser (google-maps-scraper, web-browser, whatsapp-web) need Chromium for Playwright, and
 some local tools need a system binary (for example ffmpeg or tesseract); each plugin's README says what it needs.

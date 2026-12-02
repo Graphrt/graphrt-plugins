@@ -1,0 +1,58 @@
+{
+  "name": "business-templates",
+  "version": "0.1.0",
+  "description": "Starter prompts in Indonesian for business people: monthly report, ad campaign recap, data quality check, customer feedback summary, release notes and posts, weekly content calendar. No operations, no credentials",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 1
+  },
+  "nodes": [],
+  "templates": [
+    {
+      "id": "laporan-bulanan",
+      "title": "Laporan bulanan",
+      "description": "Menyusun laporan bulanan dari angka di Google Sheets atau file Excel, lengkap dengan perbandingan bulan lalu dan hal yang perlu diperhatikan.",
+      "prompt": "Setiap awal bulan, susun laporan bulanan untuk saya dari data yang sudah ada.\nDi awal setiap jalan, tanya saya: bulan yang dilaporkan (kalau kosong, pakai bulan lalu), di mana datanya (Google Sheets atau file Excel, beserta nama lembarnya), angka mana yang paling penting, dan siapa yang akan membaca laporan ini.\nBaca datanya dengan plugin Google Sheets atau Excel & CSV. Hitung total bulan ini, bandingkan dengan bulan sebelumnya dalam angka dan persen, lalu sebutkan tiga perubahan terbesar.\nTulis laporan dengan urutan ini: ringkasan lima kalimat, angka utama dalam satu tabel, apa yang naik dan turun beserta kemungkinan sebabnya yang terlihat dari data, dan tiga hal yang perlu diputuskan bulan depan. Kalau ada angka yang kosong atau janggal, tulis di bagian catatan dan jangan ditebak.\nTunjukkan laporan ke saya dulu. Hanya setelah saya setuju, simpan sebagai dokumen baru dengan plugin Google Docs. Jangan mengarang angka, sebab, atau kutipan."
+    },
+    {
+      "id": "rekap-kampanye",
+      "title": "Rekap kampanye iklan",
+      "description": "Merangkum hasil kampanye iklan di Meta, Google, dan TikTok dalam satu rekap berisi biaya, hasil, dan saran mana yang dilanjutkan atau dihentikan.",
+      "prompt": "Buat rekap hasil kampanye iklan saya dalam satu tempat.\nDi awal setiap jalan, tanya saya: periode yang direkap (kalau kosong, 7 hari terakhir), platform mana yang dipakai (Meta Ads, Google Ads, TikTok Ads), hasil apa yang saya kejar (misalnya pesan masuk atau pembelian), dan target biaya per hasil kalau ada.\nAmbil data kampanye dengan plugin iklan yang saya pilih. Pakai hanya cara baca. Jangan mengubah status, anggaran, atau isi kampanye apa pun.\nUntuk setiap kampanye, tulis dalam satu baris tabel: nama kampanye, biaya, jumlah orang yang melihat, klik, hasil, dan biaya per hasil. Kalau mata uang antar platform berbeda, tampilkan terpisah dan jangan dijumlahkan.\nSetelah tabel, sebutkan tiga kampanye yang paling efisien dan tiga yang paling boros. Untuk setiap kampanye itu beri satu saran: lanjutkan, naikkan, turunkan, atau hentikan, dengan alasan dari angkanya. Kalau datanya terlalu sedikit untuk menilai, tulis itu dan jangan memaksa kesimpulan.\nTunjukkan rekap ke saya dulu. Hanya setelah saya setuju, tambahkan barisnya ke Google Sheets yang saya sebut. Jangan mengarang angka."
+    },
+    {
+      "id": "cek-kualitas-data",
+      "title": "Cek kualitas data",
+      "description": "Memeriksa tabel di Google Sheets atau file Excel untuk baris kosong, ganda, dan isian yang janggal, lalu menulis daftar temuan tanpa mengubah datanya.",
+      "prompt": "Periksa kualitas data di sebuah tabel dan beri saya daftar temuan.\nDi awal setiap jalan, tanya saya: di mana tabelnya (Google Sheets atau file Excel, beserta nama lembarnya), kolom mana yang wajib terisi, dan aturan khusus kalau ada, misalnya nomor telepon harus 10 sampai 13 angka atau tanggal tidak boleh di masa depan.\nBaca tabel dengan plugin Google Sheets atau Excel & CSV. Pakai hanya cara baca. Jangan mengubah data sumber.\nPeriksa hal ini: kolom wajib yang kosong, baris ganda (yang sama persis dan yang mirip), tanggal dengan format campur, angka negatif atau jauh di luar kebiasaan, tulisan yang sama dengan ejaan berbeda (misalnya Jakarta, jakarta, dan Jkt), dan spasi berlebih di awal atau akhir isian.\nTulis hasilnya begini: persentase baris yang bersih, jumlah temuan per jenis, lalu satu tabel dengan nomor baris, nama kolom, masalahnya, dan usulan perbaikan. Tandai temuan yang pasti salah dan yang hanya patut dicurigai. Kalau tabelnya sangat besar, periksa dulu 1.000 baris pertama dan bilang itu ke saya.\nTunjukkan hasilnya ke saya. Kalau saya minta, tulis daftar temuan ke lembar baru bernama Temuan, setelah saya setuju."
+    },
+    {
+      "id": "rangkuman-umpan-balik",
+      "title": "Rangkuman umpan balik pelanggan",
+      "description": "Merangkum transkrip wawancara pelanggan dan isu yang masuk menjadi tema utama, lengkap dengan kutipan asli dan seberapa sering tiap tema muncul.",
+      "prompt": "Rangkum umpan balik pelanggan dari transkrip wawancara dan dari isu yang masuk.\nDi awal setiap jalan, tanya saya: di mana transkrip wawancaranya (folder di komputer dengan plugin Local Files, atau Google Drive atau Google Docs), isu dari mana yang dipakai (GitHub, Linear, atau Jira, dan nama proyeknya), dan periode yang dicakup.\nBaca semuanya. Pakai hanya cara baca. Jangan membuat, mengubah, atau menutup isu apa pun.\nKelompokkan isinya menjadi paling banyak tujuh tema. Untuk setiap tema tulis: nama tema, berapa wawancara dan berapa isu yang menyebutnya, dua kutipan asli yang persis sama dengan sumbernya beserta nama berkas atau nomor isunya, dan apa yang pelanggan minta atau keluhkan. Pisahkan keluhan, permintaan fitur, dan pujian. Tandai tema yang muncul di wawancara dan di isu sekaligus, karena itu yang paling kuat.\nGanti nama pelanggan dengan perannya, misalnya pemilik toko. Kalau tidak yakin sebuah kalimat memang diucapkan pelanggan, jangan dijadikan kutipan. Tutup dengan tiga hal yang sebaiknya dikerjakan lebih dulu dan alasannya.\nTunjukkan rangkuman ke saya dulu. Hanya setelah saya setuju, simpan sebagai dokumen baru dengan plugin Google Docs. Jangan mengarang kutipan atau jumlah."
+    },
+    {
+      "id": "catatan-perubahan-rilis",
+      "title": "Catatan perubahan dan posting dari rilis",
+      "description": "Menulis draf catatan perubahan dan draf posting dari rilis GitHub, dengan bahasa yang mudah dipahami pelanggan, untuk Anda periksa sebelum dipakai.",
+      "prompt": "Tulis draf catatan perubahan dan draf posting dari sebuah rilis di GitHub.\nDi awal setiap jalan, tanya saya: repositori mana, rilis yang mana (kalau kosong, pakai rilis terbaru), siapa pembacanya (pelanggan, mitra, atau tim sendiri), dan nada tulisan yang saya mau.\nBaca rilis itu dan perubahan yang tercantum di dalamnya dengan plugin GitHub. Pakai hanya cara baca. Jangan membuat atau mengubah rilis, isu, atau berkas apa pun.\nPertama, tulis catatan perubahan dengan tiga bagian: Baru, Lebih baik, dan Diperbaiki. Setiap butir satu kalimat yang menjelaskan apa manfaatnya bagi pembaca, tanpa istilah teknis. Lewati perubahan internal yang tidak terasa oleh pembaca. Tandai perubahan yang membuat pembaca harus melakukan sesuatu.\nKedua, tulis dua draf posting: satu untuk X dengan paling banyak 280 karakter, dan satu untuk LinkedIn dengan tiga paragraf pendek. Jangan menyebut fitur yang tidak ada di rilis itu.\nTunjukkan semuanya ke saya sebagai draf. Jangan memposting atau mengirim apa pun. Hanya setelah saya setuju, simpan ke dokumen baru dengan plugin Google Docs."
+    },
+    {
+      "id": "kalender-konten-mingguan",
+      "title": "Kalender konten mingguan",
+      "description": "Menyusun jadwal konten satu minggu untuk media sosial dari tujuan, tema, dan hari penting, lalu menyimpannya di Google Sheets.",
+      "prompt": "Susun kalender konten untuk satu minggu ke depan.\nDi awal setiap jalan, tanya saya: minggu mulai tanggal berapa (kalau kosong, Senin berikutnya), kanal apa saja (misalnya Instagram, TikTok, LinkedIn, X), berapa posting per kanal, tujuan minggu ini, produk atau tema yang ingin diangkat, nada tulisan, dan hal yang tidak boleh disebut.\nCek hari libur nasional dengan plugin Libur Nasional supaya jadwalnya tidak bentrok. Kalau saya memasang Google Calendar, cek juga acara saya di minggu itu.\nBuat satu tabel dengan kolom: tanggal, hari, kanal, jam yang disarankan, bentuk (foto, video pendek, atau tulisan), ide atau judul, kalimat pembuka, ajakan di akhir, dan bahan yang perlu disiapkan. Sebar topik secara merata dan jangan pakai bentuk yang sama dua hari beruntun di kanal yang sama.\nJangan menjanjikan diskon, harga, atau fakta produk yang tidak saya berikan. Kalau ada yang perlu saya isi, tulis sebagai pertanyaan di bawah tabel.\nTunjukkan kalender ke saya dulu. Hanya setelah saya setuju, tambahkan ke Google Sheets di lembar bernama Kalender konten. Jangan memposting apa pun."
+    }
+  ]
+}
