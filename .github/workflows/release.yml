@@ -1,5 +1,8 @@
 # Publishes plugin releases and refreshes the `catalog` release.
 #
+# - A push to `main` (a merged pull request) that leaves a plugin or skill version without a release publishes
+#   every such version (scripts/find-unreleased.mjs); a push that bumps nothing does nothing. This is the
+#   normal path: bump the version in the pull request, merge, and the release follows.
 # - Push a tag `<plugin>-v<version>` (matching that plugin's graphrt-plugin.json) to
 #   publish that plugin, or
 # - run it by hand (workflow_dispatch) to publish every plugin whose version has no
@@ -11,10 +14,17 @@
 # `skill-<name>-v<version>` (matching that skill's SKILL.md `metadata.version`) to do only that: no plugin is
 # tested, packed or released.
 # Locally, the same thing is `node scripts/publish-plugins.mjs` with an authenticated gh.
+# The publish job runs in the `catalog-release` environment, which only `main` and release tags may deploy to, so
+# the catalog signing key (an environment secret there) never reaches a run from another branch.
 name: Release plugins
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "*/graphrt-plugin.json"
+      - "skills/*/SKILL.md"
+      - "community-plugins.json"
     tags: ["*-v[0-9]*"]
   workflow_dispatch:
     inputs:
@@ -44,6 +54,7 @@ jobs:
     # `community-<name>-v<version>` tags are mirror releases created by publish-plugins.mjs, not plugins of this repo.
     if: github.event_name != 'push' || !startsWith(github.ref_name, 'community-')
     runs-on: ubuntu-latest
+    environment: catalog-release
     # Up to 60 minutes waiting for earlier runs, then the publish itself.
     timeout-minutes: 90
     steps:
@@ -105,13 +116,23 @@ jobs:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
           GRAPHRT_PLUGINS_REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_PLUGINS: ${{ inputs.plugins }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           publish_args=()
-          if [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
+            # A merge to main: publish only when it left a version without a release (a version bump).
+            unreleased="$(node scripts/find-unreleased.mjs)"
+            if [ -z "$unreleased" ]; then
+              echo "every plugin and skill version on this commit is released; nothing to publish"
+              exit 0
+            fi
+            echo "unreleased versions:"
+            echo "$unreleased"
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then
             skill_name="${REF_NAME#skill-}"
             skill_name="${skill_name%-v*}"
             tag_version="${REF_NAME##*-v}"
