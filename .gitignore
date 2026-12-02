@@ -6,3 +6,6 @@ dist/
 .env
 .env.*
 *.key
+
+# Python bytecode of Python plugins and their tests
+__pycache__/

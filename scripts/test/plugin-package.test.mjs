@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import {
   LEGACY_MAX_CATALOG_BYTES, MAX_CATALOG_BYTES, pruneDependencyExtras, renderCatalogText, renderCatalogTextWithinLimit,
   assertAllowedPath, buildCatalog, buildCatalogEntry, describeTarballBytes, extractCatalogWarning, findCatalogRegressions, formatSha256Sums,
-  isMcpPreset, isPinnedPath, releaseTagFor, sha256Hex, tarballNameFor, withChecksums,
+  entrypointOf, isMcpPreset, isPinnedPath, releaseTagFor, sha256Hex, tarballNameFor, withChecksums,
 } from "../lib/plugin-package.mjs";
 import { extractReadmeWarnings } from "../lib/release-notes.mjs";
 import { readPluginStatuses } from "../lib/plugin-status.mjs";
@@ -39,6 +39,20 @@ test("pins code and JSON outside node_modules, never the manifest itself", () =>
   assert.equal(isPinnedPath("graphrt-plugin.json"), false);
   assert.equal(isPinnedPath("README.md"), false);
   assert.equal(isPinnedPath("node_modules/playwright/index.js"), false);
+  // Python plugins: their code and the lockfile their environment installs from.
+  assert.equal(isPinnedPath("plugin.py"), true);
+  assert.equal(isPinnedPath("requirements.txt"), true);
+  assert.equal(isPinnedPath("requirements.in"), false);
+});
+
+test("the entrypoint is the first file the manifest args name", () => {
+  assert.equal(entrypointOf({ args: ["plugin.mjs"] }), "plugin.mjs");
+  assert.equal(entrypointOf({ command: "python", args: ["-u", "plugin.py"] }), "plugin.py");
+  assert.equal(entrypointOf({ args: ["./main.py"] }), "main.py");
+  assert.equal(entrypointOf({}), "plugin.mjs");
+  const python = { ...sampleManifest, command: "python", args: ["-u", "plugin.py"] };
+  assert.deepEqual(withChecksums(python, { "plugin.py": "ab" }).checksums, { "plugin.py": "ab" });
+  assert.throws(() => withChecksums(python, { "plugin.mjs": "ab" }), /entrypoint plugin.py must be pinned/);
 });
 
 test("refuses secrets, caches, profiles and session data", () => {

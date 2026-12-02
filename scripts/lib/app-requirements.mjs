@@ -94,6 +94,24 @@ export const MANIFEST_FEATURES = Object.freeze([
     manifestKeys: ["min_graphrt_version"],
     uses: (manifest) => Object.hasOwn(manifest, "min_graphrt_version"),
   },
+  {
+    // A Python plugin: graphrt prepares its interpreter and locked packages (Graphrt/graphrt#233). Desktop 0.3.0
+    // pins a graphrt without the `environments` feature, so the next release is the first that can run one.
+    id: "python-environment",
+    minAppVersion: "0.4.0",
+    reason: "runs Python with a locked environment (manifest `environment`)",
+    manifestKeys: ["environment"],
+    uses: (manifest) => Object.hasOwn(manifest, "environment"),
+  },
+  {
+    // File values in and out of plugin nodes (Graphrt/graphrt#271, graphrt 0.11).
+    id: "node-files",
+    minAppVersion: "0.4.0",
+    reason: "reads and returns files (manifest `permissions.files`)",
+    permissionKeys: ["files"],
+    limitKeys: ["max_file_bytes"],
+    uses: (manifest) => Object.hasOwn(manifest.permissions ?? {}, "files") || Object.hasOwn(manifest.limits ?? {}, "max_file_bytes"),
+  },
 ]);
 
 /**
@@ -204,6 +222,8 @@ export function appRequirementFields(manifest, declaredRequirements = readDeclar
 export function findUnaccountedManifestFeatures(manifest) {
   const featureKeys = new Set(MANIFEST_FEATURES.flatMap((feature) => feature.manifestKeys ?? []));
   const featureRuntimes = new Set(MANIFEST_FEATURES.flatMap((feature) => feature.runtimes ?? []));
+  const permissionKeys = new Set([...BASELINE.permissionKeys, ...MANIFEST_FEATURES.flatMap((feature) => feature.permissionKeys ?? [])]);
+  const limitKeys = new Set([...BASELINE.limitKeys, ...MANIFEST_FEATURES.flatMap((feature) => feature.limitKeys ?? [])]);
   const found = [];
   const unknownKeys = (object, known, where) => {
     if (typeof object !== "object" || object === null || Array.isArray(object)) return;
@@ -215,8 +235,8 @@ export function findUnaccountedManifestFeatures(manifest) {
     if (!BASELINE.manifestKeys.has(key) && !featureKeys.has(key)) found.push(`manifest key \`${key}\``);
   }
   if (!BASELINE.runtimes.has(manifest.runtime) && !featureRuntimes.has(manifest.runtime)) found.push(`runtime \`${manifest.runtime}\``);
-  unknownKeys(manifest.permissions, BASELINE.permissionKeys, "permissions key");
-  unknownKeys(manifest.limits, BASELINE.limitKeys, "limits key");
+  unknownKeys(manifest.permissions, permissionKeys, "permissions key");
+  unknownKeys(manifest.limits, limitKeys, "limits key");
   for (const node of Array.isArray(manifest.nodes) ? manifest.nodes : []) {
     unknownKeys(node, BASELINE.nodeKeys, `node ${node?.kind}: key`);
     for (const output of Array.isArray(node?.outputs) ? node.outputs : []) {

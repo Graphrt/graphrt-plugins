@@ -1,0 +1,90 @@
+"""graphrt plugin `image-matting`: remove the background of an image on this machine.
+
+The image arrives as a file value (manifest `permissions.files: [read, write]`), already checked by graphrt
+(real type, no metadata, downscaled), and the result goes back as a file graphrt keeps in its workspace.
+"""
+
+import asyncio
+import os
+
+from graphrt_plugin import Plugin, PluginError, file_out, read_file
+
+import matting
+
+plugin = Plugin("image-matting")
+
+OUTPUTS = ("cutout", "mask")
+MAX_PADDING = 1024
+
+
+def _options(config):
+    model = str(config.get("model") or matting.DEFAULT_MODEL).strip()
+    if model not in matting.MODELS:
+        raise PluginError(f"unknown model `{model}` (use {', '.join(matting.MODELS)})", kind="invalid_config")
+    output = str(config.get("output") or "cutout").strip()
+    if output not in OUTPUTS:
+        raise PluginError(f"`output` must be one of {', '.join(OUTPUTS)}, got `{output}`", kind="invalid_config")
+    background = config.get("background")
+    background = str(background).strip() if background not in (None, "") else None
+    if background is not None and output == "mask":
+        raise PluginError("`background` only applies to `output: cutout`", kind="invalid_config")
+    crop = config.get("crop", False)
+    if isinstance(crop, str):
+        crop = crop.strip().lower() in ("true", "1", "yes")
+    padding = config.get("padding", 0)
+    try:
+        padding = int(padding or 0)
+    except (TypeError, ValueError):
+        raise PluginError(f"`padding` must be a whole number of pixels, got `{padding}`", kind="invalid_config") from None
+    if not 0 <= padding <= MAX_PADDING:
+        raise PluginError(f"`padding` must be between 0 and {MAX_PADDING}", kind="invalid_config")
+    try:
+        color = matting.parse_color(background) if background else None
+    except matting.MattingError as error:
+        raise PluginError(error.message, kind=error.kind) from None
+    return matting.Options(model=model, output=output, background=color, crop=bool(crop), padding=padding)
+
+
+def _output_name(source_name, options):
+    stem = os.path.splitext(os.path.basename(str(source_name or "image")))[0] or "image"
+    suffix = "mask" if options.output == "mask" else "cutout"
+    return f"{stem}-{suffix}.png"
+
+
+@plugin.node("image-matting.remove_background")
+async def remove_background(ctx, req):
+    image = req.config.get("image")
+    if isinstance(image, list):
+        if len(image) != 1:
+            raise PluginError(f"`image` must be one file, got a list of {len(image)}", kind="invalid_input")
+        image = image[0]
+    if not isinstance(image, dict) or image.get("$file") is not True:
+        raise PluginError("`image` must be a file value, e.g. \"{{#start.photo#}}\"", kind="invalid_input")
+    options = _options(req.config)
+    data = read_file(image)
+    await ctx.progress("matting", {"model": options.model})
+    try:
+        result = await asyncio.to_thread(matting.remove_background, data, options)
+    except matting.MattingError as error:
+        raise PluginError(error.message, kind=error.kind, retryable=error.retryable) from None
+    name = _output_name(image.get("name"), options)
+    if req.output_dir:
+        path = req.output_path(name)
+        with open(path, "wb") as handle:
+            handle.write(result.png)
+        returned = file_out(path, name=name, mime="image/png")
+    else:
+        returned = file_out(data=result.png, name=name, mime="image/png")
+    return {
+        "outputs": {
+            "image": returned,
+            "width": result.width,
+            "height": result.height,
+            "coverage": result.coverage,
+            "model": options.model,
+        }
+    }
+
+
+if __name__ == "__main__":
+    plugin.run()

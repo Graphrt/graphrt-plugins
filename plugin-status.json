@@ -305,6 +305,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "image-matting": {
+    "status": "beta",
+    "reason": "Local only; unit-tested with a stub model and run end to end through graphrt serve on real photos with the pinned models during the build.",
+    "tos_risk": "none"
+  },
   "image-tools": {
     "status": "stable",
     "reason": "Local only; its example workflow ran on real files during the build (PR #40).",

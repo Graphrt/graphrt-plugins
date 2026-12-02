@@ -353,6 +353,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "image-matting": {
+    "source": "lucide",
+    "slug": "scissors",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "image-tools": {
     "source": "lucide",
     "slug": "crop",
