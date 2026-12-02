@@ -14,6 +14,10 @@
 # `skill-<name>-v<version>` (matching that skill's SKILL.md `metadata.version`) to do only that: no plugin is
 # tested, packed or released.
 # Locally, the same thing is `node scripts/publish-plugins.mjs` with an authenticated gh.
+# With the repository variable MARKETPLACE_PUBLISH=1, every publish also writes the signed release statements, blobs
+# and head to plugins.graphrt.com's bucket (scripts/marketplace-publish.mjs, OIDC role gha-publish-graphrt-plugins)
+# and checks the live API against index-v2.json; a weekly scheduled run re-signs the head (D6: it expires after 14
+# days). Scheduled runs publish no plugin.
 # The publish job runs in the `catalog-release` environment, which only `main` and release tags may deploy to, so
 # the catalog signing key (an environment secret there) never reaches a run from another branch.
 name: Release plugins
@@ -26,6 +30,8 @@ on:
       - "skills/*/SKILL.md"
       - "community-plugins.json"
     tags: ["*-v[0-9]*"]
+  schedule:
+    - cron: "23 2 * * 1" # Mondays: re-sign the marketplace head
   workflow_dispatch:
     inputs:
       plugins:
@@ -40,6 +46,7 @@ on:
 permissions:
   contents: write
   actions: read # the wait-for-earlier-runs step lists this workflow's runs
+  id-token: write # OIDC for the marketplace bucket
 
 # Runs must not overlap: each one rebuilds and re-uploads the `catalog` release from what is published.
 # A single shared group would serialize them, but GitHub keeps only the newest *pending* run of a group and
@@ -85,17 +92,20 @@ jobs:
 
       # Without the plugins' own node_modules, dependency-backed plugin tests would fail or skip at publish time.
       - name: Install plugin dependencies
+        if: github.event_name != 'schedule'
         run: scripts/install-plugin-dependencies.sh
 
       # Lenient for community-plugins.json: an invalid entry is an error annotation and the publish skips it,
       # so it never blocks official releases. Pull requests get the strict `npm run check` (ci.yml).
       - name: Check generated files
+        if: github.event_name != 'schedule'
         run: npm run check:release
 
       - name: Install minisign
         run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
 
       - name: Test release tooling
+        if: github.event_name != 'schedule'
         run: node --test scripts/test/*.test.mjs
 
       # The catalog signing key is the GRAPHRT_CATALOG_SIGNING_KEY secret itself (the unencrypted minisign secret
@@ -103,6 +113,7 @@ jobs:
       # private temp file only while minisign runs. Without the secret a real publish refuses to upload an
       # unsigned catalog (a dry run warns).
       - name: Check the catalog signing key
+        if: github.event_name != 'schedule'
         env:
           CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
         run: |
@@ -111,6 +122,8 @@ jobs:
           fi
 
       - name: Publish
+        id: publish
+        if: github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
@@ -160,6 +173,41 @@ jobs:
             if [ "$INPUT_DRY_RUN" = "true" ]; then publish_args+=(--dry-run); fi
           fi
           node scripts/publish-plugins.mjs "${publish_args[@]}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - name: Marketplace credentials
+        if: vars.MARKETPLACE_PUBLISH == '1' && (steps.publish.outputs.published == 'true' || github.event_name == 'schedule')
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::389831884942:role/gha-publish-graphrt-plugins
+          aws-region: ap-southeast-1
+
+      - name: Publish to the marketplace
+        id: marketplace
+        if: vars.MARKETPLACE_PUBLISH == '1' && steps.publish.outputs.published == 'true'
+        env:
+          GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          marketplace_args=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then marketplace_args+=(--dry-run); fi
+          result="$(node scripts/marketplace-publish.mjs publish "${marketplace_args[@]}")"
+          echo "$result"
+          echo "seq=$(jq -r .seq <<<"$result")" >> "$GITHUB_OUTPUT"
+          echo "uploaded=$(jq -r .uploaded <<<"$result")" >> "$GITHUB_OUTPUT"
+
+      - name: Check the marketplace API against index-v2.json
+        if: steps.marketplace.outputs.uploaded == 'true'
+        env:
+          SEQ: ${{ steps.marketplace.outputs.seq }}
+        run: node scripts/marketplace-publish.mjs compare --seq "$SEQ"
+
+      - name: Re-sign the marketplace head
+        if: vars.MARKETPLACE_PUBLISH == '1' && github.event_name == 'schedule'
+        env:
+          GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
+        run: node scripts/marketplace-publish.mjs refresh
 
       - name: Keep the built tarballs
         if: always()

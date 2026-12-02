@@ -85,3 +85,15 @@ test("a merge to main publishes only unreleased versions, and the publish job ho
   assert.match(branchBlock, /node scripts\/find-unreleased\.mjs/);
   assert.match(branchBlock, /exit 0/);
 });
+
+test("the marketplace upload sits behind MARKETPLACE_PUBLISH, after the static catalog, and the weekly run only re-signs", () => {
+  const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
+  const publishAt = workflowText.indexOf("node scripts/publish-plugins.mjs");
+  const uploadAt = workflowText.indexOf("node scripts/marketplace-publish.mjs publish");
+  assert.ok(publishAt !== -1 && uploadAt > publishAt, "the marketplace upload runs after the static catalog publish");
+  assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && steps\.publish\.outputs\.published == 'true'/);
+  assert.match(workflowText, /node scripts\/marketplace-publish\.mjs compare --seq "\$SEQ"/);
+  assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && github\.event_name == 'schedule'\n\s+env:[\s\S]*?marketplace-publish\.mjs refresh/);
+  const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Marketplace credentials"));
+  assert.match(publishStep, /if: github\.event_name != 'schedule'/);
+});
