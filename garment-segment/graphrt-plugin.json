@@ -1,0 +1,126 @@
+{
+  "name": "garment-segment",
+  "version": "0.1.0",
+  "description": "Cut each garment of the person in a photo out on its own, on this machine (OWLv2 open vocabulary detection and SlimSAM masks on ONNX Runtime, weights pinned by sha256): one transparent PNG per category (hijab, hat, top, outerwear, dress, bottom, shoes, bag or your own) with its label, score and bounding box, kept as workspace files",
+  "license": "Apache-2.0",
+  "min_graphrt_version": "0.11.0",
+  "runtime": "process",
+  "command": "python",
+  "args": [
+    "-u",
+    "plugin.py"
+  ],
+  "environment": {
+    "python": "3.12.8",
+    "lockfile": "requirements.txt"
+  },
+  "permissions": {
+    "network": true,
+    "secrets": false,
+    "env": [
+      "GARMENT_SEGMENT_MODEL_DIR",
+      "GARMENT_SEGMENT_OFFLINE",
+      "GARMENT_SEGMENT_THREADS"
+    ],
+    "files": [
+      "read",
+      "write"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 600000,
+    "max_concurrency": 1,
+    "max_file_bytes": 33554432
+  },
+  "nodes": [
+    {
+      "kind": "garment-segment.segment",
+      "title": "Segment garments",
+      "description": "Finds the garments of the main person in a photo and cuts each category out as a transparent PNG with its label, score and bounding box. The first run downloads the models once (pinned by sha256) into GARMENT_SEGMENT_MODEL_DIR",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "description": "The photo, a file value such as \"{{#start.photo#}}\" (png, jpeg, webp, gif; HEIC with graphrt's image-heic build)"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Categories to look for (default: all of hijab, hat, top, outerwear, dress, bottom, shoes, bag)"
+          },
+          "prompts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Category name -> English prompts, e.g. {\"scarf\": [\"a scarf\"]}. Replaces the prompts of a default category, a new name adds a category"
+          },
+          "min_score": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1,
+            "default": 0.2,
+            "description": "Lowest detection score kept (0 to 1). Raise it for fewer, surer items"
+          },
+          "min_area": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5,
+            "default": 0.002,
+            "description": "Smallest cutout kept, as a share of the image"
+          },
+          "padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256,
+            "default": 8,
+            "description": "Pixels kept around each cutout"
+          },
+          "background": {
+            "type": "string",
+            "description": "Put each cutout on this solid color instead of transparency, e.g. #ffffff"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "items",
+          "type": "array[object]",
+          "description": "One per category found: {category, score, bbox: [x0, y0, x1, y1] in pixels of the photo, area (share of the photo), width, height, image (the PNG file, outputs/<name>-<category>.png)}"
+        },
+        {
+          "name": "categories",
+          "type": "array[string]",
+          "description": "Categories found, in the order of `categories`"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "description": "Width of the photo in pixels"
+        },
+        {
+          "name": "height",
+          "type": "integer"
+        },
+        {
+          "name": "subject_bbox",
+          "type": "array[number]",
+          "description": "Box of the main person [x0, y0, x1, y1], null when no person was found"
+        }
+      ]
+    }
+  ]
+}
