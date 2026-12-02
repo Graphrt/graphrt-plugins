@@ -252,11 +252,46 @@ class GeometryTest(unittest.TestCase):
             segment.Detection("top", 0.6, (10, 20, 90, 100)),
             segment.Detection("outerwear", 0.4, (11, 21, 89, 99)),  # the same box: the higher score wins
             segment.Detection("bottom", 0.5, (20, 100, 80, 190)),
-            segment.Detection("dress", 0.3, (10, 20, 90, 190)),  # conflicts with bottom, lower score
             segment.Detection("bag", 0.9, (150, 0, 190, 40)),  # outside the subject
             segment.Detection("shoes", 0.1, (20, 185, 80, 200)),  # under min_score
+            segment.Detection("shoes", 0.5, (20, 80, 40, 95)),  # a shoe at the waist is not worn
+            segment.Detection("shoes", 0.3, (20, 180, 80, 200)),
         ], subject, 0.2)
-        self.assertEqual([d.category for d in found], ["top", "bottom"])
+        self.assertEqual([d.category for d in found], ["top", "bottom", "shoes"])
+
+    def test_a_carried_item_does_not_hide_the_garment_in_its_box(self):
+        subject = (0, 0, 100, 200)
+        candidates = [segment.Detection("bag", 0.5, (10, 20, 90, 100)),  # a backpack seen from the front
+                      segment.Detection("top", 0.4, (11, 21, 89, 99))]
+        self.assertEqual([d.category for d in segment.select_detections(candidates, subject, 0.2, ["bag"])],
+                         ["bag", "top"])
+        self.assertEqual([d.category for d in segment.select_detections(candidates, subject, 0.2)], ["bag"])
+
+    def test_a_hijab_covers_the_head(self):
+        face = (40, 30, 60, 60)
+        self.assertTrue(segment.covers_head((30, 10, 70, 90), face))
+        self.assertFalse(segment.covers_head((30, 55, 70, 90), face))  # a scarf around the neck
+        self.assertTrue(segment.covers_head((30, 55, 70, 90), None))
+
+    def test_one_piece_by_score(self):
+        dress = segment.Detection("dress", 0.6, (10, 20, 90, 190))
+        skirt = segment.Detection("bottom", 0.7, (15, 100, 85, 190))
+        self.assertTrue(segment.one_piece_by_score(dress, [skirt]))
+        self.assertFalse(segment.one_piece_by_score(dress, [segment.Detection("bottom", 0.8, skirt.box)]))
+        self.assertFalse(segment.one_piece_by_score(segment.Detection("dress", 0.35, dress.box), []))
+
+    @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
+    def test_outerwear_is_top_only_without_a_top_and_with_a_top_score(self):
+        import numpy as np
+
+        outer_mask = np.ones((10, 10), bool)
+        tunic = segment.Detection("outerwear", 0.4, (0, 0, 10, 10), {"outerwear": 0.4, "top": 0.3})
+        hoodie = segment.Detection("outerwear", 0.4, (0, 0, 10, 10), {"outerwear": 0.4, "top": 0.1})
+        self.assertTrue(segment.outerwear_is_top(tunic, {"outerwear": outer_mask}))
+        self.assertFalse(segment.outerwear_is_top(hoodie, {"outerwear": outer_mask}))
+        inner = np.zeros((10, 10), bool)
+        inner[:, 3:7] = True  # a shirt under an open jacket
+        self.assertFalse(segment.outerwear_is_top(tunic, {"outerwear": outer_mask, "top": inner}))
 
     def test_the_subject_grows_by_confident_garments_that_touch_it(self):
         grown = segment.grow_subject((20, 50, 80, 190), [
@@ -288,6 +323,67 @@ class GeometryTest(unittest.TestCase):
         self.assertEqual(sorted(kept), ["hijab", "top"])
         face = segment.ellipse_mask((2, 2, 8, 8), 10, 10)
         self.assertTrue(face[5, 5] and not face[0, 0])
+
+    @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
+    def test_halves_of_one_color_are_one_piece(self):
+        import numpy as np
+
+        mask = np.ones((100, 50), bool)
+        pixels = np.zeros((100, 50, 3), np.uint8)
+        pixels[:] = (150, 120, 200)  # lilac all over
+        self.assertTrue(segment.halves_match(pixels, mask, (0, 0, 50, 100)))
+        pixels[50:] = (110, 70, 30)  # a brown batik skirt under a lilac top
+        self.assertFalse(segment.halves_match(pixels, mask, (0, 0, 50, 100)))
+
+    @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
+    def test_dress_against_top_and_bottom(self):
+        import numpy as np
+
+        subject = (0, 0, 50, 100)
+        mask = np.ones((100, 50), bool)
+        same = np.zeros((100, 50, 3), np.uint8)
+        same[:] = (40, 40, 40)
+        two = same.copy()
+        two[50:] = (200, 180, 40)
+
+        def detections(dress_score=0.6, with_top=False):
+            found = [segment.Detection("dress", dress_score, (0, 5, 50, 95)),
+                     segment.Detection("bottom", 0.5, (0, 45, 50, 95)),
+                     segment.Detection("hijab", 0.5, (10, 0, 40, 20)),
+                     segment.Detection("hijab", 0.3, (0, 0, 50, 60))]  # a second hijab box: never merged
+            if with_top:
+                found.append(segment.Detection("top", 0.4, (0, 10, 50, 45)))
+            return found
+
+        def kept(found, pixels):
+            head = np.zeros((100, 50), bool)
+            head[0:12, 15:35] = True
+            masks = {i: head if d.category == "hijab" else mask for i, d in enumerate(found)}
+            return sorted(found[i].category for i in segment.resolve_one_piece(found, masks, pixels, subject, {}))
+
+        self.assertEqual(kept(detections(), same), ["dress", "hijab"])  # a gamis: one garment
+        self.assertEqual(kept(detections(), two), ["bottom", "hijab", "top"])  # a kebaya over a skirt
+        self.assertEqual(kept(detections(with_top=True), two), ["bottom", "hijab", "top"])
+        self.assertEqual(kept(detections(dress_score=0.3), same), ["bottom", "hijab"])  # too weak a dress
+
+    @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
+    def test_bags_lose_the_clothes_under_them_and_straps_alone_are_not_a_bag(self):
+        import numpy as np
+
+        top = np.zeros((200, 100), bool)
+        top[40:100, 20:80] = True
+        bag = np.zeros((200, 100), bool)
+        bag[40:100, 20:80] = True  # the shirt under the bag's box
+        bag[90:120, 60:95] = True  # the bag itself
+        carved = segment.carve_carried({"top": top, "bag": bag}, {"top": True, "bag": False})
+        self.assertFalse((carved["bag"] & top).any())
+        self.assertTrue(carved["top"].sum() == top.sum())
+        self.assertTrue(segment.has_body(carved["bag"], 100))
+        straps = np.zeros((200, 100), bool)
+        straps[30:120, 25:29] = True
+        straps[30:120, 71:75] = True
+        self.assertFalse(segment.has_body(straps, 100))
+        self.assertFalse(segment.has_body(np.zeros((10, 10), bool), 100))
 
     @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
     def test_stray_bits_are_dropped_and_a_second_shoe_is_kept(self):

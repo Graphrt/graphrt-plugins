@@ -1,6 +1,6 @@
 # garment-segment
 
-**Status:** beta · **ToS risk:** none. Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos and end to end through graphrt serve on 5 of them. See [plugin status](../README.md#plugin-status).
+**Status:** beta · **ToS risk:** none. Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that **cuts each garment of the person in a photo out on its
@@ -19,9 +19,21 @@ How it works:
    background).
 2. [SlimSAM](https://huggingface.co/Zigeng/SlimSAM-uniform-77) (a pruned Segment Anything) turns each box into a
    pixel mask. Worn garments are clipped to the person's mask, the face is taken out.
-3. Masks of one category are merged (two shoes are one `shoes` item). A pixel claimed by two categories goes to the
-   smaller mask (a hijab over a tunic, a bag over trousers). Stray bits far smaller than the main part of a mask
-   (a dark patch of floor next to a shoe) are dropped, so each cutout is cropped to its garment.
+3. A few rules pick the garments:
+   - **One piece or two:** a tall `dress` box (a gamis, an abaya, a kaftan, a maxi or mini dress) with a top or a
+     bottom inside it is kept as one `dress` when its score is close to theirs and the upper and lower part of
+     its mask have about the same color. Otherwise it is two garments (a kebaya over a batik skirt is `top` +
+     `bottom`).
+   - A hijab box must start above the face (a scarf around the neck is not a hijab), and only the best hijab box
+     counts (a second, larger box takes the body along when the hijab and the dress share a color).
+   - Shoes are only looked for in the lower part of the person.
+   - A long tunic or an oversized shirt found as `outerwear` with no top of its own, whose box also scores well as a
+     top, is the `top` (a hoodie, a parka or a suit jacket stays `outerwear`).
+   - A bag never takes the pixels of a worn garment, and a bag box never hides the shirt in the same box (a
+     backpack seen from the front). What is left must have a body: straps alone are not a bag.
+4. Masks of one category are merged (two shoes are one `shoes` item). A pixel claimed by two categories goes to the
+   smaller mask (a hijab over a tunic). Stray bits far smaller than the main part of a mask (a dark patch of floor
+   next to a shoe) are dropped, so each cutout is cropped to its garment.
 
 ## Features
 - **`segment`:** `image` (a file value), `categories` (default: all), `prompts` (your own categories or prompts),
@@ -38,9 +50,9 @@ How it works:
 | `hat` | a hat, a cap, a peci |
 | `top` | a shirt, a blouse, a t-shirt, a top, a polo shirt, a tunic |
 | `outerwear` | a jacket, a blazer, a coat, a cardigan, a hoodie |
-| `dress` | a dress, a gown |
+| `dress` | a dress, a gown, a long robe dress, a long dress, a mini dress (a gamis, an abaya, a kaftan) |
 | `bottom` | trousers, a skirt, jeans, shorts, pants |
-| `shoes` | a shoe, sneakers, sandals, high heels |
+| `shoes` | a shoe, sneakers, sandals, high heels, flat shoes, loafers, boots |
 | `bag` | a handbag, a backpack, a tote bag, a clutch (not clipped to the person: it may hang beside them) |
 
 `prompts` takes English prompts (up to 8 per category, 80 characters each). A default name gets your prompts
@@ -48,28 +60,36 @@ instead of its own, a new name adds a category: `prompts: { scarf: ["a scarf aro
 At most 16 categories, one PNG each.
 
 ## Accuracy
-Measured during the build on 24 generated full body outfit photos (Indonesian men and women, 10 with a hijab,
-office, campus, party and street scenes), against a list of the visible garments of each photo:
+Measured on 24 generated full body outfit photos (Indonesian men and women, 10 with a hijab, office, campus,
+party and street scenes) and on 12 held-out photos made for the hard cases (gamis and abaya, a hijab the color of
+the dress, dark shoes on a dark floor, crossbody bags and backpacks, and two same-color two-piece sets), against a
+list of the garments each photo was generated with. A label counts once per photo.
 
-| | Found | Missed | Extra |
-|-|-------|--------|-------|
-| All categories | 78 | 10 | 15 |
-| `hijab` | 10 of 10 | 0 | 1 (a man's winter scarf) |
-| `shoes` | 20 of 23 | 3 (dark shoes on a dark floor) | 0 |
-| `bottom` | 19 of 19 | 0 | 4 (two are the halves of a dress) |
+| | 24 photos, 0.1.0 | 24 photos, 0.2.0 | 12 held-out, 0.1.0 | 12 held-out, 0.2.0 |
+|-|------------------|------------------|--------------------|--------------------|
+| Found | 78 of 88 | 83 of 88 | 33 of 46 | 42 of 46 |
+| Extra | 15 | 7 | 11 | 3 |
+| `dress` found | 1 of 4 | 3 of 4 (a kebaya over a skirt is now `top` + `bottom`) | 2 of 7 | 7 of 7 |
+| `shoes` found | 20 of 23 | 22 of 23 | 8 of 12 | 12 of 12 |
+| `top` found | 13 of 17 | 16 of 17 | 2 of 5 | 3 of 5 |
+
+Of the extras left, 3 are bags that are in the photo but not in its list (a basket bag, a bag on the shoulder).
 
 Read the cutouts, not only the labels:
 
-- **Hijab** is its own category and works well, the face is cut out of it. A neck scarf is reported as `hijab` too.
-- **Top vs outerwear:** a long tunic, an open shirt over a top or an overshirt may come back as `outerwear`, and an
-  inner top under an open cardigan often comes back as a thin strip or not at all.
-- **Dresses:** a one piece dress or a kebaya with a long skirt may come back as `top` + `bottom` or as `bottom`.
-- **Bags worn on the back** show only their straps: the cutout is the straps, or the bag is missed.
+- **Hijab** is its own category and works well, the face is cut out of it. When the hijab and the dress share a
+  color, the hijab cutout can still take some of the dress around the shoulders.
+- **Dresses:** a gamis, an abaya or a one piece dress comes back as one `dress`. A blouse tucked into a skirt of
+  the same color with no visible seam can come back as a `dress` too.
+- **Top vs outerwear:** a closed shirt may still come back as `outerwear`, and an inner top under an open
+  cardigan or jacket often comes back as a thin strip.
+- **Bags:** a backpack seen from the front shows only its straps and is left out; seen from the side it is cut
+  out with its straps. A bag mostly hidden behind the body may be missed.
 - **One person:** only the main (largest, most confident) person is segmented.
 - Edges follow SlimSAM's 256 x 256 mask, scaled up: good for a wardrobe thumbnail or a vision model, softer than
   [image-matting](../image-matting/) around hair and fringes.
 
-About 5 to 10 s per photo on 8 CPU cores, about 1.3 GiB of memory while it runs.
+About 4 to 8 s per photo on 8 CPU cores, about 1.3 GiB of memory while it runs.
 
 ## Prerequisites
 - graphrt 0.11.0 or newer (file values for plugins, `permissions.files`).
@@ -164,7 +184,21 @@ In a workflow, one tagged wardrobe item per garment:
 All notable changes to this plugin. Versions match the `garment-segment-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
 
-### [0.1.0] - Unreleased
+### [0.2.0] - Unreleased
+
+#### Changed
+- A gamis, an abaya, a kaftan or a one piece dress is one `dress` instead of a `top` and a `bottom` (new dress
+  prompts, a score and color check against the top and bottom inside it); a kebaya over a different skirt is
+  `top` + `bottom`.
+- Only the best hijab box counts and it must start above the face: a hijab the color of the dress no longer
+  takes the dress along, a neck scarf is no longer a hijab.
+- Dark shoes are found (new prompts `flat shoes`, `loafers`, `boots`); shoes are only looked for in the lower
+  part of the person.
+- A long tunic or shirt found as `outerwear` with no top of its own becomes the `top`.
+- Bags no longer take the clothes under them, a backpack box no longer hides the shirt, and straps alone are not
+  reported as a bag.
+
+### [0.1.0] - Never released
 
 #### Added
 - `segment`: one transparent PNG per garment category of the main person (hijab, hat, top, outerwear, dress,

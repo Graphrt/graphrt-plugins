@@ -1,16 +1,20 @@
 # Cut a product photo out of its background and keep it as a PNG in the workspace.
-#   graphrt run image-matting/example.yaml --plugins . --workspace ./ws --input photo=@shirt.jpg
+# The photo comes in as a file of the run (sys.files): serve this folder, upload the photo, run.
+# (`graphrt run --input` cannot carry a file: JSON shaped like a file value stays plain data.)
+#   graphrt serve image-matting/example.yaml --plugins . --workspace ./ws --workspace-api key
+#   curl -X PUT -H "Authorization: Bearer $GRAPHRT_API_KEY" --data-binary @shirt.jpg \
+#     "http://127.0.0.1:8080/v1/files/content?path=uploads/shirt.jpg"
+#   curl -H "Authorization: Bearer $GRAPHRT_API_KEY" -H "Content-Type: application/json" \
+#     -d '{"files":["workspace:uploads/shirt.jpg"]}' http://127.0.0.1:8080/v1/workflows/example/runs
 version: "1"
 name: image-matting-demo
 graph:
   nodes:
     - id: start
       type: start
-      variables:
-        - { variable: photo, type: file, required: true }
     - id: cutout
       type: image-matting.remove_background
-      image: "{{#start.photo#}}"
+      image: "{{#sys.files#}}"
       crop: true
       padding: 16
     - id: end

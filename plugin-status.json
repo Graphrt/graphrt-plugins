@@ -187,7 +187,7 @@
   },
   "garment-segment": {
     "status": "beta",
-    "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos and end to end through graphrt serve on 5 of them.",
+    "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve.",
     "tos_risk": "none"
   },
   "gemini": {

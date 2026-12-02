@@ -45,9 +45,18 @@ graphrt plugin prepare image-matting      # optional: build the Python environme
 Pass them with `plugin_env` in `graphrt.yaml` or the process environment.
 
 ## Quick Start
+The photo comes in as a file of the run (`sys.files`): serve the example, upload the photo, run it. (`graphrt run`
+cannot pass a file as an input: JSON shaped like a file value stays plain data.)
 ```bash
-graphrt run image-matting/example.yaml --plugins . --workspace ./ws --input photo=@shirt.jpg
+export GRAPHRT_API_KEY=dev-key
+graphrt serve image-matting/example.yaml --plugins . --workspace ./ws --workspace-api key
+curl -X PUT -H "Authorization: Bearer $GRAPHRT_API_KEY" --data-binary @shirt.jpg \
+  "http://127.0.0.1:8080/v1/files/content?path=uploads/shirt.jpg"
+curl -H "Authorization: Bearer $GRAPHRT_API_KEY" -H "Content-Type: application/json" \
+  -d '{"files":["workspace:uploads/shirt.jpg"]}' http://127.0.0.1:8080/v1/workflows/example/runs
 ```
+The run's `outputs.image` is the cutout, a file value whose `reference` is `workspace:outputs/<photo name>-cutout.png`; fetch it
+with `GET /v1/files/content?ref=<reference>`.
 
 In a workflow:
 ```yaml
@@ -79,6 +88,22 @@ In a workflow:
 | `model_download` | The model could not be downloaded (retryable) |
 | `model_checksum` | The downloaded model does not match its pinned SHA-256 |
 | `model_missing` | `IMAGE_MATTING_OFFLINE=1` and the model is not in the model directory |
+
+## Changelog
+All notable changes to this plugin. Versions match the `image-matting-v<version>` tags and GitHub Releases, and
+dates are the release dates (UTC).
+
+### [0.1.1] - Unreleased
+
+#### Fixed
+- The Quick Start and `example.yaml` used `graphrt run --input photo=@shirt.jpg`, which cannot pass a file (the run
+  fails with `input photo: expected File, got string`). They now serve the example, upload the photo and run it
+  with the upload as `sys.files`.
+
+### [0.1.0] - Never released
+
+#### Added
+- `remove_background`: cut the subject of a photo out of its background on this machine, as a PNG file value.
 
 ## License
 Apache-2.0. The models are rembg's releases of U^2-Net (Apache-2.0) and IS-Net (Apache-2.0).

@@ -1,6 +1,6 @@
 {
   "name": "image-matting",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Remove the background of an image on this machine (U^2-Net and IS-Net models on ONNX Runtime, weights pinned by sha256): a transparent PNG cutout, the object on a solid color, or its mask, kept as a workspace file",
   "license": "Apache-2.0",
   "min_graphrt_version": "0.11.0",
