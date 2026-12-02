@@ -17,7 +17,9 @@
 # With the repository variable MARKETPLACE_PUBLISH=1, every publish also writes the signed release statements, blobs
 # and head to plugins.graphrt.com's bucket (scripts/marketplace-publish.mjs, OIDC role gha-publish-graphrt-plugins)
 # and checks the live API against index-v2.json; a weekly scheduled run re-signs the head (D6: it expires after 14
-# days). Scheduled runs publish no plugin.
+# days). Scheduled runs publish no plugin. Yanks, deprecations and channel pins live in marketplace-state.json
+# (scripts/lib/marketplace-state.mjs): every head this workflow signs applies it, and a merge that only changes it
+# re-signs the head.
 # The publish job runs in the `catalog-release` environment, which only `main` and release tags may deploy to, so
 # the catalog signing key (an environment secret there) never reaches a run from another branch.
 name: Release plugins
@@ -29,6 +31,7 @@ on:
       - "*/graphrt-plugin.json"
       - "skills/*/SKILL.md"
       - "community-plugins.json"
+      - "marketplace-state.json"
     tags: ["*-v[0-9]*"]
   schedule:
     - cron: "23 2 * * 1" # Mondays: re-sign the marketplace head
@@ -129,6 +132,7 @@ jobs:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
           GRAPHRT_PLUGINS_REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_PLUGINS: ${{ inputs.plugins }}
@@ -141,6 +145,11 @@ jobs:
             unreleased="$(node scripts/find-unreleased.mjs)"
             if [ -z "$unreleased" ]; then
               echo "every plugin and skill version on this commit is released; nothing to publish"
+              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head.
+              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json 2>/dev/null; then
+                echo "marketplace-state.json changed; the marketplace head is re-signed"
+                echo "state_changed=true" >> "$GITHUB_OUTPUT"
+              fi
               exit 0
             fi
             echo "unreleased versions:"
@@ -176,7 +185,7 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Marketplace credentials
-        if: vars.MARKETPLACE_PUBLISH == '1' && (steps.publish.outputs.published == 'true' || github.event_name == 'schedule')
+        if: vars.MARKETPLACE_PUBLISH == '1' && (steps.publish.outputs.published == 'true' || steps.publish.outputs.state_changed == 'true' || github.event_name == 'schedule')
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::389831884942:role/gha-publish-graphrt-plugins
@@ -204,7 +213,7 @@ jobs:
         run: node scripts/marketplace-publish.mjs compare --seq "$SEQ"
 
       - name: Re-sign the marketplace head
-        if: vars.MARKETPLACE_PUBLISH == '1' && github.event_name == 'schedule'
+        if: vars.MARKETPLACE_PUBLISH == '1' && (github.event_name == 'schedule' || steps.publish.outputs.state_changed == 'true')
         env:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
         run: node scripts/marketplace-publish.mjs refresh

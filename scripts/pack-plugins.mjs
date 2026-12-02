@@ -161,6 +161,9 @@ function findCatalogOverflow(sizes, { officialNeedsStripping, maxV1Bytes, maxV2B
   return null;
 }
 
+/** Pre-release plugin versions of a publish run, for the marketplace only (`{plugins: [index-v2 entries]}`). */
+export const PRERELEASES_FILE_NAME = "marketplace-prereleases.json";
+
 /**
  * Writes the catalog files into a directory: `index.json` (v1), `index-v2.json`, the detail files it links
  * (in `details/`), the icons both indexes name (in `icons/`, under their release asset names) and
@@ -175,6 +178,9 @@ function findCatalogOverflow(sizes, { officialNeedsStripping, maxV1Bytes, maxV2B
  * @param options - Options
  * @param options.maxV1Bytes - index.json limit (number, default: LEGACY_MAX_CATALOG_BYTES, Desktop 0.1.0's limit)
  * @param options.maxV2Bytes - index-v2.json limit (number, default: the desktop app's)
+ * @param options.prereleasePlugins - Released pre-release versions (`1.3.0-beta.1`, same shape as allReleasedPlugins):
+ *   their details and icons are staged and their v2 entries written to PRERELEASES_FILE_NAME for the marketplace's
+ *   beta channel; the static indexes never list them (object[], default [])
  * @param options.releasedSkills - `{tarballName, sha256, catalogEntry}` per published agent skill (object[], optional;
  *   publish-plugins.mjs passes them). When given, even empty, index-v2.json carries the entries as `skills` and
  *   SHA256SUMS lists the archives; when omitted it has no `skills` field. index.json (v1) never lists skills
@@ -186,18 +192,22 @@ function findCatalogOverflow(sizes, { officialNeedsStripping, maxV1Bytes, maxV2B
  * @throws Error - When a plugin has no valid icon.svg or manifest, the official plugins alone are too large, or
  *   signing fails
  */
-export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signIndexes = () => [], releasedSkills = undefined, ...limits } = {}) {
+export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signIndexes = () => [], releasedSkills = undefined, prereleasePlugins = [], ...limits } = {}) {
   const generatedAt = new Date();
   const skillEntries = releasedSkills?.map((releasedSkill) => releasedSkill.catalogEntry);
   const { kept: releasedPlugins, dropped } = fitCommunityPluginsIntoCatalog(allReleasedPlugins, { generatedAt, skillEntries, ...limits });
   dropped.forEach(({ name, reason }) => console.error(`community ${name}: ${reason}`));
   const v1Catalog = renderCatalogTextWithinLimit(buildCatalog(releasedPlugins.map((released) => released.catalogEntry), generatedAt), limits.maxV1Bytes);
   if (v1Catalog.withoutSchemas) console.error(`warning: index.json would be ${v1Catalog.fullSizeBytes} bytes (limit ${limits.maxV1Bytes ?? LEGACY_MAX_CATALOG_BYTES}); written without node config_schema/outputs (they are in the v2 detail files)`);
-  const detailFiles = stageDetailFiles(resolve(outputDirectory, DETAIL_STAGING_DIRECTORY_NAME), releasedPlugins);
+  const allDetailFiles = stageDetailFiles(resolve(outputDirectory, DETAIL_STAGING_DIRECTORY_NAME), [...releasedPlugins, ...prereleasePlugins]);
+  const detailFiles = allDetailFiles.slice(0, releasedPlugins.length);
   const v2Entries = releasedPlugins.map(({ catalogEntry }, index) => buildCatalogV2Entry(catalogEntry, detailFiles[index]));
+  const prereleaseEntries = prereleasePlugins.map(({ catalogEntry }, index) => buildCatalogV2Entry(catalogEntry, allDetailFiles[releasedPlugins.length + index]));
   const v2Catalog = renderCatalogV2Text(buildCatalogV2(v2Entries, generatedAt, skillEntries));
   if (v2Catalog.warning) console.error(`warning: ${v2Catalog.warning}`);
-  const icons = stageCatalogIcons(resolve(outputDirectory, ICON_STAGING_DIRECTORY_NAME), releasedPlugins);
+  const icons = stageCatalogIcons(resolve(outputDirectory, ICON_STAGING_DIRECTORY_NAME), [...releasedPlugins, ...prereleasePlugins]);
+  // Pre-releases are listed only in the marketplace's beta channel (marketplace-publish.mjs), never in the static indexes.
+  writeFileSync(resolve(outputDirectory, PRERELEASES_FILE_NAME), `${JSON.stringify({ plugins: prereleaseEntries }, null, 2)}\n`);
   const indexPath = resolve(outputDirectory, "index.json");
   const indexV2Path = resolve(outputDirectory, CATALOG_V2_INDEX_NAME);
   const sumsPath = resolve(outputDirectory, "SHA256SUMS");
@@ -215,7 +225,7 @@ export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signInd
   fileHashes.push(...signaturePaths.map((signaturePath) => ({ fileName: basename(signaturePath), sha256: sha256Hex(readFileSync(signaturePath)) })));
   writeFileSync(sumsPath, formatSha256Sums(fileHashes));
   const iconPaths = icons.map(({ stagedPath }) => stagedPath);
-  return { indexPath, indexV2Path, sumsPath, signaturePaths, iconPaths, detailFiles, v1WithoutSchemas: v1Catalog.withoutSchemas, skipped: dropped };
+  return { indexPath, indexV2Path, sumsPath, signaturePaths, iconPaths, detailFiles: allDetailFiles, v1WithoutSchemas: v1Catalog.withoutSchemas, skipped: dropped };
 }
 
 /** Writes each plugin's detail file to `<detailDirectory>/<asset name>`, replacing anything staged before. */

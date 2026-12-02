@@ -298,17 +298,19 @@ export function renderHead(head) {
 
 /**
  * Lists where the head disagrees with `index-v2.json`: every index plugin and skill must be the head's pointer of its
- * channel, and the head must list nothing the index does not.
+ * channel, and the head must list nothing the index does not. Names in `movedByState` (marketplace-state.json yanks
+ * or pins their pointers, see marketplace-state.mjs) only need to be in the head.
  *
  * @returns One message per difference, empty when they agree (string[])
  */
-export function compareHeadWithIndex(head, indexV2) {
+export function compareHeadWithIndex(head, indexV2, { movedByState = new Set() } = {}) {
   const problems = [];
   for (const [kind, indexEntries] of [["plugin", indexV2.plugins ?? []], ["skill", indexV2.skills ?? []]]) {
     const headSection = head[`${kind}s`] ?? {};
     const indexNames = new Set();
     for (const entry of indexEntries) {
       indexNames.add(entry.name);
+      if (movedByState.has(`${kind}/${entry.name}`) && headSection[entry.name]) continue;
       const headEntry = headSection[entry.name];
       const channel = SEMVER_PATTERN.test(entry.version) ? channelForVersion(entry.version) : "stable";
       if (!headEntry) problems.push(`${kind} ${entry.name}: in ${"index-v2.json"} (${entry.version}), not in the head`);
@@ -357,6 +359,11 @@ export function parseSignedDocument(bytes, trustedComment) {
  * @param options.previousStatements - The previous verified statements of this run's versions (object[], default [])
  * @param options.generatedAt - Generation time (Date, default now)
  * @param options.baseUrl - Marketplace base URL (string, default marketplaceBaseUrl())
+ * @param options.prereleasePlugins - index-v2 entries of pre-release versions, listed only in the marketplace's beta
+ *   channel, never in the static indexes (object[], default [])
+ * @param options.adjustHead - Applied to the built head before it is checked and signed: marketplace-state.json
+ *   (function, default identity)
+ * @param options.movedByState - Names whose pointers the state moves (Set, see compareHeadWithIndex)
  * @param options.dryRun - Warn instead of refusing without a key (boolean, default false)
  * @param options.keyPath - Secret key file (string, default from the environment, see withSigningKeyFile)
  * @param options.environment - Variables the key comes from (object, default process.env)
@@ -368,23 +375,24 @@ export function parseSignedDocument(bytes, trustedComment) {
  */
 export function writeMarketplaceFiles(outputDirectory, {
   indexV2, catalogDirectory, previousHead = null, previousStatements = [], generatedAt = new Date(), baseUrl = marketplaceBaseUrl(),
-  dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", log = console.error,
+  prereleasePlugins = [], adjustHead = (head) => head, movedByState = new Set(), dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", log = console.error,
 }) {
   const publishedAtByKey = new Map(previousStatements.map((statement) => [`${statement.kind}/${statement.name}@${statement.version}`, new Date(statement.published_at)]));
   const publishedAt = (kind, entry) => publishedAtByKey.get(`${kind}/${entry.name}@${entry.version}`) ?? generatedAt;
   const statements = [
     ...(indexV2.plugins ?? []).map((entry) => buildReleaseStatement("plugin", moveEntryAssetsToBlobs(entry, baseUrl), publishedAt("plugin", entry))),
+    ...prereleasePlugins.map((entry) => buildReleaseStatement("plugin", moveEntryAssetsToBlobs(entry, baseUrl), publishedAt("plugin", entry))),
     ...(indexV2.skills ?? []).map((entry) => buildReleaseStatement("skill", entry, publishedAt("skill", entry))),
   ];
   const regressions = findStatementRegressions(previousStatements, statements);
   if (regressions.length > 0) throw new Error(`refusing to change published versions in the marketplace:\n  ${regressions.join("\n  ")}`);
   const rendered = statements.map((statement) => renderReleaseStatement(statement));
-  const head = renderHead(buildHead(rendered, { previousHead, generatedAt }));
-  const problems = compareHeadWithIndex(head.head, indexV2);
+  const head = renderHead(adjustHead(buildHead(rendered, { previousHead, generatedAt })));
+  const problems = compareHeadWithIndex(head.head, indexV2, { movedByState });
   if (problems.length > 0) throw new Error(`the marketplace head disagrees with index-v2.json:\n  ${problems.join("\n  ")}`);
 
   rmSync(outputDirectory, { recursive: true, force: true });
-  const blobFiles = copyBlobs(outputDirectory, catalogDirectory, indexV2.plugins ?? []);
+  const blobFiles = copyBlobs(outputDirectory, catalogDirectory, [...(indexV2.plugins ?? []), ...prereleasePlugins]);
   for (const { bytes, path } of rendered) {
     mkdirSync(dirname(join(outputDirectory, path)), { recursive: true });
     writeFileSync(join(outputDirectory, path), bytes);

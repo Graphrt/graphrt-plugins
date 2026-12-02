@@ -192,3 +192,27 @@ test("the API check waits for the new seq and compares each channel with index-v
   const timedOut = await compareApiWithIndex({ baseUrl: BASE, indexV2, seq: 5, fetchImplementation: behind, timeoutMilliseconds: 0, log: () => {} });
   assert.match(timedOut[0], /still serves head seq 4/);
 });
+
+test("pre-releases get beta statements, and marketplace-state.json yanks are signed into the head", { skip: skipWithoutMinisign }, () => {
+  withScratch((directory) => {
+    const index = { plugins: [pluginEntry("a", "1.0.0")], skills: [] };
+    const beta = pluginEntry("a", "1.1.0-beta.1");
+    const context = setup(directory, [...index.plugins, beta]);
+    publish(context, directory, index, new Date("2026-12-02T00:00:00Z"), { prereleasePlugins: [beta] });
+    let head = storedHead(context);
+    assert.equal(head.plugins.a.stable, "1.0.0");
+    assert.equal(head.plugins.a.beta, "1.1.0-beta.1");
+
+    const state = { plugins: { a: { yanked: { "1.1.0-beta.1": "crashes" }, deprecated: "use b" } }, skills: {} };
+    const result = refreshMarketplaceHead({ store: context.store, workDirectory: mkdtempSync(join(directory, "work-")), state, keyPath: context.keyPath, publicKeyPath: context.publicKeyPath, generatedAt: new Date("2026-12-03T00:00:00Z"), log: () => {} });
+    assert.equal(result.uploaded, true);
+    head = storedHead(context);
+    assert.deepEqual(head.plugins.a.yanked, { "1.1.0-beta.1": "crashes" });
+    assert.equal(head.plugins.a.beta, null);
+    assert.equal(head.plugins.a.deprecated, "use b");
+
+    // A later publish keeps applying the state.
+    publish(context, directory, index, new Date("2026-12-04T00:00:00Z"), { state });
+    assert.deepEqual(storedHead(context).plugins.a.yanked, { "1.1.0-beta.1": "crashes" });
+  });
+});

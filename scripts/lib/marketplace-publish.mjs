@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
+import { applyMarketplaceState, namesMovedByState } from "./marketplace-state.mjs";
 import {
   HEAD_FILE_NAME, HEAD_SCHEMA, RELEASE_STATEMENT_SCHEMA, channelForVersion, marketplaceBaseUrl, parseSignedDocument, refreshHead,
   renderHead, writeMarketplaceFiles,
@@ -232,14 +233,15 @@ function uploadStaged(store, staged, currentEtag) {
  * @param options - `{store, indexV2, catalogDirectory, workDirectory, dryRun, keyPath, environment, publicKeyPath, minisignBinary, generatedAt, baseUrl, log}`
  * @returns `{seq, statements, uploaded}` (object)
  */
-export function publishMarketplace({ store, indexV2, catalogDirectory, workDirectory, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), baseUrl = marketplaceBaseUrl(environment), log = console.error }) {
+export function publishMarketplace({ store, indexV2, catalogDirectory, workDirectory, prereleasePlugins = [], state = { plugins: {}, skills: {} }, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), baseUrl = marketplaceBaseUrl(environment), log = console.error }) {
   const verifyOptions = { workDirectory: join(workDirectory, "verify"), publicKeyPath, minisignBinary };
   const current = readCurrentHead(store, verifyOptions);
-  const previousStatements = readPreviousStatements(store, current?.head ?? null, indexV2, verifyOptions);
+  const previousStatements = readPreviousStatements(store, current?.head ?? null, { plugins: [...(indexV2.plugins ?? []), ...prereleasePlugins], skills: indexV2.skills ?? [] }, verifyOptions);
   log(`marketplace: current head ${current ? `seq ${current.head.seq}` : "none"} in ${store.description}; ${previousStatements.length} statements carried over`);
   const marketplaceDirectory = join(workDirectory, "marketplace");
   const built = writeMarketplaceFiles(marketplaceDirectory, {
-    indexV2, catalogDirectory, previousHead: current?.head ?? null, previousStatements, generatedAt, baseUrl, dryRun, keyPath, environment, publicKeyPath, minisignBinary, log,
+    indexV2, catalogDirectory, previousHead: current?.head ?? null, previousStatements, generatedAt, baseUrl, prereleasePlugins,
+    adjustHead: (head) => applyMarketplaceState(head, state), movedByState: namesMovedByState(state), dryRun, keyPath, environment, publicKeyPath, minisignBinary, log,
   });
   const staged = stageUpload(marketplaceDirectory, join(workDirectory, "upload"));
   if (dryRun || !built.signed) {
@@ -252,18 +254,18 @@ export function publishMarketplace({ store, indexV2, catalogDirectory, workDirec
 }
 
 /**
- * Re-signs the current head with a new seq and expiry and nothing else changed (D6: weekly, so a head never
- * expires while CI works).
+ * Re-signs the current head with a new seq and expiry (D6: weekly, so a head never expires while CI works), with
+ * marketplace-state.json applied (a yank or deprecation needs no plugin release).
  *
  * @returns `{seq, uploaded}`, or `{seq: null}` when no head is published (object)
  */
-export function refreshMarketplaceHead({ store, workDirectory, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), log = console.error }) {
+export function refreshMarketplaceHead({ store, workDirectory, state = { plugins: {}, skills: {} }, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), log = console.error }) {
   const current = readCurrentHead(store, { workDirectory: join(workDirectory, "verify"), publicKeyPath, minisignBinary });
   if (!current) {
     log(`marketplace: no head in ${store.description}; nothing to re-sign`);
     return { seq: null, uploaded: false };
   }
-  const rendered = renderHead(refreshHead(current.head, { generatedAt }));
+  const rendered = renderHead(applyMarketplaceState(refreshHead(current.head, { generatedAt }), state));
   const headDirectory = join(workDirectory, "refresh");
   mkdirSync(headDirectory, { recursive: true });
   const headPath = join(headDirectory, HEAD_FILE_NAME);
@@ -294,12 +296,13 @@ function withKey({ keyPath, environment }, action) {
 
 /**
  * Checks that the live API serves what this run published: once `/v1/healthz` reports `seq`, every plugin and skill
- * of `index-v2.json` must be its channel's current version in the API's lists, and the API must list nothing else.
+ * of `index-v2.json` (and each pre-release of the beta channel) must be its channel's current version in the API's
+ * lists, and the API must list nothing else. Names whose pointers marketplace-state.json moves are not compared.
  *
  * @param options - `{baseUrl, indexV2, seq, fetchImplementation, timeoutMilliseconds, intervalMilliseconds, log}`
  * @returns The differences, empty when they agree (Promise<string[]>)
  */
-export async function compareApiWithIndex({ baseUrl, indexV2, seq, fetchImplementation = fetch, timeoutMilliseconds = 300_000, intervalMilliseconds = 10_000, log = console.error }) {
+export async function compareApiWithIndex({ baseUrl, indexV2, seq, prereleasePlugins = [], state = { plugins: {}, skills: {} }, fetchImplementation = fetch, timeoutMilliseconds = 300_000, intervalMilliseconds = 10_000, log = console.error }) {
   const getJson = async (path) => {
     const response = await fetchImplementation(`${baseUrl}${path}${path.includes("?") ? "&" : "?"}seq=${seq}`, { headers: { accept: "application/json" } });
     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
@@ -328,8 +331,10 @@ export async function compareApiWithIndex({ baseUrl, indexV2, seq, fetchImplemen
         cursor = page.next_cursor ?? null;
       } while (cursor);
     }
-    const indexEntries = indexV2[section] ?? [];
+    const moved = namesMovedByState(state);
+    const indexEntries = [...(indexV2[section] ?? []), ...(kind === "plugin" ? prereleasePlugins : [])];
     for (const entry of indexEntries) {
+      if (moved.has(`${kind}/${entry.name}`)) continue;
       const channel = channelForVersion(entry.version);
       const served = listed[channel].get(entry.name);
       if (served !== entry.version) problems.push(`${kind} ${entry.name}: index-v2.json lists ${entry.version}, the API's ${channel} serves ${served ?? "nothing"}`);
