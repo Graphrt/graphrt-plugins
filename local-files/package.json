@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-local-files",
-  "version": "0.1.2",
+  "version": "0.2.1",
   "private": true,
   "description": "graphrt plugin: read, list, search and write files inside allowed directories",
   "type": "module",

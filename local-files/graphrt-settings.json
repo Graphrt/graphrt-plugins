@@ -1,0 +1,38 @@
+{
+  "settings": [
+    {
+      "name": "LOCAL_FILES_ALLOWED_DIRS",
+      "label": "Folders the plugin may use",
+      "help": "Files are read, searched and written only inside these folders and their subfolders. Leave empty and a workflow step uses its own project folder; agents need at least one folder here.",
+      "kind": "folder",
+      "multiple": true
+    },
+    {
+      "name": "LOCAL_FILES_TOOL_ALLOW_WRITES",
+      "label": "Let agents create new files (1 = yes, 0 = no)",
+      "help": "Agents can only read until this is 1, and even then they never replace or delete a file. Workflow steps can always write.",
+      "default": "0"
+    },
+    {
+      "name": "LOCAL_FILES_MAX_READ_BYTES",
+      "label": "Most bytes read from one file",
+      "help": "One read returns at most this much; a search skips larger files. The usual limit is 1 MiB, at most 64 MiB.",
+      "kind": "number",
+      "default": 1048576
+    },
+    {
+      "name": "LOCAL_FILES_MAX_WRITE_BYTES",
+      "label": "Largest file written (bytes)",
+      "help": "A file larger than this is not written. The usual limit is 10 MiB, at most 1 GiB.",
+      "kind": "number",
+      "default": 10485760
+    },
+    {
+      "name": "LOCAL_FILES_MAX_SEARCH_FILES",
+      "label": "Most files and folders one search looks at",
+      "help": "A search stops after visiting this many files and folders and says it stopped early. Between 10 and 200000.",
+      "kind": "number",
+      "default": 10000
+    }
+  ]
+}
