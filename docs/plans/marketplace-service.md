@@ -1,7 +1,7 @@
 # Plan: the plugin marketplace as a service
 
-Status: draft for the owner, 2026-12-02. Research and plan only: nothing is deployed, no AWS resource is
-changed, the live catalog is untouched.
+Status: approved by the owner on 2026-12-02 with the decisions in [section 8](#8-decisions-final). Phase 1 is being
+implemented in the order of [section 7](#7-prs-in-order).
 
 Goal: replace the static catalog files (`index.json`, `index-v2.json` on the `catalog` GitHub release) with a
 marketplace service in the `graphrt` AWS account, so the catalog can grow (search, versions, channels,
@@ -75,11 +75,12 @@ public API.
   each assumable only from that repo's `main`, scoped to that repo's stack, bucket and distribution. The
   template lives in Graphrt/graphrt-landing-page `deploy/aws/ci/github-deploy-roles.yaml`.
 - DNS for every name is on Cloudflare (no Route 53 zones). CloudFront certificates come from ACM in us-east-1.
-- No Graphrt Studio resources yet, and no Studio plan was found in Graphrt/* repos, issues, PRs or the local
-  worktrees. The integration points below are written so that they work whichever way Studio lands; see
-  decision D1.
+- No Graphrt Studio resources yet. The Studio plan (kept outside the repos) uses one CloudFormation stack per
+  team, `<team>.studio.graphrt.com` through a Cloudflare Worker, GitHub OIDC deploys, and **login through
+  graphrt collab** (Google), not Cognito. The marketplace stays a separate stack (D1); publisher login in phase 3
+  uses the collab identity.
 
-### Recommended: CloudFront + HTTP API + Lambda + DynamoDB + S3
+### Chosen: CloudFront + HTTP API + Lambda + DynamoDB + S3
 
 ```text
                           plugins.graphrt.com (CloudFront, ACM us-east-1, CNAME on Cloudflare)
@@ -210,7 +211,7 @@ The current v1 / v2 indexes keep being signed exactly as today during the transi
 
 ### Keys
 
-- **Release key** (online, CI): signs statements and the head. Recommendation: reuse the current catalog key
+- **Release key** (online, CI): signs statements and the head. Decided: reuse the current catalog key
   `CB1AEE339F05C2BD` in phase 1, with the trusted-comment prefixes above as domain separation, so old and new
   formats share one trust root and no client needs a new key to start. Move the secret from a repository
   secret to a GitHub **environment** secret (`catalog-release`, deployable only from `main` and release tags).
@@ -279,7 +280,7 @@ Owner rule: every release and deploy runs from CI when a version is bumped, neve
 - CDK needs `cdk bootstrap` (an extra stack, bucket and `cdk-*` roles that the CI role must assume), which
   breaks the one-role-one-stack model. SST v3 runs on Pulumi with its own state. Terraform needs a state
   bucket and lock table. None of that buys anything for a 6-resource service.
-- Exception: if the Studio plan has already picked CDK or SST for its API, use the same tool for both (D1).
+- Studio also deploys plain CloudFormation from CI, so both stay on one tool.
 
 ## 7. PRs, in order
 
@@ -347,18 +348,20 @@ Phase 3 (dynamic+):  marketplace M3, M4 (after Studio auth exists), desktop D4
 Phase 4 (sunset):    plugins#6 when the v1 budget or Desktop 0.1.0 support ends
 ```
 
-## 8. Decisions for the owner
+## 8. Decisions (final)
 
-| # | Decision | Recommendation |
+Decided by the owner on 2026-12-02.
+
+| # | Decision | Decided |
 |---|----------|----------------|
-| D1 | How the marketplace relates to Graphrt Studio (no Studio plan was found in the repos) | Separate stack and domain, same account, same CI / OIDC pattern. Share only the identity provider (Studio's, via a JWT authorizer in phase 3) and the deploy-roles stack. Use the same IaC tool as Studio if Studio has already chosen one. |
-| D2 | Where the service code and IaC live | New repo `Graphrt/graphrt-marketplace` (own deploy lifecycle and OIDC role). If Studio is a monorepo with an `infra/`, put it there instead. Not inside graphrt-plugins: that repo's CI publishes catalog data, it should not also deploy infrastructure. |
+| D1 | How the marketplace relates to Graphrt Studio | Separate stack and domain, same account, same CI / OIDC pattern (Studio also deploys CloudFormation from CI). Publisher login in phase 3 goes through graphrt collab, as Studio's does; nothing of it in phase 1. |
+| D2 | Where the service code and IaC live | New public repo `Graphrt/graphrt-marketplace` (Apache-2.0), own deploy lifecycle and OIDC role. |
 | D3 | Domain | `plugins.graphrt.com` (CNAME on Cloudflare to CloudFront, ACM DNS validation record in Cloudflare). |
 | D4 | Where tarballs live | Phase 1-2: stay on GitHub Releases (free egress, nothing changes for old clients, the signed statement pins sha256 so the host does not matter). Icons, detail files, statements and the head go to S3, which ends the 1000-asset problem. Move tarballs to S3 only for third-party uploads (phase 3) or if GitHub becomes a problem. |
 | D5 | Signing key for statements and head | Reuse the current release key with domain-separated trusted comments; add an offline backup key to clients now; move the secret into a protected GitHub environment. |
-| D6 | Head expiry | Yes: `expires_at` = 14 days, re-signed weekly by a scheduled workflow, alarm at 3 days left. Trade-off: if CI is broken for two weeks, new installs stop (installed plugins keep running). |
-| D7 | Lambda language | Rust (shared types and verification with Desktop / CLI via `graphrt-plugin`). TypeScript only if Studio's API team standardizes on it. |
-| D8 | IaC | AWS SAM / CloudFormation (fits the current stacks and per-stack roles), unless D1 says Studio uses something else. |
+| D6 | Head expiry | `expires_at` = 14 days, re-signed weekly by a scheduled workflow, alarm at 3 days left. If CI is broken for two weeks, new installs from the API stop (installed plugins keep running, the static index still works). |
+| D7 | Lambda language | Rust (shared types and verification with Desktop / CLI via `graphrt-plugin`). |
+| D8 | IaC | AWS SAM / CloudFormation (fits the current stacks and per-stack roles). |
 | D9 | Release trigger in graphrt-plugins | Publish on a version bump merged to `main` (plus tags), so no manual dispatch is needed, matching the CI-only rule. |
 | D10 | Support window for static indexes | Keep publishing v1 and v2 unchanged until the API client has been in Desktop and CLI releases for 3 months; then freeze v1 (keep the file, stop adding); keep v2 as the API fallback indefinitely. |
 | D11 | Statistics privacy | Count downloads only (per plugin / version / platform / day), no IP or user id stored; CloudFront logs kept 7 days. Say so in the docs. |
