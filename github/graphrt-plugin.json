@@ -1,7 +1,7 @@
 {
   "name": "github",
-  "version": "0.2.0",
-  "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications",
+  "version": "0.3.0",
+  "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications; a trigger that starts workflows on a new release",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -15,6 +15,9 @@
     "env": [
       "GITHUB_TOKEN",
       "GITHUB_TOOL_ALLOWED_REPOS",
+      "GITHUB_WATCH_REPOS",
+      "GITHUB_WATCH_TAG_PREFIX",
+      "GITHUB_WATCH_PRERELEASES",
       "GITHUB_TOOL_ALLOW_WRITE",
       "GITHUB_TOOL_ALLOW_CI",
       "GITHUB_TOOL_TOKEN_SOURCE"
@@ -1920,6 +1923,67 @@
       ]
     },
     {
+      "kind": "github.wait_for_release",
+      "title": "Wait for a new release",
+      "description": "Watches the published releases of one or more repositories and returns one event per new release (the release_published trigger): tag, name, release notes, url. The first call only notes the existing releases. Drafts are skipped, prereleases only with include_prereleases. Returns no event after timeout_seconds (at most 90)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "description": "Repositories as owner/repo (default: GITHUB_WATCH_REPOS, comma-separated)"
+          },
+          "tag_prefix": {
+            "type": "string",
+            "description": "Only releases whose tag starts with this, e.g. \"v\" or \"app-v\" (default: GITHUB_WATCH_TAG_PREFIX)"
+          },
+          "include_prereleases": {
+            "type": "boolean",
+            "description": "Also report prereleases (default: GITHUB_WATCH_PRERELEASES, else false)"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor from the previous call; without it the watch starts now"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "default": 60,
+            "description": "Longest wait in seconds (at most 90)"
+          },
+          "poll_interval_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 300,
+            "default": 30,
+            "description": "Seconds between two looks at GitHub"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
       "kind": "github.api_request",
       "title": "GitHub REST API request",
       "description": "Call any GitHub REST API endpoint that has no dedicated operation, e.g. path \"/repos/octocat/hello-world/branches\". Only the API's own host is allowed.",
@@ -3240,6 +3304,69 @@
       },
       "effects": [
         "read"
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "release_published",
+      "title": "When a new release is published",
+      "description": "A new release in a watched repository (set GITHUB_WATCH_REPOS; GITHUB_WATCH_TAG_PREFIX and GITHUB_WATCH_PRERELEASES narrow it). Checks about once every 30 seconds; the first check only notes the existing releases.",
+      "watch": "github.wait_for_release",
+      "config": {
+        "timeout_seconds": 60
+      },
+      "outputs": [
+        {
+          "name": "repo",
+          "type": "string",
+          "description": "owner/repo"
+        },
+        {
+          "name": "tag",
+          "type": "string",
+          "description": "Release tag, e.g. v1.2.0"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Release title (the tag when it has none)"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "description": "Release notes (Markdown), cut at 50000 characters"
+        },
+        {
+          "name": "notes_truncated",
+          "type": "boolean",
+          "description": "Whether the notes were cut"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "description": "Address of the release page"
+        },
+        {
+          "name": "prerelease",
+          "type": "boolean",
+          "description": "Whether it is marked as a prerelease"
+        },
+        {
+          "name": "author",
+          "type": "string",
+          "description": "GitHub login of the publisher"
+        },
+        {
+          "name": "published_at",
+          "type": "string",
+          "description": "RFC 3339"
+        },
+        {
+          "name": "release_id",
+          "type": "integer",
+          "description": "GitHub's id of the release"
+        }
       ]
     }
   ]

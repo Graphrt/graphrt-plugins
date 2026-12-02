@@ -6,12 +6,14 @@
  * Agent policy: reads are tools; issue/PR/comment writes need GITHUB_TOOL_ALLOW_WRITE=1 and workflow re-runs
  * GITHUB_TOOL_ALLOW_CI=1, both only on repositories in GITHUB_TOOL_ALLOWED_REPOS; merges, file commits, releases and
  * deletes are node only; api_request cannot reach variables or hooks as a tool. Rate-limit 403s are rate_limited.
+ * The `release_published` trigger (watch step wait_for_release, node only) starts a workflow per new release.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { refuseToolArguments, requireAllowedTarget } from "./lib/tool-call-policy.mjs";
 import { withRateLimitDetection } from "./lib/rate-limit-fetch.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
+import { waitForReleaseOperation, WATCH_PRERELEASES_ENV, WATCH_REPOS_ENV, WATCH_TAG_PREFIX_ENV } from "./lib/release-watch.mjs";
 
 const WRITE_OPT_IN = "optIn:GITHUB_TOOL_ALLOW_WRITE";
 const CI_OPT_IN = "optIn:GITHUB_TOOL_ALLOW_CI";
@@ -465,13 +467,13 @@ const notificationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "github",
-  version: "0.2.0",
-  description: "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications",
+  version: "0.3.0",
+  description: "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications; a trigger that starts workflows on a new release",
   apiName: "GitHub REST API",
   baseUrl: "https://api.github.com",
   toolUserToken: true,
   auth: { type: "bearer", env: "GITHUB_TOKEN" },
-  extraEnv: [ALLOWED_REPOS_ENV],
+  extraEnv: [ALLOWED_REPOS_ENV, WATCH_REPOS_ENV, WATCH_TAG_PREFIX_ENV, WATCH_PRERELEASES_ENV],
   defaultHeaders: { accept: "application/vnd.github+json", "x-github-api-version": "2026-03-10" },
   // Errors are {"message": "...", "documentation_url": "...", "errors": [{...}]}.
   errors: { messagePath: ["message", "errors.0.message"] },
@@ -491,7 +493,39 @@ const policedDefinition = refuseToolArguments(
   { operationNames: ["rerun_workflow_run", "rerun_failed_jobs"], argumentNames: ["enable_debug_logging"], reason: "debug logs can print secrets; use a workflow node" },
 );
 
-const basePluginDefinition = withRateLimitDetection(policedDefinition);
+const rateLimitedDefinition = withRateLimitDetection(policedDefinition);
+
+// The watch step goes before api_request, which stays last. Desktop passes a trigger only the `config` below, so
+// the repositories to watch come from GITHUB_WATCH_REPOS (the plugin's settings).
+const basePluginDefinition = {
+  ...rateLimitedDefinition,
+  triggers: [
+    {
+      id: "release_published",
+      title: "When a new release is published",
+      description: `A new release in a watched repository (set GITHUB_WATCH_REPOS; GITHUB_WATCH_TAG_PREFIX and GITHUB_WATCH_PRERELEASES narrow it). Checks about once every 30 seconds; the first check only notes the existing releases.`,
+      watch: "wait_for_release",
+      config: { timeout_seconds: 60 },
+      outputs: [
+        { name: "repo", type: "string", description: "owner/repo" },
+        { name: "tag", type: "string", description: "Release tag, e.g. v1.2.0" },
+        { name: "name", type: "string", description: "Release title (the tag when it has none)" },
+        { name: "notes", type: "string", description: "Release notes (Markdown), cut at 50000 characters" },
+        { name: "notes_truncated", type: "boolean", description: "Whether the notes were cut" },
+        { name: "url", type: "string", description: "Address of the release page" },
+        { name: "prerelease", type: "boolean", description: "Whether it is marked as a prerelease" },
+        { name: "author", type: "string", description: "GitHub login of the publisher" },
+        { name: "published_at", type: "string", description: "RFC 3339" },
+        { name: "release_id", type: "integer", description: "GitHub's id of the release" },
+      ],
+    },
+  ],
+  operations: [
+    ...rateLimitedDefinition.operations.filter((operation) => operation.name !== "api_request"),
+    waitForReleaseOperation,
+    ...rateLimitedDefinition.operations.filter((operation) => operation.name === "api_request"),
+  ],
+};
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {
