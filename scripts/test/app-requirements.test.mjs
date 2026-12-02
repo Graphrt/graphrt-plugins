@@ -98,12 +98,26 @@ test("a manifest feature without a known first version is reported", () => {
   assert.match(findUnaccountedManifestFeatures(future)[0], new RegExp(`is not read by Desktop ${BASELINE.appVersion.replaceAll(".", "\\.")} and has no entry in MANIFEST_FEATURES`));
 });
 
+test("permission and limit keys of a feature are known and raise the app floor", () => {
+  const python = {
+    ...processManifest,
+    environment: { python: "3.12.8", lockfile: "requirements.txt" },
+    permissions: { network: true, files: ["read", "write"] },
+    limits: { timeout_ms: 1, max_file_bytes: 1024 },
+  };
+  assert.deepEqual(findUnaccountedManifestFeatures(python), []);
+  assert.equal(describeAppRequirement(python, {}).minAppVersion, "0.4.0");
+  assert.equal(describeAppRequirement(processManifest, {}).minAppVersion, null);
+});
+
 test("every manifest feature states a valid version and what it covers", () => {
   for (const feature of MANIFEST_FEATURES) {
     assert.ok(parseAppVersion(feature.minAppVersion), feature.id);
     assert.ok(compareAppVersions(feature.minAppVersion, BASELINE.appVersion) > 0, `${feature.id} must be newer than the baseline`);
     assert.ok(feature.reason.trim(), feature.id);
     for (const key of feature.manifestKeys ?? []) assert.ok(!BASELINE.manifestKeys.has(key), `${key} is already in the baseline`);
+    for (const key of feature.permissionKeys ?? []) assert.ok(!BASELINE.permissionKeys.has(key), `${key} is already in the baseline`);
+    for (const key of feature.limitKeys ?? []) assert.ok(!BASELINE.limitKeys.has(key), `${key} is already in the baseline`);
   }
   assert.equal(new Set(MANIFEST_FEATURES.map((feature) => feature.id)).size, MANIFEST_FEATURES.length);
 });

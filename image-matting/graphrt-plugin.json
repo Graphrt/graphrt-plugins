@@ -1,0 +1,113 @@
+{
+  "name": "image-matting",
+  "version": "0.1.0",
+  "description": "Remove the background of an image on this machine (U^2-Net and IS-Net models on ONNX Runtime, weights pinned by sha256): a transparent PNG cutout, the object on a solid color, or its mask, kept as a workspace file",
+  "license": "Apache-2.0",
+  "min_graphrt_version": "0.11.0",
+  "runtime": "process",
+  "command": "python",
+  "args": [
+    "-u",
+    "plugin.py"
+  ],
+  "environment": {
+    "python": "3.12.8",
+    "lockfile": "requirements.txt"
+  },
+  "permissions": {
+    "network": true,
+    "secrets": false,
+    "env": [
+      "IMAGE_MATTING_MODEL_DIR",
+      "IMAGE_MATTING_OFFLINE",
+      "IMAGE_MATTING_THREADS"
+    ],
+    "files": [
+      "read",
+      "write"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 300000,
+    "max_concurrency": 2,
+    "max_file_bytes": 33554432
+  },
+  "nodes": [
+    {
+      "kind": "image-matting.remove_background",
+      "title": "Remove background",
+      "description": "Cuts the main object (a person, a garment, a product) out of an image. The first run downloads the model once (pinned by sha256) into IMAGE_MATTING_MODEL_DIR",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "description": "The image, a file value such as \"{{#start.photo#}}\" (png, jpeg, webp, gif; HEIC with graphrt's image-heic build)"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "isnet-general-use",
+              "silueta",
+              "u2netp"
+            ],
+            "default": "isnet-general-use",
+            "description": "isnet-general-use: sharpest edges (170 MiB download). silueta: 42 MiB. u2netp: 4.4 MiB and fastest, softer edges"
+          },
+          "output": {
+            "type": "string",
+            "enum": [
+              "cutout",
+              "mask"
+            ],
+            "default": "cutout",
+            "description": "cutout: the object with a transparent background (PNG). mask: the foreground mask (grayscale PNG)"
+          },
+          "background": {
+            "type": "string",
+            "description": "Put the cutout on this solid color instead of transparency, e.g. #ffffff"
+          },
+          "crop": {
+            "type": "boolean",
+            "default": false,
+            "description": "Crop the result to the object"
+          },
+          "padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024,
+            "default": 0,
+            "description": "Pixels kept around the object when cropping"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image",
+          "type": "file",
+          "description": "The PNG, kept in graphrt's workspace (outputs/<name>-cutout.png)"
+        },
+        {
+          "name": "width",
+          "type": "integer"
+        },
+        {
+          "name": "height",
+          "type": "integer"
+        },
+        {
+          "name": "coverage",
+          "type": "number",
+          "description": "Share of the image the object covers (0 to 1). Near 0 means nothing was found"
+        },
+        {
+          "name": "model",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}

@@ -46,9 +46,23 @@ export const COMMUNITY_SOURCE = "community";
 /** Catalog `publisher` of official plugins. */
 export const OFFICIAL_PUBLISHER = "graphrt";
 
-const PINNED_EXTENSIONS = [".mjs", ".js", ".cjs", ".json"];
+const PINNED_EXTENSIONS = [".mjs", ".js", ".cjs", ".json", ".py"];
+/** Lockfiles a Python plugin's `environment` installs from: pinned, so a changed lock fails the start. */
+const PINNED_FILE_NAMES = new Set(["requirements.txt", "uv.lock"]);
 /** `runtime` of an MCP server preset: no code, a remote MCP server the host connects. */
 export const MCP_RUNTIME = "mcp";
+
+/**
+ * The file a process plugin's host runs: the first argument that is not a flag (`plugin.mjs`, or `plugin.py` for
+ * `python -u plugin.py`).
+ *
+ * @param manifest - A plugin manifest (object)
+ * @returns Its path inside the plugin directory, `plugin.mjs` when args name none (string)
+ */
+export function entrypointOf(manifest) {
+  const file = (Array.isArray(manifest?.args) ? manifest.args : []).find((arg) => typeof arg === "string" && !arg.startsWith("-"));
+  return (file ?? "plugin.mjs").replace(/^\.\//, "");
+}
 
 /**
  * Says whether a manifest is an MCP server preset (`runtime: mcp`): it ships no plugin.mjs, its tools come from
@@ -259,7 +273,7 @@ function packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirec
   rmSync(stagedDirectory, { recursive: true, force: true });
   try {
     const mcpPreset = isMcpPreset(sourceManifest);
-    copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, requireEntrypoint: !mcpPreset });
+    copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, entrypoint: mcpPreset ? null : entrypointOf(sourceManifest) });
     installProductionDependencies(stagedDirectory, commandEnvironment, platform);
     assertPlatformTree(stagedDirectory, platform);
     const stagedFiles = listStagedFiles(stagedDirectory);
@@ -286,13 +300,13 @@ function packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirec
  * Lists the plugin files git tracks, minus tests and dotfiles, so untracked local
  * state (profiles, .env files, caches) can never reach a release.
  */
-function copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, requireEntrypoint = true }) {
+function copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, entrypoint }) {
   // Run inside the plugin directory: `git ls-files -- .` prints paths relative to it.
   const gitResult = spawnSync("git", ["ls-files", "-z", "--", "."], { cwd: sourceDirectory, encoding: "utf8", env: commandEnvironment });
   if (gitResult.status !== 0) throw new Error(`${sourceDirectory}: git ls-files failed (the plugin must be in a git repository): ${gitResult.stderr}`);
   const trackedPaths = gitResult.stdout.split("\0").filter(Boolean);
   const shippedPaths = trackedPaths.filter((pluginPath) => isShippedSourcePath(pluginPath, { includeIcon }));
-  if (requireEntrypoint && !shippedPaths.includes("plugin.mjs")) throw new Error(`${sourceDirectory}: plugin.mjs is not tracked by git`);
+  if (entrypoint && !shippedPaths.includes(entrypoint)) throw new Error(`${sourceDirectory}: ${entrypoint} is not tracked by git`);
   for (const pluginPath of shippedPaths) {
     const sourcePath = join(sourceDirectory, pluginPath);
     if (!lstatSync(sourcePath).isFile()) throw new Error(`${sourceDirectory}: \`${pluginPath}\` is not a regular file`);
@@ -422,6 +436,7 @@ export function assertAllowedPath(relativePath) {
 export function isPinnedPath(relativePath) {
   if (relativePath === MANIFEST_FILE_NAME) return false;
   if (relativePath.split("/").includes("node_modules")) return false;
+  if (PINNED_FILE_NAMES.has(relativePath.split("/").at(-1))) return true;
   return PINNED_EXTENSIONS.some((extension) => relativePath.endsWith(extension));
 }
 
@@ -438,7 +453,7 @@ function computeChecksums(stagedDirectory, stagedFiles, { pinEveryFile = false }
  * @param manifest - Source manifest (object)
  * @param checksums - Relative path to sha256 map (object)
  * @returns The manifest to ship (object)
- * @throws Error - When the entrypoint plugin.mjs is not pinned
+ * @throws Error - When the entrypoint (plugin.mjs, or the file `args` names) is not pinned
  */
 export function withChecksums(manifest, checksums) {
   assertEntrypointPinned(manifest, checksums);
@@ -452,7 +467,7 @@ export function withChecksums(manifest, checksums) {
 }
 
 /**
- * Checks that what a host runs (plugin.mjs) or, for an MCP preset, what it reads (the guide) is pinned.
+ * Checks that what a host runs (plugin.mjs, or the file `args` names) or, for an MCP preset, what it reads (the guide) is pinned.
  *
  * @param manifest - The manifest (object)
  * @param checksums - Its relative path to sha256 map (object)
@@ -460,7 +475,8 @@ export function withChecksums(manifest, checksums) {
  */
 export function assertEntrypointPinned(manifest, checksums) {
   if (!isMcpPreset(manifest)) {
-    if (!checksums["plugin.mjs"]) throw new Error(`${manifest.name}: the entrypoint plugin.mjs must be pinned`);
+    const entrypoint = entrypointOf(manifest);
+    if (!checksums[entrypoint]) throw new Error(`${manifest.name}: the entrypoint ${entrypoint} must be pinned`);
     return;
   }
   const guide = manifest.mcp?.guide?.replace(/^\.\//, "");

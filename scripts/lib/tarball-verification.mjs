@@ -19,7 +19,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { buildIsolatedEnvironment } from "./isolated-environment.mjs";
-import { assertAllowedPath, assertEntrypointPinned, isMcpPreset, MANIFEST_FILE_NAME, parseTarballName, sha256Hex } from "./plugin-package.mjs";
+import { assertAllowedPath, assertEntrypointPinned, entrypointOf, isMcpPreset, MANIFEST_FILE_NAME, parseTarballName, sha256Hex } from "./plugin-package.mjs";
 import { assertPlatformTree } from "./native-platforms.mjs";
 import { readTarGz } from "./tar-archive.mjs";
 
@@ -126,8 +126,8 @@ function assertManifestMatchesTarball(manifest, pluginName, tarballFileName) {
   if (!parsedName) throw new Error(`tarball name \`${tarballFileName}\` does not match ${manifest.name} ${manifest.version}`);
   if (isMcpPreset(manifest)) {
     assertEntrypointPinned(manifest, manifest.checksums ?? {});
-  } else if (!manifest.checksums?.["plugin.mjs"]) {
-    throw new Error("the entrypoint plugin.mjs is not pinned in checksums");
+  } else if (!manifest.checksums?.[entrypointOf(manifest)]) {
+    throw new Error(`the entrypoint ${entrypointOf(manifest)} is not pinned in checksums`);
   }
   return parsedName;
 }

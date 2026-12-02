@@ -1,0 +1,23 @@
+# Cut a product photo out of its background and keep it as a PNG in the workspace.
+#   graphrt run image-matting/example.yaml --plugins . --workspace ./ws --input photo=@shirt.jpg
+version: "1"
+name: image-matting-demo
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: photo, type: file, required: true }
+    - id: cutout
+      type: image-matting.remove_background
+      image: "{{#start.photo#}}"
+      crop: true
+      padding: 16
+    - id: end
+      type: end
+      outputs:
+        - { variable: image, value_selector: [cutout, image] }
+        - { variable: coverage, value_selector: [cutout, coverage] }
+  edges:
+    - { source: start, target: cutout }
+    - { source: cutout, target: end }
