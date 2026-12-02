@@ -47,6 +47,9 @@ graphrt plugin install ./local-files
 | `LOCAL_FILES_MAX_WRITE_BYTES` | 10 MiB | Largest `write_file` content (1024 to 1 GiB) |
 | `LOCAL_FILES_MAX_SEARCH_FILES` | 10000 | Most entries (files, directories, symlinks) one `search_files` call visits (10 to 200000) |
 
+None of them is required. [`graphrt-settings.json`](graphrt-settings.json) says so for graphrt Desktop, with a
+label, help and the default of each, so the app shows a folder picker and number fields instead of asking for them.
+
 The plugin is local only: it asks graphrt for no network access and no secrets.
 
 ## Quick Start
@@ -100,6 +103,22 @@ A read result looks like:
 | `permission_denied` | An agent tried to write without `LOCAL_FILES_TOOL_ALLOW_WRITES=1`, or to overwrite |
 | `cancelled` | A walk was cancelled or passed the tool deadline |
 | `plugin_error` | The operating system refused (permissions, disk full); the reason is included |
+
+## Changelog
+All notable changes to this plugin. Versions match the `local-files-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.2.1] - Unreleased
+
+#### Fixed
+- graphrt Desktop no longer asks for the search limit as a required secret when the plugin is installed. The
+  plugin ships `graphrt-settings.json`: every setting is optional, the allowed folders are a folder list, the
+  limits are numbers with the plugin's own defaults, and the agent write switch defaults to off.
+
+### [0.2.0] - 2026-12-01
+
+#### Added
+- Without allowed directories, a workflow node uses its project folder (the nearest folder with a `graphrt.yaml`
+  at or above the workflow file, else the workflow's folder). Needs graphrt 0.8.0 or newer for nodes.
 
 ## License
 Apache-2.0
