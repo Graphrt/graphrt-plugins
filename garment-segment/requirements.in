@@ -1,0 +1,5 @@
+# Direct dependencies of plugin.py. Lock with:
+#   uv pip compile --universal --generate-hashes --python-version 3.12 requirements.in -o requirements.txt
+onnxruntime
+numpy
+pillow

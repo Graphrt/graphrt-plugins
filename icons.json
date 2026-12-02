@@ -215,6 +215,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "garment-segment": {
+    "source": "lucide",
+    "slug": "shirt",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "gemini": {
     "source": "simple-icons",
     "slug": "googlegemini",

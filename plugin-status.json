@@ -185,6 +185,11 @@
     "tos_risk": "high",
     "tos_notes": "Fonnte calls itself unofficial and WhatsApp Web based, and warns that bans can happen whatever you do. Prefer whatsapp-api or an official BSP."
   },
+  "garment-segment": {
+    "status": "beta",
+    "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos and end to end through graphrt serve on 5 of them.",
+    "tos_risk": "none"
+  },
   "gemini": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

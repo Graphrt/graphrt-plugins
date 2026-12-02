@@ -1,0 +1,27 @@
+# Cut each garment of an outfit photo out on its own and keep the PNGs in the workspace.
+# The photo comes in as a file of the run (sys.files): serve this folder, upload the photo, run.
+#   graphrt serve garment-segment/example.yaml --plugins . --workspace ./ws --workspace-api key
+#   curl -X PUT -H "Authorization: Bearer $GRAPHRT_API_KEY" --data-binary @ootd.jpg \
+#     "http://127.0.0.1:8080/v1/files/content?path=uploads/ootd.jpg"
+#   curl -H "Authorization: Bearer $GRAPHRT_API_KEY" -H "Content-Type: application/json" \
+#     -d '{"files":["workspace:uploads/ootd.jpg"]}' http://127.0.0.1:8080/v1/workflows/example/runs
+version: "1"
+name: garment-segment-demo
+graph:
+  nodes:
+    - id: start
+      type: start
+    - id: garments
+      type: garment-segment.segment
+      image: "{{#sys.files#}}"
+      # optional: only some categories, or your own with English prompts
+      # categories: [hijab, top, bottom, shoes]
+      # prompts: { scarf: ["a scarf around the neck"] }
+    - id: end
+      type: end
+      outputs:
+        - { variable: items, value_selector: [garments, items] }
+        - { variable: categories, value_selector: [garments, categories] }
+  edges:
+    - { source: start, target: garments }
+    - { source: garments, target: end }
