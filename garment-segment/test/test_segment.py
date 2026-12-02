@@ -280,6 +280,7 @@ class GeometryTest(unittest.TestCase):
         self.assertFalse(segment.one_piece_by_score(dress, [segment.Detection("bottom", 0.8, skirt.box)]))
         self.assertFalse(segment.one_piece_by_score(segment.Detection("dress", 0.35, dress.box), []))
 
+    @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
     def test_outerwear_is_top_only_without_a_top_and_with_a_top_score(self):
         import numpy as np
 
