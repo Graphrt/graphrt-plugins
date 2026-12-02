@@ -725,6 +725,12 @@
     "version": "1.78.0",
     "color": "#2563EB"
   },
+  "sql-lint": {
+    "source": "lucide",
+    "slug": "database-zap",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "sqlite": {
     "source": "simple-icons",
     "slug": "sqlite",

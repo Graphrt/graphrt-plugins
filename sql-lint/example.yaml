@@ -1,0 +1,39 @@
+# Check a query against a list of documented tables, then compare it with a reference query.
+#   graphrt run sql-lint/example.yaml --plugins . -i sql="SELECT COUNT(*) AS n FROM \`shop-prod.sales.orders\` WHERE paid = 1"
+version: "1"
+name: sql-lint-demo
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: sql, type: paragraph, required: true }
+    - id: check
+      type: sql-lint.check
+      sql: "{{#start.sql#}}"
+      dialect: bigquery
+      known_tables: [sales.orders, crm.customers]
+      require_qualified: true
+      allowed_projects: [shop-prod]
+      table_case: error
+      sensitive_tables: [crm.customers]
+      sensitive_columns: ["*email*", "*phone*"]
+    - id: score
+      type: sql-lint.compare
+      sql: "{{#start.sql#}}"
+      reference: |
+        SELECT COUNT(DISTINCT o.order_id) AS paid_orders
+        FROM `shop-prod.sales.orders` o
+        WHERE o.paid = 1 AND o.created_at >= DATE '2026-01-01'
+    - id: end
+      type: end
+      outputs:
+        - { variable: passed, value_selector: [check, passed] }
+        - { variable: issues, value_selector: [check, notes] }
+        - { variable: tables, value_selector: [check, tables] }
+        - { variable: score, value_selector: [score, score] }
+        - { variable: differences, value_selector: [score, notes] }
+  edges:
+    - { source: start, target: check }
+    - { source: check, target: score }
+    - { source: score, target: end }
