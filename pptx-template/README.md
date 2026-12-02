@@ -77,6 +77,12 @@ slides:
 The copies share the slide's layout and pictures; speaker notes are not copied, and a slide with a chart is
 flagged (`copy_shares_parts`) because the copies would share it.
 
+Several slides per item (a figures slide and a notes slide per store): give their rules the same `group`, and each
+store gets its slides together, store after store, instead of all figures slides and then all notes slides.
+`when: "{{promo}}"` leaves out a slide for the items whose `promo` is empty. See
+[Slide groups](TEMPLATE-MAP.md#slide-groups). A picture per item (a flag per store): stack the pictures on the
+template slide with alt texts such as `flag North`, and a box rule with `variant: "flag {{name}}"` keeps the item's.
+
 ### Reading a deck back
 `read` takes the same template map as `fill`. Wherever the map would write a value from a lone reference such as
 `"{{headline}}"`, it reads the deck's current text there and puts it at that path, relative to the item in a
@@ -186,6 +192,23 @@ back as flags.
 ## Changelog
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
+
+### [0.3.0] - Unreleased
+
+#### Added
+- `group` in a template map: `duplicate` rules with the same group copy their slides together per item, item by
+  item, so every item's slides stay next to each other.
+- `when` on `for_each` rules: an item whose value is empty gets no slide from the rule (no copy, nothing filled);
+  a template slide that no item gets is removed (`slide_removed`, info). `read` skips such items when the values
+  say so.
+- `lacks` in a slide `match`: no box on the slide contains the text (two layouts of one slide, told apart).
+- `alt_pattern` in `find` (the alt text of a box or picture, so pictures can be found) and `variant` in a box
+  rule: of the matches, keep the one whose alt text is the given text and remove the others (a flag or logo per
+  item).
+
+#### Fixed
+- A `{{table:key}}` row inside a vertically merged column (a row number merged over several rows) keeps the
+  merge in step with the rows it becomes: none, one or more. Before, an empty list left a broken merge.
 
 ### [0.2.0] - Unreleased
 

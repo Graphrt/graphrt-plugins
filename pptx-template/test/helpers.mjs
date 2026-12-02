@@ -46,6 +46,18 @@ export function table(id, rows, { x = 1, y = 3 } = {}) {
     + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid>${grid}</a:tblGrid>${body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 }
 
+/** A picture at (x, y) inches with an alt text (its image is not part of the deck: the filler never reads it). */
+export function picture(id, altText, { x = 0.1, y = 0.1 } = {}) {
+  return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${escape(altText)}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+    + `<p:blipFill><a:blip r:embed="rId99"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+    + `<p:spPr><a:xfrm><a:off x="${inches(x)}" y="${inches(y)}"/><a:ext cx="${inches(0.5)}" cy="${inches(0.3)}"/></a:xfrm></p:spPr></p:pic>`;
+}
+
+/** Alt texts of the pictures of each slide. */
+export function pictureAltTexts(bytes) {
+  return new PptxPackage(bytes).slides().map((slide) => listShapes(slide.document).filter((shape) => shape.element.localName === "pic").map((shape) => shape.altText));
+}
+
 /**
  * Builds a .pptx from slides, each a list of shape XML strings.
  *

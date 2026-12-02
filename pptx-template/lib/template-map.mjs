@@ -7,10 +7,10 @@ import { parse as parseYaml } from "yaml";
 import { invalidInput } from "./errors.mjs";
 
 const ROOT_KEYS = ["version", "qc_prefix", "slides"];
-const SLIDE_KEYS = ["name", "match", "for_each", "label", "duplicate", "required", "shapes", "tables", "checks"];
-const MATCH_KEYS = ["index", "title", "contains", "has_table"];
-const FIND_KEYS = ["text", "starts_with", "contains", "pattern", "near"];
-const SHAPE_KEYS = ["find", "text", "replace", "paragraphs", "anchor", "inset_top", "space_before", "underfill", "required", "optional", "flag_if_changed"];
+const SLIDE_KEYS = ["name", "match", "for_each", "label", "duplicate", "group", "when", "required", "shapes", "tables", "checks"];
+const MATCH_KEYS = ["index", "title", "contains", "lacks", "has_table"];
+const FIND_KEYS = ["text", "starts_with", "contains", "pattern", "alt_pattern", "near"];
+const SHAPE_KEYS = ["find", "variant", "text", "replace", "paragraphs", "anchor", "inset_top", "space_before", "underfill", "required", "optional", "flag_if_changed"];
 const PARAGRAPH_KEYS = ["index", "starts_with", "after", "section", "text", "expect", "message", "required", "optional"];
 const PARAGRAPH_SELECTORS = ["index", "starts_with", "after", "section"];
 const TABLE_KEYS = ["find", "label_column", "first_column", "rows", "required"];
@@ -53,7 +53,9 @@ export function checkTemplateMap(map) {
   if (map.qc_prefix !== undefined && typeof map.qc_prefix !== "string") throw invalidInput(`${where}: \`qc_prefix\` must be a text`);
   const slides = map.slides ?? [];
   if (!Array.isArray(slides)) throw invalidInput(`${where}: \`slides\` must be a list`);
-  return { qcPrefix: map.qc_prefix ?? DEFAULT_QC_PREFIX, slides: slides.map((slide, index) => checkSlide(slide, `slides[${index}]`)) };
+  const checked = slides.map((slide, index) => checkSlide(slide, `slides[${index}]`));
+  checkGroups(checked);
+  return { qcPrefix: map.qc_prefix ?? DEFAULT_QC_PREFIX, slides: checked };
 }
 
 function checkSlide(slide, where) {
@@ -64,17 +66,31 @@ function checkSlide(slide, where) {
   if (Object.keys(slide.match).length === 0) throw invalidInput(`${where}.match: say how to find the slide (${MATCH_KEYS.join(", ")})`);
   if (slide.match.index !== undefined && !(Number.isInteger(slide.match.index) && slide.match.index >= 1)) throw invalidInput(`${where}.match.index must be a slide number from 1`);
   if (slide.duplicate && !slide.for_each) throw invalidInput(`${where}: \`duplicate\` needs \`for_each\``);
+  if (slide.group !== undefined && !(slide.for_each && slide.duplicate)) throw invalidInput(`${where}: \`group\` needs \`for_each\` and \`duplicate: true\``);
+  if (slide.when !== undefined && !slide.for_each) throw invalidInput(`${where}: \`when\` needs \`for_each\``);
   return {
     name: slide.name ?? where,
     match: slide.match,
     forEach: slide.for_each === undefined ? null : stripBraces(requireText(slide.for_each, `${where}.for_each`)),
     label: slide.label,
     duplicate: Boolean(slide.duplicate),
+    group: slide.group === undefined ? null : requireText(slide.group, `${where}.group`),
+    when: slide.when === undefined ? undefined : requireText(slide.when, `${where}.when`),
     required: slide.required,
     shapes: list(slide.shapes, `${where}.shapes`).map((shape, index) => checkShape(shape, `${where}.shapes[${index}]`)),
     tables: list(slide.tables, `${where}.tables`).map((table, index) => checkTable(table, `${where}.tables[${index}]`)),
     checks: list(slide.checks, `${where}.checks`).map((check, index) => checkCheck(check, `${where}.checks[${index}]`)),
   };
+}
+
+// The rules of a group are copied together per item, so they must go over the same list.
+function checkGroups(slides) {
+  const lists = new Map();
+  for (const slide of slides) {
+    if (slide.group === null) continue;
+    if (!lists.has(slide.group)) lists.set(slide.group, slide.forEach);
+    else if (lists.get(slide.group) !== slide.forEach) throw invalidInput(`template map: group \`${slide.group}\`: every rule must list the same \`for_each\``);
+  }
 }
 
 function checkShape(shape, where) {
@@ -87,6 +103,7 @@ function checkShape(shape, where) {
     compilePattern(shape.replace.pattern, `${where}.replace.pattern`);
     requireText(shape.replace.with, `${where}.replace.with`);
   }
+  if (shape.variant !== undefined) requireText(shape.variant, `${where}.variant`);
   if (shape.anchor !== undefined && !ANCHORS[shape.anchor]) throw invalidInput(`${where}.anchor must be one of ${Object.keys(ANCHORS).join(", ")}`);
   if (shape.space_before !== undefined && !(typeof shape.space_before === "number" && shape.space_before >= 0)) throw invalidInput(`${where}.space_before must be points, 0 or more`);
   return {
@@ -137,6 +154,7 @@ function checkFind(find, where) {
   allowKeys(find, FIND_KEYS, where);
   if (Object.keys(find).length === 0) throw invalidInput(`${where}: say how to find it (${FIND_KEYS.join(", ")})`);
   if (find.pattern !== undefined) compilePattern(find.pattern, `${where}.pattern`);
+  if (find.alt_pattern !== undefined) compilePattern(find.alt_pattern, `${where}.alt_pattern`);
   if (find.near !== undefined) checkFind(find.near, `${where}.near`);
   return find;
 }

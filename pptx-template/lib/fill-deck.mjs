@@ -17,7 +17,7 @@ import { createScope, isTruthy, lookup, parseReference, render, toText } from ".
 import { DEFAULT_QC_PREFIX } from "./template-map.mjs";
 import {
   bodyText, childElements, cloneAfter, fillSection, firstChild, labelPattern, NS, paragraphsOf, paragraphText,
-  setBodyText, setParagraphText, setTextAfterLabel,
+  removeElement, setBodyText, setParagraphText, setTextAfterLabel,
 } from "./xml.mjs";
 
 const OVERFLOW_RATIO = 1.25;
@@ -54,7 +54,7 @@ class DeckFiller {
 
   run() {
     for (const slide of this.deck.slides()) this.templateTables.set(slide.partName, this.tablesOf(slide));
-    for (const rule of this.map.slides) this.applyRule(rule);
+    for (const rules of ruleUnits(this.map.slides)) this.applyRules(rules);
     for (const slide of this.deck.slides()) this.fillMarks(slide, this.slideScopes.get(slide.partName) ?? this.root);
     this.checkLengths();
     this.flagUnplaced();
@@ -71,7 +71,9 @@ class DeckFiller {
 
   // ---------------------------------------------------------------- slides
 
-  applyRule(rule) {
+  // One rule, or the rules of a `group`, which are copied together per item.
+  applyRules(rules) {
+    const [rule] = rules;
     if (!rule.forEach) {
       const slides = this.matchSlides(rule.match, this.root);
       if (slides.length === 0 && isTruthy(rule.required, this.root)) this.flag("slide_missing", "error", null, `${rule.name}: no slide matches ${describe(rule.match)}`);
@@ -85,10 +87,11 @@ class DeckFiller {
     }
     const scopes = items.map((item, index) => this.itemScope(item, rule, index));
     if (rule.duplicate) {
-      this.duplicateForItems(rule, scopes);
+      this.duplicateForItems(rules, scopes);
       return;
     }
     for (const scope of scopes) {
+      if (!isTruthy(rule.when, scope)) continue;
       const slides = this.matchSlides(rule.match, scope);
       if (slides.length === 0 && isTruthy(rule.required, scope)) this.flag("slide_missing", "error", null, `${scope.label}: no slide matches ${describe(rule.match, scope)}`);
       for (const slide of slides) this.applyToSlide(rule, slide, scope);
@@ -107,25 +110,54 @@ class DeckFiller {
     return this.itemScopes.get(key);
   }
 
-  duplicateForItems(rule, scopes) {
-    // The template slide is found by the match's literal text: its marks belong to the items.
-    const template = this.matchSlides(rule.match, createScope({}))[0];
-    if (!template) {
-      this.flag("slide_missing", "error", null, `${rule.name}: no slide matches ${describe(rule.match)}`);
-      return;
+  /**
+   * Copies the template slides of the rules once per item, item by item: every item gets its slides (those
+   * whose `when` holds for it) next to each other, in the templates' order, where the first template slide
+   * was. The first item that has a slide fills the template slide itself; a template slide no item has is
+   * removed.
+   */
+  duplicateForItems(rules, scopes) {
+    // A template slide is found by the match's literal text: its marks belong to the items.
+    const templates = [];
+    for (const rule of rules) {
+      const template = this.matchSlides(rule.match, createScope({}))[0];
+      if (template) templates.push({ rule, template });
+      else this.flag("slide_missing", "error", null, `${rule.name}: no slide matches ${describe(rule.match)}`);
     }
+    if (templates.length === 0) return;
     if (scopes.length === 0) {
-      this.flag("no_items", "warn", template, `${rule.name}: \`${rule.forEach}\` is empty; the template slide is kept as it is`);
+      for (const { rule, template } of templates) this.flag("no_items", "warn", template, `${rule.name}: \`${rule.forEach}\` is empty; the template slide is kept as it is`);
       return;
     }
-    const slides = [template];
-    for (const scope of scopes.slice(1)) {
-      const { slide, sharedParts } = this.deck.duplicateSlide(template, slides[slides.length - 1]);
-      this.templateTables.set(slide.partName, this.templateTables.get(template.partName));
-      if (sharedParts > 0) this.flag("copy_shares_parts", "info", slide, `${scope.label}: the copied slide shares ${sharedParts} chart(s) or embedded object(s) with the template slide; changing one changes all`);
-      slides.push(slide);
+    const order = this.deck.slides().map((slide) => slide.partName);
+    templates.sort((a, b) => order.indexOf(a.template.partName) - order.indexOf(b.template.partName));
+    const first = order.indexOf(templates[0].template.partName);
+    let previous = first > 0 ? this.deck.slides()[first - 1] : null;
+    const used = new Set();
+    const placed = [];
+    for (const scope of scopes) {
+      for (const { rule, template } of templates) {
+        if (!isTruthy(rule.when, scope)) continue;
+        let slide = template;
+        if (used.has(template)) {
+          const copy = this.deck.duplicateSlide(template, template);
+          slide = copy.slide;
+          this.templateTables.set(slide.partName, this.templateTables.get(template.partName));
+          if (copy.sharedParts > 0) this.flag("copy_shares_parts", "info", slide, `${scope.label}: the copied slide shares ${copy.sharedParts} chart(s) or embedded object(s) with the template slide; changing one changes all`);
+        }
+        used.add(template);
+        this.deck.moveSlide(slide, previous);
+        previous = slide;
+        placed.push({ rule, slide, scope });
+      }
     }
-    scopes.forEach((scope, index) => this.applyToSlide(rule, slides[index], scope));
+    for (const { rule, template } of templates) {
+      if (used.has(template)) continue;
+      this.deck.removeSlide(template);
+      this.templateTables.delete(template.partName);
+      this.flag("slide_removed", "info", null, `${rule.name}: no item of \`${rule.forEach}\` has this slide (\`when\`); the template slide was removed`);
+    }
+    for (const { rule, slide, scope } of placed) this.applyToSlide(rule, slide, scope);
   }
 
   matchSlides(match, scope) {
@@ -183,12 +215,14 @@ class DeckFiller {
   // ---------------------------------------------------------------- boxes
 
   fillShapes(spec, slide, scope, where) {
-    const shapes = findShapes(listShapes(slide.document), spec.find, scope);
+    let shapes = findShapes(listShapes(slide.document), spec.find, scope);
     if (shapes.length === 0) {
       if (isTruthy(spec.required, scope)) this.flag("shape_missing", "warn", slide, `${where}: no box matches ${describe(spec.find, scope)}`);
       return;
     }
+    if (spec.variant !== undefined) shapes = this.keepVariant(spec, shapes, slide, scope, where);
     for (const shape of shapes) {
+      if (!shape.textBody) continue;
       const record = this.touch(shape, slide, where);
       if (spec.underfill) record.underfill = true;
       this.applyLayout(spec, shape.textBody);
@@ -197,6 +231,18 @@ class DeckFiller {
       const boundaries = sectionBoundaries(spec, scope);
       for (const item of spec.paragraphs) this.fillParagraph(item, shape, slide, scope, where, boundaries);
     }
+  }
+
+  // Of variants stacked in the template (a flag per store), keeps the one whose alt text is the variant's.
+  keepVariant(spec, shapes, slide, scope, where) {
+    const wanted = render(spec.variant, scope).text.trim();
+    const kept = shapes.filter((shape) => shape.altText.trim() === wanted);
+    if (kept.length === 0) {
+      this.flag("shape_missing", "warn", slide, `${where}: no box of ${describe(spec.find, scope)} has the alt text "${wanted}"; all are kept`);
+      return shapes;
+    }
+    for (const shape of shapes) if (!kept.includes(shape)) removeElement(shape.element);
+    return kept;
   }
 
   applyLayout(spec, textBody) {
@@ -410,6 +456,24 @@ function estimateCapacity(shape) {
   const perLine = Math.floor(widthPoints / (points * 0.5));
   const lines = Math.max(1, Math.floor(heightPoints / (points * 1.2)));
   return perLine > 0 ? perLine * lines : null;
+}
+
+/** The map's rules in order, a `group` as one unit at the place of its first rule. */
+function ruleUnits(rules) {
+  const units = [];
+  const groups = new Map();
+  for (const rule of rules) {
+    if (rule.group === null || rule.group === undefined) {
+      units.push([rule]);
+    } else if (groups.has(rule.group)) {
+      groups.get(rule.group).push(rule);
+    } else {
+      const unit = [rule];
+      groups.set(rule.group, unit);
+      units.push(unit);
+    }
+  }
+  return units;
 }
 
 function isFormattedNumber(value) {

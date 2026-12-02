@@ -99,6 +99,19 @@ export class PptxPackage {
     return { slide: { partName, document: this.xml(partName), sldId }, sharedParts };
   }
 
+  /**
+   * Moves a slide in the presentation order.
+   *
+   * @param slide - Slide to move, from slides() (object)
+   * @param after - Slide it should follow, or null for the first place (object | null)
+   */
+  moveSlide(slide, after) {
+    const list = slide.sldId.parentNode;
+    const reference = after ? after.sldId.nextSibling : list.firstChild;
+    if (reference === slide.sldId) return;
+    list.insertBefore(slide.sldId, reference);
+  }
+
   /** Removes a slide, its relationships part and its speaker notes. */
   removeSlide(slide) {
     const presentation = this.xml("ppt/presentation.xml");
