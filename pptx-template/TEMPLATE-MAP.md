@@ -29,16 +29,47 @@ slides:
 ## Slides
 | Key | Meaning |
 |-----|---------|
-| `match` | Which slides: `index` (slide number), `title` (the whole text of a box on the slide), `contains` (a text in a box), `has_table` (true/false). Every slide that matches all of them is filled |
+| `match` | Which slides: `index` (slide number), `title` (the whole text of a box on the slide), `contains` (a text in a box), `lacks` (a text no box has), `has_table` (true/false). Every slide that matches all of them is filled |
 | `for_each` | A list in the values (`stores` or `{{stores}}`). The rule runs once per item, and references read the item first, then the root values |
 | `label` | How flags name an item, e.g. `"{{name}}"` (default `stores[1]`, ...) |
 | `duplicate` | With `for_each`: copy the matched slide once per item (the first item fills the slide itself, the copies follow it). `match` is then read literally, so `title: "Store {{name}}"` finds the slide whose text is that mark |
+| `group` | With `for_each` and `duplicate`: a name shared by several rules over the same list. Their slides are copied together, item by item (store A's slides, then store B's), see [Slide groups](#slide-groups) |
+| `when` | With `for_each`: a reference such as `"{{promo}}"`; an item whose value is empty (missing, `false`, `""`, an empty list or mapping) gets no slide from this rule. A `duplicate` rule makes no copy for it; a template slide that no item gets is removed |
 | `required` | `true` (default), `false`, or a reference: flag `slide_missing` when no slide matches. `required: "{{campaigns}}"` flags only when that value is not empty |
 | `shapes`, `tables`, `checks` | What to fill and check on the slide, below |
 
+## Slide groups
+A `duplicate` rule copies its slide once per item, and the copies follow the template slide. With several
+per-item slides (figures, notes, promo) that gives all figures slides, then all notes slides. Rules with the same
+`group` are copied together instead, item by item:
+
+```yaml
+slides:
+  - {for_each: stores, duplicate: true, group: store, label: "{{name}}", match: {title: "Store {{name}}: figures"}}
+  - {for_each: stores, duplicate: true, group: store, label: "{{name}}", match: {title: "Store {{name}}: notes"}}
+  - {for_each: stores, duplicate: true, group: store, label: "{{name}}", match: {title: "Store {{name}}: promo"}, when: "{{promo}}"}
+```
+
+With the stores North (with a promo), South (without) and East (with), the deck gets North figures, notes, promo,
+South figures, notes, East figures, notes, promo, at the place of the first template slide. Each item's slides
+follow the order of the template slides in the deck; keep them next to each other in the template (a slide between
+them ends up after the group). The first item that has a slide fills the template slide itself (so it keeps its
+speaker notes), and a template slide that no item gets (`when`) is removed and flagged `slide_removed` (info).
+Two layouts of one slide (one campaign or two) are two template slides with the same title, told apart by
+`contains` and `lacks` and chosen per item by `when`:
+
+```yaml
+  - {for_each: stores, duplicate: true, group: store, match: {title: "Store {{name}}: promo", contains: "SECOND PROMO"}, when: "{{two_promos}}"}
+  - {for_each: stores, duplicate: true, group: store, match: {title: "Store {{name}}: promo", lacks: "SECOND PROMO"}, when: "{{one_promo}}"}
+```
+
+Every rule of a group must list the same `for_each`. An empty list keeps the template slides as they are
+(`no_items`).
+
 ## Finding a box: `find`
 All the keys given must hold: `text` (the box's whole text, trimmed), `starts_with`, `contains`, `pattern` (a
-JavaScript regular expression on the trimmed text), and `near`: another `find`, whose first match is the anchor;
+JavaScript regular expression on the trimmed text), `alt_pattern` (a regular expression on the alt text, the
+description PowerPoint and Google Slides keep for a box or picture; with it pictures are found too), and `near`: another `find`, whose first match is the anchor;
 of the boxes that match the rest, the closest one to the anchor is taken (of boxes stacked on one spot, the
 visible top one). `{near: {text: "Summary"}}` alone is the box closest to the box that reads "Summary".
 
@@ -51,6 +82,7 @@ find: {starts_with: "Campaign Information", near: {starts_with: "MOST PERFORMING
 | Key | Meaning |
 |-----|---------|
 | `find` | The box(es), above. Every match is filled |
+| `variant` | Of the boxes or pictures `find` matches, keep the one whose alt text is this text and remove the others: one picture per item, such as a flag or logo per store, stacked in the template (`find: {alt_pattern: "^flag "}`, `variant: "flag {{name}}"`). None with that alt text: all are kept and `shape_missing` is flagged |
 | `text` | Replace the whole text; the first paragraph's formatting is kept, a line break starts a copy of it |
 | `replace` | `{pattern, with}`: in every paragraph whose text matches, replace the match |
 | `paragraphs` | Fill single paragraphs, below |
@@ -125,8 +157,12 @@ boxes or slides match, the first one is read. A `duplicate` rule is matched with
 deck has one slide per item.
 
 `read` skips what says nothing about where a value sits: writes whose text is not a lone reference (such as
-`"USD 1 = {{rate}}"`), `expect`, `checks`, `flag_if_changed` and the layout keys (`anchor`, `inset_top`,
+`"USD 1 = {{rate}}"`), `expect`, `checks`, `flag_if_changed`, `variant` and the layout keys (`anchor`, `inset_top`,
 `space_before`, `underfill`). A rule with nothing to read is skipped too.
+
+`group` changes nothing for `read`: each rule is read per item, its slide matched with the item's values. `when`
+skips an item whose value is empty when the values hold that value; when they do not (the read values have only
+the names), the slide is read where the deck has it and a missing one is not flagged.
 
 `values` holds only what the map needs to choose slides and items: the lists named by `for_each`, with the fields
 used in `match`, `label`, `find` and row labels (`{stores: [{name: "Kemang"}, {name: "Dago"}]}`). The items keep

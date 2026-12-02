@@ -69,16 +69,19 @@ class DeckReader {
         this.flag("value_invalid", "warn", null, `${scope.label}: the items of \`${rule.forEach}\` must be mappings to hold the texts read; this one was not read`);
         return;
       }
-      this.readMatchedSlide(rule, scope, outputItems[index], scope.label);
+      // `when` decides only when the values hold what it names; otherwise the slide may be there or not.
+      const when = rule.when === undefined ? null : render(rule.when, scope);
+      if (when && when.missing.length === 0 && !isTruthy(rule.when, scope)) return;
+      this.readMatchedSlide(rule, scope, outputItems[index], scope.label, when === null);
     });
   }
 
-  // A filled deck has one slide per item, so a `duplicate` rule is matched like any `for_each` rule: with
-  // the item's values in its `match`.
-  readMatchedSlide(rule, scope, target, where) {
+  // A filled deck has one slide per item, so a `duplicate` rule (in a `group` or not) is matched like any
+  // `for_each` rule: with the item's values in its `match`.
+  readMatchedSlide(rule, scope, target, where, expected = true) {
     const slide = matchSlides(this.slides, rule.match, scope)[0];
     if (!slide) {
-      if (isTruthy(rule.required, scope)) this.flag("slide_missing", "error", null, `${where}: no slide matches ${describe(rule.match, scope)}`);
+      if (expected && isTruthy(rule.required, scope)) this.flag("slide_missing", "error", null, `${where}: no slide matches ${describe(rule.match, scope)}`);
       return;
     }
     const reader = { slide, scope, target, where };

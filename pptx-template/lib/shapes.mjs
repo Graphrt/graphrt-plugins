@@ -1,6 +1,7 @@
 /**
  * The shapes of a slide and how a template map finds them: by their text (`text`, `starts_with`,
- * `contains`, `pattern`) and by being the closest one to another shape (`near`).
+ * `contains`, `pattern`), by their alt text (`alt_pattern`, also for pictures) and by being the closest one
+ * to another shape (`near`).
  */
 import { bodyText, childElements, firstChild, NS } from "./xml.mjs";
 import { render } from "./values.mjs";
@@ -12,7 +13,8 @@ const SAME_SPOT_EMU = 50000;
  * Lists the shapes of a slide in z-order (back to front), group members included.
  *
  * @param slideDocument - Slide XML (Document)
- * @returns `[{element, textBody, table, name, x, y}]`; `textBody` for shapes with text, `table` (`a:tbl`) for tables (object[])
+ * @returns `[{element, textBody, table, name, altText, x, y}]`; `textBody` for shapes with text, `table` (`a:tbl`)
+ *   for tables, `altText` the description (alt text) of the shape or picture (object[])
  */
 export function listShapes(slideDocument) {
   const tree = firstChild(firstChild(slideDocument.documentElement, NS.p, "cSld"), NS.p, "spTree");
@@ -37,6 +39,7 @@ function collect(container, shapes) {
       textBody: element.localName === "sp" ? firstChild(element, NS.p, "txBody") : null,
       table: element.localName === "graphicFrame" ? findTable(element) : null,
       name: nonVisual?.getAttribute("name") ?? "",
+      altText: nonVisual?.getAttribute("descr") ?? "",
       x: Number(offset?.getAttribute("x") ?? 0),
       y: Number(offset?.getAttribute("y") ?? 0),
     });
@@ -81,13 +84,16 @@ export function shapeText(shape) {
  * closest to the first shape the `near` selector finds (of boxes stacked on one spot, the visible top one).
  *
  * @param shapes - From listShapes (object[])
- * @param find - `{text, starts_with, contains, pattern, near}` (object)
+ * @param find - `{text, starts_with, contains, pattern, alt_pattern, near}` (object)
  * @param scope - For references in the selector (object)
  * @param kind - "text" or "table" (string)
  * @returns Matching shapes (object[])
  */
 export function findShapes(shapes, find, scope, kind = "text") {
-  const candidates = shapes.filter((shape) => (kind === "table" ? shape.table : shape.textBody) && matchesText(shapeText(shape), find, scope));
+  // With `alt_pattern` a box without text (a picture) can be found too.
+  const kindMatches = (shape) => (kind === "table" ? shape.table : shape.textBody || find.alt_pattern !== undefined);
+  const candidates = shapes.filter((shape) => kindMatches(shape) && matchesText(shapeText(shape), find, scope)
+    && (find.alt_pattern === undefined || new RegExp(find.alt_pattern).test(shape.altText.trim())));
   if (!find.near) return candidates;
   const anchor = findShapes(shapes, find.near, scope, "text")[0];
   if (!anchor) return [];

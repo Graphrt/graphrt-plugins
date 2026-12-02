@@ -11,7 +11,7 @@ import { labelPattern, paragraphsOf, paragraphText } from "./xml.mjs";
  * The slides a rule's `match` picks: every slide that meets all the conditions given.
  *
  * @param slides - From PptxPackage.slides(), in presentation order (object[])
- * @param match - `{index, title, contains, has_table}` (object)
+ * @param match - `{index, title, contains, lacks, has_table}` (object)
  * @param scope - For references in the conditions (object)
  * @returns Matching slides (object[])
  */
@@ -22,6 +22,7 @@ export function matchSlides(slides, match, scope) {
     const texts = shapes.filter((shape) => shape.textBody).map((shape) => shapeText(shape));
     if (match.title !== undefined && !texts.some((text) => text.trim() === render(match.title, scope).text)) return false;
     if (match.contains !== undefined && !texts.some((text) => text.includes(render(match.contains, scope).text))) return false;
+    if (match.lacks !== undefined && texts.some((text) => text.includes(render(match.lacks, scope).text))) return false;
     if (match.has_table !== undefined && shapes.some((shape) => shape.table) !== match.has_table) return false;
     return true;
   });

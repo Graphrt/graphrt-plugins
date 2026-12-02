@@ -17,7 +17,7 @@ import { deckOperations } from "./operations/fill-operation.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "pptx-template",
-    version: "0.2.0",
+    version: "0.3.0",
     description: "Fill a PowerPoint template (.pptx) with values, keeping its formatting: {{key}}, list and table marks, or a template map for decks without marks; QC flags for overflowing text, [QC] fields and table cells changed, and read takes the texts back out with the same map",
     extraEnv: [FILE_VARIABLES.inputDirs, FILE_VARIABLES.outputDir, FILE_VARIABLES.maxInputBytes, FILE_VARIABLES.maxOutputBytes, ...LIMIT_VARIABLES],
     localOnly: true,

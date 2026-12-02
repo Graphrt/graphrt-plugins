@@ -111,11 +111,14 @@ export function fillTableMarks(table, resolve) {
     if (result.missing) continue;
     const examples = cells.map((cell) => cellText(cell).replace(TABLE_MARK_PATTERN, "").trim());
     let previous = row;
+    const copies = [];
     for (const item of result.rows) {
       const copy = cloneAfter(previous);
       rowCells(copy).forEach((cell, index) => setCellText(cell, index < item.length ? formatLike(item[index], examples[index], "") : ""));
+      copies.push(copy);
       previous = copy;
     }
+    keepMergesInStep(table, row, copies);
     growFrame(table, row, result.rows.length - 1);
     removeElement(row);
     written = (written ?? 0) + result.rows.length;
@@ -130,6 +133,53 @@ export function setCellText(cell, text) {
   const paragraphs = paragraphsOf(textBody);
   setParagraphText(paragraphs[0], text);
   paragraphs.slice(1).forEach(removeElement);
+}
+
+/**
+ * Keeps vertical merges in step when the marked row becomes `copies` (none, one or more): a merge from a
+ * row above that covers the marked row grows or shrinks by the rows added or removed; a merge that starts
+ * in the marked row spans all its copies, or starts in the next row when there is no copy.
+ */
+function keepMergesInStep(table, row, copies) {
+  const rows = tableRows(table);
+  const index = rows.indexOf(row);
+  const added = copies.length - 1;
+  rows.slice(0, index).forEach((above, aboveIndex) => {
+    for (const cell of rowCells(above)) {
+      const span = rowSpan(cell);
+      if (span > 1 && aboveIndex + span > index) setRowSpan(cell, span + added);
+    }
+  });
+  rowCells(row).forEach((cell, column) => {
+    const span = rowSpan(cell);
+    if (span <= 1) return;
+    if (copies.length === 0) {
+      const below = rows[index + 1] ? rowCells(rows[index + 1])[column] : undefined;
+      if (below) {
+        below.removeAttribute("vMerge");
+        setRowSpan(below, span - 1);
+      }
+      return;
+    }
+    copies.forEach((copy, copyIndex) => {
+      const copyCell = rowCells(copy)[column];
+      if (copyIndex === 0) {
+        setRowSpan(copyCell, span + added);
+      } else {
+        copyCell.removeAttribute("rowSpan");
+        copyCell.setAttribute("vMerge", "1");
+      }
+    });
+  });
+}
+
+function rowSpan(cell) {
+  return Number(cell.getAttribute("rowSpan") || 1);
+}
+
+function setRowSpan(cell, span) {
+  if (span > 1) cell.setAttribute("rowSpan", String(span));
+  else cell.removeAttribute("rowSpan");
 }
 
 // Keeps the table frame's height in step with its rows (PowerPoint lays the table out from the rows).
