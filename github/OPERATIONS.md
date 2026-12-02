@@ -39,4 +39,13 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `rerun_failed_jobs` | Re-run only the failed jobs of a workflow run (uses Actions minutes) (as an agent tool only when GITHUB_TOOL_ALLOW_CI=1) | **owner**, **repo**, **run_id**, enable_debug_logging |
 | `list_notifications` | Notification threads of the authenticated user (unread only unless all=true); needs a classic token with notifications scope | all, participating, since, before, cursor, limit |
 | `mark_notification_read` | Mark one notification thread as read (as an agent tool only when GITHUB_TOOL_ALLOW_WRITE=1) | **thread_id** |
+| `wait_for_release` | Watches the published releases of one or more repositories and returns one event per new release (the release_published trigger): tag, name, release notes, url. The first call only notes the existing releases. Drafts are skipped, prereleases only with include_prereleases. Returns no event after timeout_seconds (at most 90) | repos, tag_prefix, include_prereleases, cursor, timeout_seconds, poll_interval_seconds |
 | `api_request` | Call any GitHub REST API endpoint that has no dedicated operation, e.g. path "/repos/octocat/hello-world/branches". Only the API's own host is allowed. | method, **path**, query, body |
+
+## Triggers
+
+Events a host such as graphrt Desktop starts workflows on: it long-polls the watch node outside any run and starts one run per event, with the event's fields as inputs.
+
+| Trigger | Title | Watch node | Description | Event fields |
+|---------|-------|------------|-------------|--------------|
+| `release_published` | When a new release is published | `github.wait_for_release` | A new release in a watched repository (set GITHUB_WATCH_REPOS; GITHUB_WATCH_TAG_PREFIX and GITHUB_WATCH_PRERELEASES narrow it). Checks about once every 30 seconds; the first check only notes the existing releases. | `repo`, `tag`, `name`, `notes`, `notes_truncated`, `url`, `prerelease`, `author`, `published_at`, `release_id` |
