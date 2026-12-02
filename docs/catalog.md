@@ -274,3 +274,35 @@ Graphrt/graphrt release and holds back every plugin whose `min_graphrt_version` 
 `skipped` in its summary), and the catalog keeps that plugin's newest published release. The held versions go out
 with the first publish after that Graphrt release. `GRAPHRT_RELEASED_VERSION=0.7.0` overrides the lookup, for
 example in a dry run.
+
+## Marketplace: beta channel, yank, deprecate
+
+Every publish also signs the plugin marketplace at plugins.graphrt.com (plan: `docs/plans/marketplace-service.md`).
+It keeps every published version, where the static indexes keep one per plugin.
+
+- **Beta channel.** A pre-release version (`1.3.0-beta.1`, any semver with `-`) is released as usual, but only the
+  marketplace lists it, in the `beta` channel. `index.json` and `index-v2.json` keep the plugin's newest stable
+  release, so nobody gets a beta without opting in (`graphrt plugin install --channel beta`, the beta switch on
+  Desktop's plugin page). A beta that is not newer than the stable version is dropped from the channel.
+- **Yank, deprecate, pin** with [`marketplace-state.json`](../marketplace-state.json), changed in a pull request:
+
+  ```json
+  {
+    "plugins": {
+      "duckdb": {
+        "yanked": { "0.1.0": "the Windows build cannot load its native binding" },
+        "deprecated": "Use duckdb-query instead",
+        "stable": "0.1.1"
+      }
+    },
+    "skills": {}
+  }
+  ```
+
+  `yanked` maps a published version to the reason: clients refuse new installs of it (the CLI only with
+  `name@version --allow-yanked`), auto-update never picks it, and installed copies show a warning. A yanked channel
+  pointer moves to the newest version of that channel that is not yanked. `deprecated` is shown next to the plugin.
+  `stable` / `beta` pin a channel to an earlier version (a rollback). Removing a line undoes it. `npm run check`
+  checks the shape; the release workflow refuses a version that is not published.
+- When the merge changes only this file, the release workflow re-signs the marketplace head with it (no plugin is
+  released). The weekly head re-sign applies it too. The static indexes are not changed by it.

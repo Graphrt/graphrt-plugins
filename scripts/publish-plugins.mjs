@@ -55,7 +55,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { REPO_ROOT, findSharedPlugins } from "./plugins.mjs";
-import { DETAIL_STAGING_DIRECTORY_NAME, ICON_STAGING_DIRECTORY_NAME, packPlugins, writeCatalogFiles } from "./pack-plugins.mjs";
+import { DETAIL_STAGING_DIRECTORY_NAME, ICON_STAGING_DIRECTORY_NAME, PRERELEASES_FILE_NAME, packPlugins, writeCatalogFiles } from "./pack-plugins.mjs";
 import { verifyTarball } from "./verify-plugins.mjs";
 import {
   CATALOG_TAG, COMMUNITY_SOURCE, MANIFEST_FILE_NAME, NATIVE_PLATFORMS, PRIMARY_NATIVE_PLATFORM, RELEASE_REPOSITORY, buildCatalogEntry,
@@ -300,6 +300,45 @@ function findPublishedVersion(pluginName, repoVersion) {
   for (const version of listReleasedVersions(pluginName, tagRefs).filter((candidate) => candidate !== repoVersion)) {
     const olderRelease = findTarballs(version);
     if (olderRelease) return olderRelease;
+  }
+  return null;
+}
+
+/**
+ * Moves pre-release versions (`1.3.0-beta.1`) of official plugins out of the static catalog: each one goes to the
+ * marketplace's beta channel only, and the static indexes keep the plugin's newest stable release (or drop the
+ * plugin when it has none yet). Clients of index.json / index-v2.json never get a beta without opting in.
+ *
+ * @returns `{stable, prereleases}` (object)
+ */
+function splitPrereleases(released, outputDirectory) {
+  const stable = [];
+  const prereleases = [];
+  for (const releasedPlugin of released) {
+    const { catalogEntry } = releasedPlugin;
+    if (!catalogEntry.version.includes("-") || catalogEntry.source === COMMUNITY_SOURCE) {
+      stable.push(releasedPlugin);
+      continue;
+    }
+    prereleases.push(releasedPlugin);
+    const stableRelease = findPublishedStableVersion(catalogEntry.name);
+    if (!stableRelease) {
+      console.error(`${catalogEntry.name}: ${catalogEntry.version} is a pre-release; it goes to the marketplace's beta channel only (no stable release for the static catalog yet)`);
+      continue;
+    }
+    console.error(`${catalogEntry.name}: ${catalogEntry.version} is a pre-release (marketplace beta channel); the static catalog keeps ${stableRelease.version}`);
+    const published = describePublishedRelease(releaseTagFor(catalogEntry.name, stableRelease.version), stableRelease.tarballNames, outputDirectory);
+    stable.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
+  }
+  return { stable, prereleases };
+}
+
+/** The newest published `MAJOR.MINOR.PATCH` release of a plugin with its tarball names, or null. */
+function findPublishedStableVersion(pluginName) {
+  const tagRefs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/${pluginName}-v`, "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
+  for (const version of listReleasedVersions(pluginName, tagRefs)) {
+    const tarballNames = findPublishedTarballs(viewRelease(releaseTagFor(pluginName, version)), pluginTarballNames(pluginName, version));
+    if (tarballNames) return { version, tarballNames };
   }
   return null;
 }
@@ -596,7 +635,9 @@ function annotateSkipped(label, skippedEntries) {
 function buildMarketplaceFiles(catalogFiles, catalogDirectory, options) {
   try {
     const indexV2 = JSON.parse(readFileSync(catalogFiles.indexV2Path, "utf8"));
-    const built = writeMarketplaceFiles(join(options.outputDirectory, "marketplace"), { indexV2, catalogDirectory, dryRun: options.dryRun });
+    const prereleasesPath = join(catalogDirectory, PRERELEASES_FILE_NAME);
+    const prereleasePlugins = existsSync(prereleasesPath) ? JSON.parse(readFileSync(prereleasesPath, "utf8")).plugins ?? [] : [];
+    const built = writeMarketplaceFiles(join(options.outputDirectory, "marketplace"), { indexV2, catalogDirectory, prereleasePlugins, dryRun: options.dryRun });
     return { seq: built.head.seq, statements: built.statements.length, signed: built.signed };
   } catch (error) {
     console.error(`marketplace: not built: ${error.message}`);
@@ -608,7 +649,9 @@ function buildMarketplaceFiles(catalogFiles, catalogDirectory, options) {
 async function main() {
   const options = parsePublishArguments(process.argv.slice(2));
   const targetCommit = runCommand("git", ["rev-parse", "--verify", `${options.target}^{commit}`]).stdout.trim();
-  const { released, skipped } = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);
+  const published = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);
+  const { skipped } = published;
+  const { stable: released, prereleases } = splitPrereleases(published.released, options.outputDirectory);
   const community = await collectCommunityPlugins(options, targetCommit);
   released.push(...community.released);
   skipped.push(...community.skipped);
@@ -621,7 +664,7 @@ async function main() {
   const catalogDirectory = join(options.outputDirectory, "catalog");
   mkdirSync(catalogDirectory, { recursive: true });
   const signIndexes = (indexes) => signCatalogIndexes(indexes, { dryRun: options.dryRun });
-  const catalogFiles = writeCatalogFiles(catalogDirectory, released, { signIndexes, releasedSkills: skills.released });
+  const catalogFiles = writeCatalogFiles(catalogDirectory, released, { signIndexes, releasedSkills: skills.released, prereleasePlugins: prereleases });
   skipped.push(...catalogFiles.skipped);
   const droppedNames = new Set(catalogFiles.skipped.map(({ name }) => name));
   const listed = released.filter(({ catalogEntry }) => !droppedNames.has(catalogEntry.name));

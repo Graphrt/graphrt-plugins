@@ -1,0 +1,176 @@
+/**
+ * `marketplace-state.json`: what the marketplace head says beyond "these versions exist" (docs/plans/marketplace-service.md,
+ * phase 2). Reviewed in pull requests, applied by the release workflow, signed into the head:
+ *
+ * ```json
+ * {
+ *   "plugins": {
+ *     "duckdb": {
+ *       "yanked": { "0.1.0": "native binding missing on Windows" },
+ *       "deprecated": "Use duckdb-query instead",
+ *       "stable": "0.1.1",
+ *       "beta": null
+ *     }
+ *   },
+ *   "skills": {}
+ * }
+ * ```
+ *
+ * - `yanked`: version -> reason. Clients refuse new installs of it and auto-update never picks it; installed copies
+ *   are warned about. Only versions the head pins can be yanked. Removing a line un-yanks it.
+ * - `deprecated`: why the plugin should not be used any more (shown by clients), or null.
+ * - `stable` / `beta`: pin a channel to an earlier version (a rollback) instead of the newest one. Must be pinned,
+ *   not yanked, and of that channel (a beta pointer may name a stable version).
+ *
+ * The file is the only source of yanks and deprecations: a name it does not list has none.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT } from "../plugins.mjs";
+import { CHANNELS, channelForVersion, compareSemver } from "./marketplace.mjs";
+
+export const MARKETPLACE_STATE_FILE_NAME = "marketplace-state.json";
+export const MARKETPLACE_STATE_PATH = join(REPO_ROOT, MARKETPLACE_STATE_FILE_NAME);
+const MAX_REASON_LENGTH = 500;
+const SECTIONS = ["plugins", "skills"];
+const ENTRY_KEYS = new Set(["yanked", "deprecated", "stable", "beta"]);
+
+/**
+ * Reads and checks the shape of marketplace-state.json (not whether the versions exist: see applyMarketplaceState).
+ *
+ * @param filePath - The file (string, default: the repo's)
+ * @returns `{plugins, skills}` (object); empty sections when the file does not exist
+ * @throws Error - Listing every shape problem
+ */
+export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH) {
+  let text;
+  try {
+    text = readFileSync(filePath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return { plugins: {}, skills: {} };
+    throw error;
+  }
+  const state = JSON.parse(text);
+  const problems = findStateShapeProblems(state);
+  if (problems.length > 0) throw new Error(`${MARKETPLACE_STATE_FILE_NAME} is not valid:\n  ${problems.join("\n  ")}`);
+  return { plugins: state.plugins ?? {}, skills: state.skills ?? {} };
+}
+
+const isReason = (value) => typeof value === "string" && value.trim() !== "" && value.length <= MAX_REASON_LENGTH && !/[\u0000-\u001f]/.test(value);
+
+/** @returns Shape problems of a parsed state document, empty when it is fine (string[]) */
+export function findStateShapeProblems(state) {
+  if (state === null || typeof state !== "object" || Array.isArray(state)) return ["the file must hold a JSON object"];
+  const problems = [];
+  for (const key of Object.keys(state)) if (!SECTIONS.includes(key) && key !== "$comment") problems.push(`unknown key \`${key}\` (plugins, skills)`);
+  for (const section of SECTIONS) {
+    const entries = state[section] ?? {};
+    if (entries === null || typeof entries !== "object" || Array.isArray(entries)) {
+      problems.push(`\`${section}\` must be an object`);
+      continue;
+    }
+    for (const [name, entry] of Object.entries(entries)) {
+      const label = `${section}.${name}`;
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) problems.push(`${label}: not a plugin or skill name`);
+      if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+        problems.push(`${label}: must be an object`);
+        continue;
+      }
+      for (const key of Object.keys(entry)) if (!ENTRY_KEYS.has(key)) problems.push(`${label}: unknown key \`${key}\` (yanked, deprecated, stable, beta)`);
+      const yanked = entry.yanked ?? {};
+      if (yanked === null || typeof yanked !== "object" || Array.isArray(yanked)) problems.push(`${label}.yanked: must map versions to reasons`);
+      else {
+        for (const [version, reason] of Object.entries(yanked)) {
+          if (!isSemver(version)) problems.push(`${label}.yanked: \`${version}\` is not a version`);
+          if (!isReason(reason)) problems.push(`${label}.yanked.${version}: the reason must be one line of 1 to ${MAX_REASON_LENGTH} characters`);
+        }
+      }
+      if (entry.deprecated !== undefined && entry.deprecated !== null && !isReason(entry.deprecated)) {
+        problems.push(`${label}.deprecated: a reason of 1 to ${MAX_REASON_LENGTH} characters, or null`);
+      }
+      for (const channel of CHANNELS) {
+        const pointer = entry[channel];
+        if (pointer === undefined || pointer === null) continue;
+        if (!isSemver(pointer)) problems.push(`${label}.${channel}: \`${pointer}\` is not a version`);
+        else if (channel === "stable" && channelForVersion(pointer) !== "stable") problems.push(`${label}.stable: \`${pointer}\` is a pre-release`);
+      }
+    }
+  }
+  return problems;
+}
+
+function isSemver(version) {
+  try {
+    channelForVersion(version);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The newest pinned, not yanked version of `channel` (`beta` may also take a stable one newer than nothing). */
+function newestAvailable(headEntry, channel, yanked) {
+  const candidates = Object.keys(headEntry.statements ?? {})
+    .filter((version) => !yanked[version] && channelForVersion(version) === channel)
+    .sort(compareSemver);
+  return candidates.at(-1) ?? null;
+}
+
+/**
+ * Applies the state to a head (a new object; the input is not changed):
+ *
+ * - every name's `yanked` and `deprecated` become the state's (none when it is not listed);
+ * - a channel pointer is the state's override, else the current pointer; when that version is yanked, the newest
+ *   pinned version of the channel that is not yanked (or null);
+ * - a `beta` pointer that is not newer than `stable` becomes null (clients then use stable).
+ *
+ * @returns The head (object)
+ * @throws Error - When the state names a plugin or version the head does not pin, or a pointer it cannot use
+ */
+export function applyMarketplaceState(head, state) {
+  const problems = [];
+  const next = { ...head };
+  for (const section of SECTIONS) {
+    const headSection = head[section] ?? {};
+    const stateSection = state?.[section] ?? {};
+    for (const name of Object.keys(stateSection)) if (!headSection[name]) problems.push(`${section}.${name}: not in the marketplace`);
+    next[section] = Object.fromEntries(Object.entries(headSection).map(([name, headEntry]) => {
+      const stateEntry = stateSection[name] ?? {};
+      const yanked = { ...(stateEntry.yanked ?? {}) };
+      for (const version of Object.keys(yanked)) if (!headEntry.statements?.[version]) problems.push(`${section}.${name}.yanked: ${version} is not published`);
+      const entry = { ...headEntry, yanked, deprecated: stateEntry.deprecated ?? null };
+      for (const channel of CHANNELS) {
+        const override = stateEntry[channel];
+        if (override !== undefined && override !== null) {
+          if (!headEntry.statements?.[override]) problems.push(`${section}.${name}.${channel}: ${override} is not published`);
+          else if (yanked[override]) problems.push(`${section}.${name}.${channel}: ${override} is yanked`);
+          entry[channel] = override;
+          continue;
+        }
+        const current = headEntry[channel] ?? null;
+        entry[channel] = current !== null && !yanked[current] ? current : newestAvailable(headEntry, channel, yanked);
+      }
+      if (entry.beta !== null && entry.stable !== null && compareSemver(entry.beta, entry.stable) <= 0) entry.beta = null;
+      return [name, entry];
+    }));
+  }
+  if (problems.length > 0) throw new Error(`${MARKETPLACE_STATE_FILE_NAME} does not match the marketplace:\n  ${problems.join("\n  ")}`);
+  return next;
+}
+
+/**
+ * The names whose channel pointers the state may move away from what index-v2.json lists (overridden or yanked):
+ * the head-vs-index and API-vs-index checks leave them out.
+ *
+ * @returns `plugin/<name>` and `skill/<name>` keys (Set<string>)
+ */
+export function namesMovedByState(state) {
+  const moved = new Set();
+  for (const [section, kind] of [["plugins", "plugin"], ["skills", "skill"]]) {
+    for (const [name, entry] of Object.entries(state?.[section] ?? {})) {
+      const hasYanks = Object.keys(entry.yanked ?? {}).length > 0;
+      if (hasYanks || entry.stable || entry.beta) moved.add(`${kind}/${name}`);
+    }
+  }
+  return moved;
+}
