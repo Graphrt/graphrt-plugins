@@ -64,6 +64,7 @@ import {
 import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT, detailConflictError, planDetailUploads } from "./lib/catalog-v2.mjs";
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
+import { writeMarketplaceFiles } from "./lib/marketplace.mjs";
 import {
   findPublishedTarballs,
   findUploadedDigestMismatches,
@@ -585,6 +586,25 @@ function annotateSkipped(label, skippedEntries) {
   for (const { name, reason } of skippedEntries) console.log(`::error title=${label} ${name}::${`skipped: ${reason}`.replace(/[\r\n%]/g, " ")}`);
 }
 
+/**
+ * Writes the marketplace statements and head (lib/marketplace.mjs) into `<out>/marketplace/` from the index-v2.json
+ * just built. Nothing is uploaded yet. Runs after the catalog upload and never fails the publish: the static catalog
+ * is what clients read today, so a marketplace problem is reported (a GitHub error annotation) and the run goes on.
+ *
+ * @returns `{seq, statements, signed}`, or `{error}` when the files could not be built (object)
+ */
+function buildMarketplaceFiles(catalogFiles, catalogDirectory, options) {
+  try {
+    const indexV2 = JSON.parse(readFileSync(catalogFiles.indexV2Path, "utf8"));
+    const built = writeMarketplaceFiles(join(options.outputDirectory, "marketplace"), { indexV2, catalogDirectory, dryRun: options.dryRun });
+    return { seq: built.head.seq, statements: built.statements.length, signed: built.signed };
+  } catch (error) {
+    console.error(`marketplace: not built: ${error.message}`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=marketplace::${error.message.replace(/[\r\n%]/g, " ")}`);
+    return { error: error.message };
+  }
+}
+
 async function main() {
   const options = parsePublishArguments(process.argv.slice(2));
   const targetCommit = runCommand("git", ["rev-parse", "--verify", `${options.target}^{commit}`]).stdout.trim();
@@ -608,10 +628,11 @@ async function main() {
   const uploadPlan = planCatalogUpload(catalogFiles, options.outputDirectory);
   logCatalogSummary(catalogFiles, uploadPlan, { catalogDirectory, dryRun: options.dryRun, skillCount: skills.released.length });
   if (!options.dryRun) uploadCatalog(catalogFiles, uploadPlan, targetCommit);
+  const marketplace = buildMarketplaceFiles(catalogFiles, catalogDirectory, options);
   const icons = { staged: catalogFiles.iconPaths.length, toUpload: uploadPlan.newIconPaths.map((iconPath) => basename(iconPath)) };
   const details = { staged: catalogFiles.detailFiles.length, toUpload: uploadPlan.newDetailPaths.map((detailPath) => basename(detailPath)) };
   const releasedSkills = skills.released.map(({ name, version, sha256 }) => ({ name, version, sha256 }));
-  console.log(JSON.stringify({ dryRun: options.dryRun, catalogOnly: options.catalogOnly, skillsOnly: options.skillsOnly, target: targetCommit, released: listed.map(({ catalogEntry }) => ({ name: catalogEntry.name, version: catalogEntry.version, sha256: catalogEntry.sha256, source: catalogEntry.source })), skills: releasedSkills, icons, details, skipped }, null, 2));
+  console.log(JSON.stringify({ dryRun: options.dryRun, catalogOnly: options.catalogOnly, skillsOnly: options.skillsOnly, target: targetCommit, marketplace, released: listed.map(({ catalogEntry }) => ({ name: catalogEntry.name, version: catalogEntry.version, sha256: catalogEntry.sha256, source: catalogEntry.source })), skills: releasedSkills, icons, details, skipped }, null, 2));
 }
 
 main().catch((error) => {
