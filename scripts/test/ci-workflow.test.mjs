@@ -73,3 +73,15 @@ test("the release workflow tells skill tags from plugin tags and never treats a 
   // The tag text only ever reaches scripts as a quoted argument, never as code.
   assert.doesNotMatch(workflowText, /node -e/);
 });
+
+test("a merge to main publishes only unreleased versions, and the publish job holds the signing key environment", () => {
+  const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
+  assert.match(workflowText, /^ {4}branches: \[main\]$/m, "a push to main triggers the release");
+  assert.match(workflowText, /^ {4}environment: catalog-release$/m, "the publish job runs in the catalog-release environment");
+  const branchStart = workflowText.indexOf('if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then');
+  const skillBranchStart = workflowText.indexOf('elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then');
+  assert.ok(branchStart !== -1 && skillBranchStart > branchStart, "a branch push is handled before the tag branches");
+  const branchBlock = workflowText.slice(branchStart, skillBranchStart);
+  assert.match(branchBlock, /node scripts\/find-unreleased\.mjs/);
+  assert.match(branchBlock, /exit 0/);
+});
