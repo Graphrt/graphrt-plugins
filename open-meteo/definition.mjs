@@ -55,7 +55,7 @@ const searchLocations = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "open-meteo",
-  version: "0.1.0",
+  version: "0.1.1-beta.1",
   description: "Open-Meteo weather (no API key): forecasts with current, hourly and daily values, and place search for coordinates",
   apiName: "Open-Meteo forecast API",
   baseUrl: "https://api.open-meteo.com",
