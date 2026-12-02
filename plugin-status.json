@@ -629,6 +629,11 @@
     "tos_risk": "low",
     "tos_notes": "Platform rules: TikTok unaudited apps post SELF_ONLY only and its posting guidelines apply; YouTube API terms and quota; Instagram content publishing limits and Meta Platform Terms. Private/draft and dry run by default, agents private only."
   },
+  "sql-lint": {
+    "status": "beta",
+    "reason": "Local only; unit-tested against sqlglot and over the plugin protocol, and run end to end through graphrt on generated BigQuery SQL during the build.",
+    "tos_risk": "none"
+  },
   "sqlite": {
     "status": "stable",
     "reason": "Local only; the tests use the real node:sqlite engine and the example read a real file (2026-11-19).",

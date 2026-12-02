@@ -1,0 +1,259 @@
+{
+  "name": "sql-lint",
+  "version": "0.1.0",
+  "description": "Check SQL before it runs and compare queries by structure, on this machine with sqlglot (no database, no credentials): parse errors in any dialect, tables that must be documented and fully qualified, read-only statements, SELECT * and personal columns in row-level outputs; tables, filters, join keys and aggregates of two queries scored side by side",
+  "license": "Apache-2.0",
+  "min_graphrt_version": "0.10.0",
+  "runtime": "process",
+  "command": "python",
+  "args": [
+    "-u",
+    "plugin.py"
+  ],
+  "environment": {
+    "python": "3.12.8",
+    "lockfile": "requirements.txt"
+  },
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "sql-lint.check",
+      "title": "Check SQL",
+      "category": "transform",
+      "description": "Parses SQL in a dialect and checks it against rules: documented tables, project.dataset.table names, allowed projects, read-only statements, SELECT * over tables with personal data and personal columns shown row by row. Reports the tables, columns, filters, join keys, aggregates and output columns",
+      "config_schema": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "The SQL text, or Markdown whose ```sql code blocks hold it (a model's answer, a documentation page)"
+          },
+          "dialect": {
+            "type": "string",
+            "default": "bigquery",
+            "description": "sqlglot dialect: bigquery, duckdb, postgres, snowflake, mysql, tsql, ..."
+          },
+          "block": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Which SQL code block of a Markdown text to use (0 = first). Default: all blocks"
+          },
+          "known_tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tables the SQL may read: dataset.table or project.dataset.table, `*` wildcards (control_*). Unset: any table"
+          },
+          "require_qualified": {
+            "type": "boolean",
+            "default": false,
+            "description": "Every table must be written project.dataset.table"
+          },
+          "allowed_projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Projects the SQL may read from (`*` wildcards). Unset: any"
+          },
+          "table_case": {
+            "type": "string",
+            "enum": [
+              "ignore",
+              "warning",
+              "error"
+            ],
+            "default": "warning",
+            "description": "A table written in another case than its known name (BigQuery names are case sensitive)"
+          },
+          "read_only": {
+            "type": "boolean",
+            "default": true,
+            "description": "Only queries (SELECT, set operations, DECLARE and SET of script variables)"
+          },
+          "sensitive_tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tables with personal data: SELECT * over them is an error when the output is not aggregated"
+          },
+          "sensitive_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Column name patterns with personal data (*email*, phone): a warning when the output shows them row by row"
+          },
+          "max_statements": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 20
+          },
+          "on_fail": {
+            "type": "string",
+            "enum": [
+              "output",
+              "error"
+            ],
+            "default": "output",
+            "description": "error: an issue of severity error fails the node (kind sql_check)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "passed",
+          "type": "boolean",
+          "description": "No issue of severity error"
+        },
+        {
+          "name": "valid",
+          "type": "boolean",
+          "description": "The SQL parses"
+        },
+        {
+          "name": "sql",
+          "type": "string",
+          "description": "The SQL that was checked (the code blocks of a Markdown text)"
+        },
+        {
+          "name": "dialect",
+          "type": "string"
+        },
+        {
+          "name": "issues",
+          "type": "array",
+          "description": "[{field, rule, severity, message, found?}], the shape of text-check issues"
+        },
+        {
+          "name": "errors",
+          "type": "integer"
+        },
+        {
+          "name": "warnings",
+          "type": "integer"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "description": "One issue per line, ready for a revision prompt"
+        },
+        {
+          "name": "statement_types",
+          "type": "array"
+        },
+        {
+          "name": "tables",
+          "type": "array",
+          "description": "Tables read, as written (CTE names left out)"
+        },
+        {
+          "name": "columns",
+          "type": "array",
+          "description": "Columns referenced, without table qualifiers"
+        },
+        {
+          "name": "aggregated",
+          "type": "boolean",
+          "description": "The output has one row per group (GROUP BY, or only aggregates)"
+        },
+        {
+          "name": "structure",
+          "type": "object",
+          "description": "{tables, filters, join_keys, aggregates, group_by, output_columns}"
+        }
+      ]
+    },
+    {
+      "kind": "sql-lint.compare",
+      "title": "Compare SQL by structure",
+      "category": "transform",
+      "description": "Compares a query with a reference query by what they do, not how they are written: tables, filters with constants, join keys and aggregates, each scored by the share of the reference the query covers, and a weighted score",
+      "config_schema": {
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "The SQL text, or Markdown whose ```sql code blocks hold it (a model's answer, a documentation page)"
+          },
+          "reference": {
+            "type": "string",
+            "description": "The reference SQL, or Markdown with ```sql code blocks"
+          },
+          "dialect": {
+            "type": "string",
+            "default": "bigquery",
+            "description": "sqlglot dialect: bigquery, duckdb, postgres, snowflake, mysql, tsql, ..."
+          },
+          "block": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Which SQL code block of a Markdown text to use (0 = first). Default: all blocks"
+          },
+          "reference_block": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Which SQL code block of the reference to use (0 = first). Default: all blocks"
+          },
+          "weights": {
+            "type": "object",
+            "description": "Weights of tables, filters, join_keys and aggregates in the score (default 0.35, 0.3, 0.15, 0.2). Dimensions the reference does not have are left out"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "score",
+          "type": "number",
+          "description": "0 to 1, weighted over the dimensions the reference has"
+        },
+        {
+          "name": "valid",
+          "type": "boolean",
+          "description": "The SQL parses (a SQL that does not scores 0)"
+        },
+        {
+          "name": "error",
+          "type": "string"
+        },
+        {
+          "name": "dimensions",
+          "type": "object",
+          "description": "Per dimension: score (share of the reference covered), precision, both, only_reference, only_sql; filters also same_column_other_value"
+        },
+        {
+          "name": "reference",
+          "type": "object",
+          "description": "Structure of the reference"
+        },
+        {
+          "name": "structure",
+          "type": "object",
+          "description": "Structure of the SQL"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "description": "One line per dimension with what is missing and extra"
+        }
+      ]
+    }
+  ]
+}
