@@ -305,8 +305,9 @@ At most 3-4 open per repo at a time. `->` = must merge first.
    Independent of the service; can go first.
 4. `feat(release): upload statements, blobs and the head to the marketplace` (after infra PR M1 and roles
    PR L1): behind a repository variable `MARKETPLACE_PUBLISH=1`, after the GitHub publish, plus the
-   API-vs-`index-v2.json` comparison. Then later:
-5. `feat(release): yank, deprecate and channels from marketplace-state.json; weekly head re-sign`.
+   API-vs-`index-v2.json` comparison and the weekly head re-sign (a `schedule` trigger of the same workflow,
+   so it queues behind publishes and never overwrites a newer head). Then later:
+5. `feat(release): yank, deprecate and channels from marketplace-state.json`.
 6. `feat(catalog): freeze index.json at its last listing` (when v1 nears its budget or Desktop 0.1.0 is
    retired).
 
