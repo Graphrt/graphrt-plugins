@@ -59,6 +59,12 @@
     "version": "16.38.1",
     "color": "#0B996E"
   },
+  "business-templates": {
+    "source": "lucide",
+    "slug": "layout-template",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "calendly": {
     "source": "simple-icons",
     "slug": "calendly",

@@ -51,6 +51,11 @@
     "tos_risk": "low",
     "tos_notes": "Anti-spam law (consent for marketing email) and Brevo's acceptable use policy."
   },
+  "business-templates": {
+    "status": "beta",
+    "reason": "Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests and read against graphrt and Desktop source; not yet seen as cards in a running Desktop.",
+    "tos_risk": "none"
+  },
   "calendly": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
