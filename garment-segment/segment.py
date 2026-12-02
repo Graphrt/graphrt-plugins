@@ -59,6 +59,34 @@ PERSON_MASK_GROW = 7
 # (found on a grid of at most SPECK_GRID cells per side).
 SPECK_SHARE = 0.08
 SPECK_GRID = 256
+# A one-piece garment (a dress, a gamis, an abaya) against a top and a bottom inside its box: the dress is kept when
+# its score is at least DRESS_MIN_SCORE, at most DRESS_MARGIN below the best of them, and the upper and the lower
+# part of its mask have about the same color (a kebaya over a batik skirt stays two garments).
+DRESS_MIN_SCORE = 0.4
+DRESS_MARGIN = 0.15
+# Largest CIE76 distance between the median colors of the upper and the lower part of a one-piece garment.
+DRESS_COLOR_DISTANCE = 22.0
+# A dress box spans at least this share of the subject's height and starts in its upper part.
+DRESS_MIN_HEIGHT = 0.35
+DRESS_MAX_TOP = 0.45
+# Shoes are worn at the bottom: the center of a shoes box lies below this share of the subject's height.
+SHOES_MIN_CENTER = 0.6
+# A hijab covers the top of the head: its box starts above the face (at most this share of the face's height below
+# the face's top edge). A scarf around the neck is not a hijab.
+HIJAB_MAX_TOP = 0.25
+# A carried item has a body: after an opening (erosion then dilation) that removes parts thinner than STRAP_WIDTH of
+# the subject's width, at least BODY_SHARE of its mask is left. Straps alone (a backpack seen from the front) are not
+# a bag.
+STRAP_WIDTH = 0.1
+BODY_SHARE = 0.4
+# Categories that are one garment: only their best detection is kept (a second hijab box around the head and the
+# chest takes the body along). Detections of other categories are merged (two shoes, the two halves of a jacket).
+SINGLE_PIECE = ("hijab", "dress")
+# A long tunic, a shirt worn open or an oversized blouse reads as outerwear. When no top of its own is found (the top
+# mask is under TOP_UNDER_OUTERWEAR of the outerwear mask) and the outerwear box scores at least OUTERWEAR_AS_TOP of
+# its outerwear score as a top, the garment is the top. A hoodie, a parka or a suit jacket scores far lower as a top.
+OUTERWEAR_AS_TOP = 0.6
+TOP_UNDER_OUTERWEAR = 0.25
 
 
 class SegmentError(Exception):
@@ -120,14 +148,12 @@ DEFAULT_CATEGORIES: Tuple[Category, ...] = (
     Category("hat", ("a hat", "a cap", "a peci")),
     Category("top", ("a shirt", "a blouse", "a t-shirt", "a top", "a polo shirt", "a tunic")),
     Category("outerwear", ("a jacket", "a blazer", "a coat", "a cardigan", "a hoodie")),
-    Category("dress", ("a dress", "a gown")),
+    Category("dress", ("a dress", "a gown", "a long robe dress", "a long dress", "a mini dress")),
     Category("bottom", ("trousers", "a skirt", "jeans", "shorts", "pants")),
-    Category("shoes", ("a shoe", "sneakers", "sandals", "high heels")),
+    Category("shoes", ("a shoe", "sneakers", "sandals", "high heels", "flat shoes", "loafers", "boots")),
     Category("bag", ("a handbag", "a backpack", "a tote bag", "a clutch"), worn=False),
 )
 CATEGORY_NAMES = tuple(category.name for category in DEFAULT_CATEGORIES)
-# Pairs that cannot both be the same garment: when their boxes overlap, only the higher score is kept.
-CONFLICTS: Tuple[Tuple[str, str], ...] = (("dress", "bottom"), ("dress", "top"))
 
 
 @dataclass(frozen=True)
@@ -397,6 +423,8 @@ class Detection:
     category: str
     score: float
     box: Tuple[float, float, float, float]
+    # the box's score for every category (its own one included), for decisions between two categories
+    scores: Dict[str, float] = field(default_factory=dict)
 
 
 def pick_subject(person_scores: Any, boxes: Any, top: int = 8) -> Optional[Tuple[float, float, float, float]]:
@@ -428,26 +456,91 @@ def best_inside(scores: Any, boxes: Any, region: Sequence[float],
 
 
 def select_detections(candidates: List[Detection], subject: Tuple[float, float, float, float],
-                      min_score: float) -> List[Detection]:
-    """Detections of the subject: above ``min_score``, inside the subject, one per object, no conflicting pair."""
+                      min_score: float, carried: Sequence[str] = ()) -> List[Detection]:
+    """Detections of the subject: above ``min_score``, inside the subject, one per object, shoes at its bottom.
+
+    A carried item and a worn garment never stand for each other: the box of a backpack seen from the front is the
+    box of the shirt under its straps, and both are kept."""
     kept: List[Detection] = []
+    height = max(subject[3] - subject[1], 1.0)
     for detection in sorted(candidates, key=lambda d: -d.score):
         if detection.score < min_score or inside_share(detection.box, subject) < INSIDE_SUBJECT:
             continue
-        if any(iou(detection.box, other.box) > SAME_OBJECT_IOU for other in kept):
+        if detection.category == "shoes" and \
+                (detection.box[1] + detection.box[3]) / 2 < subject[1] + SHOES_MIN_CENTER * height:
+            continue
+        is_carried = detection.category in carried
+        if any(iou(detection.box, other.box) > SAME_OBJECT_IOU and (other.category in carried) == is_carried
+               for other in kept):
             continue
         kept.append(detection)
-    for first, second in CONFLICTS:
-        a = [d for d in kept if d.category == first]
-        b = [d for d in kept if d.category == second]
-        if not a or not b:
-            continue
-        best_a, best_b = max(a, key=lambda d: d.score), max(b, key=lambda d: d.score)
-        overlap = intersection(best_a.box, best_b.box) / max(min(box_area(best_a.box), box_area(best_b.box)), 1.0)
-        if overlap > 0.5:
-            loser = second if best_a.score >= best_b.score else first
-            kept = [d for d in kept if d.category != loser]
     return kept
+
+
+def covers_head(hijab: Sequence[float], face: Optional[Sequence[float]]) -> bool:
+    """A hijab box starts above the face (true when no face was found)."""
+    if face is None:
+        return True
+    return hijab[1] <= face[1] + HIJAB_MAX_TOP * (face[3] - face[1])
+
+
+def dress_candidate(detections: List[Detection], subject: Tuple[float, float, float, float]) -> Optional[Detection]:
+    """The best dress detection whose box is tall enough and starts in the upper part of the subject, or None."""
+    height = max(subject[3] - subject[1], 1.0)
+    tall = [d for d in detections if d.category == "dress" and d.box[3] - d.box[1] >= DRESS_MIN_HEIGHT * height
+            and d.box[1] <= subject[1] + DRESS_MAX_TOP * height]
+    return max(tall, key=lambda d: d.score) if tall else None
+
+
+def dress_rivals(dress: Detection, detections: List[Detection]) -> List[Detection]:
+    """Tops and bottoms that lie mostly inside the dress box: the same clothes read as two garments. A box under a
+    tenth of the dress box (a collar, a cuff) is not one."""
+    return [d for d in detections if d.category in ("top", "bottom") and inside_share(d.box, dress.box) >= 0.5
+            and box_area(d.box) >= 0.1 * box_area(dress.box)]
+
+
+def one_piece_by_score(dress: Detection, rivals: List[Detection]) -> bool:
+    """Whether the dress score is high enough against the best bottom (else the best top) inside its box."""
+    if dress.score < DRESS_MIN_SCORE:
+        return False
+    bottoms = [d.score for d in rivals if d.category == "bottom"]
+    tops = [d.score for d in rivals if d.category == "top"]
+    rival = max(bottoms) if bottoms else max(tops, default=0.0)
+    return dress.score + DRESS_MARGIN >= rival
+
+
+def _lab(pixels: Any) -> Any:
+    """sRGB pixels (N x 3, 0 to 255) to CIE Lab (D65)."""
+    import numpy as np  # noqa: PLC0415
+
+    rgb = pixels.astype(np.float64) / 255.0
+    linear = np.where(rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92)
+    xyz = linear @ np.asarray([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]).T
+    xyz = xyz / np.asarray([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], axis=1)
+
+
+def halves_match(pixels: Any, mask: Any, box: Sequence[float]) -> bool:
+    """Whether the upper (15 to 40 % of the box) and the lower (60 to 90 %) part of ``mask`` have about the same
+    median color, looking at the middle 60 % of the box's width. True when either part has too few pixels."""
+    import numpy as np  # noqa: PLC0415
+
+    x0, y0, x1, y1 = box
+    height, width = mask.shape
+    left, right = int(max(0, x0 + 0.2 * (x1 - x0))), int(min(width, x1 - 0.2 * (x1 - x0)))
+
+    def median(top: float, bottom: float) -> Optional[Any]:
+        rows = slice(int(max(0, y0 + top * (y1 - y0))), int(min(height, y0 + bottom * (y1 - y0))))
+        part = mask[rows, left:right]
+        if int(part.sum()) < 200:
+            return None
+        return np.median(_lab(pixels[rows, left:right][part]), axis=0)
+
+    upper, lower = median(0.15, 0.4), median(0.6, 0.9)
+    if upper is None or lower is None:
+        return True
+    return float(np.linalg.norm(upper - lower)) <= DRESS_COLOR_DISTANCE
 
 
 def grow_subject(person: Tuple[float, float, float, float], detections: List[Detection],
@@ -705,6 +798,101 @@ def drop_specks(mask: Any, share: float = SPECK_SHARE, grid: int = SPECK_GRID) -
     return mask & keep_full
 
 
+def resolve_one_piece(detections: List[Detection], masks: Dict[int, Any], pixels: Any,
+                      subject: Tuple[float, float, float, float], worn: Dict[str, bool]) -> List[int]:  # noqa: C901
+    """Indexes of the detections to keep, one piece garments decided and second detections of a category checked.
+
+    A tall dress box with a top or a bottom inside it is either one garment (the dress is kept, the top and bottom
+    inside it are dropped) or two (every dress detection is dropped): see ``one_piece_by_score`` and
+    ``halves_match``. The color check looks at the dress mask without the hijab and the bag over it.
+    A hijab and a dress keep their best detection only (``SINGLE_PIECE``).
+    """
+    dropped: set = set()
+    dress = dress_candidate(detections, subject)
+    if dress is not None and dress_rivals(dress, detections):
+        rivals = dress_rivals(dress, detections)
+        index = detections.index(dress)
+        covering = [masks[i] for i, d in enumerate(detections)
+                    if d.category == "hijab" or not worn.get(d.category, True)]
+        own = masks[index]
+        for other in covering:
+            own = own & ~other
+        if one_piece_by_score(dress, rivals) and halves_match(pixels, own, dress.box):
+            dropped.update(detections.index(d) for d in rivals)
+        else:
+            dropped.update(i for i, d in enumerate(detections) if d.category == "dress" and i != index)
+            if any(d.category == "top" for d in rivals) or dress.score < DRESS_MIN_SCORE:
+                dropped.add(index)
+            else:
+                # a kebaya or a long blouse over a skirt: the dress box is the top (the skirt keeps its own pixels)
+                detections[index] = Detection("top", dress.scores.get("top") or dress.score, dress.box, dress.scores)
+    elif dress is None:
+        # a short dress box over a top or a bottom: the same clothes, the top and bottom win
+        for i, d in enumerate(detections):
+            if d.category == "dress" and any(
+                    o.category in ("top", "bottom") and (inside_share(o.box, d.box) >= 0.5
+                                                         or inside_share(d.box, o.box) >= 0.5) for o in detections):
+                dropped.add(i)
+
+    keep: List[int] = []
+    for i in sorted(range(len(detections)), key=lambda i: -detections[i].score):
+        category = detections[i].category
+        if i in dropped or (category in SINGLE_PIECE and any(detections[k].category == category for k in keep)):
+            continue
+        keep.append(i)
+    return sorted(keep)
+
+
+def outerwear_is_top(outer: Detection, masks: Dict[str, Any]) -> bool:
+    """Whether the outerwear found is the top: no top of its own under it, and its box scores high as a top."""
+    if "top" not in outer.scores or "outerwear" not in masks:
+        return False
+    top_pixels = int(masks["top"].sum()) if "top" in masks else 0
+    if top_pixels >= TOP_UNDER_OUTERWEAR * int(masks["outerwear"].sum()):
+        return False
+    return outer.scores["top"] >= OUTERWEAR_AS_TOP * outer.score
+
+
+def has_body(mask: Any, subject_width: float) -> bool:
+    """Whether ``mask`` keeps at least ``BODY_SHARE`` of its pixels after an opening that removes the parts
+    thinner than ``STRAP_WIDTH`` of ``subject_width`` (worked out on a copy scaled to 100 pixels per subject width).
+    """
+    import numpy as np  # noqa: PLC0415
+    from PIL import Image, ImageFilter  # noqa: PLC0415
+
+    area = int(mask.sum())
+    if area == 0:
+        return False
+    ys, xs = np.nonzero(mask)
+    crop = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    scale = 100.0 / max(subject_width, 1.0)
+    size = (max(1, round(crop.shape[1] * scale)), max(1, round(crop.shape[0] * scale)))
+    small = Image.fromarray(crop.astype(np.uint8) * 255, mode="L").resize(size, Image.Resampling.BILINEAR)
+    kernel = 2 * max(1, round(STRAP_WIDTH * 100 / 2)) + 1
+    pad = kernel
+    canvas = Image.new("L", (size[0] + 2 * pad, size[1] + 2 * pad), 0)
+    canvas.paste(small, (pad, pad))
+    opened = canvas.filter(ImageFilter.MinFilter(kernel)).filter(ImageFilter.MaxFilter(kernel))
+    before = np.asarray(canvas) > 127
+    after = np.asarray(opened) > 127
+    return int((after & before).sum()) >= BODY_SHARE * max(int(before.sum()), 1)
+
+
+def carve_carried(masks: Dict[str, Any], worn: Dict[str, bool]) -> Dict[str, Any]:
+    """Take the pixels of every worn garment out of each carried item (a bag): a box around a crossbody bag or a
+    backpack seen from the front holds mostly the clothes under it, and its mask often takes them along."""
+    carried = [name for name in masks if not worn.get(name, True)]
+    if not carried:
+        return masks
+    import numpy as np  # noqa: PLC0415
+
+    clothes = np.zeros_like(next(iter(masks.values())))
+    for name, mask in masks.items():
+        if worn.get(name, True):
+            clothes |= mask
+    return {name: (mask & ~clothes if name in carried else mask) for name, mask in masks.items()}
+
+
 def _cutout(image: Any, mask: Any, bbox: Tuple[int, int, int, int], options: Options) -> Tuple[bytes, int, int]:
     import numpy as np  # noqa: PLC0415
     from PIL import Image  # noqa: PLC0415
@@ -748,15 +936,22 @@ def segment(data: bytes, options: Options, models: Optional[Models] = None) -> R
 
     best = per_category.argmax(axis=1)
     candidates = [
-        Detection(categories[int(best[i])].name, float(per_category[i, best[i]]), tuple(float(v) for v in boxes[i]))
+        Detection(categories[int(best[i])].name, float(per_category[i, best[i]]), tuple(float(v) for v in boxes[i]),
+                  {category.name: float(per_category[i, j]) for j, category in enumerate(categories)})
         for i in range(len(boxes)) if per_category[i, best[i]] >= options.min_score
     ]
     person = pick_subject(detected.person, boxes)
     whole = (0.0, 0.0, float(width), float(height))
     subject = grow_subject(person, candidates, options.min_score) if person else whole
-    detections = select_detections(candidates, subject, options.min_score)
+    carried = [category.name for category in categories if not category.worn]
+    detections = select_detections(candidates, subject, options.min_score, carried)
     result = Result(width=width, height=height,
                     subject_bbox=tuple(int(round(v)) for v in subject) if person else None)
+    if not detections:
+        return result
+
+    face = best_inside(detected.exclude, boxes, subject, EXCLUDE_MIN_SCORE)
+    detections = [d for d in detections if d.category != "hijab" or covers_head(d.box, face)]
     if not detections:
         return result
 
@@ -767,23 +962,33 @@ def segment(data: bytes, options: Options, models: Optional[Models] = None) -> R
         # A person mask that covers little of its box is a failed one: garments are then not clipped.
         if candidate.sum() >= 0.3 * box_area(subject):
             person_mask = _dilate(candidate, PERSON_MASK_GROW)
-    skin = np.zeros((height, width), dtype=bool)
-    face = best_inside(detected.exclude, boxes, subject, EXCLUDE_MIN_SCORE)
-    if face is not None:
-        skin = ellipse_mask(face, width, height)
+    skin = ellipse_mask(face, width, height) if face is not None else np.zeros((height, width), dtype=bool)
     worn = {category.name: category.worn for category in categories}
-    merged: Dict[str, Any] = {}
-    scores: Dict[str, float] = {}
-    for detection in detections:
+    masks: Dict[int, Any] = {}
+    for index, detection in enumerate(detections):
         mask = segmenter.mask(detection.box)
         if person_mask is not None and worn.get(detection.category, True):
             mask = mask & person_mask
-        mask = mask & ~skin
-        if detection.category in merged:
-            merged[detection.category] |= mask
-        else:
-            merged[detection.category] = mask
+        masks[index] = mask & ~skin
+
+    keep = resolve_one_piece(detections, masks, np.asarray(image), subject, worn)
+    merged: Dict[str, Any] = {}
+    scores: Dict[str, float] = {}
+    for index in keep:
+        detection = detections[index]
+        merged[detection.category] = merged[detection.category] | masks[index] \
+            if detection.category in merged else masks[index]
         scores[detection.category] = max(scores.get(detection.category, 0.0), detection.score)
+    merged = carve_carried(merged, worn)
+    for name in [name for name in merged if not worn.get(name, True)]:
+        if not has_body(merged[name], subject[2] - subject[0]):
+            del merged[name]
+    outer = [detections[i] for i in keep if detections[i].category == "outerwear"]
+    if outer and outerwear_is_top(max(outer, key=lambda d: d.score), merged):
+        best_outer = max(outer, key=lambda d: d.score)
+        merged["top"] = merged.pop("outerwear") | merged["top"] if "top" in merged else merged.pop("outerwear")
+        scores["top"] = max(scores.get("top", 0.0), best_outer.scores.get("top", 0.0))
+        scores.pop("outerwear")
 
     order = [category.name for category in categories]
     for name, mask in sorted(resolve_overlaps(drop_duplicates(merged, scores)).items(), key=lambda kv: order.index(kv[0])):
