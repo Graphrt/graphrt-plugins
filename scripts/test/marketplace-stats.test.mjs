@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HISTORY_DAYS, addDay, buildSnapshot, buildSummary, classifyAsset } from "../lib/marketplace-stats.mjs";
+import { HISTORY_DAYS, addCdnDays, addDay, buildSnapshot, buildSummary, classifyAsset, countTarballDownloads, mergeCdnCounts } from "../lib/marketplace-stats.mjs";
 import { createDirectoryStore } from "../lib/marketplace-publish.mjs";
 import { refreshStats } from "../marketplace-stats.mjs";
 
@@ -59,4 +59,32 @@ test("a refresh stores snapshot, history and summary, and the next day adds to t
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("S3 tarball downloads are counted per day from the access logs, without the client address", () => {
+  const log = [
+    "#Version: 1.0",
+    "#Fields: date time x-edge-location sc-bytes c-ip cs-method cs(Host) cs-uri-stem sc-status",
+    "2026-12-02\t10:00:00\tSIN2\t100\t203.0.113.9\tGET\td.example\t/blobs/tarballs/acme-crm-1.2.0.tar.gz\t200",
+    "2026-12-02\t10:01:00\tSIN2\t100\t203.0.113.10\tGET\td.example\t/blobs/tarballs/acme-crm-1.2.0.tar.gz\t200",
+    "2026-12-02\t10:02:00\tSIN2\t100\t203.0.113.11\tGET\td.example\t/blobs/tarballs/acme-crm-1.2.0.tar.gz\t304",
+    "2026-12-02\t10:03:00\tSIN2\t100\t203.0.113.12\tHEAD\td.example\t/blobs/tarballs/acme-crm-1.2.0.tar.gz\t200",
+    "2026-12-03\t01:00:00\tSIN2\t100\t203.0.113.13\tGET\td.example\t/blobs/tarballs/acme-crm-1.2.0.tar.gz\t200",
+    "2026-12-02\t10:04:00\tSIN2\t100\t203.0.113.14\tGET\td.example\t/blobs/icons/icon.svg\t200",
+  ].join("\n");
+  const known = new Map([["acme-crm", new Set(["1.2.0"])]]);
+  const days = countTarballDownloads(log, known);
+  assert.deepEqual(days, { "2026-12-02": { "plugin/acme-crm@1.2.0/any": 2 }, "2026-12-03": { "plugin/acme-crm@1.2.0/any": 1 } });
+  assert.equal(JSON.stringify(days).includes("203.0.113"), false);
+
+  // Only finished days are counted, each once.
+  let cdn = addCdnDays(null, days, "2026-12-03");
+  assert.deepEqual(cdn.cdn_totals, { "plugin/acme-crm@1.2.0/any": 2 });
+  cdn = addCdnDays(cdn, days, "2026-12-04");
+  assert.deepEqual(cdn.cdn_totals, { "plugin/acme-crm@1.2.0/any": 3 });
+  const snapshot = buildSnapshot([], new Date("2026-12-04T00:40:00Z"));
+  const merged = mergeCdnCounts(snapshot, {}, cdn);
+  const summary = buildSummary(merged.snapshot, merged.days, new Date("2026-12-04T00:40:00Z"));
+  assert.equal(summary.plugins["acme-crm"].total, 3);
+  assert.equal(summary.plugins["acme-crm"].last_7_days, 3);
 });

@@ -550,3 +550,74 @@ test("refuses non-https hops, other hosts, oversized bodies and error statuses",
   await assert.rejects(downloadHttpsBytes(url, { fetchImpl: async () => fakeResponse(404) }), /HTTP 404 from github.com/);
   await assert.rejects(downloadHttpsBytes(url, { fetchImpl: async () => fakeResponse(302, { headers: { location: url } }) }), /more than 5 redirects/);
 });
+
+/** A marketplace submission entry for the fixture upload. */
+function submissionEntryFor(tarballBytes, overrides = {}) {
+  const { repository_url: _repository, tarball_url: _tarball, ...listing } = registryEntryFor(tarballBytes);
+  return { ...listing, submission: "20261203-0123456789ab", publisher_slug: "acme", ...overrides };
+}
+
+function createSubmissionContext(uploadBytes, rebuiltBytes, overrides = {}) {
+  const blobMirror = createFakeMirror();
+  const { context, cleanUp } = createContext(uploadBytes, {
+    mirror: null,
+    blobMirror,
+    downloadTarball: async () => assert.fail("a submission is never downloaded from GitHub"),
+    downloadSubmission: async (id) => {
+      assert.equal(id, "20261203-0123456789ab");
+      return uploadBytes;
+    },
+    rebuildSubmission: () => readTarGz(rebuiltBytes),
+    ...overrides,
+  });
+  return { context, blobMirror, cleanUp };
+}
+
+test("a marketplace submission ships the rebuild of its reviewed source, mirrored to the marketplace blobs", async () => {
+  const uploadBytes = buildFixtureTarball();
+  // The rebuild adds node_modules (npm ci from the lockfile); the upload had none.
+  const rebuiltBytes = buildFixtureTarball({ extraFiles: [{ path: "node_modules/left-pad/index.js", content: Buffer.from("module.exports = 1;\n") }], pinExtraFiles: false });
+  const { context, blobMirror, cleanUp } = createSubmissionContext(uploadBytes, rebuiltBytes);
+  try {
+    const ingested = await ingestCommunityPlugin(PLUGIN_NAME, submissionEntryFor(uploadBytes), context);
+    assert.equal(ingested.mirrorAction, "mirror created");
+    const [mirrored] = blobMirror.created;
+    assert.equal(ingested.sha256, sha256Hex(mirrored.bytes));
+    assert.ok(readTarGz(mirrored.bytes).some((entry) => entry.path === `${PLUGIN_NAME}/node_modules/left-pad/index.js`), "the rebuild's dependencies ship");
+    assert.match(ingested.catalogEntry.tarball_url, /^https:\/\/plugins\.graphrt\.com\/blobs\/tarballs\/acme-crm-1\.2\.0\.tar\.gz$/);
+    assert.equal(ingested.catalogEntry.publisher_slug, "acme");
+    assert.equal(ingested.catalogEntry.source, "community");
+    assert.match(ingested.catalogEntry.readme_url, /submissions\/acme-crm\/1\.2\.0\/README\.md$/);
+    assert.equal(parseMirrorSourceSha256(mirrored.notes), sha256Hex(uploadBytes));
+
+    // The next publish reuses the mirror.
+    const again = await ingestCommunityPlugin(PLUGIN_NAME, submissionEntryFor(uploadBytes), context);
+    assert.equal(again.mirrorAction, "mirrored");
+  } finally {
+    cleanUp();
+  }
+});
+
+test("a submission whose upload differs from the reviewed source is refused", async () => {
+  const uploadBytes = buildFixtureTarball();
+  const rebuiltBytes = buildFixtureTarball({ extraFiles: [{ path: "extra.mjs", content: Buffer.from("export {};\n") }] });
+  const { context, blobMirror, cleanUp } = createSubmissionContext(uploadBytes, rebuiltBytes);
+  try {
+    await assert.rejects(ingestCommunityPlugin(PLUGIN_NAME, submissionEntryFor(uploadBytes), context), /does not match the reviewed source/);
+    assert.deepEqual(blobMirror.created, []);
+  } finally {
+    cleanUp();
+  }
+});
+
+test("without marketplace access a submission is skipped with its reason", async () => {
+  const uploadBytes = buildFixtureTarball();
+  const { context, cleanUp } = createSubmissionContext(uploadBytes, uploadBytes, { blobMirror: undefined });
+  try {
+    const { released, skipped } = await ingestCommunityPlugins({ [PLUGIN_NAME]: submissionEntryFor(uploadBytes) }, context);
+    assert.deepEqual(released, []);
+    assert.match(skipped[0].reason, /no marketplace mirror/);
+  } finally {
+    cleanUp();
+  }
+});

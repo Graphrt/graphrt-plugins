@@ -1,0 +1,163 @@
+/**
+ * The review queue of marketplace submissions (owner's choice, 2026-12-03): publishers upload plugin versions with
+ * `graphrt plugin publish` into the marketplace's quarantine (`v1/publish/submissions/`), and this repo's
+ * `.github/workflows/marketplace-submissions.yml` turns each queued one into a draft pull request:
+ *
+ * - the upload's files (without `node_modules`) are committed under `submissions/<name>/<version>/`, so the
+ *   reviewer reads exactly what will ship, and the release rebuilds from that commit (community-ingest.mjs);
+ * - `community-plugins.json` gets the entry (`submission`, `publisher_slug`, `tag`, `tarball_sha256`, and the
+ *   listing the reviewer completes: `status`, `status_reason`, `tos_risk`, `reviewed_by`, `reviewed_at`);
+ * - the submission record says `in_review` with the pull request's URL.
+ *
+ * A merged pull request makes the submission `approved` (and its publisher, at its first review); a closed one
+ * `rejected`. Graphrt signs what ships; a publisher's key is never trusted (D12).
+ */
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { MANIFEST_FILE_NAME, sha256Hex } from "./plugin-package.mjs";
+import { SUBMISSIONS_DIRECTORY_NAME } from "./community-plugins.mjs";
+import { readTarGz } from "./tar-archive.mjs";
+
+export const SUBMISSION_RECORDS_PREFIX = "publish/submissions/";
+export const PUBLISHER_RECORDS_PREFIX = "publish/publishers/";
+const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
+/** Review source above this many bytes is not committed: the reviewer asks the publisher to slim it down. */
+export const MAX_REVIEW_SOURCE_BYTES = 5 * 1024 * 1024;
+
+/** Every submission record under the quarantine prefix: `{key, record, etag}`. */
+export function readSubmissionRecords(store, workDirectory) {
+  mkdirSync(workDirectory, { recursive: true });
+  return store
+    .list(SUBMISSION_RECORDS_PREFIX)
+    .filter((key) => key.endsWith(".json"))
+    .map((key) => {
+      const stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
+      return stored ? { key, record: JSON.parse(stored.bytes.toString("utf8")), etag: stored.etag } : null;
+    })
+    .filter(Boolean);
+}
+
+/** A publisher record (`{slug, display_name, account_id, status}`), or null. */
+export function readPublisherRecord(store, slug, workDirectory) {
+  const stored = store.get(`${PUBLISHER_RECORDS_PREFIX}${slug}.json`, join(workDirectory, `publisher-${slug}.json`));
+  return stored ? { record: JSON.parse(stored.bytes.toString("utf8")), etag: stored.etag } : null;
+}
+
+/** Writes a record back, only if nobody changed it since it was read. */
+export function writeRecord(store, key, record, etag, workDirectory) {
+  const path = join(workDirectory, `out-${key.replace(/\//g, "_")}`);
+  writeFileSync(path, `${JSON.stringify(record)}\n`);
+  store.put(key, path, { contentType: "application/json", ifMatch: etag });
+}
+
+/**
+ * Checks an upload against its record and writes its files (not `node_modules`) under
+ * `<repositoryRoot>/submissions/<name>/<version>/`, replacing what was there.
+ *
+ * @returns `{directory, files, manifest, sourceBytes}` (object)
+ * @throws Error - With the reason to give the publisher (size, sha256, layout, manifest)
+ */
+export function writeReviewSource(uploadBytes, record, repositoryRoot) {
+  if (uploadBytes.length !== record.size_bytes || uploadBytes.length > MAX_UPLOAD_BYTES) throw new Error(`the upload is ${uploadBytes.length} bytes, the submission said ${record.size_bytes}`);
+  if (sha256Hex(uploadBytes) !== record.sha256) throw new Error("the upload's sha256 is not the submission's");
+  const entries = readTarGz(uploadBytes, { maxUnpackedBytes: MAX_UNPACKED_BYTES });
+  const prefix = `${record.name}/`;
+  const outside = entries.find((entry) => entry.path !== record.name && !entry.path.startsWith(prefix));
+  if (outside) throw new Error(`the tarball must hold one top-level directory \`${record.name}/\`, it also has \`${outside.path}\``);
+  const dependencies = `${record.name}/node_modules`;
+  const files = entries.filter((entry) => entry.type === "file" && entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`));
+  const manifestEntry = files.find((entry) => entry.path === `${prefix}${MANIFEST_FILE_NAME}`);
+  if (!manifestEntry) throw new Error(`the tarball has no \`${record.name}/${MANIFEST_FILE_NAME}\``);
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestEntry.content.toString("utf8"));
+  } catch (error) {
+    throw new Error(`${MANIFEST_FILE_NAME} is not JSON: ${error.message}`);
+  }
+  if (manifest.name !== record.name || manifest.version !== record.version) {
+    throw new Error(`the manifest is ${manifest.name} ${manifest.version}, the submission ${record.name} ${record.version}`);
+  }
+  const sourceBytes = files.reduce((total, entry) => total + entry.content.length, 0);
+  if (sourceBytes > MAX_REVIEW_SOURCE_BYTES) throw new Error(`the source outside node_modules is ${sourceBytes} bytes; at most ${MAX_REVIEW_SOURCE_BYTES} can be reviewed`);
+  const directory = join(repositoryRoot, SUBMISSIONS_DIRECTORY_NAME, record.name, record.version);
+  rmSync(directory, { recursive: true, force: true });
+  for (const entry of files) {
+    const target = join(directory, entry.path.slice(prefix.length));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, entry.content);
+    if ((entry.mode & 0o111) !== 0) chmodSync(target, 0o755);
+  }
+  return { directory, files: files.map((entry) => entry.path.slice(prefix.length)).sort(), manifest, sourceBytes };
+}
+
+/** The display name of a submitted plugin: its manifest's, else the name with words capitalised. */
+function displayNameOf(manifest, name) {
+  if (typeof manifest.display_name === "string" && /^[\x20-\x7e]{1,60}$/.test(manifest.display_name)) return manifest.display_name;
+  return name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+
+/**
+ * The `community-plugins.json` entry of a submission. The reviewer completes `status`, `status_reason`, `tos_risk`
+ * (and `tos_notes`) and replaces `pending` in `reviewed_by` / `reviewed_at`; until then the checks refuse it.
+ */
+export function registryEntryForSubmission(record, publisher, manifest) {
+  return {
+    submission: record.id,
+    publisher_slug: record.publisher,
+    tag: `v${record.version}`,
+    tarball_sha256: record.sha256,
+    publisher: publisher.display_name,
+    display_name: displayNameOf(manifest, record.name),
+    status: "experimental",
+    status_reason: "Submitted through the marketplace; set by the reviewer.",
+    tos_risk: "none",
+    reviewed_by: "pending",
+    reviewed_at: "pending",
+  };
+}
+
+/** Title and body of the review pull request. */
+export function reviewPullRequest(record, publisher, written) {
+  const firstReview = publisher.status !== "approved";
+  const permissions = written.manifest.permissions ?? {};
+  return {
+    title: `community(${record.name}): ${record.version} from ${record.publisher} (marketplace submission)`,
+    body: [
+      `Marketplace submission \`${record.id}\`: **${record.name}** ${record.version} from publisher \`${record.publisher}\` (${publisher.display_name}).`,
+      "",
+      firstReview ? `**First submission of this publisher.** Merging also approves the publisher \`${record.publisher}\` (shown to users as "${publisher.display_name}").` : `Publisher \`${record.publisher}\` was approved before.`,
+      "",
+      `- Upload sha256: \`${record.sha256}\` (${record.size_bytes} bytes)`,
+      `- Source to review: \`${SUBMISSIONS_DIRECTORY_NAME}/${record.name}/${record.version}/\` (${written.files.length} files, ${written.sourceBytes} bytes, without node_modules)`,
+      `- Permissions: network ${Boolean(permissions.network)}, secrets ${Boolean(permissions.secrets)}, env ${(permissions.env ?? []).join(", ") || "none"}`,
+      "",
+      "What ships is this source built again by the release workflow (git-tracked files, `npm ci --omit=dev --ignore-scripts` from its lockfile), re-packed and signed by Graphrt. The publisher signs nothing.",
+      "",
+      "Review (docs/community-plugins.md, What reviewers check):",
+      "- [ ] the code, its dependencies (package-lock.json) and what it does with secrets and the network",
+      "- [ ] the manifest: name, permissions, nodes and tools, agent safety",
+      "- [ ] `community-plugins.json`: set `status`, `status_reason`, `tos_risk` (and `tos_notes` for medium / high), `reviewed_by`, `reviewed_at`",
+      "",
+      "Merge to list it (the release workflow publishes it on the merge). Close to reject it; the last comment is shown to the publisher.",
+    ].join("\n"),
+  };
+}
+
+/**
+ * The record after its review pull request changed, or null when nothing changes.
+ *
+ * @param record - A submission record with `status` `in_review` (object)
+ * @param pullRequest - `{state: "OPEN"|"MERGED"|"CLOSED", lastComment}` (object)
+ * @param now - Time (Date)
+ * @returns The new record or null (object|null)
+ */
+export function recordAfterReview(record, pullRequest, now) {
+  const updatedAt = now.toISOString().replace(/\.\d{3}Z$/, "Z");
+  if (pullRequest.state === "MERGED") return { ...record, status: "approved", note: "Reviewed and merged; it is listed after the release run signs it.", updated_at: updatedAt };
+  if (pullRequest.state === "CLOSED") {
+    const note = (pullRequest.lastComment ?? "").trim().slice(0, 500) || "The reviewer closed the review without merging it.";
+    return { ...record, status: "rejected", note, updated_at: updatedAt };
+  }
+  return null;
+}

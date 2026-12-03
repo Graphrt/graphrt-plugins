@@ -20,6 +20,7 @@ The desktop app shows these plugins with `source: "community"`, your `publisher`
 - [After the merge: mirroring and publishing](#after-the-merge-mirroring-and-publishing)
 - [New versions](#new-versions)
 - [Removal and yanking](#removal-and-yanking)
+- [Publishing through the marketplace](#publishing-through-the-marketplace)
 - [Registry reference](#registry-reference)
 
 ## Trust model
@@ -263,6 +264,36 @@ since the last reviewed tag. Older mirror releases stay, but the catalog lists o
   accept another community entry) under the name of a removed community plugin: users who installed the old
   one would get the new one as an "update", and its `community-<name>-v<version>` mirror releases still exist.
   Check `git log -p -- community-plugins.json` for the name before choosing it.
+
+## Publishing through the marketplace
+
+Instead of a GitHub release and a pull request, a publisher can submit a version from the command line. No GitHub
+account or repository is needed:
+
+```bash
+graphrt plugin publish ./acme-crm --publisher acme --publisher-name "Acme Inc."
+graphrt plugin publish --status
+```
+
+1. `graphrt plugin publish` signs you in with your graphrt collab account (collab.graphrt.com, Google), packs the
+   plugin folder (git-tracked files, without `node_modules`) and uploads it to plugins.graphrt.com. The upload waits
+   in a quarantine that is never served.
+2. The first submission claims the publisher name (`--publisher`, a slug like `acme`) for your account; Graphrt
+   approves it with that submission's review. A plugin name belongs to the first publisher that submits it.
+3. Every 15 minutes `.github/workflows/marketplace-submissions.yml` turns waiting submissions into a **draft pull
+   request** of this repo: the source goes to `submissions/<name>/<version>/` and the entry to
+   `community-plugins.json`. A source that cannot be built (`npm ci --omit=dev --ignore-scripts` needs a
+   `package-lock.json` when there are dependencies) is rejected right away with the reason.
+4. A maintainer reviews the code in the pull request, as for any community plugin, sets `status`, `status_reason`,
+   `tos_risk`, `reviewed_by` and `reviewed_at`, and merges it, or closes it with a comment saying why (the
+   publisher sees that comment as the reason).
+5. On the merge, the release workflow builds the reviewed source again, refuses it unless its files equal the
+   upload, re-packs it, and publishes it to plugins.graphrt.com (`/blobs/tarballs/<name>-<version>.tar.gz`), signed
+   with Graphrt's key like every catalog entry. Your key, if you have one, is never trusted (D12).
+
+A marketplace entry has `submission` (the submission id), `publisher_slug` and `tag` (`v<version>`) instead of
+`repository_url`, `tarball_url` and a GitHub tag; the other fields are the same. Downloads of these tarballs are
+counted from the CloudFront access logs (kept 7 days; nothing about who downloaded is kept).
 
 ## Registry reference
 `community-plugins.json` is a JSON object keyed by plugin name. Every field is a string with no surrounding

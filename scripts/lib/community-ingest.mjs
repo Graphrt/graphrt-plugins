@@ -22,9 +22,11 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCatalogV2Entry, buildPluginDetail, renderPluginDetail } from "./catalog-v2.mjs";
-import { communityReleaseTagFor, findCommunityEntryProblems, versionFromTag } from "./community-plugins.mjs";
+import { SUBMISSIONS_DIRECTORY_NAME, communityReleaseTagFor, findCommunityEntryProblems, isSubmissionEntry, versionFromTag } from "./community-plugins.mjs";
 import { findCommunityRuntimeProblems, findCommunityTextProblems } from "./community-manifest.mjs";
-import { findRebuildDifferences, rebuildCommunityPluginFromTag, summarizeRebuildDifferences } from "./community-rebuild.mjs";
+import { findRebuildDifferences, rebuildCommunityPluginFromTag, rebuildSubmittedPlugin, summarizeRebuildDifferences } from "./community-rebuild.mjs";
+import { REPO_ROOT } from "../plugins.mjs";
+import { marketplaceBaseUrl } from "./marketplace.mjs";
 import {
   COMMUNITY_SOURCE, MANIFEST_FILE_NAME, README_FILE_NAME, assembleCatalogEntry, dependsOnBrowser, extractCatalogWarning, isPinnedPath, releaseAssetUrl, sha256Hex,
   stripCatalogEntrySchemas, tarballNameFor,
@@ -261,6 +263,22 @@ function parseTopLevelJson(pluginName, archiveEntries, fileName) {
 export function buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256, sizeBytes }) {
   const releaseTag = communityReleaseTagFor(pluginName, verified.version);
   const tarballName = tarballNameFor(pluginName, verified.version);
+  if (isSubmissionEntry(registryEntry)) {
+    const reviewedTree = `${REVIEWED_SOURCE_BASE_URL}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${verified.version}`;
+    const catalogEntry = assembleCatalogEntry(verified.manifest, { sha256, sizeBytes, readmeText: verified.readmeText }, {
+      displayName: registryEntry.display_name,
+      iconAssetName: verified.icon.assetName,
+      tarballUrl: submissionTarballUrl(tarballName),
+      needsBrowser: dependsOnBrowser(verified.packageJson),
+      statusEntry: { status: registryEntry.status, reason: registryEntry.status_reason, tos_risk: registryEntry.tos_risk },
+      source: COMMUNITY_SOURCE,
+      publisher: registryEntry.publisher,
+      repositoryUrl: `${REVIEWED_SOURCE_BASE_URL.replace("/blob/", "/tree/")}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${verified.version}`,
+      readmeUrl: `${reviewedTree}/README.md`,
+    });
+    catalogEntry.publisher_slug = registryEntry.publisher_slug;
+    return { tarballName, sha256, sizeBytes, manifest: verified.manifest, readmeText: verified.readmeText, icon: verified.icon, releaseTag, catalogEntry };
+  }
   const catalogEntry = assembleCatalogEntry(verified.manifest, { sha256, sizeBytes, readmeText: verified.readmeText }, {
     displayName: registryEntry.display_name,
     iconAssetName: verified.icon.assetName,
@@ -333,15 +351,21 @@ export async function ingestCommunityPlugin(pluginName, registryEntry, context) 
   if (problems.length > 0) reject(pluginName, `invalid registry entry: ${problems.map((problem) => problem.slice(pluginName.length + 2)).join("; ")}`);
   const version = versionFromTag(registryEntry.tag);
   const releaseTag = communityReleaseTagFor(pluginName, version);
+  // A marketplace submission is mirrored to the marketplace's blobs (S3, served by CloudFront), a GitHub
+  // release to a release of this repo.
+  const submission = isSubmissionEntry(registryEntry);
+  const mirror = submission ? context.blobMirror : context.mirror;
+  if (!mirror) reject(pluginName, submission ? "no marketplace mirror is configured for submissions (MARKETPLACE_PUBLISH)" : "no mirror is configured");
+  context = { ...context, mirror };
   const mirroredBytes = readReusableMirror(pluginName, registryEntry, { ...context, releaseTag, tarballName: tarballNameFor(pluginName, version) });
-  const fetched = mirroredBytes ? null : await fetchAndRepack(pluginName, registryEntry, context);
+  const fetched = mirroredBytes ? null : submission ? await buildFromReviewedSource(pluginName, registryEntry, context) : await fetchAndRepack(pluginName, registryEntry, context);
   const shippedBytes = mirroredBytes ?? fetched.repackBytes;
   const verified = verifyCommunityTarball(pluginName, registryEntry, shippedBytes, { workDirectory, graphrtBinary, log });
   const shippedSha256 = sha256Hex(shippedBytes);
   const catalogItem = buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256: shippedSha256, sizeBytes: shippedBytes.length });
   assertCatalogFilesFit(pluginName, catalogItem, context.findPublishedCatalogSha256 ?? (() => undefined));
   // A mirror was rebuilt and compared when it was created; a new one needs the rebuild now.
-  if (fetched) await assertMatchesRebuildFromTag(pluginName, registryEntry, fetched.archiveEntries, context);
+  if (fetched && !submission) await assertMatchesRebuildFromTag(pluginName, registryEntry, fetched.archiveEntries, context);
   const mirrorAction = mirroredBytes ? "mirrored" : context.dryRun ? "would mirror" : "mirror created";
   if (mirrorAction === "mirror created") createMirror(pluginName, registryEntry, { mirror: context.mirror, releaseTag, version, tarballPath: verified.tarballPath, shippedSha256 });
   log(`${releaseTag}: ${mirrorAction === "mirrored" ? "already mirrored, unchanged" : mirrorAction} (repack ${shippedSha256} of the reviewed upload ${registryEntry.tarball_sha256})`);
@@ -381,9 +405,52 @@ async function assertMatchesRebuildFromTag(pluginName, registryEntry, authorEntr
   if (differences.length > 0) reject(pluginName, `the tarball does not match a rebuild from tag ${registryEntry.tag} (${differences.length} differences): ${summarizeRebuildDifferences(differences)}`);
 }
 
-async function fetchAndRepack(pluginName, registryEntry, { downloadTarball }) {
-  const authorBytes = await withRejectionAsync(pluginName, () => downloadTarball(registryEntry.tarball_url));
+/** Files outside `node_modules`: what a publisher uploads and a reviewer reads. */
+function withoutDependencies(pluginName, entries) {
+  const dependencies = `${pluginName}/node_modules`;
+  return entries.filter((entry) => entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`));
+}
+
+/**
+ * A submission ships what was reviewed, built again: the source the review workflow committed under
+ * `submissions/<name>/<version>/` (what the reviewer read in the pull request) is packed with this repo's packer
+ * (git-tracked files, `npm ci --omit=dev --ignore-scripts` from its lockfile), and its files outside
+ * `node_modules` must equal the upload's (sha256 checked first). The upload's own `node_modules`, if any, is never
+ * shipped. `context.rebuildSubmission(pluginName, registryEntry)` replaces the packer (tests).
+ *
+ * @returns `{archiveEntries, repackBytes}` of the canonical repack of the rebuild (object)
+ */
+async function buildFromReviewedSource(pluginName, registryEntry, context) {
+  const upload = await fetchAndRepack(pluginName, registryEntry, context);
+  const version = versionFromTag(registryEntry.tag);
+  const sourceDirectory = join(context.repositoryRoot ?? REPO_ROOT, SUBMISSIONS_DIRECTORY_NAME, pluginName, version);
+  const rebuild = context.rebuildSubmission ?? ((name) => rebuildSubmittedPlugin({
+    pluginName: name, sourceDirectory, workDirectory: context.workDirectory, maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES,
+  }));
+  mkdirSync(context.workDirectory, { recursive: true });
+  const rebuiltEntries = await withRejectionAsync(pluginName, async () => rebuild(pluginName, registryEntry), `rebuild from the reviewed source ${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${version} failed`);
+  const differences = findRebuildDifferences(withoutDependencies(pluginName, upload.archiveEntries), withoutDependencies(pluginName, rebuiltEntries));
+  if (differences.length > 0) reject(pluginName, `the upload does not match the reviewed source (${differences.length} differences): ${summarizeRebuildDifferences(differences)}`);
+  const repackBytes = withRejection(pluginName, () => createTarGz(toWritableEntries(rebuiltEntries), { mtimeSeconds: COMMUNITY_REPACK_MTIME_SECONDS }));
+  return { archiveEntries: rebuiltEntries, repackBytes };
+}
+
+async function fetchAndRepack(pluginName, registryEntry, { downloadTarball, downloadSubmission }) {
+  const authorBytes = isSubmissionEntry(registryEntry)
+    ? await withRejectionAsync(pluginName, async () => {
+      if (!downloadSubmission) throw new Error("no access to the marketplace's submissions");
+      return downloadSubmission(registryEntry.submission);
+    })
+    : await withRejectionAsync(pluginName, () => downloadTarball(registryEntry.tarball_url));
   return repackAuthorTarball(pluginName, registryEntry, authorBytes);
+}
+
+/** Where reviewed sources are read on GitHub (the review pull requests commit them on main). */
+const REVIEWED_SOURCE_BASE_URL = "https://github.com/Graphrt/graphrt-plugins/blob/main";
+
+/** The URL a mirrored submission is downloaded from: the marketplace's immutable blobs. */
+export function submissionTarballUrl(tarballName) {
+  return `${marketplaceBaseUrl()}/blobs/tarballs/${tarballName}`;
 }
 
 /**
@@ -417,6 +484,20 @@ function createMirror(pluginName, registryEntry, { mirror, releaseTag, version, 
  * @returns Markdown (string)
  */
 export function renderCommunityReleaseNotes(pluginName, registryEntry, version, mirroredSha256) {
+  if (isSubmissionEntry(registryEntry)) {
+    return [
+      `Community plugin **${escapeMarkdown(registryEntry.display_name)}** (\`${pluginName}\`) ${version}, published by ${escapeMarkdown(registryEntry.publisher)} (\`${registryEntry.publisher_slug}\`) through the marketplace.`,
+      "",
+      `- Reviewed source: ${REVIEWED_SOURCE_BASE_URL.replace("/blob/", "/tree/")}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${version}`,
+      `- Marketplace submission: \`${registryEntry.submission}\``,
+      `- Original asset sha256: \`${registryEntry.tarball_sha256}\``,
+      `- Mirrored (canonical repack) sha256: \`${mirroredSha256}\``,
+      `- Reviewed by @${registryEntry.reviewed_by} on ${registryEntry.reviewed_at}`,
+      `- Status: ${registryEntry.status}, ToS risk: ${registryEntry.tos_risk}`,
+      "",
+      "This is a canonical repack of the reviewed upload. It is never modified. A new version needs a new review.",
+    ].join("\n");
+  }
   return [
     `Community plugin **${escapeMarkdown(registryEntry.display_name)}** (\`${pluginName}\`) ${version}, published by ${escapeMarkdown(registryEntry.publisher)}.`,
     "",

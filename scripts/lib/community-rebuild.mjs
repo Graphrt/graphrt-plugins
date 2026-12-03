@@ -49,6 +49,31 @@ export function rebuildCommunityPluginFromTag({ pluginName, cloneUrl, tag, workD
 }
 
 /**
+ * Packs the reviewed source of a marketplace submission, committed by the review workflow under
+ * `submissions/<name>/<version>/` of this repo, with the same packer as a rebuild from a tag (git-tracked files
+ * only, `npm ci --omit=dev --ignore-scripts`).
+ *
+ * @param options - Rebuild options
+ * @param options.pluginName - Registry name; the committed manifest must have it (string)
+ * @param options.sourceDirectory - The committed `submissions/<name>/<version>` directory (string)
+ * @param options.workDirectory - Directory HOME and output go into (string)
+ * @param options.maxUnpackedBytes - Refuse a rebuild that unpacks to more than this (number, default: no limit)
+ * @returns The rebuilt archive's entries (object[])
+ * @throws Error - When the packer fails or the manifest names another plugin
+ */
+export function rebuildSubmittedPlugin({ pluginName, sourceDirectory, workDirectory, maxUnpackedBytes = undefined }) {
+  const rebuildRoot = mkdtempSync(join(workDirectory, `rebuild-${pluginName}-`));
+  try {
+    const environment = buildIsolatedEnvironment(join(rebuildRoot, "home"));
+    const packed = packExternalPlugin(sourceDirectory, join(rebuildRoot, "out"), { commandEnvironment: environment });
+    if (packed.name !== pluginName) throw new Error(`the reviewed manifest names \`${packed.name}\`, not \`${pluginName}\``);
+    return readTarGz(readFileSync(packed.tarballPath), { maxUnpackedBytes });
+  } finally {
+    rmSync(rebuildRoot, { recursive: true, force: true });
+  }
+}
+
+/**
  * `git clone --depth 1 --branch <tag>` with an argument array, an isolated environment, no hooks, no templates
  * and no submodules.
  *
