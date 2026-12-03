@@ -306,3 +306,14 @@ It keeps every published version, where the static indexes keep one per plugin.
   checks the shape; the release workflow refuses a version that is not published.
 - When the merge changes only this file, the release workflow re-signs the marketplace head with it (no plugin is
   released). The weekly head re-sign applies it too. The static indexes are not changed by it.
+
+## Marketplace: download statistics
+
+`.github/workflows/marketplace-stats.yml` runs daily (`scripts/marketplace-stats.mjs`) and writes
+`v1/stats/summary.json` to the marketplace bucket: per plugin and skill, the total downloads, the last 7 and 30 days,
+every version with its platforms, and the downloads per day for the last 90 days. plugins.graphrt.com serves it
+(`/v1/stats`, `/v1/plugins/<name>/stats`) and Desktop shows the numbers.
+
+The only input is the download count GitHub keeps for each release asset, read once a day; a day's count is the
+difference between two days. No IP address, user id or anything else about who downloaded is read or stored (D11).
+The counts include downloads by graphrt-plugins' own CI and are display data: no client decides anything with them.
