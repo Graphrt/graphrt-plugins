@@ -208,7 +208,7 @@ const labelAndCommentOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "todoist",
-  version: "0.2.0",
+  version: "0.2.1-beta.1",
   description: "Todoist (API v1): projects, sections, tasks (filter, completed, create, quick add, update, move, complete, reopen), labels and comments; deletes are node only",
   apiName: "Todoist API v1",
   baseUrl: "https://api.todoist.com/api/v1",
