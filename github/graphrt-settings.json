@@ -1,7 +1,7 @@
 {
   "settings": [
-    { "name": "GITHUB_TOKEN", "label": "GitHub token", "help": "A personal access token. Read access to the repositories you watch is enough for the new-release trigger.", "kind": "secret", "required": true },
-    { "name": "GITHUB_WATCH_REPOS", "label": "Repositories to watch for new releases", "help": "Written as owner/name, for example octocat/Hello-World. Up to 10, separated by commas. Needed by the \"When a new release is published\" trigger.", "multiple": true },
+    { "name": "GITHUB_TOKEN", "label": "GitHub token", "help": "Optional for the new-release trigger on public repositories (without it, checks are less frequent: GitHub allows 60 requests an hour). Needed for private repositories and all other GitHub operations. Read access is enough for the trigger.", "kind": "secret" },
+    { "name": "GITHUB_WATCH_REPOS", "label": "Repositories to watch for new releases", "help": "The repositories the \"When a new release is published\" trigger watches. Written as owner/name, for example octocat/Hello-World; up to 10, separated by commas. Required for that trigger. Public repositories work without a GitHub token.", "multiple": true },
     { "name": "GITHUB_WATCH_TAG_PREFIX", "label": "Only releases whose tag starts with", "help": "For a repository that releases several products, for example app-v. Leave empty for all releases." },
     { "name": "GITHUB_WATCH_PRERELEASES", "label": "Also react to prereleases (true or false)", "help": "Prereleases such as release candidates are skipped unless you set this to true." }
   ]

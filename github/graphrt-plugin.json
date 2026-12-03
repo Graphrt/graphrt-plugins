@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications; a trigger that starts workflows on a new release",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -3311,7 +3311,7 @@
     {
       "id": "release_published",
       "title": "When a new release is published",
-      "description": "A new release in a watched repository (set GITHUB_WATCH_REPOS; GITHUB_WATCH_TAG_PREFIX and GITHUB_WATCH_PRERELEASES narrow it). Checks about once every 30 seconds; the first check only notes the existing releases.",
+      "description": "A new release in a watched repository (set GITHUB_WATCH_REPOS; GITHUB_WATCH_TAG_PREFIX and GITHUB_WATCH_PRERELEASES narrow it). A GitHub token is optional for public repositories and needed for private ones. Checks about once every 30 seconds with a token, every 90 seconds per watched repository without one; the first check only notes the existing releases.",
       "watch": "github.wait_for_release",
       "config": {
         "timeout_seconds": 60
