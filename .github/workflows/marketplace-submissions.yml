@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write # push the submission/<id> branches
-  pull-requests: write # open the draft review pull requests
   id-token: write # OIDC for the marketplace bucket
 
 concurrency:
@@ -35,7 +34,20 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::389831884942:role/gha-publish-graphrt-plugins
           aws-region: ap-southeast-1
+      # The draft review pull requests are opened by a GitHub App, not by github.token: the Graphrt organization does not
+      # allow GitHub Actions to create pull requests. The App needs Contents and Pull requests read/write on this
+      # repository only. Its client id is the variable MARKETPLACE_APP_CLIENT_ID, its private key the secret
+      # MARKETPLACE_APP_PRIVATE_KEY of the catalog-release environment.
+      - name: Token of the marketplace GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MARKETPLACE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MARKETPLACE_APP_PRIVATE_KEY }}
+          repositories: graphrt-plugins
+          permission-contents: write
+          permission-pull-requests: write
       - name: Move the review queue along
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: node scripts/marketplace-submissions.mjs
