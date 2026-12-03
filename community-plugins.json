@@ -1,1 +1,15 @@
-{}
+{
+  "e2e-hello": {
+    "submission": "20261203-b6f917e57d14",
+    "publisher_slug": "e2e-test",
+    "tag": "v0.1.0",
+    "tarball_sha256": "f7730835e821bd652d7c13024fc2337e10c17be85a7769f46dc74b16c3d2f05f",
+    "publisher": "E2E Test",
+    "display_name": "E2e Hello",
+    "status": "experimental",
+    "status_reason": "Submitted through the marketplace; set by the reviewer.",
+    "tos_risk": "none",
+    "reviewed_by": "pending",
+    "reviewed_at": "pending"
+  }
+}

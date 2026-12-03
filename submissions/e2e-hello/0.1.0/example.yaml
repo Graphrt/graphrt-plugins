@@ -1,0 +1,10 @@
+version: "1"
+name: e2e-hello-demo
+graph:
+  nodes:
+    - { id: start, type: start, variables: [{ variable: who, type: text-input, required: true }] }
+    - { id: greet, type: e2e-hello.greet, name: "{{#start.who#}}" }
+    - { id: answer, type: answer, answer: "{{#greet.text#}}" }
+  edges:
+    - { source: start, target: greet }
+    - { source: greet, target: answer }

@@ -1,0 +1,49 @@
+{
+  "name": "e2e-hello",
+  "version": "0.1.0",
+  "description": "Test plugin of the marketplace publisher flow: greets someone",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "limits": {
+    "timeout_ms": 30000
+  },
+  "nodes": [
+    {
+      "kind": "e2e-hello.greet",
+      "title": "Greet",
+      "description": "Greets someone (replace with your own node)",
+      "category": "transform",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Who to greet (templates allowed)"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "text",
+          "type": "string",
+          "streaming": true
+        },
+        {
+          "name": "length",
+          "type": "integer"
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  }
+}
