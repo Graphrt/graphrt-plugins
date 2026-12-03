@@ -18,6 +18,9 @@ new CSV or XLSX file, and convert between the two. It uses [exceljs](https://git
 - **`convert`:** CSV/TSV → XLSX (decimal text becomes numbers, `007` stays text, or `keep_text: true`) and XLSX sheet →
   CSV.
 
+- **`extract_blocks`:** the blocks of a summary tab as named facts, with no SQL and no model: see
+  [Blocks of a summary sheet](#blocks-of-a-summary-sheet).
+
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## Prerequisites
@@ -64,6 +67,58 @@ A `read` result:
 ```
 CSV values are read as text; XLSX values keep their types. `output_name` sets the start of a generated output name; a
 UTC timestamp and random suffix are always added.
+
+## Blocks of a summary sheet
+Report tabs often hold several small tables on one sheet (one per store, market or flow), each with an optional
+title above its header row. `extract_blocks` reads such a sheet (an XLSX `sheet`, or a CSV) and returns every block as
+a **named fact** that a narrative step and its grounding check can use directly. The detection is plain code, so the
+same file always gives the same facts, and a model never writes SQL to get them.
+
+How blocks are found:
+- Touching cells form one area; a blank row or a blank column separates areas.
+- A first row with one filled cell above a row with two or more is the block's **title**, the next row is its **header**.
+- A header that repeats its first label to the right means blocks side by side, and a row equal to the header means
+  the next stacked block starts there (turn it off with `split_repeated_header: false`).
+- A lone row (a caption such as "CRM Contributions (...)") is not a table: it comes back in `notes`.
+- Block names: the title, else `block_1`, `block_2`, ...; with `name_from: first_value` the first cell of the first
+  data row (a store, a country) names a block that has no title. A name used twice gets `_2`, `_3`, ...
+- Parameters: `input`, `sheet`, `range` (look only in an A1 range), `delimiter`, `name_from`, `split_repeated_header`,
+  `row_format` (`objects` or `arrays`) and `digest`. A sheet over the read budget is refused, never cut.
+
+Result (`example-data/store-summary.csv`, `name_from: first_value`, `digest: true`):
+```json
+{ "path": ".../example-data/store-summary.csv", "format": "csv", "sheet": null, "block_count": 2, "names": ["North", "South"],
+  "facts": [
+    { "name": "North", "title": null, "range": "B3:E6", "header_row": 3, "columns": ["Store / Channel", "Orders", "Sales", "Conversion"],
+      "rows": [{ "Store / Channel": "North", "Orders": 120, "Sales": 5400.5, "Conversion": 0.031 },
+               { "Store / Channel": "Email", "Orders": 80, "Sales": 3600, "Conversion": 0.04 },
+               { "Store / Channel": "Chat", "Orders": 40, "Sales": 1800.5, "Conversion": 0.02 }], "row_count": 3 },
+    { "name": "South", "range": "B8:E11", "...": "..." } ],
+  "notes": [{ "range": "A1:A1", "values": ["Store summary (fictional numbers)"] }],
+  "digest": "North | North | Orders: 120\nNorth | North | Sales: 5400.5\n..." }
+```
+Values keep the sheet's types (CSV decimals become numbers, `007` stays text); percentages stay as stored (0.031).
+`range` is in sheet coordinates, also when you pass a `range`. `digest` is one line per value, `block | row label | column:
+value`, for a prompt that quotes numbers.
+
+Workflow: [`example-blocks.yaml`](example-blocks.yaml) runs it on the example CSV. A narrative whose numbers are
+checked against the facts (the `llm` node's grounding reads the facts, not the digest):
+```yaml
+- { id: blocks, type: excel-csv.extract_blocks, input: report.xlsx, sheet: Uplift, digest: true }
+- id: write
+  type: llm
+  model: { provider: openai, name: gpt-5.4-mini }
+  prompt_template:
+    - { role: system, text: "Write two sentences about the uplift. Quote only numbers from the facts." }
+    - { role: user, text: "FACTS:\n{{#blocks.data.digest#}}" }
+  grounding:
+    facts: [[blocks, data, facts]]
+    check: numbers
+    on_fail: output
+```
+This operation needs graphrt 0.8.0 or newer (`min_graphrt_version`): 0.8.0 is the first release that sends a node
+its workflow folder, which the relative `input` above relies on; 0.7.0 runs it only with `EXCEL_CSV_INPUT_DIRS`
+set, and older releases refuse the manifest field.
 
 ## Safety
 - **CSV injection:** when writing CSV, cells that start with `=`, `+`, `-`, `@`, tab or CR get a leading `'`, so

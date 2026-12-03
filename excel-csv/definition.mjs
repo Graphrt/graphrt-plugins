@@ -9,6 +9,7 @@
  * and a cell budget; CSV output is protected against formula injection.
  */
 import { CALL_TIMEOUT_MS, createTableClient, FILE_VARIABLES, LIMIT_VARIABLES } from "./lib/client.mjs";
+import { blockOperations } from "./operations/block-operations.mjs";
 import { tableOperations } from "./operations/table-operations.mjs";
 
 /**
@@ -20,14 +21,15 @@ import { tableOperations } from "./operations/table-operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "excel-csv",
-    version: "0.2.0",
-    description: "Local CSV/TSV and XLSX files: list sheets, read rows (sheet, A1 range, header row, row cap; formulas as values), write and convert, with CSV-injection protection",
+    version: "0.3.0",
+    minGraphrtVersion: "0.8.0",
+    description: "Local CSV/TSV and XLSX files: list sheets, read rows (sheet, A1 range, header row, row cap; formulas as values), write and convert, and extract_blocks: the titled tables of a summary sheet as named facts, with CSV-injection protection",
     extraEnv: [FILE_VARIABLES.inputDirs, FILE_VARIABLES.outputDir, FILE_VARIABLES.maxInputBytes, FILE_VARIABLES.maxOutputBytes, ...LIMIT_VARIABLES],
     localOnly: true,
     noCredentials: true,
     limits: { timeout_ms: CALL_TIMEOUT_MS, max_concurrency: 4 },
     createClient: ({ environment, workflowDir }) => createTableClient(environment, { ...dependencies, workflowDir }),
-    operations: tableOperations,
+    operations: [...tableOperations, ...blockOperations],
   };
 }
 
