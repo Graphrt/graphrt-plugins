@@ -12,9 +12,9 @@ import { AS_NODE, AS_TOOL, Excel, SKIP_WITHOUT_LIBRARIES, withTableRunner, write
 
 const options = { skip: SKIP_WITHOUT_LIBRARIES };
 
-test("manifest: local only, no secrets, four tools, row and unzip caps declared", () => {
+test("manifest: local only, no secrets, five tools, row and unzip caps declared", () => {
   const manifest = buildManifest(pluginDefinition);
-  assert.deepEqual(manifest.tools.map((tool) => tool.name), ["list_sheets", "read", "write", "convert"]);
+  assert.deepEqual(manifest.tools.map((tool) => tool.name), ["list_sheets", "read", "write", "convert", "extract_blocks"]);
   assert.equal(manifest.permissions.network, false);
   assert.equal(manifest.permissions.secrets, false);
   for (const variableName of ["EXCEL_CSV_INPUT_DIRS", "EXCEL_CSV_OUTPUT_DIR", "EXCEL_CSV_MAX_ROWS", "EXCEL_CSV_MAX_UNZIPPED_BYTES"]) assert.ok(manifest.permissions.env.includes(variableName));

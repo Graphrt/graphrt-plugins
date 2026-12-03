@@ -1,0 +1,17 @@
+# Turn the blocks of a summary sheet into named facts, with no SQL and no model.
+#   graphrt run excel-csv/example-blocks.yaml --plugins .
+# Relative paths start at this folder (graphrt 0.8.0+); with an older graphrt set EXCEL_CSV_INPUT_DIRS to
+# the absolute path of excel-csv/example-data and use `input: store-summary.csv`.
+# For an .xlsx tab add `sheet: <name>`. A narrative step that quotes `facts` and a grounding check: see README.
+version: "1"
+name: excel-csv-blocks-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: blocks, type: excel-csv.extract_blocks, input: example-data/store-summary.csv, name_from: first_value, digest: true }
+    - id: answer
+      type: answer
+      answer: "{{#blocks.data.block_count#}} blocks {{#blocks.data.names#}}; the first row of the first block: {{#blocks.data.facts.0.rows.0#}}"
+  edges:
+    - { source: start, target: blocks }
+    - { source: blocks, target: answer }
