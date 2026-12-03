@@ -1,7 +1,8 @@
 # Plan: the plugin marketplace as a service
 
-Status: approved by the owner on 2026-12-02 with the decisions in [section 8](#8-decisions-final). Phase 1 is being
-implemented in the order of [section 7](#7-prs-in-order).
+Status: approved by the owner on 2026-12-02 with the decisions in [section 8](#8-decisions-final). Phases 1 to 3
+are implemented and live at plugins.graphrt.com (see [section 9](#9-where-it-stands)); the static indexes are still
+published unchanged.
 
 Goal: replace the static catalog files (`index.json`, `index-v2.json` on the `catalog` GitHub release) with a
 marketplace service in the `graphrt` AWS account, so the catalog can grow (search, versions, channels,
@@ -376,3 +377,29 @@ Decided by the owner on 2026-12-02.
 | D10 | Support window for static indexes | Keep publishing v1 and v2 unchanged until the API client has been in Desktop and CLI releases for 3 months; then freeze v1 (keep the file, stop adding); keep v2 as the API fallback indefinitely. |
 | D11 | Statistics privacy | Count downloads only (per plugin / version / platform / day), no IP or user id stored; CloudFront logs kept 7 days. Say so in the docs. |
 | D12 | Third-party publishers | Keep "Graphrt reviews and Graphrt signs" (as for community plugins today) when self-serve submission arrives; do not let publisher keys be trusted directly until there is a reason. |
+
+### Phase 3 choices (owner, 2026-12-03)
+
+| # | Question | Decided |
+|---|----------|---------|
+| D13 | How publishers submit | `graphrt plugin publish <folder>` with a graphrt collab sign in (collab.graphrt.com, in the browser); no new web app, no new Desktop menu. |
+| D14 | Who may publish | Any collab account. The publisher slug is claimed by the first submission and approved by Graphrt at that submission's review; plugin names go to the first publisher that submits them. |
+| D15 | Review queue | Uploads wait in an S3 quarantine; every 15 minutes graphrt-plugins opens a draft pull request with the source under `submissions/<name>/<version>/` and the `community-plugins.json` entry; Graphrt reviews and merges (approved) or closes (rejected, with the reviewer's comment); the release builds the reviewed source again and signs it. No GitHub token is kept in AWS. |
+| D16 | Hosting of reviewed third-party tarballs | S3 behind CloudFront (`/blobs/tarballs/`), counted from CloudFront access logs kept 7 days (date, path and status only). |
+
+## 9. Where it stands
+
+| Step | PRs | State |
+|------|-----|-------|
+| plugins#2-#4 (statements, release on main, upload, weekly re-sign) | graphrt-plugins #139, #140, #141 | live |
+| plugins#5 (beta channel, yank, deprecate, pins) | graphrt-plugins #144 | live |
+| L1 (roles) | graphrt-landing-page #45, #47, #56 | applied |
+| M1, M2 (stack, API) | graphrt-marketplace #1-#3 | live |
+| M3 (download statistics) | graphrt-plugins #148, #150; graphrt-marketplace #4 | live (GitHub release counts daily, CloudFront logs for S3 tarballs) |
+| M4 (publishers) | graphrt-marketplace #5; graphrt-plugins #150; graphrt #291 | live; end-to-end test with a real collab account waits for the owner |
+| G1-G3 (CLI) | graphrt #279, #284, #291 | merged (next graphrt release) |
+| D1-D4 (Desktop) | graphrt-builder-desktop #257, #264, #266, #268, #271, #275 | merged (next Desktop release; pinned to graphrt main until the next graphrt tag) |
+| plugins#6 (freeze v1) | | later (D10) |
+
+Left to the owner: move the signing key into the `catalog-release` environment secret and delete the repository
+secret; keep the offline backup key offline.
