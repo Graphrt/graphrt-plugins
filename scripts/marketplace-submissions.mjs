@@ -9,7 +9,7 @@
  *   `rejected` with the reviewer's last comment.
  *
  * Usage: node scripts/marketplace-submissions.mjs [--dry-run]
- * Environment: GH_TOKEN (push and pull requests), MARKETPLACE_BUCKET, AWS credentials.
+ * Environment: GH_TOKEN (pull requests; the workflow passes a GitHub App token, the push uses the checkout credentials), MARKETPLACE_BUCKET, AWS credentials.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
