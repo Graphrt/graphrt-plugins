@@ -66,7 +66,9 @@ export function writeReviewSource(uploadBytes, record, repositoryRoot) {
   const outside = entries.find((entry) => entry.path !== record.name && !entry.path.startsWith(prefix));
   if (outside) throw new Error(`the tarball must hold one top-level directory \`${record.name}/\`, it also has \`${outside.path}\``);
   const dependencies = `${record.name}/node_modules`;
-  const files = entries.filter((entry) => entry.type === "file" && entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`));
+  // Dotfiles (.npmrc, .env, ...) are never committed: they are not shipped and could change the rebuild.
+  const files = entries.filter((entry) => entry.type === "file" && entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`)
+    && !entry.path.slice(prefix.length).split("/").some((segment) => segment.startsWith(".")));
   const manifestEntry = files.find((entry) => entry.path === `${prefix}${MANIFEST_FILE_NAME}`);
   if (!manifestEntry) throw new Error(`the tarball has no \`${record.name}/${MANIFEST_FILE_NAME}\``);
   let manifest;

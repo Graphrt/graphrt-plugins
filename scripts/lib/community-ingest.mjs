@@ -405,7 +405,7 @@ async function assertMatchesRebuildFromTag(pluginName, registryEntry, authorEntr
   if (differences.length > 0) reject(pluginName, `the tarball does not match a rebuild from tag ${registryEntry.tag} (${differences.length} differences): ${summarizeRebuildDifferences(differences)}`);
 }
 
-/** Files outside `node_modules`: what a publisher uploads and a reviewer reads. */
+/** Entries outside `node_modules`. */
 function withoutDependencies(pluginName, entries) {
   const dependencies = `${pluginName}/node_modules`;
   return entries.filter((entry) => entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`));
@@ -429,8 +429,15 @@ async function buildFromReviewedSource(pluginName, registryEntry, context) {
   }));
   mkdirSync(context.workDirectory, { recursive: true });
   const rebuiltEntries = await withRejectionAsync(pluginName, async () => rebuild(pluginName, registryEntry), `rebuild from the reviewed source ${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${version} failed`);
-  const differences = findRebuildDifferences(withoutDependencies(pluginName, upload.archiveEntries), withoutDependencies(pluginName, rebuiltEntries));
-  if (differences.length > 0) reject(pluginName, `the upload does not match the reviewed source (${differences.length} differences): ${summarizeRebuildDifferences(differences)}`);
+  // The packer leaves tests and dotfiles out and writes the manifest's checksums, so every other rebuilt file must
+  // be in the upload with the same bytes.
+  const uploaded = new Map(upload.archiveEntries.filter((entry) => entry.type === "file").map((entry) => [entry.path, entry.content]));
+  const manifestPath = `${pluginName}/${MANIFEST_FILE_NAME}`;
+  const differences = withoutDependencies(pluginName, rebuiltEntries)
+    .filter((entry) => entry.type === "file" && entry.path !== manifestPath)
+    .filter((entry) => !uploaded.get(entry.path)?.equals(entry.content))
+    .map((entry) => `${uploaded.has(entry.path) ? "differs" : "not in the upload"}: ${entry.path}`);
+  if (differences.length > 0) reject(pluginName, `the upload does not match the reviewed source (${differences.length} differences): ${differences.slice(0, 10).join("; ")}`);
   const repackBytes = withRejection(pluginName, () => createTarGz(toWritableEntries(rebuiltEntries), { mtimeSeconds: COMMUNITY_REPACK_MTIME_SECONDS }));
   return { archiveEntries: rebuiltEntries, repackBytes };
 }
