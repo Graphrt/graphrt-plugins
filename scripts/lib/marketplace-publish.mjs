@@ -15,7 +15,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
 import { applyMarketplaceState, namesMovedByState } from "./marketplace-state.mjs";
 import {
@@ -121,6 +121,12 @@ export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync } = {
       mkdirSync(directory, { recursive: true });
       aws(["s3", "sync", uri(prefix), directory, "--no-progress", "--only-show-errors"]);
     },
+    /** Keys under `prefix` (relative to `v1/`). */
+    list(prefix) {
+      const result = aws(["s3api", "list-objects-v2", "--bucket", bucket, "--prefix", `${KEY_PREFIX}${prefix}`, "--query", "Contents[].Key", "--output", "json"]);
+      const keys = JSON.parse(result.stdout || "null") ?? [];
+      return keys.map((key) => key.slice(KEY_PREFIX.length));
+    },
   };
 }
 
@@ -159,6 +165,18 @@ export function createDirectoryStore(root) {
     },
     download(prefix, directory) {
       copyTree(path(prefix), directory);
+    },
+    list(prefix) {
+      const keys = [];
+      const walk = (directory, relative) => {
+        if (!existsSync(directory)) return;
+        for (const entry of readdirSync(directory, { withFileTypes: true })) {
+          if (entry.isDirectory()) walk(join(directory, entry.name), `${relative}${entry.name}/`);
+          else keys.push(`${relative}${entry.name}`);
+        }
+      };
+      walk(path(prefix), prefix);
+      return keys.sort();
     },
   };
 }
@@ -343,4 +361,51 @@ export async function compareApiWithIndex({ baseUrl, indexV2, seq, prereleasePlu
     for (const name of new Set([...listed.stable.keys(), ...listed.beta.keys()])) if (!indexNames.has(name)) problems.push(`${kind} ${name}: served by the API, not in index-v2.json`);
   }
   return problems;
+}
+
+/** Where mirrored submission tarballs live in the bucket (served as `/blobs/tarballs/<name>-<version>.tar.gz`). */
+export const SUBMISSION_TARBALLS_PREFIX = `${BLOBS_PREFIX}tarballs/`;
+const SUBMISSION_MIRROR_NOTES_PREFIX = "publish/mirrors/";
+const SUBMISSION_UPLOADS_PREFIX = "publish/submissions/";
+
+/**
+ * The mirror of marketplace submissions for community-ingest.mjs (the counterpart of the GitHub mirror releases):
+ * the canonical repack goes to `blobs/tarballs/<name>-<version>.tar.gz`, written once (If-None-Match) and never
+ * changed, and its notes (with the reviewed upload's sha256) to `publish/mirrors/<release tag>.md`.
+ *
+ * @param store - The marketplace bucket (createS3Store / createDirectoryStore)
+ * @param workDirectory - Scratch directory for downloads (string)
+ * @returns `{readMirroredTarball, readMirrorNotes, createMirrorRelease}` (object)
+ */
+export function createSubmissionMirror(store, workDirectory) {
+  mkdirSync(workDirectory, { recursive: true });
+  const download = (key) => store.get(key, join(workDirectory, key.replace(/\//g, "_")));
+  return {
+    readMirroredTarball(releaseTag, tarballName) {
+      return download(`${SUBMISSION_TARBALLS_PREFIX}${tarballName}`)?.bytes ?? null;
+    },
+    readMirrorNotes(releaseTag) {
+      return download(`${SUBMISSION_MIRROR_NOTES_PREFIX}${releaseTag}.md`)?.bytes.toString("utf8") ?? null;
+    },
+    createMirrorRelease({ releaseTag, tarballPath, notes }) {
+      const notesPath = join(workDirectory, `${releaseTag}.md`);
+      writeFileSync(notesPath, notes);
+      // Notes first: a tarball is never there without the notes that say which upload it came from.
+      store.put(`${SUBMISSION_MIRROR_NOTES_PREFIX}${releaseTag}.md`, notesPath, { contentType: "text/markdown" });
+      store.put(`${SUBMISSION_TARBALLS_PREFIX}${basename(tarballPath)}`, tarballPath, { contentType: "application/gzip", cacheControl: IMMUTABLE_CACHE, ifNoneMatch: "*" });
+    },
+  };
+}
+
+/**
+ * Reads a submission's upload from the quarantine (`publish/submissions/<id>.tar.gz`).
+ *
+ * @returns The bytes (Buffer)
+ * @throws Error - When it is not there
+ */
+export function readSubmissionUpload(store, submissionId, workDirectory) {
+  mkdirSync(workDirectory, { recursive: true });
+  const stored = store.get(`${SUBMISSION_UPLOADS_PREFIX}${submissionId}.tar.gz`, join(workDirectory, `${submissionId}.tar.gz`));
+  if (!stored) throw new Error(`the upload of submission ${submissionId} is not in the marketplace quarantine`);
+  return stored.bytes;
 }

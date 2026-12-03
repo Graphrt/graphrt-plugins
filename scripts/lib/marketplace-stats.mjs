@@ -142,3 +142,78 @@ export function buildSummary(snapshot, history, generatedAt) {
     skills: sections.skill,
   };
 }
+
+/**
+ * Downloads of S3-hosted tarballs (`/blobs/tarballs/<name>-<version>.tar.gz`, reviewed third-party plugins) per
+ * day, from CloudFront standard access logs. Only the date, the path and the status are read: the client address
+ * and every other field are ignored and nothing of them is kept (D11). The logs themselves expire after 7 days.
+ *
+ * @param logText - One unzipped log file (string)
+ * @param knownVersions - `name -> Set(version)` of listed plugins, to split `<name>-<version>` (Map)
+ * @returns `{"<day>": {"plugin/<name>@<version>/any": n}}` (object)
+ */
+export function countTarballDownloads(logText, knownVersions) {
+  const days = {};
+  let fields = null;
+  for (const line of logText.split("\n")) {
+    if (line.startsWith("#Fields:")) {
+      fields = line.slice("#Fields:".length).trim().split(/\s+/);
+      continue;
+    }
+    if (!fields || line.startsWith("#") || line.trim() === "") continue;
+    const values = line.split("\t");
+    const value = (name) => values[fields.indexOf(name)];
+    const [day, method, path, status] = [value("date"), value("cs-method"), value("cs-uri-stem"), value("sc-status")];
+    if (method !== "GET" || status !== "200" || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) continue;
+    const match = /^\/blobs\/tarballs\/([a-z0-9][a-z0-9.+-]*)\.tar\.gz$/.exec(path ?? "");
+    if (!match) continue;
+    const where = splitNameVersion(match[1], knownVersions);
+    if (!where) continue;
+    const key = countKey({ kind: "plugin", ...where, platform: "any" });
+    const counts = (days[day] ??= {});
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return days;
+}
+
+/** `acme-crm-1.2.0` -> `{name: "acme-crm", version: "1.2.0"}` when that version is listed. */
+function splitNameVersion(stem, knownVersions) {
+  for (const [name, versions] of knownVersions) {
+    if (!stem.startsWith(`${name}-`)) continue;
+    const version = stem.slice(name.length + 1);
+    if (versions.has(version)) return { name, version };
+  }
+  return null;
+}
+
+/**
+ * Adds the CloudFront counts of days not counted yet (before `today`: a day's logs are complete the next day) to the
+ * history's `cdn_days` and the running `cdn_totals`. Each day is counted once.
+ *
+ * @returns The new `{cdn_days, cdn_totals, cdn_counted}` (object)
+ */
+export function addCdnDays(cdn, logDays, today) {
+  const next = { cdn_days: { ...(cdn?.cdn_days ?? {}) }, cdn_totals: { ...(cdn?.cdn_totals ?? {}) }, cdn_counted: [...(cdn?.cdn_counted ?? [])] };
+  for (const [day, counts] of Object.entries(logDays).sort(([left], [right]) => left.localeCompare(right))) {
+    if (day >= today || next.cdn_counted.includes(day)) continue;
+    next.cdn_days[day] = counts;
+    for (const [key, count] of Object.entries(counts)) next.cdn_totals[key] = (next.cdn_totals[key] ?? 0) + count;
+    next.cdn_counted.push(day);
+  }
+  next.cdn_counted = next.cdn_counted.sort().slice(-HISTORY_DAYS);
+  const oldest = next.cdn_counted[0];
+  for (const day of Object.keys(next.cdn_days)) if (oldest && day < oldest) delete next.cdn_days[day];
+  return next;
+}
+
+/** A snapshot and day history with the CloudFront counts added in. */
+export function mergeCdnCounts(snapshot, days, cdn) {
+  const counts = { ...snapshot.counts };
+  for (const [key, total] of Object.entries(cdn?.cdn_totals ?? {})) counts[key] = (counts[key] ?? 0) + total;
+  const merged = Object.fromEntries(Object.entries(days).map(([day, dayCounts]) => [day, { ...dayCounts }]));
+  for (const [day, dayCounts] of Object.entries(cdn?.cdn_days ?? {})) {
+    const target = (merged[day] ??= {});
+    for (const [key, count] of Object.entries(dayCounts)) target[key] = (target[key] ?? 0) + count;
+  }
+  return { snapshot: { ...snapshot, counts }, days: Object.fromEntries(Object.keys(merged).sort().map((day) => [day, merged[day]])) };
+}

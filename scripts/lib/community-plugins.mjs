@@ -44,7 +44,22 @@ const REQUIRED_FIELDS = [
 ];
 const OPTIONAL_FIELDS = ["tos_notes"];
 const KNOWN_FIELDS = new Set([...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]);
+/**
+ * A version a publisher submitted through the marketplace (`graphrt plugin publish`) instead of a GitHub release:
+ * its reviewed source is committed under `submissions/<name>/<version>/` by the review workflow, and the upload
+ * waits in the marketplace's quarantine. See docs/community-plugins.md, "Publishing through the marketplace".
+ */
+const SUBMISSION_REQUIRED_FIELDS = [
+  "submission", "publisher_slug", "tag", "tarball_sha256", "publisher", "display_name", "status", "status_reason", "tos_risk",
+  "reviewed_by", "reviewed_at",
+];
+const SUBMISSION_KNOWN_FIELDS = new Set([...SUBMISSION_REQUIRED_FIELDS, ...OPTIONAL_FIELDS]);
+const SUBMISSION_ID_PATTERN = /^\d{8}-[0-9a-f]{12}$/;
+const PUBLISHER_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,38}$/;
+/** Where the review workflow commits the source of a submitted version. */
+export const SUBMISSIONS_DIRECTORY_NAME = "submissions";
 const STRING_LIMITS = {
+  submission: 21, publisher_slug: 39,
   repository_url: MAX_URL_LENGTH, tag: MAX_TAG_LENGTH, tarball_url: MAX_URL_LENGTH, tarball_sha256: 64, publisher: MAX_PUBLISHER_LENGTH,
   display_name: MAX_DISPLAY_NAME_LENGTH, status: 20, status_reason: MAX_STATUS_REASON_LENGTH, tos_risk: 20, tos_notes: MAX_TOS_NOTES_LENGTH,
   reviewed_by: MAX_REVIEWER_LENGTH, reviewed_at: 10,
@@ -166,14 +181,20 @@ function findNameProblems(pluginName, officialPluginNames) {
   return problems;
 }
 
+/** Whether a registry entry is a marketplace submission (else a GitHub release). */
+export function isSubmissionEntry(registryEntry) {
+  return Object.hasOwn(registryEntry ?? {}, "submission");
+}
+
 /** Required fields are present, every field is known, and every value is a bounded, printable string. */
 function findFieldShapeProblems(pluginName, registryEntry) {
   const problems = [];
-  for (const fieldName of REQUIRED_FIELDS) {
+  const [required, known] = isSubmissionEntry(registryEntry) ? [SUBMISSION_REQUIRED_FIELDS, SUBMISSION_KNOWN_FIELDS] : [REQUIRED_FIELDS, KNOWN_FIELDS];
+  for (const fieldName of required) {
     if (!Object.hasOwn(registryEntry, fieldName)) problems.push(`${pluginName}: missing \`${fieldName}\``);
   }
   for (const [fieldName, fieldValue] of Object.entries(registryEntry)) {
-    if (!KNOWN_FIELDS.has(fieldName)) problems.push(`${pluginName}: unknown field \`${fieldName}\``);
+    if (!known.has(fieldName)) problems.push(`${pluginName}: unknown field \`${fieldName}\``);
     else if (typeof fieldValue !== "string") problems.push(`${pluginName}: \`${fieldName}\` must be a string`);
     else if (fieldValue.trim() === "" || fieldValue !== fieldValue.trim()) problems.push(`${pluginName}: \`${fieldName}\` must be non-empty without surrounding whitespace`);
     else if (fieldValue.length > STRING_LIMITS[fieldName]) problems.push(`${pluginName}: \`${fieldName}\` is longer than ${STRING_LIMITS[fieldName]} characters`);
@@ -182,9 +203,18 @@ function findFieldShapeProblems(pluginName, registryEntry) {
   return problems;
 }
 
-/** Repository, tag, tarball URL and checksum. */
+/** Repository, tag, tarball URL and checksum (or, for a submission, its id, publisher, version and checksum). */
 function findSourceProblems(pluginName, registryEntry) {
   const problems = [];
+  if (isSubmissionEntry(registryEntry)) {
+    if (!SUBMISSION_ID_PATTERN.test(registryEntry.submission)) problems.push(`${pluginName}: submission \`${registryEntry.submission}\` is not a marketplace submission id`);
+    if (!PUBLISHER_SLUG_PATTERN.test(registryEntry.publisher_slug) || ["graphrt", "official"].includes(registryEntry.publisher_slug)) {
+      problems.push(`${pluginName}: publisher_slug \`${registryEntry.publisher_slug}\` is not a publisher slug`);
+    }
+    if (!versionFromTag(registryEntry.tag)) problems.push(`${pluginName}: tag \`${registryEntry.tag}\` must be v<semver>, e.g. v1.2.0`);
+    if (!SHA256_PATTERN.test(registryEntry.tarball_sha256)) problems.push(`${pluginName}: tarball_sha256 must be 64 lowercase hex characters`);
+    return problems;
+  }
   const repositoryMatch = GITHUB_REPOSITORY_URL_PATTERN.exec(registryEntry.repository_url);
   if (!repositoryMatch || [".", ".."].includes(repositoryMatch[2]) || repositoryMatch[2].endsWith(".git")) {
     problems.push(`${pluginName}: repository_url must be https://github.com/<owner>/<repo> (no .git suffix, no trailing slash)`);

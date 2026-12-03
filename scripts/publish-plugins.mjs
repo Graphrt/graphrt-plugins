@@ -65,6 +65,7 @@ import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import { writeMarketplaceFiles } from "./lib/marketplace.mjs";
+import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
 import {
   findPublishedTarballs,
   findUploadedDigestMismatches,
@@ -565,8 +566,21 @@ async function collectCommunityPlugins(options, targetCommit) {
     graphrtBinary: selectCommunityGraphrtBinary(process.env, console.error),
     mirror: createGithubMirror(options, targetCommit),
     downloadTarball: (url) => downloadHttpsBytes(url),
+    // Marketplace submissions (MARKETPLACE_PUBLISH with the marketplace role): uploads from the quarantine, mirrors
+    // to the marketplace's blobs. Without it a submission entry is skipped with its reason.
+    ...marketplaceSubmissionAccess(options),
     findPublishedCatalogSha256: createPublishedCatalogLookup(options.outputDirectory),
   });
+}
+
+function marketplaceSubmissionAccess(options) {
+  if (process.env.MARKETPLACE_PUBLISH !== "1") return {};
+  const store = createS3Store(process.env[MARKETPLACE_BUCKET_VARIABLE]?.trim() || DEFAULT_MARKETPLACE_BUCKET);
+  const workDirectory = join(options.outputDirectory, "submissions");
+  return {
+    blobMirror: createSubmissionMirror(store, workDirectory),
+    downloadSubmission: (submissionId) => readSubmissionUpload(store, submissionId, workDirectory),
+  };
 }
 
 /** Tests, packs and verifies plugins, then publishes missing releases; returns every published plugin. */
