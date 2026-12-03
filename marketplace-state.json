@@ -1,5 +1,11 @@
 {
   "$comment": "Yanks, deprecations and channel pins of plugins.graphrt.com, signed into the marketplace head on merge. See scripts/lib/marketplace-state.mjs and docs/catalog.md.",
-  "plugins": {},
+  "plugins": {
+    "todoist": {
+      "yanked": {
+        "0.2.1-beta.1": "Test of the marketplace yank path; use 0.2.0"
+      }
+    }
+  },
   "skills": {}
 }
