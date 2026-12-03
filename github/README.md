@@ -38,11 +38,11 @@ No `npm install` needed: the plugin has no dependencies.
 ## Configuration
 | Variable | Required | Description |
 |---|---|---|
-| `GITHUB_TOKEN` | yes | Fine-grained or classic personal access token, or a GitHub App installation token |
+| `GITHUB_TOKEN` | yes, except for the trigger on public repositories | Fine-grained or classic personal access token, or a GitHub App installation token. Every operation except the new-release trigger needs it; the trigger works without it for public repositories (see [Trigger: new release](#trigger-new-release)) |
 | `GITHUB_TOOL_ALLOW_WRITE` | no | `1` lets agent tools create/update issues, comment, open pull requests and mark notifications read |
 | `GITHUB_TOOL_ALLOW_CI` | no | `1` lets agent tools re-run workflow runs |
 | `GITHUB_TOOL_ALLOWED_REPOS` | for tool writes | Comma-separated `owner/name` repositories agent tools may write to (`*` = any) |
-| `GITHUB_WATCH_REPOS` | for the trigger | Comma-separated `owner/name` repositories the `release_published` trigger watches (at most 10) |
+| `GITHUB_WATCH_REPOS` | for the trigger | The repositories the `release_published` trigger watches, written `owner/name` (for example `octocat/Hello-World`), separated by commas, at most 10. Public repositories need no token |
 | `GITHUB_WATCH_TAG_PREFIX` | no | Only releases whose tag starts with this (e.g. `app-v`), for a repository with several products |
 | `GITHUB_WATCH_PRERELEASES` | no | `true` also reports prereleases (default: skipped) |
 
@@ -100,9 +100,20 @@ stores its cursor; each event carries the inputs `repo`, `tag`, `name`, `notes` 
 - **What counts:** published releases only; drafts are skipped, prereleases only when asked for. A draft that is
   published later fires then. Several new releases come oldest first. The 50 newest releases of a repository are
   looked at, so more than 50 releases between two checks would lose the oldest of them.
-- **How often:** about every 30 seconds while the host is running (`poll_interval_seconds`), three requests per
-  60-second call, per repository. That is far under the 5,000 requests an hour of a token; a repository the token
-  cannot see ends the call with `not_found` naming it, and a rate limit with `rate_limited`.
+- **Token optional for public repositories:** without `GITHUB_TOKEN` the trigger reads public repositories anonymously
+  (no `Authorization` header is sent); with a token it is used, which gives far more room. A private repository, or a
+  name that does not exist, ends the call with `not_found` saying the repository "is private or was not found" and
+  pointing to the token setting. Every other operation still needs a token.
+- **How often, with a token:** about every 30 seconds while the host is running (`poll_interval_seconds`), three
+  requests per 60-second call, per repository. That is far under the 5,000 requests an hour of a token; a repository
+  the token cannot see ends the call with `not_found` naming it, and a rate limit with `rate_limited`.
+- **How often, without a token:** GitHub allows 60 anonymous requests an hour per IP address, so the plugin keeps to
+  40 of them. One look costs one request per repository, so the pause between two looks is at least 90 seconds times
+  the number of repositories (1 repository: 90 s, 2: 3 min, 10: 15 min), whatever `poll_interval_seconds` says. The
+  time of the last look travels in the cursor, so the pause also holds from one call to the next. When the limit is
+  used up anyway (for example another program on the same IP), the call ends with `rate_limited` naming the
+  repository and advising to add a GitHub token. Add a token when releases must show up within seconds or many
+  repositories are watched.
 - **Only while the host runs:** a release published while Desktop is closed fires when it starts again (it is newer
   than the stored cursor), as long as it is still among the 50 newest.
 

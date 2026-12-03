@@ -10,6 +10,7 @@
 import { PluginError } from "./shared/graphrt-plugin.mjs";
 import { pathSegment } from "./shared/path.mjs";
 import { sleepUnlessCancelled } from "./shared/sleep.mjs";
+import { anonymousIntervalSeconds } from "./anonymous-access.mjs";
 
 export const WATCH_REPOS_ENV = "GITHUB_WATCH_REPOS";
 export const WATCH_TAG_PREFIX_ENV = "GITHUB_WATCH_TAG_PREFIX";
@@ -21,6 +22,7 @@ export const MAX_NOTES_CHARS = 50000;
 const CURSOR_PREFIX = "ghr1.";
 const MAX_CURSOR_CHARS = 8192;
 const RELEASES_PER_PAGE = 50;
+const ANONYMOUS_LIMIT_PER_HOUR = 60;
 const REPO_PATTERN = /^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/;
 
 const invalidInput = (message) => new PluginError(message, { kind: "invalid_input" });
@@ -67,11 +69,13 @@ export function resolveRepos(reposArgument, environment) {
 /**
  * Cursor text: the filter in force and, per repository, the ids of the matching releases already seen.
  *
- * @param state - `{filter, seen}` (object)
+ * @param state - `{filter, seen, lookedAt?}`; lookedAt (epoch ms of the last look) is only kept when there is no token (object)
  * @returns Cursor (string)
  */
 export function encodeCursor(state) {
-  return CURSOR_PREFIX + Buffer.from(JSON.stringify({ f: state.filter, s: state.seen }), "utf8").toString("base64url");
+  const payload = { f: state.filter, s: state.seen };
+  if (state.lookedAt !== undefined) payload.l = state.lookedAt;
+  return CURSOR_PREFIX + Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
 
 /**
@@ -79,7 +83,7 @@ export function encodeCursor(state) {
  * silently (an error would make the host retry the same stored cursor for ever).
  *
  * @param cursor - Cursor text (string, optional)
- * @returns `{filter, seen}` or null (object | null)
+ * @returns `{filter, seen, lookedAt?}` or null (object | null)
  */
 export function decodeCursor(cursor) {
   if (typeof cursor !== "string" || !cursor.startsWith(CURSOR_PREFIX) || cursor.length > MAX_CURSOR_CHARS) return null;
@@ -87,7 +91,8 @@ export function decodeCursor(cursor) {
     const state = JSON.parse(Buffer.from(cursor.slice(CURSOR_PREFIX.length), "base64url").toString("utf8"));
     const validSeen = state && typeof state.s === "object" && state.s !== null && !Array.isArray(state.s)
       && Object.values(state.s).every((ids) => Array.isArray(ids) && ids.every((id) => Number.isSafeInteger(id)));
-    return typeof state?.f === "string" && validSeen ? { filter: state.f, seen: state.s } : null;
+    if (typeof state?.f !== "string" || !validSeen) return null;
+    return Number.isFinite(state.l) ? { filter: state.f, seen: state.s, lookedAt: state.l } : { filter: state.f, seen: state.s };
   } catch {
     return null;
   }
@@ -132,13 +137,26 @@ const publishedMs = (event) => {
   return Number.isFinite(milliseconds) ? milliseconds : 0;
 };
 
+// Without a token the client sends no Authorization header (`requestPublic`); only public repositories answer.
+function describeFailure(repo, requestError, anonymous) {
+  if (anonymous && requestError.kind === "not_found") {
+    return `${repo}: this repository is private or was not found. Check the name (owner/repo); to watch a private repository, add a GitHub token in the plugin settings (GITHUB_TOKEN)`;
+  }
+  if (anonymous && requestError.kind === "rate_limited") {
+    return `${repo}: GitHub allows only ${ANONYMOUS_LIMIT_PER_HOUR} requests an hour without a token and that limit is used up. Add a GitHub token in the plugin settings (GITHUB_TOKEN) so the watch can go on; reading releases needs no extra permission. It will try again later`;
+  }
+  return `${repo}: ${requestError.message}`;
+}
+
 async function listReleases(client, repo, signal) {
   const [owner, name] = repo.split("/");
+  const anonymous = client.anonymous === true;
+  const sendRequest = anonymous ? client.requestPublic : client.request;
   try {
-    return await client.request({ method: "GET", path: `/repos/${pathSegment(owner)}/${pathSegment(name)}/releases`, query: { per_page: RELEASES_PER_PAGE }, signal, timeoutMs: 15000 });
+    return await sendRequest({ method: "GET", path: `/repos/${pathSegment(owner)}/${pathSegment(name)}/releases`, query: { per_page: RELEASES_PER_PAGE }, signal, timeoutMs: 15000 });
   } catch (requestError) {
     if (!(requestError instanceof PluginError)) throw requestError;
-    const failure = new PluginError(`${repo}: ${requestError.message}`, { kind: requestError.kind, retryable: requestError.retryable, retryAfterMs: requestError.retryAfterMs });
+    const failure = new PluginError(describeFailure(repo, requestError, anonymous), { kind: requestError.kind, retryable: requestError.retryable, retryAfterMs: requestError.retryAfterMs });
     failure.cause = requestError;
     throw failure;
   }
@@ -200,17 +218,32 @@ export function createWaitForReleaseOperation(dependencies = {}) {
         tagPrefix: (args.tag_prefix ?? environment?.[WATCH_TAG_PREFIX_ENV] ?? "").trim(),
         includePrereleases: readFlag(args.include_prereleases, "include_prereleases") ?? readFlag(environment?.[WATCH_PRERELEASES_ENV], WATCH_PRERELEASES_ENV) ?? false,
       };
+      // Without a token GitHub allows 60 requests an hour, so the looks are spaced further apart (see anonymousIntervalSeconds);
+      // the time of the last look travels in the cursor, so the spacing also holds from one call to the next.
+      const anonymous = client.anonymous === true;
+      const intervalMs = (anonymous ? anonymousIntervalSeconds(repos.length, args.poll_interval_seconds) : args.poll_interval_seconds) * 1000;
       let previous = decodeCursor(args.cursor);
       const timeoutMs = args.timeout_seconds * 1000;
       const startedAt = now();
+      const remaining = () => timeoutMs - (now() - startedAt);
       for (;;) {
+        if (anonymous && previous?.lookedAt !== undefined) {
+          const waitMs = Math.min(intervalMs, previous.lookedAt + intervalMs - now());
+          if (waitMs > 0) {
+            const reachesNextLook = waitMs <= remaining();
+            const sleepMs = Math.min(waitMs, Math.max(remaining(), 0));
+            if (sleepMs > 0) await sleep(sleepMs, signal);
+            // Too early for the next look and no time left: end the call, keeping the cursor as it was.
+            if (!reachesNextLook) return { data: { events: [], cursor: encodeCursor(previous) } };
+          }
+        }
+        const lookedAt = now();
         const { events, state } = await checkReleases(client, { repos, filter, previous }, signal);
-        const cursor = encodeCursor(state);
+        const cursor = encodeCursor(anonymous ? { ...state, lookedAt } : state);
         if (events.length > 0) return { data: { events, cursor } };
         previous = decodeCursor(cursor);
-        const remainingMs = timeoutMs - (now() - startedAt);
-        if (remainingMs <= 0) return { data: { events: [], cursor } };
-        await sleep(Math.min(args.poll_interval_seconds * 1000, remainingMs), signal);
+        if (remaining() <= 0) return { data: { events: [], cursor } };
+        await sleep(Math.min(intervalMs, remaining()), signal);
       }
     },
   };
