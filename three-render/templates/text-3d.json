@@ -1,0 +1,46 @@
+{
+  "id": "text-3d",
+  "title": "3D title",
+  "description": "A bevelled 3D headline that spins in with a bounce, over a slow ring and a gentle push-in. Latin letters only (the shipped typeface has no other glyphs).",
+  "parameters": {
+    "text": { "type": "string", "default": "GRAPHRT", "maxLength": 40, "description": "The headline (Latin letters, digits, common punctuation)" },
+    "depth": { "type": "number", "default": 0.35, "minimum": 0, "maximum": 2, "description": "How thick the letters are" }
+  },
+  "colors": {
+    "primary": "#ff5a36",
+    "secondary": "#ffffff",
+    "accent": "#36c5ff",
+    "background": "#101820"
+  },
+  "defaults": { "duration": 4, "fps": 30, "width": 1080, "height": 1920 },
+  "camera": {
+    "fov": 35,
+    "position": [0, 0, 9],
+    "look_at": [0, 0, 0],
+    "animations": [{ "property": "position.z", "keyframes": [[0, 9.8], ["end", 8.4]], "easing": "easeInOutQuad" }]
+  },
+  "lights": [
+    { "type": "hemisphere", "color": "#ffffff", "ground_color": "#223344", "intensity": 1.4 },
+    { "type": "directional", "color": "#ffffff", "intensity": 2.6, "position": [3, 4, 5] },
+    { "type": "point", "color": "$accent", "intensity": 60, "position": [-4, -2, 4] }
+  ],
+  "objects": [
+    {
+      "id": "title", "type": "text", "text": "{{text}}", "size": 1, "depth": "{{depth}}", "fit_width": 2.8,
+      "material": { "color": "$primary", "metalness": 0.25, "roughness": 0.35 },
+      "animations": [
+        { "property": "scale.all", "keyframes": [[0, 0.01], [0.9, 1]], "easing": "easeOutBack" },
+        { "property": "rotation.y", "keyframes": [[0, -1.6], [1.3, 0]], "easing": "easeOutCubic" }
+      ]
+    },
+    {
+      "id": "ring", "type": "torus", "radius": 1.5, "tube": 0.02, "position": [0, 0, -1.2],
+      "material": { "type": "basic", "color": "$secondary", "opacity": 0.8 },
+      "animations": [
+        { "property": "rotation.z", "spin": 0.08 },
+        { "property": "rotation.x", "keyframes": [[0, 0.9], ["end", 0.5]], "easing": "easeInOutQuad" },
+        { "property": "opacity", "keyframes": [[0, 0], [1, 0.8]], "easing": "easeOutQuad" }
+      ]
+    }
+  ]
+}

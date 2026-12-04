@@ -1,0 +1,30 @@
+{
+  "settings": [
+    {
+      "name": "THREE_RENDER_OUTPUT_DIR",
+      "label": "Folder for finished 3D clips",
+      "help": "Where the rendered videos and preview pictures are saved. Nothing in it is ever replaced.",
+      "kind": "folder",
+      "required": true
+    },
+    {
+      "name": "THREE_RENDER_INPUT_DIRS",
+      "label": "Folders with your pictures",
+      "help": "Only needed for templates that take a product picture or a logo: the folders those PNG, JPEG or WebP files are in.",
+      "kind": "folder",
+      "multiple": true
+    },
+    {
+      "name": "THREE_RENDER_TEMPLATES_DIR",
+      "label": "Folder with your own scene templates",
+      "help": "Optional: JSON files in the same format as the ready-made templates. A file with a ready-made template's name replaces it.",
+      "kind": "folder"
+    },
+    {
+      "name": "THREE_RENDER_TIMEOUT_MS",
+      "label": "Longest render time (milliseconds)",
+      "kind": "number",
+      "default": 600000
+    }
+  ]
+}

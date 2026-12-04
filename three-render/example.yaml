@@ -1,0 +1,18 @@
+# three-render example: lists the scene templates and shows what the 3D title template takes. Free: no key, no network,
+# nothing is rendered or written.
+#   graphrt run three-render/example.yaml --plugins .
+# To render, set THREE_RENDER_OUTPUT_DIR and use three-render.render_scene (see the README).
+version: "1"
+name: three-render-example
+description: List the 3D scene templates
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: templates, type: three-render.list_templates }
+    - id: end
+      type: end
+      outputs:
+        - { variable: templates, value_selector: [templates, data] }
+  edges:
+    - { source: start, target: templates }
+    - { source: templates, target: end }

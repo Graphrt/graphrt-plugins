@@ -1,0 +1,13 @@
+{
+  "name": "graphrt-plugin-three-render",
+  "version": "0.1.0",
+  "private": true,
+  "description": "graphrt plugin: 3D scene templates rendered to video with three.js, headless and without a GPU",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": {
+    "gl": "8.1.6",
+    "three": "0.162.0"
+  }
+}

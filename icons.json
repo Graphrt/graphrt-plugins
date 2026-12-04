@@ -791,6 +791,12 @@
     "version": "16.38.1",
     "color": "#000000"
   },
+  "three-render": {
+    "source": "lucide",
+    "slug": "box",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "tiktok-ads": {
     "source": "simple-icons",
     "slug": "tiktok",

@@ -686,6 +686,11 @@
     "tos_risk": "low",
     "tos_notes": "Meta Developer Policies: consent before publishing on someone's behalf, no spam; Threads caps API posts (250) and replies (1,000) per 24 h."
   },
+  "three-render": {
+    "status": "experimental",
+    "reason": "Local only; renders verified live on Linux (Xvfb + Mesa software GL), covered by tests with fakes elsewhere; not yet run on Windows or macOS, and the native `gl` addon is not packed per platform yet.",
+    "tos_risk": "none"
+  },
   "tiktok-ads": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

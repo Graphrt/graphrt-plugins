@@ -1,6 +1,6 @@
 {
   "lib/agent-send-policy.mjs": ["fonnte", "google-business-profile-api", "line-messaging", "linkedin-api", "meta-api", "qontak", "shopee-api", "short-video", "social-publisher", "telegram-bot", "threads-api", "tiktok-api", "tiktok-shop-api", "twilio", "vonage", "wablas", "whatsapp-api", "whatsapp-web", "x-api", "youtube-api"],
-  "lib/file-access.mjs": ["document-templates", "excel-csv", "ffmpeg", "image-tools", "local-files", "ocr-tesseract", "pdf-tools", "pptx-template", "qr-code", "sftp", "short-video", "social-publisher"],
+  "lib/file-access.mjs": ["document-templates", "excel-csv", "ffmpeg", "image-tools", "local-files", "ocr-tesseract", "pdf-tools", "pptx-template", "qr-code", "sftp", "short-video", "social-publisher", "three-render"],
   "lib/isolated-task.mjs": ["document-templates", "excel-csv", "pdf-tools", "pptx-template"],
   "lib/pdf-protection.mjs": ["document-templates", "pdf-tools"],
   "lib/project-folder.mjs": ["duckdb", "excel-csv", "local-files"],
