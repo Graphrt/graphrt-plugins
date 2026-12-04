@@ -52,10 +52,10 @@ Measured end to end: [render-path-benchmark.md](render-path-benchmark.md#end-to-
 1. **Chromium engine** behind the same `render_scene` (`engine: auto | gl | chromium`): WebGL 2, newest three.js, no X server, which would
    also be the way to Windows and macOS without bundling an addon. 74 ms/frame with `toDataURL`. Only if the owner lifts "Linux only".
 2. **One call instead of a workflow** for niche scenes, if graphrt lets a plugin ask the host to run another plugin's node (see graphrt-cli-check.md).
-3. **A ready-made short-video agent with 3D layers**: needs the repository's agent rules to allow a declared second plugin.
+3. ~~A ready-made short-video agent with 3D layers~~ done: `uses_plugins` in `graphrt-agents.json` (agents `make-short-video-3d`, `buat-video-pendek-3d`).
 4. **More templates and objects**: stat counter, 3D chart bars (data in `params`), device mockup with a screen picture,
    extruded SVG logos; a `font` parameter for non-Latin text.
-5. **PNG sequences as short-video overlays** (today overlays are `.mov` / `.webm` files).
+5. ~~PNG sequences as short-video overlays~~ done: `<folder>/sequence.json` as a clip, frames checked.
 6. **Environment lighting** (a small built-in HDR through PMREM) if WebGL 1 allows it, so metals look right.
 
 ## Risks

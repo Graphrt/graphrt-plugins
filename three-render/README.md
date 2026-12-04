@@ -110,7 +110,7 @@ this plugin wrote. The plugins never call each other; the clip file is the whole
 (`{title}`, `{scene.1.headline}`, `{niche.handle}`, `{niche.accent}`...). short-video's `plan_overlays` fills them in for each script, a workflow
 renders each scene with `three-render.render_scene` in an `iteration`, and `render_video` lays the clips. No per-client code: the niche JSON is the
 configuration. The full workflow, which runs end to end with `graphrt run` (free, with `preview: true`), is
-[examples/short-video-niche-3d.yaml](examples/short-video-niche-3d.yaml) with [examples/niche-3d/](examples/niche-3d/). See the
+[examples/short-video-niche-3d.yaml](examples/short-video-niche-3d.yaml) with [examples/niche-3d/](examples/niche-3d/). The ready-made short-video agents **Make a short video with 3D layers** / **Buat video pendek dengan lapisan 3D** do the same behind two questions. A `png_sequence` result is a short-video overlay too (`<folder>/sequence.json`). See the
 [short-video README](../short-video/README.md#3d-layers-that-follow-the-videos-content) and [docs/graphrt-cli-check.md](docs/graphrt-cli-check.md).
 
 To lay a clip over any other video by hand: `ffmpeg -i base.mp4 -i clip.mov -filter_complex "[0][1]overlay=format=auto" out.mp4`

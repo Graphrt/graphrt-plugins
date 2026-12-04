@@ -129,6 +129,13 @@
             "default": false,
             "description": "true: a silent video with evenly timed captions and no OpenAI call, free, to check the look, the overlays and the timing"
           },
+          "drawn": {
+            "type": "array",
+            "description": "The finished clips of the niche's scene overlays, in the order the niche lists them: the results of three-render.render_scene (each has `file_name`), one per scene overlay of the niche",
+            "items": {
+              "type": "object"
+            }
+          },
           "overlays": {
             "type": "array",
             "maxItems": 4,
@@ -138,7 +145,7 @@
               "properties": {
                 "clip": {
                   "type": "string",
-                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render"
+                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render, or <folder>/sequence.json of a three-render PNG sequence"
                 },
                 "at": {
                   "type": [
@@ -413,6 +420,13 @@
             "default": false,
             "description": "true: a silent video with evenly timed captions and no OpenAI call, free, to check the look, the overlays and the timing"
           },
+          "drawn": {
+            "type": "array",
+            "description": "The finished clips of the niche's scene overlays, in the order the niche lists them: the results of three-render.render_scene (each has `file_name`), one per scene overlay of the niche",
+            "items": {
+              "type": "object"
+            }
+          },
           "overlays": {
             "type": "array",
             "maxItems": 4,
@@ -422,7 +436,7 @@
               "properties": {
                 "clip": {
                   "type": "string",
-                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render"
+                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render, or <folder>/sequence.json of a three-render PNG sequence"
                 },
                 "at": {
                   "type": [

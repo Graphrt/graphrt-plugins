@@ -83,16 +83,27 @@ test("plan_overlays returns the scenes to render and the ready clips, free and w
   });
 });
 
-test("render_video refuses a niche whose overlays are still scenes, and says what to do", async () => {
-  await withNiche([{ scene: { template: "text-3d", params: { text: "{title}" } } }], async ({ niches, output }) => {
+test("render_video takes the drawn clips of the niche's scenes in order, and refuses a mismatch with an explanation", async () => {
+  await withNiche([{ clip: "brand.webm", at: "outro" }, { scene: { template: "text-3d", params: { text: "{title}" } }, at: "scene-1" }, { scene: { template: "logo-reveal" }, at: "cta", position: "center", scale: 0.5 }], async ({ niches, output }) => {
+    for (const name of ["brand.webm", "t1.webm", "t2.webm"]) await writeFile(join(output, name), "clip");
     const runProcess = createFakeFfmpeg();
     const run = createRunner({ SHORT_VIDEO_NICHES_DIR: niches, SHORT_VIDEO_OUTPUT_DIR: output }, { fetchImpl: createRoutingFetch([]), runProcess });
-    await assert.rejects(run("render_video", { niche: "kopi", script: SAMPLE_SCRIPT, preview: true }, AS_NODE), { kind: "invalid_input", message: /plan_overlays.*three-render\.render_scene/s });
+    const call = (extra) => run("render_video", { niche: "kopi", script: SAMPLE_SCRIPT, preview: true, ...extra }, AS_NODE);
+    await assert.rejects(call({}), { kind: "invalid_input", message: /2 overlays that are scenes.*0 drawn clips were given.*plan_overlays.*render_scene.*`drawn`/s });
+    await assert.rejects(call({ drawn: [{ file_name: "t1.webm" }] }), { message: /1 drawn clip was given/ });
+    await assert.rejects(call({ drawn: [{ file_name: "t1.webm" }, {}] }), { message: /drawn\[1\] must be a result of three-render\.render_scene/ });
     assert.equal(runProcess.runs.length, 0);
-    // Given the finished clips, the call renders.
-    await writeFile(join(output, "title.webm"), "clip");
-    const done = await run("render_video", { niche: "kopi", script: SAMPLE_SCRIPT, preview: true, overlays: [{ clip: "title.webm", at: "scene-1" }] }, AS_NODE);
-    assert.equal(done.data.overlays[0].clip, "title.webm");
+    const done = await call({ drawn: [{ file_name: "t1.webm", path: "ignored" }, { file_name: "t2.webm" }] });
+    assert.deepEqual(done.data.overlays.map(({ clip, at, position }) => [clip, at, position]), [["brand.webm", "outro", "full"], ["t1.webm", "scene-1", "full"], ["t2.webm", "cta", "center"]]);
+    // Scenes are not accepted in a call's own overlays list.
+    await assert.rejects(call({ overlays: [{ scene: { template: "text-3d" } }] }), { message: /overlays\[0\]\.scene is only for a niche/ });
+  });
+});
+
+test("drawn clips without scene overlays in the niche are refused", async () => {
+  await withNiche([{ clip: "brand.webm" }], async ({ niches, output }) => {
+    const run = createRunner({ SHORT_VIDEO_NICHES_DIR: niches, SHORT_VIDEO_OUTPUT_DIR: output }, { fetchImpl: createRoutingFetch([]), runProcess: createFakeFfmpeg() });
+    await assert.rejects(run("render_video", { niche: "kopi", script: SAMPLE_SCRIPT, preview: true, drawn: [{ file_name: "x.webm" }] }, AS_NODE), { message: /the niche has no scene overlays/ });
   });
 });
 

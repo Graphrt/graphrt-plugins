@@ -5,7 +5,8 @@
  * them is another plugin's job, which keeps the two plugins independent (a workflow passes the file between them).
  *
  * An overlay is `{clip, at, position, scale}`, or, in a niche, `{scene, format, at, position, scale}`:
- *   clip      file name or path of a `.mov` or `.webm` in SHORT_VIDEO_INPUT_DIRS (or the output folder)
+ *   clip      file name or path of a `.mov` or `.webm` in SHORT_VIDEO_INPUT_DIRS (or the output folder), or the `sequence.json`
+ *             of a PNG sequence folder (`<folder>/sequence.json`, as three-render's `png_sequence` writes it)
  *   scene     instead of a clip: a three-render scene (template, params, colours, size) whose text may use the video's own
  *             words as `{title}`, `{hook}`, `{scene.1.headline}`, `{niche.name}`... (see overlay-plan.mjs). The plugin does not
  *             render it: `plan_overlays` fills it in per video and a workflow renders it with three-render, then gives
@@ -16,7 +17,8 @@
  */
 import { invalidInput } from "./errors.mjs";
 
-export const OVERLAY_EXTENSIONS = Object.freeze(["mov", "webm"]);
+/** `json` is for a PNG sequence's `sequence.json` only (see overlay-sequence.mjs); any other .json is refused. */
+export const OVERLAY_EXTENSIONS = Object.freeze(["mov", "webm", "json"]);
 export const OVERLAY_POSITIONS = Object.freeze(["full", "top", "center", "bottom"]);
 export const MAX_OVERLAYS = 4;
 /** A video is at most 60 s (niche.mjs MAX_SECONDS); not imported, because niche.mjs imports this file. */
@@ -26,17 +28,18 @@ const OUTRO_SECONDS = 1.2;
 const MOMENT = /^(hook|cta|outro|scene-[1-9][0-9]?)$/;
 const KNOWN_KEYS = ["clip", "scene", "format", "at", "position", "scale"];
 const SCENE_KEYS = ["template", "params", "colors", "duration", "fps", "width", "height", "background"];
-export const GENERATED_FORMATS = Object.freeze(["webm", "mov"]);
+export const GENERATED_FORMATS = Object.freeze(["webm", "mov", "png_sequence"]);
 
 /**
  * Checks a list of overlays and fills in the defaults.
  *
  * @param raw - The list (unknown)
  * @param where - Name for messages, e.g. "overlays" or "fakta-unik.json: `overlays`" (string)
+ * @param options - `{clipsOnly}`: refuse scene entries, as in a call's argument (object, optional)
  * @returns `[{clip, at, position, scale}]` (object[])
  * @throws PluginError kind `invalid_input` - Naming the first fault
  */
-export function normaliseOverlays(raw, where = "overlays") {
+export function normaliseOverlays(raw, where = "overlays", { clipsOnly = false } = {}) {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw) || raw.length > MAX_OVERLAYS) throw invalidInput(`${where} must be a list of at most ${MAX_OVERLAYS} overlays`);
   return raw.map((entry, index) => {
@@ -45,8 +48,9 @@ export function normaliseOverlays(raw, where = "overlays") {
     for (const key of Object.keys(entry)) if (!KNOWN_KEYS.includes(key)) throw invalidInput(`${name}: unknown field \`${key}\` (use ${KNOWN_KEYS.join(", ")})`);
     const hasClip = entry.clip !== undefined;
     const hasScene = entry.scene !== undefined;
+    if (clipsOnly && hasScene) throw invalidInput(`${name}.scene is only for a niche: draw the scene with three-render.render_scene and pass the clip as \`clip\`, or give the results as \`drawn\``);
     if (hasClip === hasScene) throw invalidInput(`${name} needs exactly one of clip (a finished file) or scene (rendered per video)`);
-    if (hasClip && (typeof entry.clip !== "string" || entry.clip.trim() === "" || entry.clip.length > 512)) throw invalidInput(`${name}.clip must be the name of a .mov or .webm file`);
+    if (hasClip && (typeof entry.clip !== "string" || entry.clip.trim() === "" || entry.clip.length > 512)) throw invalidInput(`${name}.clip must be the name of a .mov or .webm file, or <folder>/sequence.json`);
     if (hasClip && entry.format !== undefined) throw invalidInput(`${name}.format only applies to a scene`);
     if (hasScene) checkScene(entry.scene, `${name}.scene`);
     if (entry.format !== undefined && !GENERATED_FORMATS.includes(entry.format)) throw invalidInput(`${name}.format must be one of ${GENERATED_FORMATS.join(", ")}`);

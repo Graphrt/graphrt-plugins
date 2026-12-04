@@ -38,15 +38,17 @@ $ graphrt run three-render/examples/short-video-niche-3d.yaml --plugins <dir> -i
     { "clip": "kopi-3d-3d-2-20261204-155543-6fdf9c14.webm", "at": "cta", "start_seconds": 10.8, "position": "center" }
   ]
 }
-done in 16630 ms, 0 tokens
+done in 47561 ms, 0 tokens
 ```
-Nine nodes ran: `plan_overlays` (free), an `iteration` over its two scenes (`three-render.render_scene` each, then a `code` node), a `code` node that joins the niche's ready
-clips with the drawn ones, and `render_video` with `preview: true`. Two transparent webm clips, a 15 s 1080x1920 video, its cover and details file were written; no OpenAI call was made.
+Seven nodes ran: `plan_overlays` (free), an `iteration` over its two scenes (`three-render.render_scene` each) and `render_video` with `preview: true` and `drawn` set to the iteration's output. (An earlier
+version of the workflow joined the clips with two `code` nodes, 9 nodes; `render_video`'s `drawn` argument made them unnecessary, which is what lets a ready-made agent do it: agents may not use `code`.)
+Two transparent webm clips, a 15 s 1080x1920 video, its cover and details file were written; no OpenAI call was made. Wall time is dominated by drawing and encoding the two clips and the video: 16.6 s in the first run, 47.6 s in the
+last one, when the machine was busy with other work.
 A frame of the result shows the "Kafein" 3D title (the first scene's headline, in the niche's accent colour) under the captions, and the 3D emblem with `@kopi3d` at the call to action.
 
 ## What worked, and what core graphrt does not offer
-Worked as they are, with no workaround: a plugin node taking a whole object from a selector (`scene: "{{#each.item.scene#}}"`, `overlays: "{{#merge.overlays#}}"`), the
-`iteration` container with a plugin node in its body, the `code` node (QuickJS) for the two small data-shaping steps, and plugin environment variables passed through from the shell.
+Worked as they are, with no workaround: a plugin node taking a whole object from a selector (`scene: "{{#each.item.scene#}}"`, `drawn: "{{#each.output#}}"`), the
+`iteration` container with a plugin node in its body and the container's `output` list passed to a plugin node, and plugin environment variables passed through from the shell.
 
 What is missing in core, stated as it is:
 - **A plugin cannot call another plugin or ask the host to run a node.** The process protocol has `initialize`, `node.run`, `tool.call` and the trigger watch, and a plugin has no
@@ -55,5 +57,6 @@ What is missing in core, stated as it is:
   three nodes would shrink to one.
 - **No `graphrt plugin run`** (see above): there is no way to call one plugin node from the command line without writing a workflow.
 - **`--inputs-json` takes a file (or `-` for stdin), not inline JSON**; `-i key:=json` is the inline form.
-- **Not core, but in the way:** this repository's rules for ready-made agents (`CONTRIBUTING.md`, enforced by `scripts/lib/plugin-agents.mjs`) allow only the plugin's own steps, so
-  a ready-made short-video agent cannot include `three-render` nodes. A `requires: ["three-render"]` entry in `graphrt-agents.json` would be the repo-side change; it was not made here.
+- **Resolved on the repository side:** the rules for ready-made agents now let an agent declare `uses_plugins` (see `CONTRIBUTING.md`), so `make-short-video-3d` and `buat-video-pendek-3d`
+  use `three-render` nodes and the `iteration` step; both validate with `graphrt validate`. The Desktop app has to understand the new `uses_plugins` field to offer them only when the companion plugin is installed;
+  the field is in `graphrt-agents.json`, which the runtime never reads, and that app change is not part of this repository.

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
-import { AGENTS_FILE_NAME, MAX_AGENTS_FILE_BYTES, MAX_AGENT_WORKFLOW_BYTES, SAFE_CORE_NODE_KINDS, findAgentProblems, findWorkflowFileProblems, findWorkflowProblems, parsePluginAgents } from "../lib/plugin-agents.mjs";
+import { AGENTS_FILE_NAME, COMPANION_CORE_NODE_KINDS, MAX_AGENTS_FILE_BYTES, MAX_AGENT_WORKFLOW_BYTES, SAFE_CORE_NODE_KINDS, findAgentProblems, findWorkflowFileProblems, findWorkflowProblems, parsePluginAgents } from "../lib/plugin-agents.mjs";
 import { listPluginNames } from "../lib/plugin-package.mjs";
 
 const VALID_AGENT = { id: "make-invoice", title: "Make an invoice", description: "Asks for the client, then makes the PDF.", language: "en", workflow: "agents/make-invoice.yaml" };
@@ -34,6 +34,7 @@ test("an agents item needs an id, texts people can read and a workflow path insi
     [{ ...VALID_AGENT, language: "EN" }, /`language` must be two lowercase letters/],
     [{ ...VALID_AGENT, language: "eng" }, /`language`/],
     [{ ...VALID_AGENT, prompt: "Make an invoice" }, /unknown field `prompt`/],
+    ...[[], "three-render", [7], ["Three Render"], ["a", "b", "c"], ["a", "a"]].map((names) => [{ ...VALID_AGENT, uses_plugins: names }, /`uses_plugins` must list one or two different plugin names/]),
     ...["/etc/passwd.yaml", "../other/agent.yaml", "agents/../../x.yaml", "agents\\x.yaml", "agents/x.yml", "agents/x.json", "agents//x.yaml", "./x.yaml", "agents/x y.yaml", 7].map((path) => [{ ...VALID_AGENT, workflow: path }, /`workflow` must be a relative \.yaml path/]),
   ];
   for (const [item, pattern] of invalid) assert.match(findAgentProblems(item).join("; "), pattern, JSON.stringify(item));
@@ -107,6 +108,32 @@ test("a ready-made workflow uses only safe steps, and asks before every step tha
   assert.match(findWorkflowProblems(workflow([START, { id: 7 }], []), "acme").join("; "), /`id` and a `type`/);
 });
 
+test("an agent may declare a second plugin: its operations and the iteration step are allowed, with the same approval rule", () => {
+  assert.deepEqual(findAgentProblems({ ...VALID_AGENT, uses_plugins: ["three-render"] }), []);
+  assert.deepEqual(findAgentProblems({ ...VALID_AGENT, uses_plugins: ["three-render", "ffmpeg"] }), []);
+  const ITER = { id: "each", type: "iteration" };
+  const ITER_START = { id: "each_start", type: "iteration-start", parent: "each" };
+  const DRAW = { id: "draw", type: "other.render_clip", parent: "each" };
+  const looped = workflow([START, ASK, ITER, ITER_START, DRAW, RENDER, END], [["start", "ask"], ["ask", "each", "yes"], ["each_start", "draw"], ["each", "render"], ["render", "end"]]);
+  const withCompanion = findWorkflowProblems(looped, "acme", { usesPlugins: ["other"] });
+  assert.deepEqual(withCompanion, []);
+  // Without the declaration the same workflow is refused, and the message says how to ask for it.
+  const without = findWorkflowProblems(looped, "acme").join("; ");
+  assert.match(without, /step `each` uses `iteration`/);
+  assert.match(without, /step `draw` uses `other\.render_clip`.*another plugin's steps need `uses_plugins`/);
+  // The declaration widens only what it names.
+  assert.match(findWorkflowProblems(looped, "acme", { usesPlugins: ["third"] }).join("; "), /step `draw` uses `other\.render_clip`.*third\.\*/);
+  for (const kind of ["http-request", "code", "llm", "loop", "sub-workflow"]) {
+    assert.match(findWorkflowProblems(workflow([START, ASK, { id: "odd", type: kind }, END], [["start", "ask"], ["ask", "odd", "yes"], ["odd", "end"]]), "acme", { usesPlugins: ["other"] }).join("; "), /step `odd` uses/, kind);
+  }
+  assert.deepEqual(COMPANION_CORE_NODE_KINDS, ["iteration", "iteration-start"]);
+  // A companion's operation that writes needs the approval first, also inside a loop body.
+  const unapproved = workflow([START, ITER, ITER_START, DRAW, END], [["start", "each"], ["each_start", "draw"], ["each", "end"]]);
+  assert.match(findWorkflowProblems(unapproved, "acme", { usesPlugins: ["other"] }).join("; "), /step `draw` \(other\.render_clip\) creates or changes something and can run before the person approves/);
+  const readsOnly = workflow([START, ITER, ITER_START, { id: "look", type: "other.get_thing", parent: "each" }, END], [["start", "each"], ["each_start", "look"], ["each", "end"]]);
+  assert.deepEqual(findWorkflowProblems(readsOnly, "acme", { usesPlugins: ["other"] }), []);
+});
+
 test("a label says what to fill in, not whether it is optional or required: the app adds that marker itself", () => {
   const withLabels = (labels, fieldLabels = []) => workflow([
     { id: "start", type: "start", variables: labels.map((label, index) => ({ variable: `v${index}`, type: "text-input", label })) },
@@ -132,6 +159,12 @@ test("every plugin's graphrt-agents.json is valid, and its workflows are fit to 
     assert.deepEqual(parsed.problems, [], pluginName);
     assert.ok(parsed.agents.length > 0, `${pluginName}: an agents file needs at least one agent`);
     for (const agent of parsed.agents) assert.deepEqual(findWorkflowFileProblems(pluginDirectory, agent.workflow), [], `${pluginName}: ${agent.id}`);
+    for (const agent of parsed.agents) {
+      for (const companion of agent.uses_plugins ?? []) {
+        assert.ok(listPluginNames().includes(companion), `${pluginName}: ${agent.id} uses ${companion}, which is not a plugin of this repository`);
+        assert.notEqual(companion, pluginName, `${pluginName}: ${agent.id} lists its own plugin in uses_plugins`);
+      }
+    }
     // The YAML reader is the plugin's own development dependency (`yaml`), present after its `npm ci`.
     let yaml;
     try {
@@ -145,7 +178,7 @@ test("every plugin's graphrt-agents.json is valid, and its workflows are fit to 
     }
     for (const agent of parsed.agents) {
       const document = yaml.parse(readFileSync(join(pluginDirectory, agent.workflow), "utf8"));
-      assert.deepEqual(findWorkflowProblems(document, pluginName), [], `${pluginName}: ${agent.workflow}`);
+      assert.deepEqual(findWorkflowProblems(document, pluginName, { usesPlugins: agent.uses_plugins ?? [] }), [], `${pluginName}: ${agent.workflow}`);
       assert.equal(document.name, agent.id, `${pluginName}: the workflow of ${agent.id} is named after the agent`);
     }
   }

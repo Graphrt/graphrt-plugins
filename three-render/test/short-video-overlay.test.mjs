@@ -99,13 +99,37 @@ test("the example niche plans, renders and lays its 3D layers for real, free (pr
     for (const clip of plan.clips) {
       const rendered = await threeRender("render_scene", { scene: clip.scene, format: clip.format, output_name: clip.output_name }, AS_NODE);
       assert.equal(rendered.data.has_alpha, true);
-      drawn.push({ clip: rendered.data.file_name, at: clip.at, position: clip.position, scale: clip.scale });
+      drawn.push(rendered.data);
     }
-    const video = (await shortVideo("render_video", { niche: "kopi-3d", script, overlays: [...plan.static, ...drawn], preview: true }, AS_NODE)).data;
+    const video = (await shortVideo("render_video", { niche: "kopi-3d", script, drawn, preview: true }, AS_NODE)).data;
     assert.equal(fetchImpl.calls.length, 0, "nothing was sent to OpenAI");
     assert.deepEqual(video.overlays.map(({ at, position }) => [at, position]), [["scene-1", "full"], ["cta", "center"]]);
     assert.ok(video.overlays[1].start_seconds > video.overlays[0].start_seconds);
     assert.equal(video.duration_seconds, 15);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("a three-render PNG sequence is a short-video overlay: drawn per scene, laid with `drawn`, no file conversion", { skip, timeout: 300000 }, async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), "graphrt-three-seq-")));
+  try {
+    const output = join(folder, "out");
+    const niches = join(folder, "niches");
+    await mkdir(output);
+    await mkdir(niches);
+    await writeFile(join(niches, "kopi.json"), JSON.stringify({ id: "kopi", name: "Kopi", topic: "Kopi", overlays: [{ scene: { template: "text-3d", params: { text: "{scene.1.headline}" }, duration: 3 }, format: "png_sequence", at: "scene-1" }] }));
+    const threeRender = createOperationRunner(createPluginDefinition(), { THREE_RENDER_OUTPUT_DIR: output });
+    const shortVideo = createRunner({ SHORT_VIDEO_OUTPUT_DIR: output, SHORT_VIDEO_NICHES_DIR: niches }, { fetchImpl: createRoutingFetch([]) });
+    const plan = (await shortVideo("plan_overlays", { niche: "kopi", script: SAMPLE_SCRIPT }, AS_NODE)).data;
+    assert.equal(plan.clips[0].format, "png_sequence");
+    const drawn = await threeRender("render_scene", { scene: plan.clips[0].scene, format: plan.clips[0].format, output_name: plan.clips[0].output_name }, AS_NODE);
+    assert.equal(drawn.data.frames, 90);
+    const plain = await shortVideo("render_video", { niche: "fakta-unik", script: SAMPLE_SCRIPT, preview: true }, AS_NODE);
+    const video = await shortVideo("render_video", { niche: "kopi", script: SAMPLE_SCRIPT, preview: true, drawn: [drawn.data] }, AS_NODE);
+    assert.deepEqual(video.data.overlays.map(({ clip, at }) => [clip, at]), [[drawn.data.file_name, "scene-1"]]);
+    const during = video.data.overlays[0].start_seconds + 1.8;
+    assert.ok(changedPixels(frameAt(plain.data.path, during), frameAt(video.data.path, during)) > 2000, "the 3D title from the sequence is drawn");
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

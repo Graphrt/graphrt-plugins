@@ -86,8 +86,12 @@ export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath
 /** Demuxers an overlay clip may use (a QuickTime or Matroska file); no playlists, no scripts. */
 const OVERLAY_DEMUXERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm";
 
-/** Input options of one overlay clip: file protocol only, plain demuxers, and the VP9 decoder that reads webm alpha. */
-function overlayInputArguments({ path }) {
+/** Input options of one overlay clip: file protocol only, plain demuxers, the VP9 decoder that reads webm alpha, or a PNG sequence read by pattern. */
+function overlayInputArguments({ path, sequence }) {
+  if (sequence) {
+    // A PNG sequence: plain files by pattern, read as images at the sequence's own frame rate.
+    return ["-protocol_whitelist", "file", "-format_whitelist", "image2", "-f", "image2", "-framerate", String(sequence.fps), "-start_number", "1", "-i", `file:${sequence.path}`];
+  }
   return [
     "-protocol_whitelist", "file", "-format_whitelist", OVERLAY_DEMUXERS,
     ...(path.toLowerCase().endsWith(".webm") ? ["-c:v", "libvpx-vp9"] : []),
