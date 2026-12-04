@@ -13,6 +13,26 @@
       "description": "Mengubah salah satu niche Anda menjadi video vertikal 15-60 detik lengkap dengan naskah, suara, caption dan grafik bergerak, menunjukkannya kepada Anda, lalu mengunggahnya sebagai privat atau draf ke YouTube Shorts, TikTok dan Instagram Reels setelah Anda setujui.",
       "language": "id",
       "workflow": "agents/buat-video-pendek.yaml"
+    },
+    {
+      "id": "make-short-video-3d",
+      "title": "Make a short video with 3D layers",
+      "description": "Like \"Make a short video\", and when your niche lists 3D scenes it draws them for this video's own words with the three-render plugin (free, on your computer), lays them under the captions, shows you the video, then uploads it as private or draft after you approve. Needs the three-render plugin.",
+      "language": "en",
+      "workflow": "agents/make-short-video-3d.yaml",
+      "uses_plugins": [
+        "three-render"
+      ]
+    },
+    {
+      "id": "buat-video-pendek-3d",
+      "title": "Buat video pendek dengan lapisan 3D",
+      "description": "Seperti \"Buat video pendek\", dan bila niche Anda memuat scene 3D, lapisan itu digambar dari kata-kata video ini dengan plugin three-render (gratis, di komputer Anda), ditaruh di bawah caption, ditunjukkan kepada Anda, lalu diunggah sebagai privat atau draf setelah Anda setujui. Butuh plugin three-render.",
+      "language": "id",
+      "workflow": "agents/buat-video-pendek-3d.yaml",
+      "uses_plugins": [
+        "three-render"
+      ]
     }
   ]
 }

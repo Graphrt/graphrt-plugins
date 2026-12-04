@@ -24,7 +24,9 @@ what was measured against Chromium: [docs/render-path-benchmark.md](docs/render-
 
 ## Features
 - **`list_templates`:** the templates with their parameters, colours and defaults; faults in your own template files are listed in `problems`.
-- **`render_scene`:** renders a scene to `mp4` (H.264), `webm` (VP9 with alpha) or `mov` (ProRes 4444 with alpha).
+- **`render_scene`:** renders a scene to `mp4` (H.264), `webm` (VP9 with alpha), `mov` (ProRes 4444 with alpha) or `png_sequence`
+  (a new folder of `frame-000001.png ...` with alpha, plus a `sequence.json` with the frame rate and size, for compositing elsewhere:
+  `ffmpeg -framerate 30 -i <folder>/frame-%06d.png ...`).
   `supersample: 2` draws at twice the size and averages down for smoother edges.
 - **`render_preview`:** one frame as a PNG (alpha kept) to check colours and layout before a full render.
 
@@ -44,7 +46,7 @@ Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 }
 ```
 Everything but `template` is optional and defaults to the template's value (9:16, 1080x1920, 30 fps, 4 to 6 s).
-`background` is a `#hex` colour or `transparent` (needs `webm` or `mov`). Limits: 30 s, 60 fps, 64 to 4096 px a side,
+`background` is a `#hex` colour or `transparent` (needs `webm`, `mov` or `png_sequence`). Limits: 30 s, 60 fps, 64 to 4096 px a side,
 `width x height x supersample²` at most 4096², `mp4` and `webm` need even sizes.
 
 ### Shipped templates
@@ -103,6 +105,13 @@ this plugin wrote. The plugins never call each other; the clip file is the whole
 [examples/short-video-3d-title.yaml](examples/short-video-3d-title.yaml). The overlay field reference is in the
 [short-video README](../short-video/README.md#3d-and-other-overlay-clips); the integration tests are
 `test/short-video-overlay.test.mjs`. Measured end to end: [docs/render-path-benchmark.md](docs/render-path-benchmark.md#end-to-end-with-short-video).
+
+**A niche that draws its own 3D layers per video:** list `scene` overlays in the niche file, with the video's own words as placeholders
+(`{title}`, `{scene.1.headline}`, `{niche.handle}`, `{niche.accent}`...). short-video's `plan_overlays` fills them in for each script, a workflow
+renders each scene with `three-render.render_scene` in an `iteration`, and `render_video` lays the clips. No per-client code: the niche JSON is the
+configuration. The full workflow, which runs end to end with `graphrt run` (free, with `preview: true`), is
+[examples/short-video-niche-3d.yaml](examples/short-video-niche-3d.yaml) with [examples/niche-3d/](examples/niche-3d/). The ready-made short-video agents **Make a short video with 3D layers** / **Buat video pendek dengan lapisan 3D** do the same behind two questions. A `png_sequence` result is a short-video overlay too (`<folder>/sequence.json`). See the
+[short-video README](../short-video/README.md#3d-layers-that-follow-the-videos-content) and [docs/graphrt-cli-check.md](docs/graphrt-cli-check.md).
 
 To lay a clip over any other video by hand: `ffmpeg -i base.mp4 -i clip.mov -filter_complex "[0][1]overlay=format=auto" out.mp4`
 (for webm read the alpha with `-c:v libvpx-vp9` before its `-i`).
@@ -173,7 +182,7 @@ Free. Everything runs on this machine: no API, no account, no model call.
 | Kind | When |
 |------|------|
 | `setup_required` | Not Linux, the `gl` binary is not set up (`npm run setup`), ffmpeg or Xvfb is missing, no OpenGL context could be made, or `THREE_RENDER_OUTPUT_DIR` is unset |
-| `invalid_input` | A bad scene (unknown field, parameter or colour, a value out of bounds), a transparent background with `mp4`, odd sizes with `mp4` / `webm`, a template that does not resolve |
+| `invalid_input` | A bad scene (unknown field, parameter or colour, a value out of bounds), a transparent background with `mp4`, a PNG sequence over `THREE_RENDER_MAX_OUTPUT_BYTES`, odd sizes with `mp4` / `webm`, a template that does not resolve |
 | `not_found` | Unknown template, or a picture that is missing or outside the allowed folders |
 | `timeout` / `cancelled` | The render passed `THREE_RENDER_TIMEOUT_MS` or was cancelled; nothing is kept |
 | `plugin_error` | The renderer or ffmpeg failed for another reason (its last message is included) |

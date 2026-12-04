@@ -42,15 +42,21 @@ turntable, optional title), `logo-reveal` (logo swinging out of the dark inside 
 
 Measured end to end: [render-path-benchmark.md](render-path-benchmark.md#end-to-end-with-short-video).
 
+## Stage 3 (done): the rest of stage 2's list
+- **PNG sequence** (`format: png_sequence`): a new folder of `frame-%06d.png` with alpha and a `sequence.json`, claimed with an exclusive `mkdir` and filled by one rename, size-capped.
+- **Niche-driven 3D layers**: `scene` overlays in the niche file, filled with the video's words (`plan_overlays`), drawn by a workflow, laid by `render_video`.
+  Free to try with `render_video`'s new `preview: true`. The whole workflow runs end to end with `graphrt run`: [graphrt-cli-check.md](graphrt-cli-check.md).
+- **Real CLI check**: `graphrt plugin info`, `validate` and `run` with a graphrt built from source. What graphrt core lacks (a plugin cannot call a plugin; no `plugin run`) is in that file.
+
 ## Later
 1. **Chromium engine** behind the same `render_scene` (`engine: auto | gl | chromium`): WebGL 2, newest three.js, no X server, which would
    also be the way to Windows and macOS without bundling an addon. 74 ms/frame with `toDataURL`. Only if the owner lifts "Linux only".
-2. **A niche that renders its own clip per video** (a `three_overlays` block naming a template and parameters filled from the script) would need
-   short-video to call three-render; today the workflow does it, which keeps the plugins independent. Revisit if workflows prove too clumsy.
-3. **More templates and objects**: stat counter, 3D chart bars (data in `params`), device mockup with a screen picture, extruded SVG logos;
-   a `font` parameter for non-Latin text.
-4. **PNG sequence** output once the output helper can create a folder.
-5. **Environment lighting** (a small built-in HDR through PMREM) if WebGL 1 allows it, so metals look right.
+2. **One call instead of a workflow** for niche scenes, if graphrt lets a plugin ask the host to run another plugin's node (see graphrt-cli-check.md).
+3. ~~A ready-made short-video agent with 3D layers~~ done: `uses_plugins` in `graphrt-agents.json` (agents `make-short-video-3d`, `buat-video-pendek-3d`).
+4. **More templates and objects**: stat counter, 3D chart bars (data in `params`), device mockup with a screen picture,
+   extruded SVG logos; a `font` parameter for non-Latin text.
+5. ~~PNG sequences as short-video overlays~~ done: `<folder>/sequence.json` as a clip, frames checked.
+6. **Environment lighting** (a small built-in HDR through PMREM) if WebGL 1 allows it, so metals look right.
 
 ## Risks
 | Risk | Mitigation |

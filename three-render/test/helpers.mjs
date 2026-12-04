@@ -28,14 +28,16 @@ export const SKIP_WITHOUT_RENDERER = HAS_RENDERER || process.env.THREE_RENDER_TE
  * @param options - `{outputBytes, exitCode, stderr, stdout}` (object, optional)
  * @returns `{runProcess, requests, jobs}` (object)
  */
-export function createFakeRunner({ outputBytes = 100, exitCode = 0, stderr = "", stdout = '{"frames":3,"total_ms":42}\n' } = {}) {
+export function createFakeRunner({ outputBytes = 100, exitCode = 0, stderr = "", stdout = '{"frames":3,"total_ms":42}\n', missingFrames = 0 } = {}) {
   const requests = [];
   const jobs = [];
   const runProcess = async (request) => {
     requests.push(request);
     const job = JSON.parse(await readFile(request.args[1], "utf8"));
     jobs.push(job);
-    if (exitCode === 0) await writeFile(job.outputPath, Buffer.alloc(outputBytes, 1));
+    if (exitCode === 0 && job.format === "png_sequence") {
+      for (let frame = 1; frame <= job.times.length - missingFrames; frame += 1) await writeFile(job.outputPath.replace("%06d", String(frame).padStart(6, "0")), Buffer.alloc(outputBytes, 1));
+    } else if (exitCode === 0) await writeFile(job.outputPath, Buffer.alloc(outputBytes, 1));
     return { exitCode, signalCode: null, stdout: Buffer.from(stdout), stdoutTruncated: false, stderr };
   };
   return { runProcess, requests, jobs };

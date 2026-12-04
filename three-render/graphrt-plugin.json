@@ -1,7 +1,7 @@
 {
   "name": "three-render",
-  "version": "0.1.0",
-  "description": "3D animation templates (3D text, product spin, logo reveal) rendered with three.js to mp4 or transparent webm/mov, on the CPU, locally",
+  "version": "0.2.0",
+  "description": "3D animation templates (3D text, product spin, logo reveal) rendered with three.js to mp4, or transparent webm, mov or PNG sequence, on the CPU, locally",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -53,7 +53,7 @@
     {
       "kind": "three-render.render_scene",
       "title": "Render a 3D scene to video",
-      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm/mov with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
+      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm / mov / a PNG sequence with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -67,10 +67,11 @@
             "enum": [
               "mp4",
               "webm",
-              "mov"
+              "mov",
+              "png_sequence"
             ],
             "default": "mp4",
-            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is"
+            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is. png_sequence: A folder of numbered PNG frames (frame-000001.png ...) with alpha, and a sequence.json with the frame rate"
           },
           "supersample": {
             "type": "integer",
@@ -163,7 +164,7 @@
     },
     {
       "name": "render_scene",
-      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm/mov with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
+      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm / mov / a PNG sequence with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -176,10 +177,11 @@
             "enum": [
               "mp4",
               "webm",
-              "mov"
+              "mov",
+              "png_sequence"
             ],
             "default": "mp4",
-            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is"
+            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is. png_sequence: A folder of numbered PNG frames (frame-000001.png ...) with alpha, and a sequence.json with the frame rate"
           },
           "supersample": {
             "type": "integer",

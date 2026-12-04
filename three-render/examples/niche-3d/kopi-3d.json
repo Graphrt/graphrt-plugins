@@ -1,0 +1,18 @@
+{
+  "id": "kopi-3d",
+  "name": "Kopi 3D",
+  "language": "id",
+  "topic": "Fakta kopi Nusantara",
+  "duration_seconds": 30,
+  "visual": { "style": "pop", "palette": ["#1B0F0A", "#4A2C1A", "#B5651D"], "accent": "#F5C26B", "background": "radial", "handle": "@kopi3d" },
+  "overlays": [
+    {
+      "scene": { "template": "text-3d", "params": { "text": "{scene.1.headline:24}" }, "colors": { "primary": "{niche.accent}", "background": "{niche.palette.1}" }, "duration": 3 },
+      "at": "scene-1"
+    },
+    {
+      "scene": { "template": "logo-reveal", "params": { "text": "{niche.handle}" }, "colors": { "accent": "{niche.accent}" }, "duration": 3 },
+      "format": "webm", "at": "cta", "position": "center", "scale": 0.7
+    }
+  ]
+}

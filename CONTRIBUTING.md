@@ -310,6 +310,7 @@ valid workflow (small local models often cannot). List them in `graphrt-agents.j
 | `description` | One or two sentences for a business user, at most 400 characters. |
 | `language` | Optional: two lowercase letters (`en`, `id`), the language the agent asks and answers in. Ship one agent per language. |
 | `workflow` | The workflow file: a relative `.yaml` path inside the plugin (`/` separators, no `..`, no leading `/`), a plain file (no link) of at most 64 KiB. |
+| `uses_plugins` | Optional: one or two names of other plugins of this repository (`["three-render"]`) whose operations the workflow may also use. See below. |
 
 Unknown fields are errors, at most 20 agents, the file at most 64 KiB. The file is separate from the manifest on
 purpose: the graphrt runtime refuses a manifest with keys it does not know, and it never reads this file, so a
@@ -319,7 +320,10 @@ Nobody reviews a ready-made workflow before it runs, so it must be safe as writt
 
 - **Steps:** only `start`, `end`, `answer`, `human-input`, `template-transform`, `if-else`,
   `variable-aggregator` and the plugin's own operations (`<plugin>.*`). No model, `http-request`, `code`, shell
-  or other plugin.
+  or other plugin, **unless the agent item declares it in `uses_plugins`**: then the operations of those plugins (`<other>.*`) and the
+  `iteration` / `iteration-start` steps (one pass per item, for example one clip per scene) are allowed too, and nothing else is widened. The approval rule below covers the
+  declared plugins' operations the same way, also inside an `iteration` body, and the declared plugins must exist in this repository (`npm test` checks). The agent is only useful where those plugins are installed, so say so
+  in its description. [short-video](short-video/graphrt-agents.json) is the example (`make-short-video-3d`).
 - **Approval first:** every operation that is not a read (its name does not start with `get`, `list`, `search`,
   `find`, `read`, `fetch` or `lookup`) may only be reachable through a `human-input` step, on every path, and that
   step has no time limit. One approval at the front covers the steps after it. Take a running number only

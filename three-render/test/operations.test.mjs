@@ -1,7 +1,7 @@
 /** The operations over the real definition, with a fake worker and a fake display: arguments, files, cleanup, errors. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, readdir, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AS_NODE, AS_TOOL, createFakeDisplay, createFakeRunner, withRunner } from "./helpers.mjs";
 
@@ -174,4 +174,30 @@ test("off Linux, rendering is setup_required with the reason, and listing templa
       assert.deepEqual(await readdir(outputDirectory), []);
       assert.equal((await runOperation("list_templates", {}, AS_TOOL)).data.templates.length, 3);
     });
+  }));
+
+test("png_sequence makes a new folder of numbered frames with a sequence.json, and nothing else is left", () =>
+  withFakes({}, async ({ runOperation, outputDirectory, runner }) => {
+    const { data } = await runOperation("render_scene", { scene: { ...SCENE, background: "transparent" }, format: "png_sequence", output_name: "clip" }, AS_TOOL);
+    assert.match(data.file_name, /^clip-\d{8}-\d{6}-[0-9a-f]{8}$/);
+    assert.equal(data.path, join(outputDirectory, data.file_name));
+    assert.deepEqual([data.frames, data.frame_pattern, data.format, data.has_alpha, data.size_bytes], [10, "frame-%06d.png", "png_sequence", true, 1000]);
+    assert.deepEqual(await readdir(outputDirectory), [data.file_name], "no staging folder is left behind");
+    const names = (await readdir(data.path)).sort();
+    assert.deepEqual(names, [...Array.from({ length: 10 }, (_, index) => `frame-${String(index + 1).padStart(6, "0")}.png`), "sequence.json"]);
+    assert.deepEqual(JSON.parse(await readFile(join(data.path, "sequence.json"), "utf8")), { pattern: "frame-%06d.png", start_number: 1, frames: 10, fps: 10, width: 540, height: 960, alpha: true });
+    assert.equal(runner.jobs[0].format, "png_sequence");
+    assert.match(runner.jobs[0].outputPath, /frames[\\/]frame-%06d\.png$/);
+  }));
+
+test("a sequence with missing frames, or over the size cap, is refused and removed", () =>
+  withFakes({ runner: { missingFrames: 2 } }, async ({ runOperation, outputDirectory }) => {
+    await assert.rejects(runOperation("render_scene", { scene: SCENE, format: "png_sequence" }, AS_TOOL), { kind: "plugin_error", message: /wrote 8 frames, expected 10/ });
+    assert.deepEqual(await readdir(outputDirectory), []);
+  }));
+
+test("a sequence over THREE_RENDER_MAX_OUTPUT_BYTES is invalid_input and removed", () =>
+  withFakes({ runner: { outputBytes: 2000 }, environment: { THREE_RENDER_MAX_OUTPUT_BYTES: "10240" } }, async ({ runOperation, outputDirectory }) => {
+    await assert.rejects(runOperation("render_scene", { scene: SCENE, format: "png_sequence" }, AS_TOOL), { kind: "invalid_input", message: /over the 10240-byte limit/ });
+    assert.deepEqual(await readdir(outputDirectory), []);
   }));

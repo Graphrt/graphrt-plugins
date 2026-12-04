@@ -38,7 +38,8 @@ With `SHORT_VIDEO_PUBLISHER=composio` it goes through Composio API v3.1 instead 
 |-----------|--------------|------|
 | `get_niche` | One niche, checked, with its next posting time; a missing or broken niche comes back as `problem` (for an if-else step). Without `niche`: every niche (yours in `SHORT_VIDEO_NICHES_DIR` and the presets) | free |
 | `generate_script` | Hook, 3-6 scenes (narration, on-screen headline, keyword), call to action, caption, hashtags; avoids the niche's last 20 titles | ~US$0.002 |
-| `render_video` | Voice, Whisper word timing, motion graphics and word-by-word captions, optional music; MP4 + cover JPEG + details JSON | ~US$0.02 per minute of voice |
+| `plan_overlays` | Fills a video's own words into the 3D scenes its niche lists as overlays, to render with three-render | free |
+| `render_video` | Voice, Whisper word timing, motion graphics and word-by-word captions, optional music, overlay clips; MP4 + cover JPEG + details JSON. `preview: true`: silent, no OpenAI | ~US$0.02 per minute of voice, free with `preview` |
 | `publish_video` | Upload to the niche's platforms through their own APIs (or Composio); one outcome per platform | free (Composio: its plan) |
 | `check_publishing` | Direct: each platform's connection (token, account, limits). Composio: key, connected accounts, Instagram id and live tool schemas. Never posts | free |
 | `wait_for_post_time` | Node only: the watch of the `post_time` trigger | free |
@@ -136,7 +137,7 @@ A niche file (`fakta-unik.json` in `SHORT_VIDEO_NICHES_DIR`; copy one of [the pr
 | `voice.provider` | `openai` | `openai` (voices alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse) or `elevenlabs` (needs `elevenlabs_voice_id`, optional `elevenlabs_model`, default `eleven_multilingual_v2`) |
 | `voice.style` | lively creator voice | How the OpenAI voice speaks (gpt-4o-mini-tts instructions) |
 | `voice.speed` | 1 | 0.8-1.3 |
-| `overlays` | none | Clips with alpha laid over the background, under the captions: see [3D and other overlay clips](#3d-and-other-overlay-clips) |
+| `overlays` | none | Clips with alpha laid over the background, under the captions, or 3D scenes drawn per video: see [3D and other overlay clips](#3d-and-other-overlay-clips) and [3D layers that follow the video's content](#3d-layers-that-follow-the-videos-content) |
 | `publish.visibility` | `private` | `private` or `public` |
 | `schedule` | none | Weekly slots `"mon 19:00"` or `"daily 12:00"` (24 h) in an IANA time zone; `"enabled": false` pauses it |
 
@@ -177,8 +178,52 @@ A complete workflow is [three-render/examples/short-video-3d-title.yaml](../thre
 few seconds to the render (1 to 3 s on a 24-core machine for a 29 s video, see the three-render docs) and costs nothing;
 the result reports each overlay's `start_seconds`.
 
+## 3D layers that follow the video's content
+A niche can list **scenes** instead of finished clips, and the 3D layer is then drawn for each video from that video's own words. An overlay with `scene`
+instead of `clip` is a [three-render](../three-render/) scene (`template`, `params`, `colors`, `duration`, `fps`, `width`, `height`, `background`) plus the
+usual `at`, `position`, `scale` and a `format` (`webm`, the default, or `mov`):
+
+```json
+"overlays": [
+  { "scene": { "template": "text-3d", "params": { "text": "{scene.1.headline:24}" }, "colors": { "primary": "{niche.accent}" }, "duration": 3 }, "at": "scene-1" },
+  { "scene": { "template": "logo-reveal", "params": { "text": "{niche.handle}" } }, "at": "cta", "position": "center", "scale": 0.7 }
+]
+```
+In any text of `params` and `colors`, placeholders are replaced by the video's words: `{title}`, `{hook}`, `{call_to_action}`, `{caption}`,
+`{scene.N.headline}`, `{scene.N.keyword}`, `{scene.N.narration}` (N from 1), `{niche.name}`, `{niche.handle}`, `{niche.accent}`, `{niche.text_color}`,
+`{niche.palette.N}` (N from 1 to 4). `{title:30}` cuts to at most 30 characters at a word boundary. An unknown placeholder is an error when the niche is read, and one with no
+text in this script (no call to action, no handle) is an error when planned, never a silent blank. The scene is drawn on a transparent background unless it says otherwise;
+render it at 1080x1920 for `full`.
+
+A plugin cannot call another plugin, so a workflow does the chaining, with three steps and no code of yours (no `code` node):
+
+1. **`short-video.plan_overlays`** (free, reads only): `niche` and `script` in, `clips` out (the scenes with the words filled in, each with `output_name`, `format`, `at`, `position`, `scale`)
+   and `static` (the niche's finished clips).
+2. An **`iteration`** over `clips` whose body is **`three-render.render_scene`** (`scene`, `format`, `output_name` from the item); the iteration's output is the list of results.
+3. **`short-video.render_video`** with `drawn` = that list. `drawn` holds one three-render result per scene overlay of the niche, in the order the niche lists them (the
+   `file_name` of each, which for a `png_sequence` result becomes `<folder>/sequence.json`); the niche's finished clips stay where they are. A niche that lists scenes, with
+   no `drawn` or a different number, makes `render_video` stop with an error that says what to do, instead of rendering without them.
+
+The complete workflow is [three-render/examples/short-video-niche-3d.yaml](../three-render/examples/short-video-niche-3d.yaml) (with the niche and a script in
+`three-render/examples/niche-3d/`). It runs end to end with `graphrt run`, and with `preview: true` it costs nothing; see
+[three-render's docs](../three-render/docs/graphrt-cli-check.md) for the run.
+
+### PNG sequences as overlays
+A `png_sequence` render of three-render is a folder, and an overlay names it by the `sequence.json` inside: `"clip": "<folder>/sequence.json"` (a `drawn` result does this itself).
+The plugin reads `sequence.json` (it must be the one three-render writes: pattern `frame-%06d.png`, 1 to 1800 frames, 1 to 60 fps) and checks every frame before ffmpeg
+sees it: a plain PNG file, no link, one hard link, in that same folder. The frames play at the sequence's own frame rate from the overlay's moment. A niche scene can ask for it
+with `"format": "png_sequence"`. Any other `.json` file is refused as a clip.
+
+### Free previews
+`render_video` with `preview: true` makes a silent video with the captions spread evenly over the time the script would take to read (0.4 s a word, at least 15 s), and calls
+neither OpenAI nor ElevenLabs. Use it to check a niche's look, overlays and timing before paying for a voice. The result says `preview: true` and `voice.provider: "preview"`.
+
 ## Ready-made agents
-[`graphrt-agents.json`](graphrt-agents.json) ships **Make a short video** (`en`) and **Buat video pendek** (`id`).
+[`graphrt-agents.json`](graphrt-agents.json) ships **Make a short video** (`en`) and **Buat video pendek** (`id`), and the same two with 3D layers, **Make a short video with 3D layers** and
+**Buat video pendek dengan lapisan 3D**. The 3D ones also use the [three-render](../three-render/) plugin, which they declare with `uses_plugins: ["three-render"]` in the agents file (the repository's
+rules for ready-made agents allow another plugin's steps and the `iteration` step only when an agent says so): after the script they run `plan_overlays`, draw each of the niche's 3D scenes
+with `three-render.render_scene`, and give the results to `render_video`. A niche with no scenes just gets no layers. Drawing needs the three-render plugin installed (Linux only), costs nothing, and comes after the first question like
+every other step that creates something.
 They use no AI model step of graphrt: check the niche → ask (with the cost) → `generate_script` →
 `render_video` → show the video path and the script → ask again → `publish_video` with `visibility: private` →
 say what happened. Cancelling at the first question spends nothing; at the second the video is kept and nothing is
@@ -220,6 +265,7 @@ before making and before posting.
 | Operation | Agents (tools) | Why |
 |-----------|----------------|-----|
 | `get_niche`, `check_publishing` | free | Read only |
+| `plan_overlays` | allowed | Free, read only |
 | `generate_script`, `render_video` | allowed | Paid but small (cents); never retried after an unknown outcome, errors say where to check billing. Writes only new files in `SHORT_VIDEO_OUTPUT_DIR` |
 | `publish_video` | needs `SHORT_VIDEO_TOOL_ALLOW_PUBLISH=1`, **private only** | Posts to your accounts. Public posts only from a workflow step the owner set up |
 | `wait_for_post_time` | node only | Trigger watch |

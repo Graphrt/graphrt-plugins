@@ -3,11 +3,12 @@
  * job file, starts a private display on Linux, runs the render worker (a child process with a timeout and SIGKILL on
  * cancel) and publishes the staged output under a generated name. See render-worker.mjs for the drawing itself.
  */
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describeOutputFile } from "./file-access.mjs";
+import { buildOutputFileName, describeOutputFile } from "./file-access.mjs";
 import { FORMATS } from "./encoders.mjs";
 import { invalidInput, operationFailed, setupRequired } from "./errors.mjs";
 import { EXIT_SETUP_CODE } from "./worker-protocol.mjs";
@@ -44,14 +45,17 @@ export async function renderToFile(client, { scene, format, times, supersample, 
   if (client.platform !== "linux") throw setupRequired(LINUX_ONLY_MESSAGE);
   const imagePaths = await resolveImages(client, scene);
   const readyScene = { ...scene, images: Object.values(imagePaths), objects: scene.objects.map((sceneObject) => (sceneObject.image ? { ...sceneObject, image: imagePaths[sceneObject.image] } : sceneObject)) };
+  const isSequence = Boolean(FORMATS[format].sequence);
   const staging = await client.fileAccess.createStagingOutput({ nameHint, extension: FORMATS[format].extension });
+  const framesDirectory = join(dirname(staging.stagingPath), "frames");
+  if (isSequence) await mkdir(framesDirectory, { mode: 0o700 });
   const jobDirectory = await mkdtemp(join(tmpdir(), "graphrt-three-render-"));
   let display = null;
   try {
     if (client.settings.displayMode === "virtual") display = await client.startDisplay({ xvfbCommand: client.settings.xvfbCommand });
     const jobPath = join(jobDirectory, "job.json");
     const job = {
-      scene: readyScene, times, supersample, format, outputPath: staging.stagingPath, display: display?.display ?? null,
+      scene: readyScene, times, supersample, format, outputPath: isSequence ? join(framesDirectory, SEQUENCE_PATTERN) : staging.stagingPath, display: display?.display ?? null,
       programs: { ffmpegCommand: client.settings.ffmpegCommand, ffprobeCommand: client.settings.ffprobeCommand },
     };
     await writeFile(jobPath, JSON.stringify(job), { mode: 0o600, flag: "wx" });
@@ -61,6 +65,11 @@ export async function renderToFile(client, { scene, format, times, supersample, 
     });
     if (result.exitCode !== 0) throw mapWorkerFailure(result, client.fileAccess.redactPaths);
     const worker = parseWorkerReport(result.stdout);
+    if (isSequence) {
+      const sequence = await publishSequence(client, { staging, framesDirectory, nameHint, scene, times });
+      await staging.discard();
+      return { file: sequence, worker };
+    }
     const outputFile = await client.fileAccess.checkOutputFile(staging.stagingPath);
     if (outputFile.size_bytes === 0) throw operationFailed("the render finished but wrote an empty file; it was removed");
     return { file: describeOutputFile(await staging.publish(), outputFile.size_bytes), worker };
@@ -71,6 +80,38 @@ export async function renderToFile(client, { scene, format, times, supersample, 
     await display?.stop();
     await rm(jobDirectory, { recursive: true, force: true });
   }
+}
+
+export const SEQUENCE_PATTERN = "frame-%06d.png";
+const MAX_FOLDER_NAME_ATTEMPTS = 5;
+
+/**
+ * Publishes a PNG sequence: the frames folder becomes a new folder in the output folder under a generated name.
+ * The name is claimed with a non-recursive `mkdir` (never an existing one), the staged folder is renamed onto that empty
+ * folder, so nothing is replaced and no half-written sequence is ever visible. The total size is checked against the cap.
+ */
+async function publishSequence(client, { staging, framesDirectory, nameHint, scene, times }) {
+  const frameNames = (await readdir(framesDirectory)).filter((name) => /^frame-\d{6}\.png$/.test(name));
+  if (frameNames.length !== times.length) throw operationFailed(`the render wrote ${frameNames.length} frames, expected ${times.length}; nothing was kept`);
+  let totalBytes = 0;
+  for (const name of frameNames) totalBytes += (await stat(join(framesDirectory, name))).size;
+  const { maxOutputBytes } = client.settings.files;
+  if (totalBytes >= maxOutputBytes) throw invalidInput(`the frames add up to ${totalBytes} bytes, over the ${maxOutputBytes}-byte limit (${client.settings.files.variables.maxOutputBytes}); nothing was kept`);
+  await writeFile(join(framesDirectory, "sequence.json"), `${JSON.stringify({ pattern: SEQUENCE_PATTERN, start_number: 1, frames: times.length, fps: scene.fps, width: scene.width, height: scene.height, alpha: true }, null, 2)}\n`, { mode: 0o644 });
+  const outputDirectory = dirname(dirname(staging.stagingPath));
+  for (let attempt = 0; attempt < MAX_FOLDER_NAME_ATTEMPTS; attempt += 1) {
+    const folderName = buildOutputFileName({ nameHint, extension: "seq" }, new Date(), randomBytes(4).toString("hex")).replace(/\.seq$/, "");
+    const folderPath = join(outputDirectory, folderName);
+    try {
+      await mkdir(folderPath, { mode: 0o755 });
+    } catch (makeError) {
+      if (makeError?.code === "EEXIST") continue;
+      throw operationFailed(`Could not create the output folder for the frames: ${makeError.message}`);
+    }
+    await rename(framesDirectory, folderPath);
+    return { path: folderPath, file_name: folderName, size_bytes: totalBytes, frame_pattern: SEQUENCE_PATTERN, frames: times.length };
+  }
+  throw operationFailed("Could not find a free folder name for the frames");
 }
 
 async function resolveImages(client, scene) {

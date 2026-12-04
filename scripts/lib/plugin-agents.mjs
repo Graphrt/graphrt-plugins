@@ -17,6 +17,10 @@
  * - `language`: optional, two lowercase letters (`en`, `id`): the language the agent asks and answers in
  * - `workflow`: the workflow file, a relative `.yaml` path inside the plugin (`/` separators, no `..`), a plain
  *   file of at most 64 KiB
+ * - `uses_plugins`: optional, one or two names of other plugins of this repository whose operations the workflow may
+ *   also use (for example `["three-render"]`), and with them the core `iteration` step to run one per item. Nothing
+ *   else is widened: the same approval rule covers their operations, and the app offers the agent only when those
+ *   plugins are installed too
  *
  * Because nobody reviews the workflow before it runs, it may only use steps that cannot reach outside the
  * plugin: a short list of core nodes and the plugin's own operations, and every operation that creates or
@@ -49,9 +53,13 @@ export const SENDING_OPERATION_WORDS = Object.freeze(["send", "publish", "notify
  * Words that say whether an input must be filled in. graphrt Desktop adds its own marker to the label of an
  * input that may stay empty ("Client address (optional)"), so a label that carries one reads double.
  */
+/** Core node kinds an agent may use in addition, only when it declares `uses_plugins`: the loop that draws one clip per item. */
+export const COMPANION_CORE_NODE_KINDS = Object.freeze(["iteration", "iteration-start"]);
+export const MAX_USES_PLUGINS = 2;
+
 const REQUIREDNESS_MARKER_PATTERN = /[([]\s*(?:optional|opsional|required|wajib(?:\s+diisi)?|mandatory)\s*[)\]]|\*\s*$/i;
 
-const ITEM_KEYS = new Set(["id", "title", "description", "language", "workflow"]);
+const ITEM_KEYS = new Set(["id", "title", "description", "language", "workflow", "uses_plugins"]);
 const ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 const LANGUAGE_PATTERN = /^[a-z]{2}$/;
 const WORKFLOW_PATH_PATTERN = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\.yaml$/;
@@ -77,6 +85,11 @@ export function findAgentProblems(item) {
   if (item.language !== undefined && (typeof item.language !== "string" || !LANGUAGE_PATTERN.test(item.language))) problems.push("`language` must be two lowercase letters such as en or id");
   if (typeof item.workflow !== "string" || !WORKFLOW_PATH_PATTERN.test(item.workflow) || item.workflow.split("/").some((segment) => segment === "." || segment === "..")) {
     problems.push("`workflow` must be a relative .yaml path inside the plugin, e.g. agents/make-invoice.yaml (no `..`, no leading `/`)");
+  }
+  if (item.uses_plugins !== undefined) {
+    const names = item.uses_plugins;
+    const isValid = Array.isArray(names) && names.length >= 1 && names.length <= MAX_USES_PLUGINS && names.every((name) => typeof name === "string" && ID_PATTERN.test(name)) && new Set(names).size === names.length;
+    if (!isValid) problems.push(`\`uses_plugins\` must list one or two different plugin names (lowercase letters, digits and \`-\`), e.g. ["three-render"]`);
   }
   return problems;
 }
@@ -149,18 +162,24 @@ export function findWorkflowFileProblems(pluginDirectory, workflowPath) {
  *
  * @param workflow - The parsed workflow document (object)
  * @param pluginName - The plugin the agent belongs to (string)
+ * @param options - `{usesPlugins}`: the item's `uses_plugins`; their operations and COMPANION_CORE_NODE_KINDS are allowed too (object, optional)
  * @returns Problems, empty when the workflow is fit (string[])
  */
-export function findWorkflowProblems(workflow, pluginName) {
+export function findWorkflowProblems(workflow, pluginName, { usesPlugins = [] } = {}) {
   const nodes = workflow?.graph?.nodes;
   const edges = workflow?.graph?.edges;
   if (!Array.isArray(nodes) || !Array.isArray(edges)) return ["must have `graph.nodes` and `graph.edges` lists"];
   if (nodes.some((node) => node === null || typeof node !== "object" || typeof node.id !== "string" || typeof node.type !== "string")) return ["every node needs an `id` and a `type`"];
   const problems = [];
-  const operationPrefix = `${pluginName}.`;
-  const isOwnOperation = (node) => node.type.startsWith(operationPrefix) && node.type.length > operationPrefix.length;
+  const allowedPlugins = [pluginName, ...usesPlugins];
+  const allowedCoreKinds = usesPlugins.length > 0 ? [...SAFE_CORE_NODE_KINDS, ...COMPANION_CORE_NODE_KINDS] : SAFE_CORE_NODE_KINDS;
+  // The plugin that owns a step (its own, or a declared companion), or null.
+  const ownerOf = (node) => allowedPlugins.find((name) => node.type.startsWith(`${name}.`) && node.type.length > name.length + 1) ?? null;
+  const isOwnOperation = (node) => ownerOf(node) !== null;
   for (const node of nodes) {
-    if (!SAFE_CORE_NODE_KINDS.includes(node.type) && !isOwnOperation(node)) problems.push(`step \`${node.id}\` uses \`${node.type}\`; a ready-made agent may only use ${SAFE_CORE_NODE_KINDS.join(", ")} and ${operationPrefix}* steps`);
+    if (!allowedCoreKinds.includes(node.type) && !isOwnOperation(node)) {
+      problems.push(`step \`${node.id}\` uses \`${node.type}\`; a ready-made agent may only use ${allowedCoreKinds.join(", ")} and ${allowedPlugins.map((name) => `${name}.*`).join(", ")} steps${usesPlugins.length === 0 ? " (another plugin's steps need `uses_plugins` in graphrt-agents.json)" : ""}`);
+    }
     // An approval that answers itself after a while is no approval.
     if (node.type === "human-input" && ["expire_after_ms", "on_expire", "timeout", "timeout_ms"].some((key) => node[key] !== undefined)) problems.push(`step \`${node.id}\` must wait for the person without a time limit`);
   }
@@ -179,10 +198,16 @@ export function findWorkflowProblems(workflow, pluginName) {
       reachedWithoutApproval.add(edge.target);
       queue.push(edge.target);
     }
+    // The body of a container (a step with `parent`) runs whenever the container does.
+    for (const node of nodes) {
+      if (node.parent !== currentId || reachedWithoutApproval.has(node.id)) continue;
+      reachedWithoutApproval.add(node.id);
+      queue.push(node.id);
+    }
   }
   for (const node of nodes) {
     if (!isOwnOperation(node) || !reachedWithoutApproval.has(node.id)) continue;
-    const operationName = node.type.slice(operationPrefix.length);
+    const operationName = node.type.slice(ownerOf(node).length + 1);
     const isRead = READ_OPERATION_PREFIXES.some((prefix) => operationName === prefix || operationName.startsWith(`${prefix}_`)) && !operationName.split("_").some((word) => SENDING_OPERATION_WORDS.includes(word));
     if (!isRead) problems.push(`step \`${node.id}\` (${node.type}) creates or changes something and can run before the person approves; put a human-input step before it on every path`);
   }

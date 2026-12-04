@@ -14,6 +14,7 @@
 import { promises as defaultFileSystem } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findUnknownPlaceholders } from "./overlay-plan.mjs";
 import { normaliseOverlays } from "./overlays.mjs";
 import { invalidInput, notFound } from "./errors.mjs";
 import { parseSchedule } from "./schedule.mjs";
@@ -68,6 +69,10 @@ export function normaliseNiche(raw, source) {
   let overlays = [];
   try {
     overlays = normaliseOverlays(raw.overlays, where("`overlays`"));
+    for (const [index, overlay] of overlays.entries()) {
+      const unknown = overlay.scene ? findUnknownPlaceholders([overlay.scene.params, overlay.scene.colors]) : [];
+      if (unknown.length > 0) throw invalidInput(where(`\`overlays\`[${index}].scene has unknown placeholders ${unknown.join(", ")}`));
+    }
   } catch (overlayError) {
     problems.push(overlayError.message);
   }

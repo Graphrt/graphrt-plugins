@@ -112,3 +112,26 @@ test("real render: supersampling and odd-but-legal sizes work, and cancel stops 
     setTimeout(() => controller.abort(), 1500);
     await assert.rejects(running, { kind: "cancelled" });
   }));
+
+test("real render: a PNG sequence has one transparent RGBA PNG per frame and overlays with ffmpeg", options, () =>
+  withRunner({}, async ({ runOperation, outputDirectory }) => {
+    const scene = { template: "text-3d", params: { text: "SEQ" }, ...SMALL, duration: 0.5, background: "transparent" };
+    const { data } = await runOperation("render_scene", { scene, format: "png_sequence" }, AS_TOOL);
+    assert.equal(data.frames, 5);
+    const names = (await readdir(data.path)).sort();
+    assert.deepEqual(names.slice(0, 2), ["frame-000001.png", "frame-000002.png"]);
+    const last = join(data.path, "frame-000005.png");
+    const stream = probe(last);
+    assert.deepEqual([stream.codec_name, stream.pix_fmt, stream.width, stream.height], ["png", "rgba", 270, 480]);
+    const rgba = readRgbaFrame(last);
+    let transparent = 0;
+    let opaque = 0;
+    for (let index = 3; index < rgba.length; index += 4) {
+      if (rgba[index] === 0) transparent += 1;
+      else if (rgba[index] > 250) opaque += 1;
+    }
+    assert.ok(transparent > rgba.length / 4 * 0.3 && opaque > rgba.length / 4 * 0.02, `alpha is kept (${transparent} clear, ${opaque} solid)`);
+    const composed = join(outputDirectory, "composed.mp4");
+    const result = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=0x2060a0:s=270x480:r=10:d=0.5", "-framerate", "10", "-i", join(data.path, "frame-%06d.png"), "-filter_complex", "[0][1]overlay=format=auto", "-pix_fmt", "yuv420p", composed]);
+    assert.equal(result.status, 0, String(result.stderr));
+  }));
