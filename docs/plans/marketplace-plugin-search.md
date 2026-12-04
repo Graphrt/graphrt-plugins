@@ -196,6 +196,26 @@ Model dan bidang tersimpan di manifest, dan Lambda meng-embed kueri dengan model
 model berarti membangun indeks baru di CI (sekitar US$ 0,001 buat 159 plugin, sekitar US$ 0,60 buat 30.000), tanpa
 mengubah statement dan tanpa kemungkinan kueri dan dokumen memakai model berbeda.
 
+**Seperti dibangun (PR 3).** `scripts/lib/marketplace-search.mjs` dan `scripts/marketplace-search-index.mjs`. Bedanya dengan
+sketsa di atas, dan ini yang dibaca service (`src/search/vectors.rs` di graphrt-marketplace):
+
+- Manifest memuat `model`, `dim` (1024), `head_seq`, `bin_sha256`, dan per versi plugin `name`, `version`,
+  `statement_sha256`, `fields[]` dengan `field`, `text_sha256`, `offset` (byte di dalam .bin) dan `text` (teks yang di-embed,
+  dipakai BM25 dan `reason`; penyimpangan tambahan dari lampiran ini). `text_sha256` adalah sha256 dari model + teks, jadi
+  ganti model berarti embed ulang semuanya.
+- Yang diindeks: pointer `stable` dan `beta` tiap plugin, tanpa versi yang di-yank. Bidang `overview`, `steps` (judul dan
+  deskripsi langkah dari file detail bertanda hash, plus deskripsi tool) dan `terms` (dari `marketplace-search-terms.json`).
+- Berkas: `v1/search/<model-id>/<head-seq>.bin` (int8, 1024 byte per vektor, tanpa header), lalu `v1/search/current.json`
+  (`{"search": "<teks manifest>", "signature": "<minisign>"}`). Urutan unggah: .bin dulu, lalu current.json (dengan
+  `If-Match` pada etag sebelumnya). Trusted comment: `graphrt search model=<id> head_seq=<n> sha256=<sha256 teks manifest>`.
+  Kunci tanda tangan sama dengan kunci rilis; service hanya mencocokkan komentar, hash, dan pin head.
+- Embedding hanya untuk teks yang hash-nya belum ada di indeks sebelumnya (vektor lama disalin dari .bin lama). Tanpa
+  perubahan, tidak ada panggilan Bedrock dan tidak ada unggahan. Satu run dibatasi 1.500 teks. Model terkunci
+  `cohere.embed-multilingual-v3` di ap-southeast-1, `input_type: search_document`, dipanggil lewat AWS CLI dengan role OIDC
+  `gha-publish-graphrt-plugins`.
+- Dinyalakan dengan variabel repo `MARKETPLACE_SEARCH_INDEX=1` (selain `MARKETPLACE_PUBLISH=1`). Default mati. Langkahnya
+  `continue-on-error`: rilis yang sudah terbit tidak gagal karena indeks.
+
 ## C. Perkiraan biaya per bulan (soal b)
 
 Asumsi: kalimat dipadatkan rata-rata 60 token; tiap permintaan lolos ke Bedrock (tanpa cache Lambda, jadi batas atas);
