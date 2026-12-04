@@ -1,6 +1,6 @@
 {
   "name": "short-video",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -123,6 +123,46 @@
           "music": {
             "type": "string",
             "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          },
+          "overlays": {
+            "type": "array",
+            "maxItems": 4,
+            "description": "Clips with alpha laid over the background, under the captions (default: the niche's `overlays`; an empty list for none)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clip": {
+                  "type": "string",
+                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "description": "Seconds, or hook (default), scene-1, scene-2, ..., cta, outro"
+                },
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "full",
+                    "top",
+                    "center",
+                    "bottom"
+                  ],
+                  "description": "full (default) covers the frame; top, center or bottom for a smaller clip"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 1,
+                  "description": "Width as a fraction of the frame for the smaller positions (default 0.8)"
+                }
+              },
+              "required": [
+                "clip"
+              ]
+            }
           }
         },
         "required": [
@@ -327,6 +367,46 @@
           "music": {
             "type": "string",
             "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          },
+          "overlays": {
+            "type": "array",
+            "maxItems": 4,
+            "description": "Clips with alpha laid over the background, under the captions (default: the niche's `overlays`; an empty list for none)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clip": {
+                  "type": "string",
+                  "description": "A .mov or .webm with alpha in SHORT_VIDEO_INPUT_DIRS or the output folder, e.g. from three-render"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "description": "Seconds, or hook (default), scene-1, scene-2, ..., cta, outro"
+                },
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "full",
+                    "top",
+                    "center",
+                    "bottom"
+                  ],
+                  "description": "full (default) covers the frame; top, center or bottom for a smaller clip"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 1,
+                  "description": "Width as a fraction of the frame for the smaller positions (default 0.8)"
+                }
+              },
+              "required": [
+                "clip"
+              ]
+            }
           }
         },
         "required": [

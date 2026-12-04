@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { AS_NODE, AS_TOOL, createFakeDisplay, createFakeRunner, withRunner } from "./helpers.mjs";
 
 const SCENE = { template: "text-3d", params: { text: "Halo" }, duration: 1, fps: 10, width: 540, height: 960 };
-const IS_LINUX = process.platform === "linux";
 
 async function withFakes(options, work) {
   const runner = createFakeRunner(options?.runner);
@@ -42,10 +41,8 @@ test("render_scene writes the file under a generated name and tells the worker w
     assert.deepEqual(job.programs, { ffmpegCommand: "ffmpeg", ffprobeCommand: "ffprobe" });
     assert.equal(job.outputPath.endsWith("output.mp4"), true);
     assert.equal(runner.requests[0].command, process.execPath);
-    if (IS_LINUX) {
-      assert.equal(job.display, ":77");
-      assert.deepEqual(display.events.map(([event]) => event), ["start", "stop"]);
-    }
+    assert.equal(job.display, ":77");
+    assert.deepEqual(display.events.map(([event]) => event), ["start", "stop"]);
   }));
 
 test("the format defaults to mp4; a node and a tool get the same result", () =>
@@ -125,7 +122,7 @@ test("a failed render is operation_failed with the worker's message, and leaves 
   withFakes({ runner: { exitCode: 1, stderr: "ffmpeg failed (exit 1): Unknown encoder" } }, async ({ runOperation, outputDirectory, display }) => {
     await assert.rejects(runOperation("render_scene", { scene: SCENE }, AS_TOOL), { kind: "plugin_error", message: /The render failed: ffmpeg failed \(exit 1\): Unknown encoder/ });
     assert.deepEqual(await readdir(outputDirectory), []);
-    if (IS_LINUX) assert.deepEqual(display.events.map(([event]) => event), ["start", "stop"], "the display is stopped after a failure too");
+    assert.deepEqual(display.events.map(([event]) => event), ["start", "stop"], "the display is stopped after a failure too");
   }));
 
 test("a machine without the renderer is setup_required, with the fix", () =>
@@ -164,4 +161,17 @@ test("custom templates from THREE_RENDER_TEMPLATES_DIR can be rendered", () =>
     }));
     await runOperation("render_scene", { scene: { template: "badge", params: { size: 2 }, duration: 1, fps: 10, width: 540, height: 960 } }, AS_TOOL);
     assert.equal(runner.jobs[0].scene.objects[0].radius, 2);
+  }));
+
+test("off Linux, rendering is setup_required with the reason, and listing templates still works", () =>
+  withFakes({}, async () => {
+    const runner = createFakeRunner();
+    await withRunner({ dependencies: { runProcess: runner.runProcess, platform: "win32" } }, async ({ runOperation, outputDirectory }) => {
+      for (const operation of ["render_scene", "render_preview"]) {
+        await assert.rejects(runOperation(operation, { scene: SCENE }, AS_TOOL), { kind: "setup_required", message: /renders on Linux only for now/ });
+      }
+      assert.equal(runner.requests.length, 0);
+      assert.deepEqual(await readdir(outputDirectory), []);
+      assert.equal((await runOperation("list_templates", {}, AS_TOOL)).data.templates.length, 3);
+    });
   }));

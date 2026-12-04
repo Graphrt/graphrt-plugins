@@ -19,34 +19,45 @@ Templates shipped: `text-3d` (bevelled headline, bounce-in, ring, push-in), `pro
 turntable, optional title), `logo-reveal` (logo swinging out of the dark inside a ring, optional brand name).
 
 ### Not in stage 1
-- No change to `short-video`. The overlay is shown with ffmpeg in the integration test only.
-- Windows and macOS are untested (headless-gl is expected to publish prebuilds for them and to need no Xvfb there; neither was checked).
-- The native addon is not packed per platform yet (see below). The status is `experimental` for that reason.
+- Windows and macOS: not supported (see the owner's decision below).
+- The native `gl` binary is not shipped in the tarball (see below).
 
-## Stage 2
-1. **Packaging of `gl`** (blocks a release). Options, cheapest first:
-   a. teach `scripts/pack-plugins.mjs` to run `prebuild-install --platform --arch` per platform for plugins that list a
-      `native_prebuilds` field, and name the tarballs per platform like `image-tools`;
-   b. vendor the five platforms' `webgl.node` prebuilds (the Linux one is 2.6 MB) under `lib/native/<platform>-<arch>/` and load the right one;
-   c. add the Chromium engine below as the default where the addon is missing.
-2. **Chromium engine** behind the same `render_scene` (an `engine: auto | gl | chromium` setting): WebGL 2, newest three.js,
-   no X server; 74 ms/frame with `toDataURL`. Reuse the `web-browser` plugin's Playwright setup. Also the way out if
-   headless-gl stops being maintained.
-3. **short-video layer**: `render_video` gets `overlays: [{template, params, start, duration, position}]`. Each overlay
-   is rendered here as an alpha clip (`webm`, 30 fps, same 1080x1920) and composited by the plugin's existing ffmpeg
-   graph between the motion layer and the captions. Needs the two plugins to agree on a clip file in the shared
-   output folder; the plugin keeps the files as the interface so neither imports the other. Niche JSON gets a
-   `three_overlays` block (template, params, when) so a niche, not code, picks the 3D look.
-4. **More templates and objects**: stat counter, 3D chart bars (data in `params`), device mockup with a screen picture,
-   extruded SVG logos. Needs a typeface option (`font` param from a folder) for non-Latin text.
-5. **PNG sequence** output (alpha, for external compositing) once the output helper can create a folder.
-6. **Environment lighting** (a small built-in HDR through PMREM) if headless-gl's WebGL 1 allows it, so metals look right.
+## Owner's decisions after stage 1
+- `three-render` stays **experimental** and **Linux only**. No per-platform binary bundles. On other systems `render_scene` and
+  `render_preview` return `setup_required` that says so; `list_templates` still works. README, status reason and root README row say it.
+- The `gl` binary is fetched after install: `npm run setup` (runs `gl`'s own `prebuild-install`; tested on an unpacked release tarball) or `npm ci`
+  from a checkout. A render without it returns `setup_required` with that instruction.
+
+## Stage 2 (done in this PR): the short-video layer
+`short-video` 0.2.0 reads overlay clips; `three-render` stays a separate plugin and the clip file is the whole interface.
+
+| Piece | How |
+|-------|-----|
+| Config | An `overlays` list: `{clip, at, position, scale}`. In the niche file (the same clip on every video of the niche) or as `render_video`'s `overlays` argument (replaces the niche's; `[]` means none). Up to 4 |
+| When | `at`: seconds, or `hook`, `scene-N`, `cta`, `outro` (last 1.2 s), resolved from the script's own timing; a moment the script lacks is `invalid_input` |
+| Where in the picture | Over the gradient, under the captions. `full` covers 1080x1920; `top` / `center` / `bottom` place a smaller clip (`scale` of the width) |
+| Clips | `.mov` or `.webm` with alpha from the input folders or the output folder; ffmpeg gets `-protocol_whitelist file`, a QuickTime/Matroska demuxer whitelist, and the VP9 decoder for webm alpha |
+| Per video | A workflow renders a clip per video with `three-render.render_scene` and passes `{{...file_name}}`; the example is `examples/short-video-3d-title.yaml` |
+| Tests | short-video: configuration, timing, filter graph, niche, operation (fake ffmpeg). three-render: both plugins for real, a clip becomes a layer at scene 2, and a niche picks a clip |
+
+Measured end to end: [render-path-benchmark.md](render-path-benchmark.md#end-to-end-with-short-video).
+
+## Later
+1. **Chromium engine** behind the same `render_scene` (`engine: auto | gl | chromium`): WebGL 2, newest three.js, no X server, which would
+   also be the way to Windows and macOS without bundling an addon. 74 ms/frame with `toDataURL`. Only if the owner lifts "Linux only".
+2. **A niche that renders its own clip per video** (a `three_overlays` block naming a template and parameters filled from the script) would need
+   short-video to call three-render; today the workflow does it, which keeps the plugins independent. Revisit if workflows prove too clumsy.
+3. **More templates and objects**: stat counter, 3D chart bars (data in `params`), device mockup with a screen picture, extruded SVG logos;
+   a `font` parameter for non-Latin text.
+4. **PNG sequence** output once the output helper can create a folder.
+5. **Environment lighting** (a small built-in HDR through PMREM) if WebGL 1 allows it, so metals look right.
 
 ## Risks
 | Risk | Mitigation |
 |------|------------|
 | three.js is held at r162 (WebGL 1) | Pinned and tested; the Chromium engine lifts it |
-| headless-gl maintenance | Chromium fallback in stage 2; the worker boundary keeps the engine swappable |
+| headless-gl maintenance | Chromium engine later (see Later); the worker boundary keeps the engine swappable |
 | Software GL differs from a GPU in tiny ways | Intentional: the plugin always uses software GL, so output does not depend on the machine |
 | Native addon crash | It runs in a child process; a crash is an error, not a plugin crash |
+| An overlay clip is not 1080x1920 for `full` | It is scaled to the frame (stretched); render it at 1080x1920 |
 | A hung render | Timeout and SIGKILL of the worker; Xvfb stopped in `finally`; ffmpeg ends when its stdin closes |

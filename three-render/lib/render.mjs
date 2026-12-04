@@ -16,7 +16,8 @@ import { startVirtualDisplay } from "./virtual-display.mjs";
 const WORKER_PATH = fileURLToPath(new URL("./render-worker.mjs", import.meta.url));
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 const MAX_WORKER_STDOUT_BYTES = 65536;
-export const WORKER_SETUP_HINT = "Run `npm ci` in the plugin folder (the `gl` package ships a native addon), and on Linux install Xvfb and ffmpeg.";
+export const WORKER_SETUP_HINT = "In the plugin folder run `npm ci` (from a checkout) or `npm run setup` (from an installed plugin: it downloads the prebuilt binary of the `gl` package), and install Xvfb and ffmpeg.";
+export const LINUX_ONLY_MESSAGE = "three-render renders on Linux only for now (it needs Xvfb and a Linux build of the `gl` addon); list_templates works everywhere, but render_scene and render_preview do not. Use a Linux machine or a container.";
 
 /**
  * Checks a request against its format: transparency needs a format with an alpha channel, 4:2:0 needs even sizes.
@@ -37,16 +38,17 @@ export function assertFormatFits(resolved, format) {
  * @param client - `{settings, fileAccess, runProcess, startDisplay}` (object)
  * @param request - `{scene, format, times, supersample, nameHint, signal}`: `scene` from resolveScene, `times` the second of each frame (object)
  * @returns `{file: {path, file_name, size_bytes}, worker: {...timings}}` (object)
- * @throws PluginError - invalid_input, setup_required, timed_out, cancelled or operation_failed
+ * @throws PluginError - setup_required (not Linux, or the renderer is not set up), timeout, cancelled or plugin_error
  */
 export async function renderToFile(client, { scene, format, times, supersample, nameHint, signal }) {
+  if (client.platform !== "linux") throw setupRequired(LINUX_ONLY_MESSAGE);
   const imagePaths = await resolveImages(client, scene);
   const readyScene = { ...scene, images: Object.values(imagePaths), objects: scene.objects.map((sceneObject) => (sceneObject.image ? { ...sceneObject, image: imagePaths[sceneObject.image] } : sceneObject)) };
   const staging = await client.fileAccess.createStagingOutput({ nameHint, extension: FORMATS[format].extension });
   const jobDirectory = await mkdtemp(join(tmpdir(), "graphrt-three-render-"));
   let display = null;
   try {
-    if (process.platform === "linux" && client.settings.displayMode === "virtual") display = await client.startDisplay({ xvfbCommand: client.settings.xvfbCommand });
+    if (client.settings.displayMode === "virtual") display = await client.startDisplay({ xvfbCommand: client.settings.xvfbCommand });
     const jobPath = join(jobDirectory, "job.json");
     const job = {
       scene: readyScene, times, supersample, format, outputPath: staging.stagingPath, display: display?.display ?? null,

@@ -5,7 +5,10 @@
   "description": "graphrt plugin: 3D scene templates rendered to video with three.js, headless and without a GPU",
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test test/*.test.mjs" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "setup": "cd node_modules/gl && node ../prebuild-install/bin.js"
+  },
   "dependencies": {
     "gl": "8.1.6",
     "three": "0.162.0"

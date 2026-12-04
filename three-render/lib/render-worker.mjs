@@ -78,7 +78,7 @@ async function loadRenderer(job) {
   try {
     createContext = (await import("gl")).default;
   } catch (importError) {
-    throw new SetupError(`the native GL addon (npm package "gl") is not installed for this platform: ${importError.message}. Run \`npm ci\` in the plugin folder.`);
+    throw new SetupError(`the native GL addon (npm package "gl") is not installed for this platform: ${importError.message}.`);
   }
   const width = job.scene.width * job.supersample;
   const height = job.scene.height * job.supersample;

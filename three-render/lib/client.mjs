@@ -10,8 +10,8 @@ import { startVirtualDisplay } from "./virtual-display.mjs";
 
 /**
  * @param environment - Environment variables (object)
- * @param dependencies - `{runProcess, startDisplay, fileAccessDependencies}` overrides for tests (object, optional)
- * @returns `{settings, fileAccess, templates, runProcess, startDisplay}` (object)
+ * @param dependencies - `{runProcess, startDisplay, fileAccessDependencies, platform}` overrides for tests (object, optional)
+ * @returns `{settings, fileAccess, templates, runProcess, startDisplay, platform}` (object)
  * @throws PluginError kind `invalid_input` - When the environment is invalid
  */
 export function createThreeRenderClient(environment, dependencies = {}) {
@@ -22,5 +22,6 @@ export function createThreeRenderClient(environment, dependencies = {}) {
     templates: createTemplateStore(settings),
     runProcess: dependencies.runProcess ?? createProcessRunner(),
     startDisplay: dependencies.startDisplay ?? startVirtualDisplay,
+    platform: dependencies.platform ?? process.platform,
   };
 }

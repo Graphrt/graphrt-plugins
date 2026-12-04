@@ -68,11 +68,25 @@ Limits of the chosen path that templates must live with: no float textures or `W
 no PMREM / environment maps (so metals look dark; templates use low `metalness`), pictures become `DataTexture`s
 (decoded by ffmpeg, at most 1024 px on the long side), text uses three's bundled Helvetiker Bold typeface (Latin only).
 
-## Open: packaging the native addon
-`gl` fetches its `webgl.node` in an npm `install` script (`prebuild-install`). The repo packs tarballs with
-`npm ci --omit=dev --ignore-scripts`, and its per-platform mechanism ([docs/catalog.md](../../docs/catalog.md#native-plugins))
-is built for packages that ship the binary as an `os`/`cpu`-filtered optional dependency (`@img/sharp-*`,
-`@duckdb/node-bindings-*`). `gl` is neither, so **a packed tarball of this plugin has no `webgl.node`** (checked with
-`node scripts/pack-plugins.mjs three-render`: `node_modules/gl/package.json` is in the tarball, `build/Release/webgl.node`
-is not). From a repository checkout (`npm ci`) it works. This has to be settled before a release: see the options in
-[plan.md](plan.md#stage-2).
+## End to end with short-video
+`three-render` clip, then `short-video` `render_video` with the clip as an overlay (real ffmpeg, OpenAI faked, so no cost), a 29.2 s video
+(1080x1920, voice 28 s). Same machine; one run each, wall clock, so expect noise of a second or two:
+
+| Step | 24 cores | 4 cores |
+|------|----------|---------|
+| `render_video` without overlay (baseline) | 13.5 s | 27.0 s |
+| `render_scene` `text-3d`, 4 s, transparent webm | 4.8 s | 6.3 s |
+| `render_scene` `logo-reveal`, 4 s, transparent mov | 3.5 s | 8.7 s |
+| `render_video` with 1 overlay (webm, full frame) | 16.3 s (+2.8 s) | 28.5 s (+1.5 s) |
+| `render_video` with 2 overlays (webm full + mov centred) | 14.8 s (+1.4 s) | 30.5 s (+3.5 s) |
+
+So a 3D layer costs about 5 s to make plus 1 to 3 s in the composite on a 24-core machine: 29 s of video with a 3D title in about 19 to 21 s
+instead of 13.5 s. The clip is webm (VP9 encoding is most of its 4.8 s); the mov was quicker on 24 cores and is much larger on disk.
+
+## Packaging the native addon
+`gl` fetches its `webgl.node` in an npm `install` script. The repo packs tarballs with `npm ci --omit=dev --ignore-scripts`, and its
+per-platform mechanism ([docs/catalog.md](../../docs/catalog.md#native-plugins)) is built for packages that ship the binary as an
+`os`/`cpu`-filtered optional dependency (`@img/sharp-*`, `@duckdb/node-bindings-*`); `gl` is neither, so a packed tarball has
+`node_modules/gl/package.json` but no `build/Release/webgl.node` (checked with `node scripts/pack-plugins.mjs three-render`).
+**Decision (owner):** no per-platform bundles; Linux only. After install, `npm run setup` (which runs `node ../prebuild-install/bin.js` inside
+`node_modules/gl`) downloads the binary; checked on an unpacked tarball. From a checkout, `npm ci` does it.

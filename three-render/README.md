@@ -1,6 +1,6 @@
 # three-render
 
-**Status:** experimental · **ToS risk:** none. Local only; renders verified live on Linux (Xvfb + Mesa software GL), covered by tests with fakes elsewhere; not yet run on Windows or macOS, and the native `gl` addon is not packed per platform yet. See [plugin status](../README.md#plugin-status).
+**Status:** experimental · **ToS risk:** none. Local only and Linux only by decision: renders verified live on Ubuntu x86_64 (Xvfb + Mesa software GL); Windows and macOS refuse to render, and the native `gl` binary is fetched after install (`npm run setup`), not bundled per platform. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for **3D animation with [three.js](https://threejs.org)**, drawn on
@@ -17,8 +17,10 @@ scene JSON ──> template (JSON) ──> three.js scene, posed at t = frame / 
 what was measured against Chromium: [docs/render-path-benchmark.md](docs/render-path-benchmark.md). What comes next:
 [docs/plan.md](docs/plan.md).
 
-> **Prototype.** Linux is the supported platform for now, and the native `gl` addon is not packed per platform yet, so a
-> release tarball would not run: install from a checkout. Details under Installation.
+> **Experimental, and Linux only.** By decision, `three-render` renders on **Linux** (with Xvfb and Mesa) and
+> nowhere else for now: on Windows and macOS `render_scene` and `render_preview` return `setup_required` (`list_templates` still works).
+> The plugin does **not** bundle the native `gl` binary per platform: after installing it you run `npm run setup` once
+> (see Installation). Rendering has been run on Ubuntu x86_64 only.
 
 ## Features
 - **`list_templates`:** the templates with their parameters, colours and defaults; faults in your own template files are listed in `problems`.
@@ -78,29 +80,48 @@ are `position.x|y|z`, `rotation.x|y|z`, `scale.x|y|z` (multiplies the base scale
 template is checked by resolving it with its own defaults, so a bad file is reported in `list_templates` instead of
 failing a render. Nothing in a template is ever run as code.
 
-### Laying a clip over a short-video
-Render with `background: "transparent"` and `format: "mov"` (or `"webm"`), then, in the same output folder:
-```bash
-ffmpeg -i short-video.mp4 -i three-render-clip.mov -filter_complex "[0][1]overlay=format=auto" -c:a copy out.mp4
-# for webm, read the alpha with the VP9 decoder: ffmpeg -i short-video.mp4 -c:v libvpx-vp9 -i clip.webm ...
+### A 3D layer in a short-video
+`short-video`'s `render_video` takes **overlay clips**: transparent videos laid over its background and under the captions, at a
+moment of the script (`hook`, `scene-N`, `cta`, `outro` or a number of seconds). Render the clip here with
+`background: "transparent"` and `format: "webm"` (small) or `"mov"` (ProRes 4444), 1080x1920, then pass its file name:
+
+```yaml
+- id: title
+  type: three-render.render_scene
+  scene: { template: text-3d, params: { text: "FAKTA UNIK" }, duration: 3, background: transparent }
+  format: webm
+- id: video
+  type: short-video.render_video
+  niche: fakta-unik
+  script: "{{#script.data#}}"
+  overlays: [{ clip: "{{#title.data.file_name#}}", at: scene-1 }]
 ```
-The integration test does exactly this. Built-in `short-video` support is planned (see the plan).
+Or set it once for a whole niche, with no per-video step: render a brand clip, keep it in `SHORT_VIDEO_INPUT_DIRS`, and add
+`"overlays": [{"clip": "brand-sting.webm", "at": "hook", "position": "center", "scale": 0.7}]` to the niche file. Use one folder as
+`THREE_RENDER_OUTPUT_DIR` and `SHORT_VIDEO_OUTPUT_DIR` (or list the three-render folder in `SHORT_VIDEO_INPUT_DIRS`) so short-video can read what
+this plugin wrote. The plugins never call each other; the clip file is the whole interface. A complete workflow:
+[examples/short-video-3d-title.yaml](examples/short-video-3d-title.yaml). The overlay field reference is in the
+[short-video README](../short-video/README.md#3d-and-other-overlay-clips); the integration tests are
+`test/short-video-overlay.test.mjs`. Measured end to end: [docs/render-path-benchmark.md](docs/render-path-benchmark.md#end-to-end-with-short-video).
+
+To lay a clip over any other video by hand: `ffmpeg -i base.mp4 -i clip.mov -filter_complex "[0][1]overlay=format=auto" out.mp4`
+(for webm read the alpha with `-c:v libvpx-vp9` before its `-i`).
 
 ## Prerequisites
 - Node.js 22 or newer.
 - `ffmpeg` and `ffprobe` (with libx264; libvpx-vp9 for `webm`; the `prores_ks` encoder for `mov`), or `THREE_RENDER_FFMPEG_BINARY` / `THREE_RENDER_FFPROBE_BINARY`.
 - **Linux:** `Xvfb` (`apt install xvfb`) and Mesa's software OpenGL (on Debian and Ubuntu `libgl1-mesa-dri` and `libglx-mesa0`;
   not yet tried on a minimal server image). The plugin starts its own private Xvfb for each render and stops it afterwards.
-- Windows and macOS: not tested yet.
+- **Linux only** (see the note at the top). Other systems are not supported and not tested.
 
 ## Installation
 ```bash
-cd three-render && npm ci        # three.js r162 and the native `gl` addon
-graphrt plugin install ./three-render
+graphrt plugin install three-render      # or ./three-render from a checkout
+cd <the plugin folder> && npm run setup  # once: downloads the prebuilt binary of the `gl` package (needs network, once)
 ```
-**Known gap:** the `gl` package downloads its native binary in an npm install script, and the repo's tarballs are packed with
-`--ignore-scripts`, so a *packed* plugin has no binary. Until that is solved (see [docs/plan.md](docs/plan.md#stage-2)), run it
-from a checkout where `npm ci` has run. Without the binary, every render returns `setup_required`.
+The release tarball contains three.js r162 and the `gl` package, but not its native binary (`gl` fetches it in an npm install script, and the
+catalog packs with `--ignore-scripts`; shipping one binary per platform was ruled out). `npm run setup` runs `gl`'s own `prebuild-install` for
+this machine. From a checkout, `npm ci` does the same. Until it has run, every render returns `setup_required` with this instruction.
 
 ## Configuration
 | Variable | Default | Meaning |
@@ -151,14 +172,14 @@ Free. Everything runs on this machine: no API, no account, no model call.
 ## Errors
 | Kind | When |
 |------|------|
-| `setup_required` | The `gl` addon is not installed, ffmpeg or Xvfb is missing, no OpenGL context could be made, or `THREE_RENDER_OUTPUT_DIR` is unset |
+| `setup_required` | Not Linux, the `gl` binary is not set up (`npm run setup`), ffmpeg or Xvfb is missing, no OpenGL context could be made, or `THREE_RENDER_OUTPUT_DIR` is unset |
 | `invalid_input` | A bad scene (unknown field, parameter or colour, a value out of bounds), a transparent background with `mp4`, odd sizes with `mp4` / `webm`, a template that does not resolve |
 | `not_found` | Unknown template, or a picture that is missing or outside the allowed folders |
 | `timeout` / `cancelled` | The render passed `THREE_RENDER_TIMEOUT_MS` or was cancelled; nothing is kept |
 | `plugin_error` | The renderer or ffmpeg failed for another reason (its last message is included) |
 
 ## Tests
-`npm test` in the plugin folder, or at the repo root. The unit tests need only `npm ci`. The integration tests draw real frames
+`npm test` in the plugin folder, or at the repo root. The unit tests need only `npm ci`. `test/short-video-overlay.test.mjs` also needs ffmpeg with libass and the `gradients` source (short-video's real-render requirement). The integration tests draw real frames
 and skip unless the machine is Linux with ffmpeg, Xvfb and the built `gl` addon (`THREE_RENDER_TESTS_REQUIRED=1` makes a missing
 piece a failure instead of a skip).
 

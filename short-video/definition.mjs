@@ -4,7 +4,8 @@
  *
  *   generate_script  OpenAI model writes hook, scenes, call to action, caption and hashtags (paid)
  *   render_video     voice (OpenAI gpt-4o-mini-tts or ElevenLabs), Whisper word timestamps, motion graphics drawn
- *                    by ffmpeg + libass in the niche's colours, captions burned in, H.264 + AAC 1080x1920 (paid voice)
+ *                    by ffmpeg + libass in the niche's colours, optional overlay clips with alpha (e.g. three-render 3D
+ *                    layers) from the niche or the call, captions burned in, H.264 + AAC 1080x1920 (paid voice)
  *   publish_video    Composio upload tools behind a small publisher interface; private/draft by default and a dry
  *                    run until the owner turns publishing on
  *
@@ -29,7 +30,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "short-video",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
     extraEnv: ALL_VARIABLES,
     // Three services with their own keys (OpenAI, ElevenLabs, Composio), all from the environment: no node token.

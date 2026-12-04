@@ -58,7 +58,7 @@ export async function withRunner({ dependencies = {}, environment = {} } = {}, w
   const baseDirectory = await realpath(await mkdtemp(join(tmpdir(), "graphrt-three-render-test-")));
   const directories = { inputDirectory: join(baseDirectory, "in"), outputDirectory: join(baseDirectory, "out"), templatesDirectory: join(baseDirectory, "templates") };
   for (const directory of Object.values(directories)) await mkdir(directory);
-  const runOperation = createOperationRunner(createPluginDefinition(dependencies), {
+  const runOperation = createOperationRunner(createPluginDefinition({ platform: "linux", ...dependencies }), {
     THREE_RENDER_INPUT_DIRS: directories.inputDirectory, THREE_RENDER_OUTPUT_DIR: directories.outputDirectory, THREE_RENDER_TEMPLATES_DIR: directories.templatesDirectory, ...environment,
   });
   try {
