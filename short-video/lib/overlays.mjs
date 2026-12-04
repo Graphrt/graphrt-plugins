@@ -4,8 +4,12 @@
  * or the `overlays` argument of render_video), never from code, and the plugin only reads the clip files: making
  * them is another plugin's job, which keeps the two plugins independent (a workflow passes the file between them).
  *
- * An overlay is `{clip, at, position, scale}`:
+ * An overlay is `{clip, at, position, scale}`, or, in a niche, `{scene, format, at, position, scale}`:
  *   clip      file name or path of a `.mov` or `.webm` in SHORT_VIDEO_INPUT_DIRS (or the output folder)
+ *   scene     instead of a clip: a three-render scene (template, params, colours, size) whose text may use the video's own
+ *             words as `{title}`, `{hook}`, `{scene.1.headline}`, `{niche.name}`... (see overlay-plan.mjs). The plugin does not
+ *             render it: `plan_overlays` fills it in per video and a workflow renders it with three-render, then gives
+ *             render_video the finished clip
  *   at        when it starts: seconds from the start, or `hook`, `scene-1`, `scene-2`..., `cta`, `outro` (the last 1.2 s) (default `hook`)
  *   position  `full` (the clip covers the 1080x1920 frame), or `top`, `center`, `bottom` for a smaller clip (default `full`)
  *   scale     width as a fraction of the frame, 0.1 to 1, for the smaller positions (default 0.8; `full` ignores it)
@@ -20,7 +24,9 @@ const MAX_SECONDS = 60;
 /** The room after the last word (video.mjs OUTRO_SECONDS) where the end card settles: `outro` starts there. */
 const OUTRO_SECONDS = 1.2;
 const MOMENT = /^(hook|cta|outro|scene-[1-9][0-9]?)$/;
-const KNOWN_KEYS = ["clip", "at", "position", "scale"];
+const KNOWN_KEYS = ["clip", "scene", "format", "at", "position", "scale"];
+const SCENE_KEYS = ["template", "params", "colors", "duration", "fps", "width", "height", "background"];
+export const GENERATED_FORMATS = Object.freeze(["webm", "mov"]);
 
 /**
  * Checks a list of overlays and fills in the defaults.
@@ -37,7 +43,13 @@ export function normaliseOverlays(raw, where = "overlays") {
     const name = `${where}[${index}]`;
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) throw invalidInput(`${name} must be an object`);
     for (const key of Object.keys(entry)) if (!KNOWN_KEYS.includes(key)) throw invalidInput(`${name}: unknown field \`${key}\` (use ${KNOWN_KEYS.join(", ")})`);
-    if (typeof entry.clip !== "string" || entry.clip.trim() === "" || entry.clip.length > 512) throw invalidInput(`${name}.clip must be the name of a .mov or .webm file`);
+    const hasClip = entry.clip !== undefined;
+    const hasScene = entry.scene !== undefined;
+    if (hasClip === hasScene) throw invalidInput(`${name} needs exactly one of clip (a finished file) or scene (rendered per video)`);
+    if (hasClip && (typeof entry.clip !== "string" || entry.clip.trim() === "" || entry.clip.length > 512)) throw invalidInput(`${name}.clip must be the name of a .mov or .webm file`);
+    if (hasClip && entry.format !== undefined) throw invalidInput(`${name}.format only applies to a scene`);
+    if (hasScene) checkScene(entry.scene, `${name}.scene`);
+    if (entry.format !== undefined && !GENERATED_FORMATS.includes(entry.format)) throw invalidInput(`${name}.format must be one of ${GENERATED_FORMATS.join(", ")}`);
     const at = entry.at ?? "hook";
     const numericAt = typeof at === "string" && /^\d+(\.\d+)?$/.test(at) ? Number(at) : at;
     if (!(typeof numericAt === "number" && Number.isFinite(numericAt) && numericAt >= 0 && numericAt < MAX_SECONDS) && !(typeof numericAt === "string" && MOMENT.test(numericAt))) {
@@ -47,7 +59,8 @@ export function normaliseOverlays(raw, where = "overlays") {
     if (!OVERLAY_POSITIONS.includes(position)) throw invalidInput(`${name}.position must be one of ${OVERLAY_POSITIONS.join(", ")}`);
     const scale = typeof entry.scale === "string" && entry.scale.trim() !== "" ? Number(entry.scale) : (entry.scale ?? 0.8);
     if (typeof scale !== "number" || !Number.isFinite(scale) || scale < 0.1 || scale > 1) throw invalidInput(`${name}.scale must be a number from 0.1 to 1`);
-    return { clip: entry.clip.trim(), at: numericAt, position, scale };
+    const placement = { at: numericAt, position, scale };
+    return hasClip ? { clip: entry.clip.trim(), ...placement } : { scene: entry.scene, format: entry.format ?? "webm", ...placement };
   });
 }
 
@@ -77,4 +90,13 @@ export function resolveOverlayStart(at, { parts, sceneCount, hasCallToAction, to
   }
   if (start >= totalSeconds - 0.2) throw invalidInput(`an overlay starts at ${start.toFixed(1)} s, but the video is ${totalSeconds.toFixed(1)} s long`);
   return Math.max(0, start);
+}
+
+function checkScene(scene, where) {
+  if (scene === null || typeof scene !== "object" || Array.isArray(scene)) throw invalidInput(`${where} must be an object`);
+  for (const key of Object.keys(scene)) if (!SCENE_KEYS.includes(key)) throw invalidInput(`${where}: unknown field \`${key}\` (use ${SCENE_KEYS.join(", ")})`);
+  if (typeof scene.template !== "string" || scene.template === "") throw invalidInput(`${where}.template must be the id of a three-render template`);
+  for (const key of ["params", "colors"]) {
+    if (scene[key] !== undefined && (scene[key] === null || typeof scene[key] !== "object" || Array.isArray(scene[key]))) throw invalidInput(`${where}.${key} must be an object`);
+  }
 }

@@ -1,6 +1,6 @@
 {
   "name": "short-video",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -107,7 +107,7 @@
     {
       "kind": "short-video.render_video",
       "title": "Make the video",
-      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min)",
+      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min; free with preview)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -123,6 +123,11 @@
           "music": {
             "type": "string",
             "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          },
+          "preview": {
+            "type": "boolean",
+            "default": false,
+            "description": "true: a silent video with evenly timed captions and no OpenAI call, free, to check the look, the overlays and the timing"
           },
           "overlays": {
             "type": "array",
@@ -163,6 +168,41 @@
                 "clip"
               ]
             }
+          }
+        },
+        "required": [
+          "niche",
+          "script"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "short-video.plan_overlays",
+      "title": "Plan the 3D layers of a video",
+      "description": "Fills the video's own words (title, hook, scene headlines...) into the scenes the niche lists as overlays, and returns the scenes to render with three-render.render_scene plus the niche's ready clips; free, nothing is rendered",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "script": {
+            "type": "object",
+            "description": "From generate_script"
           }
         },
         "required": [
@@ -352,7 +392,7 @@
     },
     {
       "name": "render_video",
-      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min)",
+      "description": "Makes the 1080x1920 MP4 from a script: voice, timed captions, motion graphics (paid, ~US$0.02/min; free with preview)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -367,6 +407,11 @@
           "music": {
             "type": "string",
             "description": "Music file in SHORT_VIDEO_INPUT_DIRS"
+          },
+          "preview": {
+            "type": "boolean",
+            "default": false,
+            "description": "true: a silent video with evenly timed captions and no OpenAI call, free, to check the look, the overlays and the timing"
           },
           "overlays": {
             "type": "array",
@@ -416,6 +461,30 @@
       },
       "effects": [
         "write"
+      ]
+    },
+    {
+      "name": "plan_overlays",
+      "description": "Fills the video's own words (title, hook, scene headlines...) into the scenes the niche lists as overlays, and returns the scenes to render with three-render.render_scene plus the niche's ready clips; free, nothing is rendered",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "niche": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "script": {
+            "type": "object",
+            "description": "From generate_script"
+          }
+        },
+        "required": [
+          "niche",
+          "script"
+        ]
+      },
+      "effects": [
+        "read"
       ]
     },
     {

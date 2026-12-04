@@ -24,7 +24,7 @@ test("bad overlays are refused with the field named", () => {
     ["nope", /must be a list of at most 4/],
     [Array(5).fill({ clip: "a.mov" }), /at most 4/],
     [["a.mov"], /overlays\[0\] must be an object/],
-    [[{}], /clip must be the name/],
+    [[{}], /needs exactly one of clip/],
     [[{ clip: "a.mov", color: "red" }], /unknown field `color`/],
     [[{ clip: "a.mov", at: "middle" }], /\.at must be seconds/],
     [[{ clip: "a.mov", at: 60 }], /\.at must be seconds/],

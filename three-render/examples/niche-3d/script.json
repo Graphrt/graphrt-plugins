@@ -1,0 +1,12 @@
+{
+  "title": "Kenapa Kopi Bikin Melek?",
+  "hook": "Kopi pagi bikin kamu langsung segar?",
+  "scenes": [
+    { "narration": "Kafein menempel di reseptor rasa kantuk di otak.", "headline": "Kafein", "keyword": "Reseptor" },
+    { "narration": "Otak jadi mengira tubuh belum capek.", "headline": "Tipuan Otak", "keyword": "Tipuan" },
+    { "narration": "Efeknya terasa sekitar tiga puluh menit kemudian.", "headline": "Tunggu 30 Menit", "keyword": "30 menit" }
+  ],
+  "call_to_action": "Follow untuk fakta kopi lainnya!",
+  "caption": "Kenapa kopi bikin melek?",
+  "hashtags": ["#kopi", "#sains"]
+}

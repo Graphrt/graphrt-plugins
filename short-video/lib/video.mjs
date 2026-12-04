@@ -11,7 +11,7 @@ import { buildMotionDocument, seededRandom } from "./motion.mjs";
 import { buildCaptionLines, placeParts, restorePunctuation } from "./timeline.mjs";
 import { buildCoverArguments, buildRenderArguments, buildTempoArguments, runFfmpeg } from "./render.mjs";
 import { spokenText } from "./script.mjs";
-import { readWavInfo } from "./wav.mjs";
+import { pcm16ToWav, readWavInfo } from "./wav.mjs";
 import { describeOutputFile } from "./file-access.mjs";
 import { resolveOverlayStart } from "./overlays.mjs";
 
@@ -26,13 +26,12 @@ const MAX_SPEED_FACTOR = 1.25;
  * Makes the video.
  *
  * @param client - From createShortVideoClient (object)
- * @param request - `{niche, script, musicPath, overlays, signal}`; `script` is normalised; `overlays` is `[{path, at, position, scale}]` with resolved clip paths (object)
+ * @param request - `{niche, script, musicPath, overlays, preview, signal}`; `preview` makes a silent video with evenly timed captions and no paid call; `script` is normalised; `overlays` is `[{path, at, position, scale}]` with resolved clip paths (object)
  * @returns `{video, cover, details, durationSeconds, voiceSeconds, speedFactor, captionLines, voice}` (object)
  */
-export async function produceVideo(client, { niche, script, musicPath, overlays = [], signal }) {
+export async function produceVideo(client, { niche, script, musicPath, overlays = [], preview = false, signal }) {
   const spoken = spokenText(script);
-  const provider = await client.voiceProvider(niche);
-  const voice = await provider.synthesize({ text: spoken, signal });
+  const voice = preview ? previewVoice(spoken) : await (await client.voiceProvider(niche)).synthesize({ text: spoken, signal });
   throwIfCancelled(signal, "The video");
   return client.withScratchDirectory(async (scratch) => {
     let voicePath = join(scratch, "voice.wav");
@@ -51,8 +50,7 @@ export async function produceVideo(client, { niche, script, musicPath, overlays 
       voiceBytes = await readFile(fasterPath);
       voiceInfo = readWavInfo(voiceBytes);
     }
-    const openai = await client.openai();
-    const transcript = await openai.transcribeWords({ wav: voiceBytes, language: niche.language, prompt: spoken, signal });
+    const transcript = preview ? previewTranscript(spoken, voiceInfo.durationSeconds) : await (await client.openai()).transcribeWords({ wav: voiceBytes, language: niche.language, prompt: spoken, signal });
     throwIfCancelled(signal, "The video");
     const voiceSeconds = voiceInfo.durationSeconds;
     const durationSeconds = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, voiceSeconds + OUTRO_SECONDS));
@@ -81,6 +79,25 @@ export async function produceVideo(client, { niche, script, musicPath, overlays 
     return { video, cover, details, durationSeconds, voiceSeconds, speedFactor, captionLines, voice, overlays: placedOverlays.map(({ clipName, at, start, position }) => ({ clip: clipName, at, start_seconds: round(start), position })) };
   });
 }
+
+/** Seconds a preview gives each word: a calm speaking pace, so the video is about as long as the real one would be. */
+const PREVIEW_SECONDS_PER_WORD = 0.4;
+
+/** A silent stand-in for the voice (no paid call): as long as the script would take to read. */
+function previewVoice(spoken) {
+  const words = spoken.split(/\s+/).filter(Boolean).length;
+  const seconds = Math.max(1, words * PREVIEW_SECONDS_PER_WORD);
+  return { wav: pcm16ToWav(Buffer.alloc(Math.round(seconds * PREVIEW_SAMPLE_RATE) * 2), PREVIEW_SAMPLE_RATE), provider: "preview", voice: "silent", model: "none" };
+}
+
+/** Word timing for a preview: the words spread evenly over the silent voice (no transcription call). */
+function previewTranscript(spoken, seconds) {
+  const tokens = spoken.split(/\s+/).filter(Boolean);
+  const step = seconds / tokens.length;
+  return { text: spoken, duration: seconds, words: tokens.map((token, index) => ({ word: token.replace(/[.,!?]+$/, ""), start: index * step, end: (index + 0.8) * step })) };
+}
+
+const PREVIEW_SAMPLE_RATE = 24000;
 
 async function renderInto(client, naming, buildArguments, signal) {
   const staging = await client.fileAccess.createStagingOutput(naming);

@@ -17,7 +17,7 @@ const SUPERSAMPLE_PARAMETER = {
   type: "integer", minimum: 1, maximum: 2, default: 1,
   description: "2 draws at twice the size and averages down: smoother edges, about four times the pixels to draw",
 };
-const VIDEO_FORMATS = ["mp4", "webm", "mov"];
+const VIDEO_FORMATS = ["mp4", "webm", "mov", "png_sequence"];
 
 async function prepare(client, args) {
   const scene = parseSceneArgument(args.scene);
@@ -39,12 +39,12 @@ const listTemplatesOperation = {
 const renderSceneOperation = {
   name: "render_scene",
   title: "Render a 3D scene to video",
-  description: "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm/mov with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
+  description: "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm / mov / a PNG sequence with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
   parameters: {
     type: "object",
     properties: {
       scene: SCENE_PARAMETER,
-      format: { type: "string", enum: VIDEO_FORMATS, default: "mp4", description: `mp4: ${FORMATS.mp4.description}. webm: ${FORMATS.webm.description}. mov: ${FORMATS.mov.description}` },
+      format: { type: "string", enum: VIDEO_FORMATS, default: "mp4", description: `mp4: ${FORMATS.mp4.description}. webm: ${FORMATS.webm.description}. mov: ${FORMATS.mov.description}. png_sequence: ${FORMATS.png_sequence.description}` },
       supersample: SUPERSAMPLE_PARAMETER,
       output_name: OUTPUT_NAME_PARAMETER,
     },

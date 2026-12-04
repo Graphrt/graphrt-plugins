@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createOperationRunner } from "../lib/shared/operations.mjs";
@@ -75,6 +75,37 @@ test("a niche file picks the 3D layer: the same render_video call, no per-video 
     const shortVideo = createRunner({ SHORT_VIDEO_OUTPUT_DIR: output, SHORT_VIDEO_NICHES_DIR: niches }, { fetchImpl: createRoutingFetch(openAiRoutes({ voiceSeconds: 16 })) });
     const video = await shortVideo("render_video", { niche: "kopi", script: SAMPLE_SCRIPT }, AS_NODE);
     assert.deepEqual(video.data.overlays.map(({ clip, position, start_seconds: start }) => [clip, position, start]), [[sting.data.file_name, "center", 0]]);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("the example niche plans, renders and lays its 3D layers for real, free (preview), the way the example workflow does", { skip, timeout: 300000 }, async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), "graphrt-three-niche-")));
+  try {
+    const output = join(folder, "out");
+    await mkdir(output);
+    const examples = new URL("../examples/niche-3d/", import.meta.url);
+    const threeRender = createOperationRunner(createPluginDefinition(), { THREE_RENDER_OUTPUT_DIR: output });
+    const fetchImpl = createRoutingFetch([]);
+    const shortVideo = createRunner({ SHORT_VIDEO_OUTPUT_DIR: output, SHORT_VIDEO_NICHES_DIR: examples.pathname }, { fetchImpl });
+    const script = JSON.parse(await readFile(new URL("script.json", examples), "utf8"));
+
+    const plan = (await shortVideo("plan_overlays", { niche: "kopi-3d", script }, AS_NODE)).data;
+    assert.equal(plan.clips.length, 2);
+    assert.equal(plan.clips[0].scene.params.text, "Kafein", "the title is the script's first scene headline");
+    assert.equal(plan.clips[0].scene.colors.primary, "#F5C26B", "the colour is the niche's accent");
+    const drawn = [];
+    for (const clip of plan.clips) {
+      const rendered = await threeRender("render_scene", { scene: clip.scene, format: clip.format, output_name: clip.output_name }, AS_NODE);
+      assert.equal(rendered.data.has_alpha, true);
+      drawn.push({ clip: rendered.data.file_name, at: clip.at, position: clip.position, scale: clip.scale });
+    }
+    const video = (await shortVideo("render_video", { niche: "kopi-3d", script, overlays: [...plan.static, ...drawn], preview: true }, AS_NODE)).data;
+    assert.equal(fetchImpl.calls.length, 0, "nothing was sent to OpenAI");
+    assert.deepEqual(video.overlays.map(({ at, position }) => [at, position]), [["scene-1", "full"], ["cta", "center"]]);
+    assert.ok(video.overlays[1].start_seconds > video.overlays[0].start_seconds);
+    assert.equal(video.duration_seconds, 15);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

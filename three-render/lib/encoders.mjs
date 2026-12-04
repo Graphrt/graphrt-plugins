@@ -22,6 +22,14 @@ export const FORMATS = Object.freeze({
     arguments: ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0", "-an"],
     description: "ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is",
   },
+  png_sequence: {
+    extension: "png",
+    alpha: true,
+    evenSize: false,
+    sequence: true,
+    arguments: ["-c:v", "png", "-compression_level", "3", "-start_number", "1", "-f", "image2"],
+    description: "A folder of numbered PNG frames (frame-000001.png ...) with alpha, and a sequence.json with the frame rate",
+  },
   png: {
     extension: "png",
     alpha: true,

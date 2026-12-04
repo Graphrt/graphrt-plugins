@@ -1,0 +1,87 @@
+# A short video whose 3D layers follow its own content, set up in the niche file (examples/niche-3d/kopi-3d.json): the niche
+# lists `scene` overlays whose text uses the video's words ({scene.1.headline}, {niche.handle} ...). One run:
+#   plan_overlays   (short-video, free)   fills the words in, gives the scenes to draw
+#   each            (iteration)           three-render.render_scene draws each scene as a transparent webm (free, local, Linux)
+#   merge           (code)                the drawn clips + the niche's ready clips, as render_video's `overlays`
+#   render_video    (short-video)         lays them under the captions at their moments
+# `preview: true` makes the video silent with evenly timed captions and calls no OpenAI, so this whole workflow is free. Set it to
+# false (and give a script from short-video.generate_script) for the real, paid voice.
+#   export THREE_RENDER_OUTPUT_DIR=~/clips SHORT_VIDEO_OUTPUT_DIR=~/clips SHORT_VIDEO_NICHES_DIR=$PWD/three-render/examples/niche-3d
+#   graphrt run three-render/examples/short-video-niche-3d.yaml --plugins . \
+#     --inputs-json "{\"niche\":\"kopi-3d\",\"script\":$(cat three-render/examples/niche-3d/script.json)}"
+version: "1"
+name: short-video-niche-3d
+description: Short video with 3D layers that follow its content
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: niche, type: text-input, required: true, max_length: 64, label: Niche, default: kopi-3d }
+        - { variable: script, type: object, required: true, label: Script (from generate_script) }
+
+    - id: plan
+      type: short-video.plan_overlays
+      niche: "{{#start.niche#}}"
+      script: "{{#start.script#}}"
+
+    - id: each
+      type: iteration
+      iterator_selector: [plan, data, clips]
+      output_selector: [placed, clip]
+
+    - id: each_start
+      type: iteration-start
+      parent: each
+
+    - id: draw
+      type: three-render.render_scene
+      parent: each
+      scene: "{{#each.item.scene#}}"
+      format: "{{#each.item.format#}}"
+      output_name: "{{#each.item.output_name#}}"
+
+    - id: placed
+      type: code
+      parent: each
+      code: |
+        function main({ item, file_name }) {
+          return { clip: { clip: file_name, at: item.at, position: item.position, scale: item.scale } };
+        }
+      variables:
+        - { variable: item, value_selector: [each, item] }
+        - { variable: file_name, value_selector: [draw, data, file_name] }
+      outputs: { clip: { type: object } }
+
+    - id: merge
+      type: code
+      code: |
+        function main({ ready, drawn }) {
+          return { overlays: ready.concat(drawn) };
+        }
+      variables:
+        - { variable: ready, value_selector: [plan, data, static] }
+        - { variable: drawn, value_selector: [each, output] }
+      outputs: { overlays: { type: "array[object]" } }
+
+    - id: video
+      type: short-video.render_video
+      niche: "{{#start.niche#}}"
+      script: "{{#start.script#}}"
+      overlays: "{{#merge.overlays#}}"
+      preview: true
+
+    - id: end
+      type: end
+      outputs:
+        - { variable: video, value_selector: [video, data, path] }
+        - { variable: overlays, value_selector: [video, data, overlays] }
+
+  edges:
+    - { source: start, target: plan }
+    - { source: plan, target: each }
+    - { source: each_start, target: draw }
+    - { source: draw, target: placed }
+    - { source: each, target: merge }
+    - { source: merge, target: video }
+    - { source: video, target: end }
