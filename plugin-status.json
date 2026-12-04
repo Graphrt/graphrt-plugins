@@ -686,6 +686,11 @@
     "tos_risk": "low",
     "tos_notes": "Meta Developer Policies: consent before publishing on someone's behalf, no spam; Threads caps API posts (250) and replies (1,000) per 24 h."
   },
+  "three-render": {
+    "status": "experimental",
+    "reason": "Local only and Linux only by decision: renders verified live on Ubuntu x86_64 (Xvfb + Mesa software GL); Windows and macOS refuse to render, and the native `gl` binary is fetched after install (`npm run setup`), not bundled per platform.",
+    "tos_risk": "none"
+  },
   "tiktok-ads": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

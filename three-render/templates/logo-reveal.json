@@ -1,0 +1,61 @@
+{
+  "id": "logo-reveal",
+  "title": "Logo reveal",
+  "description": "A logo (a picture, with or without a brand name under it) that swings out of the dark inside a thin ring. Without a picture it reveals the brand name next to a stand-in emblem.",
+  "parameters": {
+    "image": { "type": "image", "default": "", "description": "Logo picture in the input folders (PNG with transparency recommended); empty shows a stand-in emblem" },
+    "text": { "type": "string", "default": "GRAPHRT", "maxLength": 40, "description": "Brand name under the logo (empty for none)" }
+  },
+  "colors": {
+    "primary": "#ff5a36",
+    "secondary": "#ffffff",
+    "accent": "#36c5ff",
+    "background": "#080b10"
+  },
+  "defaults": { "duration": 4, "fps": 30, "width": 1080, "height": 1920 },
+  "camera": {
+    "fov": 35,
+    "position": [0, 0, 9.5],
+    "look_at": [0, 0, 0],
+    "animations": [{ "property": "position.z", "keyframes": [[0, 10.5], ["end", 9]], "easing": "easeOutQuad" }]
+  },
+  "lights": [
+    { "type": "hemisphere", "color": "#ffffff", "ground_color": "#223344", "intensity": 1.2 },
+    { "type": "directional", "color": "#ffffff", "intensity": 2.2, "position": [2, 3, 6] }
+  ],
+  "objects": [
+    {
+      "id": "logo", "type": "image-plane", "if": "image", "image": "{{image}}", "height": 1.9, "position": [0, 0.5, 0],
+      "material": { "type": "basic", "color": "#ffffff" },
+      "animations": [
+        { "property": "rotation.y", "keyframes": [[0.2, 1.1], [1.4, 0]], "easing": "easeOutCubic" },
+        { "property": "scale.all", "keyframes": [[0.2, 0.4], [1.4, 1]], "easing": "easeOutBack" },
+        { "property": "opacity", "keyframes": [[0.2, 0], [0.9, 1]], "easing": "easeOutQuad" }
+      ]
+    },
+    {
+      "id": "emblem", "type": "torus-knot", "if": "!image", "radius": 0.7, "tube": 0.22, "position": [0, 0.7, 0],
+      "material": { "color": "$primary", "metalness": 0.3, "roughness": 0.35 },
+      "animations": [
+        { "property": "rotation.y", "keyframes": [[0.2, 2.4], [1.6, 0]], "easing": "easeOutCubic" },
+        { "property": "scale.all", "keyframes": [[0.2, 0.01], [1.4, 1]], "easing": "easeOutBack" }
+      ]
+    },
+    {
+      "id": "ring", "type": "torus", "radius": 1.55, "tube": 0.02, "position": [0, 0.5, -0.3],
+      "material": { "type": "basic", "color": "$accent", "opacity": 0.9 },
+      "animations": [
+        { "property": "scale.all", "keyframes": [[0, 0.01], [1.2, 1]], "easing": "easeOutExpo" },
+        { "property": "rotation.z", "spin": 0.1 }
+      ]
+    },
+    {
+      "id": "name", "type": "text", "if": "text", "text": "{{text}}", "size": 1, "depth": 0.15, "fit_width": 2.6, "position": [0, -2.1, 0],
+      "material": { "color": "$secondary", "metalness": 0.1, "roughness": 0.4 },
+      "animations": [
+        { "property": "position.y", "keyframes": [[0.9, -2.7], [1.8, -2.1]], "easing": "easeOutCubic" },
+        { "property": "scale.all", "keyframes": [[0.9, 0.01], [1.8, 1]], "easing": "easeOutCubic" }
+      ]
+    }
+  ]
+}

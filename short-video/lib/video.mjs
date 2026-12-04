@@ -13,6 +13,7 @@ import { buildCoverArguments, buildRenderArguments, buildTempoArguments, runFfmp
 import { spokenText } from "./script.mjs";
 import { readWavInfo } from "./wav.mjs";
 import { describeOutputFile } from "./file-access.mjs";
+import { resolveOverlayStart } from "./overlays.mjs";
 
 /** Room after the last word for the end card to settle. */
 const OUTRO_SECONDS = 1.2;
@@ -25,10 +26,10 @@ const MAX_SPEED_FACTOR = 1.25;
  * Makes the video.
  *
  * @param client - From createShortVideoClient (object)
- * @param request - `{niche, script, musicPath, signal}`; `script` is normalised (object)
+ * @param request - `{niche, script, musicPath, overlays, signal}`; `script` is normalised; `overlays` is `[{path, at, position, scale}]` with resolved clip paths (object)
  * @returns `{video, cover, details, durationSeconds, voiceSeconds, speedFactor, captionLines, voice}` (object)
  */
-export async function produceVideo(client, { niche, script, musicPath, signal }) {
+export async function produceVideo(client, { niche, script, musicPath, overlays = [], signal }) {
   const spoken = spokenText(script);
   const provider = await client.voiceProvider(niche);
   const voice = await provider.synthesize({ text: spoken, signal });
@@ -62,9 +63,13 @@ export async function produceVideo(client, { niche, script, musicPath, signal })
     const assPath = join(scratch, "motion.ass");
     await writeFile(assPath, buildMotionDocument({ niche, script, parts, captionLines, totalSeconds: durationSeconds }), { mode: 0o600 });
 
+    const placedOverlays = overlays.map((overlay) => ({
+      ...overlay,
+      start: resolveOverlayStart(overlay.at, { parts, sceneCount: script.scenes.length, hasCallToAction: Boolean(script.call_to_action), totalSeconds: durationSeconds }),
+    }));
     const seed = Math.floor(seededRandom(script.title)() * 1000000);
     const video = await renderInto(client, { nameHint: niche.id, extension: "mp4" }, (outputPath) => buildRenderArguments({
-      visual: niche.visual, seconds: durationSeconds, seed, voicePath, assPath, musicPath, outputPath, threads: 4,
+      visual: niche.visual, seconds: durationSeconds, seed, voicePath, assPath, musicPath, overlays: placedOverlays, outputPath, threads: 4,
     }), signal);
     const coverAt = Math.min(Math.max(0.6, parts[0].end - 0.3), 2.5);
     const cover = await renderInto(client, { nameHint: `${niche.id}-cover`, extension: "jpg" }, (outputPath) => buildCoverArguments(video.path, outputPath, coverAt), signal);
@@ -73,7 +78,7 @@ export async function produceVideo(client, { niche, script, musicPath, signal })
       video: video.file_name, cover: cover.file_name, duration_seconds: round(durationSeconds), voice: { provider: voice.provider, voice: voice.voice, model: voice.model, speed_factor: round(speedFactor) },
       script,
     }, null, 2)}\n`));
-    return { video, cover, details, durationSeconds, voiceSeconds, speedFactor, captionLines, voice };
+    return { video, cover, details, durationSeconds, voiceSeconds, speedFactor, captionLines, voice, overlays: placedOverlays.map(({ clipName, at, start, position }) => ({ clip: clipName, at, start_seconds: round(start), position })) };
   });
 }
 

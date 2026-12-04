@@ -1,0 +1,45 @@
+# A short video with a 3D title layer: three-render draws a transparent 3D headline (free, local), short-video lays it over
+# its background, under the captions, at scene 1. The script and the voice are short-video's paid steps (cents), so this
+# one is not a read-only example; run it only with the keys set.
+#   export OPENAI_API_KEY_PATH=~/.secrets/openai THREE_RENDER_OUTPUT_DIR=~/clips SHORT_VIDEO_OUTPUT_DIR=~/clips
+#   graphrt run three-render/examples/short-video-3d-title.yaml --plugins .
+# Both plugins use the same folder, so short-video finds the clip in its output folder. Linux only (three-render).
+version: "1"
+name: short-video-3d-title
+description: Short video with a 3D headline layer
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: niche, type: text-input, required: true, max_length: 64, label: Niche, default: fakta-unik }
+        - { variable: title, type: text-input, required: true, max_length: 24, label: 3D headline (Latin letters), default: FAKTA UNIK }
+    - id: script
+      type: short-video.generate_script
+      niche: "{{#start.niche#}}"
+    - id: title
+      type: three-render.render_scene
+      scene:
+        template: text-3d
+        params: { text: "{{#start.title#}}" }
+        duration: 3
+        width: 1080
+        height: 1920
+        background: transparent
+      format: webm
+    - id: video
+      type: short-video.render_video
+      niche: "{{#start.niche#}}"
+      script: "{{#script.data#}}"
+      overlays:
+        - { clip: "{{#title.data.file_name#}}", at: scene-1 }
+    - id: end
+      type: end
+      outputs:
+        - { variable: video, value_selector: [video, data, path] }
+        - { variable: overlays, value_selector: [video, data, overlays] }
+  edges:
+    - { source: start, target: script }
+    - { source: script, target: title }
+    - { source: title, target: video }
+    - { source: video, target: end }

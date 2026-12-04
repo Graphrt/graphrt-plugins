@@ -52,21 +52,27 @@ export function buildBackgroundSource(visual, seconds, seed) {
 /**
  * Arguments for the render.
  *
- * @param request - `{visual, seconds, seed, voicePath, assPath, musicPath, outputPath, threads, platform}` (object)
+ * @param request - `{visual, seconds, seed, voicePath, assPath, musicPath, overlays, outputPath, threads, platform}`;
+ *   `overlays` is `[{path, start, position, scale}]` (clips with alpha, laid over the background and under the captions) (object)
  * @returns Arguments (string[])
  */
-export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath, musicPath, outputPath, threads = 4, platform = process.platform }) {
+export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath, musicPath, overlays = [], outputPath, threads = 4, platform = process.platform }) {
   const assFilter = `ass=filename=${escapeFilterPath(assPath, platform)}:fontsdir=${escapeFilterPath(FONT_DIRECTORY, platform)}`;
   const voiceChain = "[1:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,apad";
   const audioGraph = musicPath
     ? `${voiceChain}[voice];[2:a]aresample=48000,volume=0.12,afade=t=out:st=${Math.max(0, seconds - 1.5).toFixed(2)}:d=1.5[music];[voice][music]amix=inputs=2:duration=first:normalize=0[a]`
     : `${voiceChain}[a]`;
-  const filterGraph = `[0:v]vignette=angle=PI/5,${assFilter},format=yuv420p[v];${audioGraph}`;
+  const firstOverlayInput = musicPath ? 3 : 2;
+  const videoGraph = overlays.length === 0
+    ? `[0:v]vignette=angle=PI/5,${assFilter},format=yuv420p[v]`
+    : `[0:v]vignette=angle=PI/5[layer0];${buildOverlayGraph(overlays, firstOverlayInput)};[layer${overlays.length}]${assFilter},format=yuv420p[v]`;
+  const filterGraph = `${videoGraph};${audioGraph}`;
   return [
     ...globalArguments(),
     "-f", "lavfi", "-i", buildBackgroundSource(visual, seconds, seed),
     "-i", `file:${voicePath}`,
     ...(musicPath ? ["-stream_loop", "-1", "-i", `file:${musicPath}`] : []),
+    ...overlays.flatMap((overlay) => overlayInputArguments(overlay)),
     "-filter_complex", filterGraph,
     "-map", "[v]", "-map", "[a]",
     "-t", seconds.toFixed(2),
@@ -75,6 +81,34 @@ export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
     "-movflags", "+faststart", "-f", "mp4", "-n", `file:${outputPath}`,
   ];
+}
+
+/** Demuxers an overlay clip may use (a QuickTime or Matroska file); no playlists, no scripts. */
+const OVERLAY_DEMUXERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm";
+
+/** Input options of one overlay clip: file protocol only, plain demuxers, and the VP9 decoder that reads webm alpha. */
+function overlayInputArguments({ path }) {
+  return [
+    "-protocol_whitelist", "file", "-format_whitelist", OVERLAY_DEMUXERS,
+    ...(path.toLowerCase().endsWith(".webm") ? ["-c:v", "libvpx-vp9"] : []),
+    "-i", `file:${path}`,
+  ];
+}
+
+/**
+ * The filter chains that lay each overlay over the layer below it: the clip is shifted to its start time, sized
+ * (full frame, or a fraction of the width), placed, and drawn until it ends; the layer below shows after that.
+ *
+ * @param overlays - `[{start, position, scale}]` (object[])
+ * @param firstInput - Index of the first overlay's ffmpeg input (number)
+ * @returns Filter chains joined with `;`, from `[layer0]` to `[layer<n>]` (string)
+ */
+function buildOverlayGraph(overlays, firstInput) {
+  return overlays.map(({ start, position, scale }, index) => {
+    const size = position === "full" ? `${WIDTH}:${HEIGHT}` : `${Math.round((WIDTH * scale) / 2) * 2}:-2`;
+    const placement = { full: "x=0:y=0", top: "x=(W-w)/2:y=H*0.06", center: "x=(W-w)/2:y=(H-h)/2", bottom: "x=(W-w)/2:y=H-h-H*0.14" }[position];
+    return `[${firstInput + index}:v]format=rgba,scale=${size},setpts=PTS-STARTPTS+${start.toFixed(3)}/TB[clip${index}];[layer${index}][clip${index}]overlay=${placement}:eof_action=pass:format=auto[layer${index + 1}]`;
+  }).join(";");
 }
 
 /**

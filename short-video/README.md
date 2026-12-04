@@ -81,7 +81,7 @@ There is nothing to `npm install` (the `yaml` dev dependency is only for the tes
 | `SHORT_VIDEO_OUTPUT_DIR` | for `render_video` | Existing folder for videos, covers and details files. New files only, generated names, never overwritten |
 | `OPENAI_API_KEY` or `OPENAI_API_KEY_PATH` | for scripts and videos | The key, or the path of a file that holds only the key |
 | `SHORT_VIDEO_NICHES_DIR` | no | Folder of your niche files (`<id>.json`); they win over presets with the same id. Only these niches have posting schedules |
-| `SHORT_VIDEO_INPUT_DIRS` | no | Comma-separated folders background music may be read from |
+| `SHORT_VIDEO_INPUT_DIRS` | no | Comma-separated folders background music and overlay clips may be read from (overlay clips may also sit in the output folder) |
 | `SHORT_VIDEO_PUBLISH_DRY_RUN` | no (default on) | Anything but `0` keeps `publish_video` a dry run |
 | `SHORT_VIDEO_TOOL_ALLOW_PUBLISH` | no | `1` lets agents (tools) call `publish_video`, private only |
 | `SHORT_VIDEO_PUBLISHER` | no (`direct`) | `direct`: the platforms' own APIs; `composio`: through Composio |
@@ -136,11 +136,46 @@ A niche file (`fakta-unik.json` in `SHORT_VIDEO_NICHES_DIR`; copy one of [the pr
 | `voice.provider` | `openai` | `openai` (voices alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse) or `elevenlabs` (needs `elevenlabs_voice_id`, optional `elevenlabs_model`, default `eleven_multilingual_v2`) |
 | `voice.style` | lively creator voice | How the OpenAI voice speaks (gpt-4o-mini-tts instructions) |
 | `voice.speed` | 1 | 0.8-1.3 |
+| `overlays` | none | Clips with alpha laid over the background, under the captions: see [3D and other overlay clips](#3d-and-other-overlay-clips) |
 | `publish.visibility` | `private` | `private` or `public` |
 | `schedule` | none | Weekly slots `"mon 19:00"` or `"daily 12:00"` (24 h) in an IANA time zone; `"enabled": false` pauses it |
 
 Unknown fields are errors, so a typo never goes unnoticed. Presets: `fakta-unik` (Indonesian science facts),
 `tips-uang` (Indonesian money tips, `clean` style) and `space-facts` (English). Presets never fire the trigger.
+
+## 3D and other overlay clips
+A video can carry **overlay clips**: finished videos with an alpha channel (`.webm` with VP9 alpha, or `.mov` such as ProRes 4444) laid
+over the gradient and under the captions, from a moment of the script. They are made by another plugin, usually
+[three-render](../three-render/) (3D text, a product spin, a logo reveal, rendered on the CPU, free), and handed over as a file, so
+the two plugins stay independent: this plugin only reads the clip.
+
+An overlay is `{clip, at, position, scale}`:
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `clip` | required | File name or path of a `.mov` or `.webm` in `SHORT_VIDEO_INPUT_DIRS` or in the output folder (where three-render writes by default if both use one folder) |
+| `at` | `hook` | Seconds from the start (a number), or `hook`, `scene-1`, `scene-2`, ..., `cta`, `outro` (the last 1.2 s). A scene or `cta` the script does not have is an error |
+| `position` | `full` | `full`: the clip covers the 1080x1920 frame (render it at that size). `top`, `center`, `bottom`: a smaller clip centred there |
+| `scale` | 0.8 | Width as a fraction of the frame for `top`, `center` and `bottom` |
+
+At most four. They go in the niche (`"overlays": [{"clip": "brand-sting.webm", "at": "hook", "position": "center", "scale": 0.7}]`, the same
+clip on every video of that niche) or in the `overlays` argument of `render_video`, which replaces the niche's (an empty list means none) so a
+workflow can render a clip per video first:
+
+```yaml
+- id: title
+  type: three-render.render_scene
+  scene: { template: text-3d, params: { text: "{{#start.title#}}" }, duration: 3, background: transparent }
+  format: webm
+- id: video
+  type: short-video.render_video
+  niche: fakta-unik
+  script: "{{#script.data#}}"
+  overlays: [{ clip: "{{#title.data.file_name#}}", at: scene-1 }]
+```
+A complete workflow is [three-render/examples/short-video-3d-title.yaml](../three-render/examples/short-video-3d-title.yaml). The overlay adds a
+few seconds to the render (1 to 3 s on a 24-core machine for a 29 s video, see the three-render docs) and costs nothing;
+the result reports each overlay's `start_seconds`.
 
 ## Ready-made agents
 [`graphrt-agents.json`](graphrt-agents.json) ships **Make a short video** (`en`) and **Buat video pendek** (`id`).

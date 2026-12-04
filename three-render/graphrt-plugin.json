@@ -1,0 +1,241 @@
+{
+  "name": "three-render",
+  "version": "0.1.0",
+  "description": "3D animation templates (3D text, product spin, logo reveal) rendered with three.js to mp4 or transparent webm/mov, on the CPU, locally",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": [
+      "THREE_RENDER_INPUT_DIRS",
+      "THREE_RENDER_OUTPUT_DIR",
+      "THREE_RENDER_TEMPLATES_DIR",
+      "THREE_RENDER_FFMPEG_BINARY",
+      "THREE_RENDER_FFPROBE_BINARY",
+      "THREE_RENDER_XVFB_BINARY",
+      "THREE_RENDER_DISPLAY",
+      "THREE_RENDER_TIMEOUT_MS"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 900000,
+    "max_concurrency": 2
+  },
+  "nodes": [
+    {
+      "kind": "three-render.list_templates",
+      "title": "List scene templates",
+      "description": "Lists the 3D scene templates (text-3d, product-spin, logo-reveal and your own) with their parameters, colours and defaults; faults in a template file are listed in `problems`",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "three-render.render_scene",
+      "title": "Render a 3D scene to video",
+      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm/mov with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "object",
+            "description": "The scene: {template, params, colors, duration, fps, width, height, background}. `template` is an id from list_templates; params and colors are that template's; duration (s), fps and size default to the template's (9:16, 1080x1920, 30 fps); background is a #hex colour or `transparent`"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "mp4",
+              "webm",
+              "mov"
+            ],
+            "default": "mp4",
+            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is"
+          },
+          "supersample": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "default": 1,
+            "description": "2 draws at twice the size and averages down: smoother edges, about four times the pixels to draw"
+          },
+          "output_name": {
+            "type": "string",
+            "description": "Start of the generated output file name (letters, digits, - and _; default: the input's name). A timestamp and random suffix are always added, so nothing is overwritten"
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "three-render.render_preview",
+      "title": "Render one frame of a 3D scene",
+      "description": "Renders one frame of a 3D scene at a time as a PNG (transparent backgrounds stay transparent), to check colours and layout before a full render",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "object",
+            "description": "The scene: {template, params, colors, duration, fps, width, height, background}. `template` is an id from list_templates; params and colors are that template's; duration (s), fps and size default to the template's (9:16, 1080x1920, 30 fps); background is a #hex colour or `transparent`"
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0,
+            "default": 1,
+            "description": "Second of the clip to draw (clamped to its length)"
+          },
+          "supersample": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "default": 1,
+            "description": "2 draws at twice the size and averages down: smoother edges, about four times the pixels to draw"
+          },
+          "output_name": {
+            "type": "string",
+            "description": "Start of the generated output file name (letters, digits, - and _; default: the input's name). A timestamp and random suffix are always added, so nothing is overwritten"
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_templates",
+      "description": "Lists the 3D scene templates (text-3d, product-spin, logo-reveal and your own) with their parameters, colours and defaults; faults in a template file are listed in `problems`",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "render_scene",
+      "description": "Renders a 3D scene template (text, product spin, logo reveal) to a video file with three.js, on the CPU: mp4, or webm/mov with a transparent background to lay over another video (10 s of 1080x1920 at 30 fps takes 4 to 7 s)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "object",
+            "description": "The scene: {template, params, colors, duration, fps, width, height, background}. `template` is an id from list_templates; params and colors are that template's; duration (s), fps and size default to the template's (9:16, 1080x1920, 30 fps); background is a #hex colour or `transparent`"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "mp4",
+              "webm",
+              "mov"
+            ],
+            "default": "mp4",
+            "description": "mp4: H.264 video, opaque background. webm: VP9 video with an alpha channel (ffmpeg needs `-c:v libvpx-vp9` before `-i` to read the alpha back). mov: ProRes 4444 video with an alpha channel; large, but every ffmpeg overlays it as is"
+          },
+          "supersample": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "default": 1,
+            "description": "2 draws at twice the size and averages down: smoother edges, about four times the pixels to draw"
+          },
+          "output_name": {
+            "type": "string",
+            "description": "Start of the generated output file name (letters, digits, - and _; default: the input's name). A timestamp and random suffix are always added, so nothing is overwritten"
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "render_preview",
+      "description": "Renders one frame of a 3D scene at a time as a PNG (transparent backgrounds stay transparent), to check colours and layout before a full render",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "object",
+            "description": "The scene: {template, params, colors, duration, fps, width, height, background}. `template` is an id from list_templates; params and colors are that template's; duration (s), fps and size default to the template's (9:16, 1080x1920, 30 fps); background is a #hex colour or `transparent`"
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0,
+            "default": 1,
+            "description": "Second of the clip to draw (clamped to its length)"
+          },
+          "supersample": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "default": 1,
+            "description": "2 draws at twice the size and averages down: smoother edges, about four times the pixels to draw"
+          },
+          "output_name": {
+            "type": "string",
+            "description": "Start of the generated output file name (letters, digits, - and _; default: the input's name). A timestamp and random suffix are always added, so nothing is overwritten"
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    }
+  ]
+}

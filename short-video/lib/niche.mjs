@@ -14,6 +14,7 @@
 import { promises as defaultFileSystem } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { normaliseOverlays } from "./overlays.mjs";
 import { invalidInput, notFound } from "./errors.mjs";
 import { parseSchedule } from "./schedule.mjs";
 
@@ -48,7 +49,7 @@ export function normaliseNiche(raw, source) {
   const problems = [];
   const where = (field) => `${source}: ${field}`;
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw invalidInput(`${source}: a niche must be a JSON object`);
-  rejectUnknownKeys(raw, ["id", "name", "language", "topic", "audience", "tone", "topic_ideas", "duration_seconds", "visual", "voice", "captions", "publish", "schedule"], source, problems);
+  rejectUnknownKeys(raw, ["id", "name", "language", "topic", "audience", "tone", "topic_ideas", "duration_seconds", "visual", "voice", "captions", "overlays", "publish", "schedule"], source, problems);
   const id = typeof raw.id === "string" && NICHE_ID_PATTERN.test(raw.id) ? raw.id : null;
   if (!id) problems.push(where("`id` must be lowercase letters, digits and - (at most 64)"));
   const name = readString(raw.name, where("`name`"), problems, { required: true, max: 80 });
@@ -64,6 +65,12 @@ export function normaliseNiche(raw, source) {
   const voice = normaliseVoice(raw.voice ?? {}, language, where, problems);
   const captions = normaliseCaptions(raw.captions ?? {}, where, problems);
   const publish = normalisePublish(raw.publish ?? {}, where, problems);
+  let overlays = [];
+  try {
+    overlays = normaliseOverlays(raw.overlays, where("`overlays`"));
+  } catch (overlayError) {
+    problems.push(overlayError.message);
+  }
   let schedule = null;
   if (raw.schedule !== undefined) {
     try {
@@ -73,7 +80,7 @@ export function normaliseNiche(raw, source) {
     }
   }
   if (problems.length > 0) throw invalidInput(problems.join("; "));
-  return { id, name, language, topic, audience, tone, topic_ideas: topicIdeas, duration_seconds: durationSeconds, visual, voice, captions, publish, schedule };
+  return { id, name, language, topic, audience, tone, topic_ideas: topicIdeas, duration_seconds: durationSeconds, visual, voice, captions, overlays, publish, schedule };
 }
 
 function normaliseVisual(raw, where, problems) {
