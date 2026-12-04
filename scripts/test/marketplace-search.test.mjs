@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDirectoryStore, publishMarketplace, trustedCommentOf } from "../lib/marketplace-publish.mjs";
+import { fileURLToPath } from "node:url";
+import { createDirectoryStore, createS3Store, publishMarketplace, trustedCommentOf } from "../lib/marketplace-publish.mjs";
 import {
   EMBED_BATCH_SIZE, MAX_EMBED_TEXTS, SEARCH_DIM, SEARCH_MANIFEST_KEY, SEARCH_MODEL, buildSearchIndex, createBedrockEmbedder, fieldTexts, parseSearchTerms,
   quantize, searchBinKey, searchTrustedComment, textHash,
@@ -285,5 +286,54 @@ test("the Bedrock embedder calls the AWS CLI for one model in one region and rea
     assert.throws(() => createBedrockEmbedder({ run: () => ({ status: 1, stderr: "AccessDenied" }), workDirectory: directory }).embed(["x"]), /AccessDenied/);
     const short = (binary, args) => { writeFileSync(args.at(-1), JSON.stringify({ embeddings: { float: [] } })); return { status: 0 }; };
     assert.throws(() => createBedrockEmbedder({ run: short, workDirectory: directory }).embed(["x"]), /0 embeddings for 1/);
+  });
+});
+
+const FAKE_AWS = fileURLToPath(new URL("./support/fake-aws.mjs", import.meta.url));
+
+/** The bucket of `bucketWith` seen through createS3Store and a fake `aws` that, like the real one, never creates directories. */
+function s3Store(directory) {
+  const run = (binary, argumentList, options) => spawnSync(process.execPath, [FAKE_AWS, ...argumentList], { ...options, env: { ...process.env, FAKE_AWS_ROOT: join(directory, "bucket") } });
+  return createS3Store("test-bucket", { run });
+}
+
+test("the fake aws refuses to write into a directory that does not exist, like the real CLI", () => {
+  withScratch((directory) => {
+    mkdirSync(join(directory, "bucket", "v1"), { recursive: true });
+    writeFileSync(join(directory, "bucket", "v1", "file.json"), "{}");
+    const result = spawnSync(process.execPath, [FAKE_AWS, "s3api", "get-object", "--bucket", "b", "--key", "v1/file.json", join(directory, "missing", "out.json")], { encoding: "utf8", env: { ...process.env, FAKE_AWS_ROOT: join(directory, "bucket") } });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /No such file or directory/);
+  });
+});
+
+test("the S3 store reads into a directory that does not exist yet", () => {
+  withScratch((directory) => {
+    mkdirSync(join(directory, "bucket", "v1", "blobs", "details"), { recursive: true });
+    writeFileSync(join(directory, "bucket", "v1", "blobs", "details", "plugin-a-1.0.0.json"), "{\"nodes\":[]}");
+    const store = s3Store(directory);
+    const stored = store.get("blobs/details/plugin-a-1.0.0.json", join(directory, "work", "details", "detail-plugin-a-1.0.0.json"));
+    assert.equal(stored.bytes.toString("utf8"), "{\"nodes\":[]}");
+    assert.equal(store.get("blobs/details/none.json", join(directory, "work", "details", "none.json")), null);
+  });
+});
+
+test("the index is built through the S3 store with an AWS CLI that creates no directories", { skip: skipWithoutMinisign }, () => {
+  withScratch((directory) => {
+    const context = bucketWith(directory, [pluginEntry("a", "1.0.0"), pluginEntry("b", "0.1.0")]);
+    const store = s3Store(directory);
+    const dry = build({ ...context, store }, directory, fakeEmbedder(), { dryRun: true });
+    assert.deepEqual(dry, { head_seq: 1, plugins: 2, fields: 5, embedded: 5, reused: 0, uploaded: false });
+    // The steps of both plugins were read (a detail file that cannot be read is logged and leaves them out: 3 + 2 fields would be 4).
+    const logs = [];
+    const embedder = fakeEmbedder();
+    const real = build({ ...context, store }, directory, embedder, { log: (line) => logs.push(line) });
+    assert.equal(real.uploaded, true);
+    assert.deepEqual(logs.filter((line) => /detail file/.test(line)), []);
+    const stored = storedIndex(context, directory);
+    assert.equal(stored.manifest.plugins.find((plugin) => plugin.name === "a").fields.length, 3);
+    // A second run reuses everything through the same store (previous manifest and .bin read back with get-object).
+    const again = build({ ...context, store }, directory, fakeEmbedder());
+    assert.deepEqual(again, { head_seq: 1, plugins: 2, fields: 5, embedded: 0, reused: 5, uploaded: false });
   });
 });
