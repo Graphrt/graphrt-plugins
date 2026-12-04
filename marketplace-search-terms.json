@@ -1,0 +1,2453 @@
+{
+ "note": "Istilah pencarian per plugin (Indonesia dan Inggris) dan contoh permintaan. Data buat indeks pencarian marketplace; mengubahnya tidak mengubah statement. Ditulis dari fungsi plugin, bukan dari kalimat uji.",
+ "plugins": {
+  "airtable-api": {
+   "id": [
+    "tabel database airtable",
+    "basis data",
+    "catat baris",
+    "rekaman"
+   ],
+   "en": [
+    "airtable base",
+    "records",
+    "no-code database"
+   ],
+   "examples": [
+    "simpan data pesanan baru ke tabel Airtable"
+   ]
+  },
+  "anthropic": {
+   "id": [
+    "model claude",
+    "tanya AI",
+    "ringkas dengan AI"
+   ],
+   "en": [
+    "claude",
+    "llm",
+    "message api"
+   ],
+   "examples": [
+    "minta Claude merangkum teks panjang"
+   ]
+  },
+  "apollo": {
+   "id": [
+    "cari prospek",
+    "data calon pelanggan",
+    "perusahaan target",
+    "kontak sales"
+   ],
+   "en": [
+    "lead generation",
+    "prospecting",
+    "enrichment"
+   ],
+   "examples": [
+    "cari kontak manajer pemasaran di perusahaan fintech"
+   ]
+  },
+  "asana": {
+   "id": [
+    "tugas tim",
+    "manajemen proyek",
+    "daftar tugas",
+    "sprint"
+   ],
+   "en": [
+    "task management",
+    "projects"
+   ],
+   "examples": [
+    "buat tugas baru di Asana untuk setiap permintaan masuk"
+   ]
+  },
+  "assemblyai": {
+   "id": [
+    "transkrip suara",
+    "rekaman jadi teks",
+    "suara ke teks",
+    "pembicara",
+    "subtitle"
+   ],
+   "en": [
+    "speech to text",
+    "transcription",
+    "diarization"
+   ],
+   "examples": [
+    "ubah rekaman telepon menjadi teks dengan label pembicara"
+   ]
+  },
+  "bigquery": {
+   "id": [
+    "gudang data google",
+    "kueri data besar",
+    "sql google"
+   ],
+   "en": [
+    "data warehouse",
+    "gcp",
+    "analytics"
+   ],
+   "examples": [
+    "jalankan query penjualan di BigQuery"
+   ]
+  },
+  "biteship": {
+   "id": [
+    "ongkir",
+    "ekspedisi",
+    "kurir indonesia",
+    "cek tarif kurir",
+    "kirim paket",
+    "resi"
+   ],
+   "en": [
+    "courier rates",
+    "shipping indonesia"
+   ],
+   "examples": [
+    "bandingkan tarif JNE dan SiCepat untuk paket 1 kg"
+   ]
+  },
+  "bmkg": {
+   "id": [
+    "gempa",
+    "gempa bumi",
+    "cuaca desa",
+    "prakiraan cuaca",
+    "peringatan dini",
+    "badan meteorologi"
+   ],
+   "en": [
+    "earthquake",
+    "weather forecast indonesia"
+   ],
+   "examples": [
+    "beri tahu kalau ada gempa di atas magnitudo 5"
+   ]
+  },
+  "bps": {
+   "id": [
+    "statistik resmi",
+    "data penduduk",
+    "inflasi",
+    "badan pusat statistik",
+    "indikator ekonomi"
+   ],
+   "en": [
+    "official statistics indonesia",
+    "census"
+   ],
+   "examples": [
+    "ambil jumlah penduduk per provinsi dari BPS"
+   ]
+  },
+  "brevo": {
+   "id": [
+    "email marketing",
+    "newsletter",
+    "kontak dan daftar",
+    "kirim email massal"
+   ],
+   "en": [
+    "email campaigns",
+    "transactional email"
+   ],
+   "examples": [
+    "tambahkan pelanggan baru ke daftar Brevo"
+   ]
+  },
+  "business-templates": {
+   "id": [
+    "template laporan",
+    "prompt siap pakai",
+    "laporan bulanan",
+    "rekap kampanye",
+    "cek kualitas data"
+   ],
+   "en": [
+    "starter prompts",
+    "report templates"
+   ],
+   "examples": [
+    "mulai dari template laporan bulanan"
+   ]
+  },
+  "calendly": {
+   "id": [
+    "jadwal janji",
+    "booking",
+    "waktu kosong",
+    "pertemuan terjadwal"
+   ],
+   "en": [
+    "scheduling",
+    "appointments",
+    "invitees"
+   ],
+   "examples": [
+    "lihat siapa yang booking sesi minggu ini"
+   ]
+  },
+  "chroma": {
+   "id": [
+    "basis data vektor",
+    "cari berdasarkan makna",
+    "penyimpanan embedding"
+   ],
+   "en": [
+    "vector database",
+    "semantic search"
+   ],
+   "examples": [
+    "simpan potongan dokumen dan cari yang mirip"
+   ]
+  },
+  "clickhouse": {
+   "id": [
+    "analitik cepat",
+    "kueri log besar",
+    "sql analitik"
+   ],
+   "en": [
+    "olap",
+    "analytics database"
+   ],
+   "examples": [
+    "hitung kunjungan per jam dari tabel besar"
+   ]
+  },
+  "clickup": {
+   "id": [
+    "tugas",
+    "proyek",
+    "daftar tugas tim",
+    "pelacakan waktu"
+   ],
+   "en": [
+    "tasks",
+    "project management"
+   ],
+   "examples": [
+    "buat tugas ClickUp dari pesan pelanggan"
+   ]
+  },
+  "cloudflare": {
+   "id": [
+    "dns",
+    "domain",
+    "bersihkan cache",
+    "zona"
+   ],
+   "en": [
+    "dns records",
+    "cache purge",
+    "zones"
+   ],
+   "examples": [
+    "tambah rekaman DNS untuk subdomain baru"
+   ]
+  },
+  "coingecko": {
+   "id": [
+    "harga kripto",
+    "bitcoin",
+    "ethereum",
+    "koin",
+    "pasar kripto",
+    "mata uang digital"
+   ],
+   "en": [
+    "crypto prices",
+    "market data"
+   ],
+   "examples": [
+    "cek harga bitcoin dan kabari kalau turun tajam"
+   ]
+  },
+  "collab-webhooks": {
+   "id": [
+    "notifikasi kolaborasi",
+    "proyek berubah",
+    "versi tersimpan",
+    "webhook graphrt"
+   ],
+   "en": [
+    "collaboration events",
+    "webhook"
+   ],
+   "examples": [
+    "kirim notifikasi saat versi proyek disimpan"
+   ]
+  },
+  "computer-control": {
+   "id": [
+    "kendalikan aplikasi mac",
+    "klik dan ketik otomatis",
+    "baca layar"
+   ],
+   "en": [
+    "desktop automation",
+    "accessibility"
+   ],
+   "examples": [
+    "buka aplikasi lalu klik tombol simpan"
+   ]
+  },
+  "currency-rates": {
+   "id": [
+    "kurs",
+    "nilai tukar",
+    "dolar ke rupiah",
+    "mata uang",
+    "konversi uang"
+   ],
+   "en": [
+    "exchange rates",
+    "forex",
+    "currency conversion"
+   ],
+   "examples": [
+    "berapa kurs dolar hari ini terhadap rupiah"
+   ]
+  },
+  "deepgram": {
+   "id": [
+    "transkrip suara",
+    "rekaman jadi teks",
+    "suara jadi teks",
+    "teks jadi suara"
+   ],
+   "en": [
+    "speech to text",
+    "text to speech"
+   ],
+   "examples": [
+    "transkripsi file audio rapat"
+   ]
+  },
+  "deepl": {
+   "id": [
+    "terjemahkan",
+    "terjemahan",
+    "alih bahasa",
+    "glosarium"
+   ],
+   "en": [
+    "translate",
+    "translation",
+    "rephrase"
+   ],
+   "examples": [
+    "terjemahkan email pelanggan ke bahasa Indonesia"
+   ]
+  },
+  "discord": {
+   "id": [
+    "server discord",
+    "kanal",
+    "pesan komunitas",
+    "bot discord"
+   ],
+   "en": [
+    "channels",
+    "messages",
+    "community"
+   ],
+   "examples": [
+    "kirim pengumuman ke kanal Discord"
+   ]
+  },
+  "document-templates": {
+   "id": [
+    "faktur",
+    "invoice",
+    "tagihan",
+    "surat dari template",
+    "dokumen siap pakai",
+    "logo toko"
+   ],
+   "en": [
+    "invoices",
+    "documents from templates"
+   ],
+   "examples": [
+    "buat invoice untuk pesanan dengan logo toko"
+   ]
+  },
+  "dropbox": {
+   "id": [
+    "simpan file di dropbox",
+    "unggah file",
+    "folder bersama"
+   ],
+   "en": [
+    "file storage",
+    "upload",
+    "download"
+   ],
+   "examples": [
+    "unggah laporan ke folder Dropbox"
+   ]
+  },
+  "duckdb": {
+   "id": [
+    "olah csv",
+    "gabung file excel",
+    "hitung total",
+    "kueri sql file lokal",
+    "rekap data",
+    "pivot"
+   ],
+   "en": [
+    "sql on files",
+    "aggregate",
+    "join csv",
+    "parquet"
+   ],
+   "examples": [
+    "gabungkan dua file CSV lalu hitung total per bulan"
+   ]
+  },
+  "dynamodb": {
+   "id": [
+    "database aws",
+    "tabel dynamodb",
+    "ambil item"
+   ],
+   "en": [
+    "aws nosql",
+    "items",
+    "query table"
+   ],
+   "examples": [
+    "ambil item pesanan dari DynamoDB"
+   ]
+  },
+  "elasticsearch": {
+   "id": [
+    "pencarian teks penuh",
+    "indeks log",
+    "cari dokumen"
+   ],
+   "en": [
+    "full text search",
+    "logs",
+    "es|ql"
+   ],
+   "examples": [
+    "cari log error dalam 24 jam terakhir"
+   ]
+  },
+  "elevenlabs": {
+   "id": [
+    "teks jadi suara",
+    "suara manusia",
+    "pengisi suara",
+    "efek suara"
+   ],
+   "en": [
+    "text to speech",
+    "voice",
+    "sound effects"
+   ],
+   "examples": [
+    "ubah naskah iklan menjadi suara"
+   ]
+  },
+  "email": {
+   "id": [
+    "kirim email",
+    "baca email",
+    "surel",
+    "imap",
+    "smtp",
+    "kotak masuk",
+    "gmail outlook"
+   ],
+   "en": [
+    "send email",
+    "read inbox",
+    "smtp"
+   ],
+   "examples": [
+    "kirim email ucapan terima kasih ke pelanggan"
+   ]
+  },
+  "embeddings": {
+   "id": [
+    "vektor teks",
+    "representasi makna",
+    "embedding"
+   ],
+   "en": [
+    "text embeddings",
+    "vectors"
+   ],
+   "examples": [
+    "ubah teks jadi vektor untuk pencarian"
+   ]
+  },
+  "excel-csv": {
+   "id": [
+    "baca excel",
+    "file excel",
+    "lembar",
+    "xlsx",
+    "csv",
+    "tabel spreadsheet lokal",
+    "tulis excel"
+   ],
+   "en": [
+    "read spreadsheet",
+    "xlsx",
+    "csv files",
+    "sheets"
+   ],
+   "examples": [
+    "baca file Excel penjualan dan ambil baris per negara"
+   ]
+  },
+  "fal-ai": {
+   "id": [
+    "buat gambar atau video dengan model",
+    "jalankan model ai"
+   ],
+   "en": [
+    "generative media",
+    "model queue"
+   ],
+   "examples": [
+    "jalankan model gambar lewat fal"
+   ]
+  },
+  "ffmpeg": {
+   "id": [
+    "ubah format video",
+    "potong video",
+    "ambil audio",
+    "thumbnail",
+    "kompres video"
+   ],
+   "en": [
+    "convert video",
+    "trim",
+    "extract audio"
+   ],
+   "examples": [
+    "ambil audio dari video lalu potong 10 detik awal"
+   ]
+  },
+  "file-watcher": {
+   "id": [
+    "pantau folder",
+    "file baru",
+    "file berubah",
+    "deteksi file"
+   ],
+   "en": [
+    "watch folder",
+    "new files",
+    "changes"
+   ],
+   "examples": [
+    "proses setiap file baru yang masuk ke folder"
+   ]
+  },
+  "firestore": {
+   "id": [
+    "database firebase",
+    "dokumen firestore"
+   ],
+   "en": [
+    "firebase",
+    "documents",
+    "nosql"
+   ],
+   "examples": [
+    "ambil dokumen pengguna dari Firestore"
+   ]
+  },
+  "fonnte": {
+   "id": [
+    "kirim whatsapp",
+    "wa gateway",
+    "pesan wa massal",
+    "notifikasi whatsapp indonesia"
+   ],
+   "en": [
+    "whatsapp gateway",
+    "send messages"
+   ],
+   "examples": [
+    "kirim pengingat pembayaran lewat WhatsApp"
+   ]
+  },
+  "garment-segment": {
+   "id": [
+    "potong pakaian dari foto",
+    "pisahkan baju",
+    "katalog fashion"
+   ],
+   "en": [
+    "cut out clothing",
+    "segmentation"
+   ],
+   "examples": [
+    "pisahkan setiap pakaian dari foto model"
+   ]
+  },
+  "gemini": {
+   "id": [
+    "model google",
+    "tanya AI google",
+    "gambar dan teks google"
+   ],
+   "en": [
+    "google ai",
+    "generate content"
+   ],
+   "examples": [
+    "ringkas teks dengan Gemini"
+   ]
+  },
+  "github": {
+   "id": [
+    "repositori",
+    "issue",
+    "pull request",
+    "kode",
+    "rilis",
+    "actions"
+   ],
+   "en": [
+    "repos",
+    "issues",
+    "pull requests",
+    "releases"
+   ],
+   "examples": [
+    "buat issue baru saat ada laporan bug"
+   ]
+  },
+  "gitlab": {
+   "id": [
+    "repositori gitlab",
+    "merge request",
+    "pipeline",
+    "issue"
+   ],
+   "en": [
+    "merge requests",
+    "pipelines",
+    "ci"
+   ],
+   "examples": [
+    "cek status pipeline terakhir"
+   ]
+  },
+  "gmail-api": {
+   "id": [
+    "gmail",
+    "baca email gmail",
+    "balas email",
+    "draf email",
+    "label"
+   ],
+   "en": [
+    "gmail",
+    "drafts",
+    "threads",
+    "labels"
+   ],
+   "examples": [
+    "buat draf balasan untuk email pelanggan yang belum dibaca"
+   ]
+  },
+  "google-ads": {
+   "id": [
+    "iklan google",
+    "kampanye iklan",
+    "kata kunci",
+    "laporan iklan"
+   ],
+   "en": [
+    "ads campaigns",
+    "keywords",
+    "reports"
+   ],
+   "examples": [
+    "rekap performa kampanye Google Ads minggu lalu"
+   ]
+  },
+  "google-analytics": {
+   "id": [
+    "statistik situs",
+    "pengunjung web",
+    "laporan trafik",
+    "analitik"
+   ],
+   "en": [
+    "website traffic",
+    "ga4",
+    "reports"
+   ],
+   "examples": [
+    "laporan pengunjung situs per hari"
+   ]
+  },
+  "google-business-profile-api": {
+   "id": [
+    "profil bisnis google",
+    "ulasan pelanggan",
+    "review toko",
+    "postingan bisnis"
+   ],
+   "en": [
+    "business reviews",
+    "locations",
+    "posts"
+   ],
+   "examples": [
+    "ambil ulasan baru dan balas"
+   ]
+  },
+  "google-calendar": {
+   "id": [
+    "kalender",
+    "jadwal",
+    "rapat",
+    "waktu kosong",
+    "acara"
+   ],
+   "en": [
+    "calendar events",
+    "free busy"
+   ],
+   "examples": [
+    "buat acara rapat dan cari slot kosong"
+   ]
+  },
+  "google-docs": {
+   "id": [
+    "dokumen google",
+    "tulis dokumen",
+    "ganti teks template"
+   ],
+   "en": [
+    "docs",
+    "templates",
+    "text replace"
+   ],
+   "examples": [
+    "isi template dokumen dengan nama pelanggan"
+   ]
+  },
+  "google-drive": {
+   "id": [
+    "simpan file di drive",
+    "unggah",
+    "cari file",
+    "folder drive"
+   ],
+   "en": [
+    "drive files",
+    "upload",
+    "export"
+   ],
+   "examples": [
+    "unggah hasil laporan ke folder Drive"
+   ]
+  },
+  "google-forms": {
+   "id": [
+    "formulir google",
+    "respons formulir",
+    "survei"
+   ],
+   "en": [
+    "forms",
+    "responses",
+    "survey"
+   ],
+   "examples": [
+    "ambil jawaban formulir terbaru"
+   ]
+  },
+  "google-imagen": {
+   "id": [
+    "buat gambar",
+    "gambar dari teks",
+    "edit gambar ai"
+   ],
+   "en": [
+    "image generation",
+    "nano banana"
+   ],
+   "examples": [
+    "buat gambar poster dari deskripsi"
+   ]
+  },
+  "google-maps-platform": {
+   "id": [
+    "peta",
+    "tempat",
+    "alamat",
+    "geocoding",
+    "jarak",
+    "rute berbayar"
+   ],
+   "en": [
+    "places api",
+    "geocode",
+    "directions"
+   ],
+   "examples": [
+    "ubah alamat menjadi koordinat"
+   ]
+  },
+  "google-maps-scraper": {
+   "id": [
+    "cari bisnis di peta",
+    "nomor telepon toko",
+    "scrape google maps",
+    "data usaha",
+    "prospek lokal"
+   ],
+   "en": [
+    "google maps",
+    "business phone numbers",
+    "local leads"
+   ],
+   "examples": [
+    "cari 10 toko roti di Medan beserta nomor teleponnya"
+   ]
+  },
+  "google-search-console": {
+   "id": [
+    "performa pencarian google",
+    "klik dan tayangan",
+    "seo",
+    "posisi kata kunci"
+   ],
+   "en": [
+    "seo",
+    "search analytics",
+    "impressions"
+   ],
+   "examples": [
+    "laporan klik dan posisi kata kunci situs"
+   ]
+  },
+  "google-sheets": {
+   "id": [
+    "google sheets",
+    "lembar kerja online",
+    "tambah baris",
+    "catat ke spreadsheet"
+   ],
+   "en": [
+    "spreadsheet",
+    "append rows",
+    "ranges"
+   ],
+   "examples": [
+    "tambah baris pesanan baru ke Google Sheets"
+   ]
+  },
+  "google-translate": {
+   "id": [
+    "terjemahkan",
+    "deteksi bahasa",
+    "alih bahasa otomatis"
+   ],
+   "en": [
+    "translate",
+    "detect language"
+   ],
+   "examples": [
+    "terjemahkan komentar pelanggan ke Inggris"
+   ]
+  },
+  "google-veo": {
+   "id": [
+    "buat video dari teks",
+    "video ai",
+    "animasi dari gambar"
+   ],
+   "en": [
+    "text to video",
+    "veo"
+   ],
+   "examples": [
+    "buat video pendek dari deskripsi produk"
+   ]
+  },
+  "google-vision": {
+   "id": [
+    "baca teks di gambar",
+    "ocr",
+    "deteksi objek",
+    "label foto",
+    "wajah dan logo"
+   ],
+   "en": [
+    "ocr",
+    "image labels",
+    "vision"
+   ],
+   "examples": [
+    "baca teks dari foto struk"
+   ]
+  },
+  "groq": {
+   "id": [
+    "model cepat",
+    "transkripsi whisper",
+    "tanya AI cepat"
+   ],
+   "en": [
+    "fast inference",
+    "whisper"
+   ],
+   "examples": [
+    "transkripsi audio dengan Whisper lewat Groq"
+   ]
+  },
+  "hubspot": {
+   "id": [
+    "crm",
+    "kontak pelanggan",
+    "deal",
+    "tiket",
+    "perusahaan"
+   ],
+   "en": [
+    "crm",
+    "contacts",
+    "deals"
+   ],
+   "examples": [
+    "tambah kontak baru ke HubSpot"
+   ]
+  },
+  "hunter": {
+   "id": [
+    "cari email perusahaan",
+    "verifikasi email",
+    "email profesional"
+   ],
+   "en": [
+    "email finder",
+    "verifier",
+    "domain search"
+   ],
+   "examples": [
+    "cari alamat email kontak di sebuah domain"
+   ]
+  },
+  "ideogram": {
+   "id": [
+    "buat gambar",
+    "poster",
+    "hapus latar belakang",
+    "perbesar gambar"
+   ],
+   "en": [
+    "image generation",
+    "remove background",
+    "upscale"
+   ],
+   "examples": [
+    "buat gambar poster dengan teks"
+   ]
+  },
+  "image-matting": {
+   "id": [
+    "hapus latar belakang foto",
+    "potong objek",
+    "foto produk transparan"
+   ],
+   "en": [
+    "remove background",
+    "cutout"
+   ],
+   "examples": [
+    "hapus latar belakang foto produk"
+   ]
+  },
+  "image-tools": {
+   "id": [
+    "ubah ukuran foto",
+    "kompres gambar",
+    "ubah format",
+    "potong gambar",
+    "watermark"
+   ],
+   "en": [
+    "resize",
+    "compress",
+    "convert webp",
+    "crop"
+   ],
+   "examples": [
+    "kecilkan semua foto jadi webp"
+   ]
+  },
+  "jira": {
+   "id": [
+    "tiket jira",
+    "laporan masalah",
+    "bug tracker",
+    "sprint"
+   ],
+   "en": [
+    "issues",
+    "jql",
+    "transitions"
+   ],
+   "examples": [
+    "buat tiket Jira untuk error baru"
+   ]
+  },
+  "kling": {
+   "id": [
+    "buat video ai",
+    "video dari gambar",
+    "video dari teks"
+   ],
+   "en": [
+    "ai video generation"
+   ],
+   "examples": [
+    "ubah foto produk jadi video pendek"
+   ]
+  },
+  "lazada": {
+   "id": [
+    "toko lazada",
+    "pesanan lazada",
+    "stok dan harga produk"
+   ],
+   "en": [
+    "seller",
+    "orders",
+    "products"
+   ],
+   "examples": [
+    "tarik pesanan baru dari Lazada"
+   ]
+  },
+  "libur-nasional": {
+   "id": [
+    "hari libur",
+    "tanggal merah",
+    "cuti bersama",
+    "libur nasional indonesia"
+   ],
+   "en": [
+    "public holidays indonesia"
+   ],
+   "examples": [
+    "cek apakah tanggal tertentu hari libur"
+   ]
+  },
+  "line-messaging": {
+   "id": [
+    "pesan line",
+    "broadcast line",
+    "balas pelanggan line"
+   ],
+   "en": [
+    "line messages",
+    "broadcast"
+   ],
+   "examples": [
+    "kirim pesan broadcast lewat LINE"
+   ]
+  },
+  "linear": {
+   "id": [
+    "tiket linear",
+    "issue tim engineering",
+    "proyek"
+   ],
+   "en": [
+    "issues",
+    "projects",
+    "teams"
+   ],
+   "examples": [
+    "buat issue Linear dari laporan bug"
+   ]
+  },
+  "linkedin-api": {
+   "id": [
+    "posting linkedin",
+    "halaman perusahaan",
+    "komentar"
+   ],
+   "en": [
+    "linkedin posts",
+    "organization"
+   ],
+   "examples": [
+    "publikasikan postingan ke LinkedIn"
+   ]
+  },
+  "local-files": {
+   "id": [
+    "baca file lokal",
+    "cari file di komputer",
+    "daftar folder"
+   ],
+   "en": [
+    "read files",
+    "search files",
+    "list directory"
+   ],
+   "examples": [
+    "cari file berisi kata tertentu di folder"
+   ]
+  },
+  "luma-ai": {
+   "id": [
+    "video ai",
+    "gambar ai",
+    "video dari gambar"
+   ],
+   "en": [
+    "ray video",
+    "ai video"
+   ],
+   "examples": [
+    "buat video dari foto"
+   ]
+  },
+  "macos-notifications": {
+   "id": [
+    "notifikasi mac",
+    "pemberitahuan di layar",
+    "suara peringatan"
+   ],
+   "en": [
+    "desktop notification",
+    "osascript"
+   ],
+   "examples": [
+    "tampilkan notifikasi saat tugas selesai"
+   ]
+  },
+  "mailchimp": {
+   "id": [
+    "kampanye email",
+    "audiens",
+    "newsletter",
+    "pelanggan berlangganan"
+   ],
+   "en": [
+    "email campaigns",
+    "audiences",
+    "subscribers"
+   ],
+   "examples": [
+    "tambah pelanggan ke audiens Mailchimp"
+   ]
+  },
+  "meeting-notes": {
+   "id": [
+    "notulen rapat",
+    "rekam rapat",
+    "catatan meeting",
+    "ringkasan pertemuan"
+   ],
+   "en": [
+    "meeting recording",
+    "minutes"
+   ],
+   "examples": [
+    "rekam rapat dan buat notulen"
+   ]
+  },
+  "meta-ads": {
+   "id": [
+    "iklan facebook",
+    "iklan instagram",
+    "performa kampanye",
+    "biaya iklan"
+   ],
+   "en": [
+    "facebook ads",
+    "instagram ads",
+    "insights"
+   ],
+   "examples": [
+    "laporan biaya dan hasil iklan Facebook minggu lalu"
+   ]
+  },
+  "meta-api": {
+   "id": [
+    "halaman facebook",
+    "instagram",
+    "komentar",
+    "pesan masuk",
+    "messenger",
+    "dm instagram"
+   ],
+   "en": [
+    "facebook page",
+    "instagram",
+    "messenger"
+   ],
+   "examples": [
+    "balas komentar di postingan Instagram"
+   ]
+  },
+  "microsoft-graph": {
+   "id": [
+    "outlook",
+    "email kantor",
+    "kalender outlook",
+    "microsoft 365"
+   ],
+   "en": [
+    "outlook mail",
+    "calendar",
+    "office 365"
+   ],
+   "examples": [
+    "kirim email lewat Outlook"
+   ]
+  },
+  "microsoft-teams": {
+   "id": [
+    "pesan teams",
+    "kanal tim",
+    "obrolan kantor"
+   ],
+   "en": [
+    "teams channels",
+    "chats"
+   ],
+   "examples": [
+    "kirim ringkasan ke kanal Teams"
+   ]
+  },
+  "midtrans": {
+   "id": [
+    "pembayaran online",
+    "link bayar",
+    "virtual account",
+    "qris",
+    "status transaksi"
+   ],
+   "en": [
+    "payment gateway indonesia",
+    "snap"
+   ],
+   "examples": [
+    "buat link pembayaran untuk pesanan"
+   ]
+  },
+  "minimax-video": {
+   "id": [
+    "video ai hailuo",
+    "video dari teks dan gambar"
+   ],
+   "en": [
+    "hailuo",
+    "ai video"
+   ],
+   "examples": [
+    "buat video dari gambar produk"
+   ]
+  },
+  "mistral": {
+   "id": [
+    "model mistral",
+    "tanya AI",
+    "ocr dokumen",
+    "embedding"
+   ],
+   "en": [
+    "chat completion",
+    "ocr",
+    "moderation"
+   ],
+   "examples": [
+    "ekstrak teks dari dokumen dengan OCR"
+   ]
+  },
+  "mongodb": {
+   "id": [
+    "database dokumen",
+    "koleksi",
+    "cari data mongodb"
+   ],
+   "en": [
+    "find",
+    "aggregate",
+    "collections"
+   ],
+   "examples": [
+    "ambil data pelanggan dari MongoDB"
+   ]
+  },
+  "mysql": {
+   "id": [
+    "database mysql",
+    "mariadb",
+    "kueri sql",
+    "tabel"
+   ],
+   "en": [
+    "sql query",
+    "database"
+   ],
+   "examples": [
+    "hitung jumlah pesanan dari tabel MySQL"
+   ]
+  },
+  "neo4j": {
+   "id": [
+    "database graf",
+    "relasi antar data",
+    "cypher"
+   ],
+   "en": [
+    "graph database",
+    "cypher"
+   ],
+   "examples": [
+    "cari hubungan antar pelanggan"
+   ]
+  },
+  "news-api": {
+   "id": [
+    "berita",
+    "artikel berita",
+    "berita utama",
+    "pantau topik berita"
+   ],
+   "en": [
+    "news articles",
+    "headlines"
+   ],
+   "examples": [
+    "cari berita terbaru tentang suatu topik"
+   ]
+  },
+  "notion-api": {
+   "id": [
+    "halaman notion",
+    "database notion",
+    "catatan",
+    "wiki tim"
+   ],
+   "en": [
+    "notion pages",
+    "databases"
+   ],
+   "examples": [
+    "tambah baris ke database Notion"
+   ]
+  },
+  "ocr-tesseract": {
+   "id": [
+    "baca teks dari foto",
+    "ocr",
+    "nota",
+    "struk",
+    "hasil scan pdf"
+   ],
+   "en": [
+    "ocr",
+    "scanned documents"
+   ],
+   "examples": [
+    "baca teks dari foto nota belanja"
+   ]
+  },
+  "ollama": {
+   "id": [
+    "model lokal",
+    "ai di komputer sendiri",
+    "tanpa internet"
+   ],
+   "en": [
+    "local llm",
+    "self hosted"
+   ],
+   "examples": [
+    "jalankan model lokal untuk ringkasan"
+   ]
+  },
+  "onedrive": {
+   "id": [
+    "onedrive",
+    "file microsoft",
+    "unggah dan unduh"
+   ],
+   "en": [
+    "onedrive files",
+    "upload"
+   ],
+   "examples": [
+    "simpan laporan ke OneDrive"
+   ]
+  },
+  "open-meteo": {
+   "id": [
+    "cuaca",
+    "prakiraan cuaca",
+    "suhu",
+    "hujan",
+    "perkiraan besok"
+   ],
+   "en": [
+    "weather forecast",
+    "temperature"
+   ],
+   "examples": [
+    "cek apakah besok hujan di kota tertentu"
+   ]
+  },
+  "openai": {
+   "id": [
+    "model gpt",
+    "tanya AI",
+    "embedding",
+    "moderasi"
+   ],
+   "en": [
+    "gpt",
+    "chat completions",
+    "responses"
+   ],
+   "examples": [
+    "ringkas teks dengan GPT"
+   ]
+  },
+  "openai-audio": {
+   "id": [
+    "suara jadi teks",
+    "teks jadi suara",
+    "transkripsi",
+    "terjemah audio"
+   ],
+   "en": [
+    "whisper",
+    "speech",
+    "tts"
+   ],
+   "examples": [
+    "transkripsi rekaman wawancara"
+   ]
+  },
+  "openai-images": {
+   "id": [
+    "buat gambar",
+    "gambar dari teks",
+    "edit gambar"
+   ],
+   "en": [
+    "dall-e",
+    "gpt image"
+   ],
+   "examples": [
+    "buat ilustrasi dari deskripsi"
+   ]
+  },
+  "paypal": {
+   "id": [
+    "pembayaran paypal",
+    "invoice paypal",
+    "refund",
+    "transaksi"
+   ],
+   "en": [
+    "paypal orders",
+    "refunds"
+   ],
+   "examples": [
+    "cek transaksi PayPal hari ini"
+   ]
+  },
+  "pdf-tools": {
+   "id": [
+    "baca pdf",
+    "gabung pdf",
+    "pisah halaman",
+    "ambil teks dari pdf",
+    "putar halaman"
+   ],
+   "en": [
+    "merge pdf",
+    "extract text",
+    "split"
+   ],
+   "examples": [
+    "gabungkan tiga PDF jadi satu"
+   ]
+  },
+  "pinecone": {
+   "id": [
+    "basis data vektor",
+    "cari berdasarkan makna",
+    "penyimpanan embedding"
+   ],
+   "en": [
+    "vector database",
+    "semantic search"
+   ],
+   "examples": [
+    "simpan vektor dokumen di Pinecone"
+   ]
+  },
+  "pipedrive": {
+   "id": [
+    "crm penjualan",
+    "deal",
+    "prospek",
+    "aktivitas sales"
+   ],
+   "en": [
+    "sales crm",
+    "deals",
+    "persons"
+   ],
+   "examples": [
+    "tambah deal baru di Pipedrive"
+   ]
+  },
+  "postgres": {
+   "id": [
+    "database postgresql",
+    "kueri sql",
+    "tabel pesanan",
+    "tulis data"
+   ],
+   "en": [
+    "postgresql",
+    "sql",
+    "transactions"
+   ],
+   "examples": [
+    "hitung omzet harian dari tabel pesanan"
+   ]
+  },
+  "pptx-template": {
+   "id": [
+    "isi template powerpoint",
+    "deck presentasi",
+    "slide dari template",
+    "presentasi bulanan"
+   ],
+   "en": [
+    "fill powerpoint template",
+    "slides",
+    "deck"
+   ],
+   "examples": [
+    "isi deck bulan lalu dengan angka baru"
+   ]
+  },
+  "qdrant": {
+   "id": [
+    "basis data vektor",
+    "cari berdasarkan makna",
+    "rekomendasi"
+   ],
+   "en": [
+    "vector database",
+    "hybrid search"
+   ],
+   "examples": [
+    "cari dokumen paling mirip dengan pertanyaan"
+   ]
+  },
+  "qontak": {
+   "id": [
+    "whatsapp resmi mekari",
+    "template wa",
+    "percakapan pelanggan",
+    "broadcast"
+   ],
+   "en": [
+    "whatsapp business",
+    "mekari"
+   ],
+   "examples": [
+    "kirim template WhatsApp lewat Qontak"
+   ]
+  },
+  "qr-code": {
+   "id": [
+    "kode qr",
+    "buat qr",
+    "baca qr",
+    "barcode"
+   ],
+   "en": [
+    "qr code",
+    "generate",
+    "decode"
+   ],
+   "examples": [
+    "buat kode QR untuk link menu"
+   ]
+  },
+  "rajaongkir": {
+   "id": [
+    "ongkos kirim",
+    "ongkir",
+    "tarif pengiriman",
+    "kota tujuan",
+    "paket"
+   ],
+   "en": [
+    "shipping cost indonesia",
+    "courier"
+   ],
+   "examples": [
+    "hitung ongkir 2 kg dari Bandung ke Medan"
+   ]
+  },
+  "redis": {
+   "id": [
+    "cache",
+    "antrean",
+    "penyimpanan cepat",
+    "kunci dan nilai"
+   ],
+   "en": [
+    "cache",
+    "streams",
+    "keys"
+   ],
+   "examples": [
+    "simpan hasil sementara di Redis"
+   ]
+  },
+  "replicate": {
+   "id": [
+    "jalankan model ai",
+    "gambar atau audio dari model terbuka"
+   ],
+   "en": [
+    "run models",
+    "predictions"
+   ],
+   "examples": [
+    "jalankan model gambar di Replicate"
+   ]
+  },
+  "replicate-video": {
+   "id": [
+    "video ai",
+    "model video terbuka",
+    "wan hailuo"
+   ],
+   "en": [
+    "video models",
+    "predictions"
+   ],
+   "examples": [
+    "buat video dari teks lewat Replicate"
+   ]
+  },
+  "resend": {
+   "id": [
+    "kirim email transaksional",
+    "email aplikasi",
+    "notifikasi email"
+   ],
+   "en": [
+    "send email",
+    "transactional"
+   ],
+   "examples": [
+    "kirim email konfirmasi pesanan"
+   ]
+  },
+  "rss-reader": {
+   "id": [
+    "baca rss",
+    "umpan berita",
+    "feed blog",
+    "pantau situs"
+   ],
+   "en": [
+    "rss",
+    "atom",
+    "feeds"
+   ],
+   "examples": [
+    "ambil artikel baru dari feed blog"
+   ]
+  },
+  "runway": {
+   "id": [
+    "video ai",
+    "gambar jadi video",
+    "perbesar video"
+   ],
+   "en": [
+    "runway",
+    "video generation"
+   ],
+   "examples": [
+    "ubah gambar jadi video"
+   ]
+  },
+  "s3": {
+   "id": [
+    "penyimpanan aws",
+    "bucket",
+    "unggah file ke s3",
+    "r2",
+    "minio"
+   ],
+   "en": [
+    "object storage",
+    "buckets"
+   ],
+   "examples": [
+    "unggah file hasil ke bucket S3"
+   ]
+  },
+  "salesforce": {
+   "id": [
+    "crm salesforce",
+    "peluang",
+    "akun",
+    "kueri soql"
+   ],
+   "en": [
+    "crm",
+    "soql",
+    "opportunities"
+   ],
+   "examples": [
+    "ambil peluang penjualan dari Salesforce"
+   ]
+  },
+  "sendgrid": {
+   "id": [
+    "kirim email massal",
+    "email template dinamis",
+    "email transaksional"
+   ],
+   "en": [
+    "send email",
+    "dynamic templates"
+   ],
+   "examples": [
+    "kirim email pengingat lewat SendGrid"
+   ]
+  },
+  "sentry": {
+   "id": [
+    "error aplikasi",
+    "laporan crash",
+    "masalah kode",
+    "stack trace"
+   ],
+   "en": [
+    "error tracking",
+    "issues",
+    "events"
+   ],
+   "examples": [
+    "cek error baru di Sentry"
+   ]
+  },
+  "sftp": {
+   "id": [
+    "transfer file server",
+    "unduh file dari server",
+    "sftp"
+   ],
+   "en": [
+    "remote files",
+    "download"
+   ],
+   "examples": [
+    "ambil file dari server SFTP"
+   ]
+  },
+  "shell-exec": {
+   "id": [
+    "jalankan program lokal",
+    "perintah komputer",
+    "berbahaya"
+   ],
+   "en": [
+    "run executables",
+    "local commands"
+   ],
+   "examples": [
+    "jalankan program terdaftar di folder tertentu"
+   ]
+  },
+  "shipper": {
+   "id": [
+    "logistik",
+    "tarif kirim",
+    "pelacakan paket",
+    "resi",
+    "label pengiriman"
+   ],
+   "en": [
+    "logistics indonesia",
+    "tracking",
+    "rates"
+   ],
+   "examples": [
+    "lacak resi pengiriman pelanggan"
+   ]
+  },
+  "shopee-api": {
+   "id": [
+    "toko shopee",
+    "pesanan shopee",
+    "stok dan harga produk",
+    "pengiriman"
+   ],
+   "en": [
+    "shopee seller",
+    "orders",
+    "products"
+   ],
+   "examples": [
+    "tarik pesanan baru dari Shopee"
+   ]
+  },
+  "shopify": {
+   "id": [
+    "toko online shopify",
+    "produk",
+    "pesanan",
+    "pelanggan",
+    "stok"
+   ],
+   "en": [
+    "ecommerce",
+    "orders",
+    "inventory"
+   ],
+   "examples": [
+    "ambil pesanan baru dari Shopify"
+   ]
+  },
+  "short-video": {
+   "id": [
+    "video pendek",
+    "konten shorts",
+    "reels",
+    "tiktok",
+    "naskah dan suara"
+   ],
+   "en": [
+    "shorts",
+    "reels",
+    "tiktok video"
+   ],
+   "examples": [
+    "buat video pendek dari satu topik"
+   ]
+  },
+  "slack": {
+   "id": [
+    "kirim pesan ke slack",
+    "kanal tim",
+    "balas thread",
+    "notifikasi ke tim",
+    "grup kerja"
+   ],
+   "en": [
+    "slack channels",
+    "post message",
+    "threads"
+   ],
+   "examples": [
+    "kirim laporan mingguan ke kanal Slack"
+   ]
+  },
+  "snowflake": {
+   "id": [
+    "gudang data",
+    "kueri sql besar"
+   ],
+   "en": [
+    "data warehouse",
+    "sql api"
+   ],
+   "examples": [
+    "jalankan query di Snowflake"
+   ]
+  },
+  "social-publisher": {
+   "id": [
+    "posting video ke tiktok dan reels",
+    "jadwalkan konten",
+    "youtube shorts"
+   ],
+   "en": [
+    "publish videos",
+    "reels",
+    "shorts"
+   ],
+   "examples": [
+    "unggah video ke TikTok dan Reels"
+   ]
+  },
+  "sql-lint": {
+   "id": [
+    "periksa sql",
+    "validasi query",
+    "bandingkan query"
+   ],
+   "en": [
+    "sql validation",
+    "lint"
+   ],
+   "examples": [
+    "periksa query sebelum dijalankan"
+   ]
+  },
+  "sqlite": {
+   "id": [
+    "database file",
+    "sqlite",
+    "kueri lokal"
+   ],
+   "en": [
+    "local database",
+    "sql"
+   ],
+   "examples": [
+    "baca tabel dari file SQLite"
+   ]
+  },
+  "stability-ai": {
+   "id": [
+    "buat gambar",
+    "perbesar gambar",
+    "edit gambar"
+   ],
+   "en": [
+    "stable image",
+    "upscale"
+   ],
+   "examples": [
+    "buat gambar dari teks"
+   ]
+  },
+  "stable-audio": {
+   "id": [
+    "buat musik",
+    "efek suara",
+    "audio dari teks"
+   ],
+   "en": [
+    "music generation",
+    "sound effects"
+   ],
+   "examples": [
+    "buat musik latar dari deskripsi"
+   ]
+  },
+  "state-store": {
+   "id": [
+    "ingat data antar run",
+    "hindari duplikat",
+    "id yang sudah diproses",
+    "penyimpanan lokal"
+   ],
+   "en": [
+    "seen ids",
+    "dedupe",
+    "key value"
+   ],
+   "examples": [
+    "hanya proses item yang belum pernah dilihat"
+   ]
+  },
+  "stripe": {
+   "id": [
+    "pembayaran kartu",
+    "link pembayaran",
+    "langganan",
+    "faktur",
+    "refund"
+   ],
+   "en": [
+    "payments",
+    "customers",
+    "invoices"
+   ],
+   "examples": [
+    "buat payment link Stripe"
+   ]
+  },
+  "supabase": {
+   "id": [
+    "database supabase",
+    "tabel",
+    "baris data"
+   ],
+   "en": [
+    "postgrest",
+    "rows",
+    "upsert"
+   ],
+   "examples": [
+    "tambah baris ke tabel Supabase"
+   ]
+  },
+  "telegram-bot": {
+   "id": [
+    "bot telegram",
+    "pesan telegram",
+    "kirim notifikasi telegram"
+   ],
+   "en": [
+    "telegram bot",
+    "messages"
+   ],
+   "examples": [
+    "kirim notifikasi ke Telegram"
+   ]
+  },
+  "threads-api": {
+   "id": [
+    "threads",
+    "postingan threads",
+    "balasan"
+   ],
+   "en": [
+    "threads posts",
+    "replies"
+   ],
+   "examples": [
+    "publikasikan postingan ke Threads"
+   ]
+  },
+  "tiktok-ads": {
+   "id": [
+    "iklan tiktok",
+    "kampanye tiktok",
+    "laporan iklan"
+   ],
+   "en": [
+    "tiktok ads",
+    "campaigns"
+   ],
+   "examples": [
+    "rekap performa iklan TikTok"
+   ]
+  },
+  "tiktok-api": {
+   "id": [
+    "akun tiktok",
+    "video tiktok",
+    "komentar",
+    "unggah video"
+   ],
+   "en": [
+    "tiktok profile",
+    "videos",
+    "content posting"
+   ],
+   "examples": [
+    "unggah video ke akun TikTok"
+   ]
+  },
+  "tiktok-shop-api": {
+   "id": [
+    "toko tiktok shop",
+    "pesanan",
+    "produk",
+    "stok",
+    "pengembalian"
+   ],
+   "en": [
+    "tiktok shop seller",
+    "orders"
+   ],
+   "examples": [
+    "tarik pesanan dari TikTok Shop"
+   ]
+  },
+  "todoist": {
+   "id": [
+    "daftar tugas pribadi",
+    "pengingat tugas"
+   ],
+   "en": [
+    "tasks",
+    "projects"
+   ],
+   "examples": [
+    "tambah tugas ke Todoist"
+   ]
+  },
+  "trello": {
+   "id": [
+    "papan trello",
+    "kartu",
+    "daftar",
+    "checklist"
+   ],
+   "en": [
+    "boards",
+    "cards",
+    "lists"
+   ],
+   "examples": [
+    "pindahkan kartu Trello ke kolom selesai"
+   ]
+  },
+  "twilio": {
+   "id": [
+    "sms",
+    "telepon",
+    "whatsapp twilio",
+    "cek nomor"
+   ],
+   "en": [
+    "send sms",
+    "calls",
+    "lookup"
+   ],
+   "examples": [
+    "kirim SMS kode verifikasi"
+   ]
+  },
+  "typeform": {
+   "id": [
+    "formulir typeform",
+    "jawaban survei"
+   ],
+   "en": [
+    "forms",
+    "responses"
+   ],
+   "examples": [
+    "ambil respons Typeform terbaru"
+   ]
+  },
+  "ui-render": {
+   "id": [
+    "tampilan kartu",
+    "grafik",
+    "diagram batang",
+    "tabel visual",
+    "ringkasan visual",
+    "kpi"
+   ],
+   "en": [
+    "adaptive cards",
+    "charts",
+    "tables"
+   ],
+   "examples": [
+    "tampilkan grafik pendapatan harian"
+   ]
+  },
+  "upwork": {
+   "id": [
+    "cari pekerjaan freelance",
+    "tulis proposal",
+    "lowongan proyek"
+   ],
+   "en": [
+    "freelance jobs",
+    "proposals"
+   ],
+   "examples": [
+    "cari proyek freelance yang cocok"
+   ]
+  },
+  "vercel": {
+   "id": [
+    "deploy situs",
+    "build log",
+    "variabel lingkungan",
+    "proyek web"
+   ],
+   "en": [
+    "deployments",
+    "projects",
+    "env vars"
+   ],
+   "examples": [
+    "cek status deploy terakhir"
+   ]
+  },
+  "vonage": {
+   "id": [
+    "sms",
+    "whatsapp",
+    "verifikasi nomor"
+   ],
+   "en": [
+    "send sms",
+    "messages api"
+   ],
+   "examples": [
+    "kirim SMS lewat Vonage"
+   ]
+  },
+  "wablas": {
+   "id": [
+    "kirim whatsapp",
+    "wa gateway indonesia",
+    "pesan gambar dokumen",
+    "laporan pesan"
+   ],
+   "en": [
+    "whatsapp gateway",
+    "send media"
+   ],
+   "examples": [
+    "kirim gambar promosi lewat WhatsApp"
+   ]
+  },
+  "weaviate": {
+   "id": [
+    "basis data vektor",
+    "cari berdasarkan makna",
+    "hibrid"
+   ],
+   "en": [
+    "vector search",
+    "hybrid"
+   ],
+   "examples": [
+    "cari objek paling mirip"
+   ]
+  },
+  "web-browser": {
+   "id": [
+    "baca halaman web",
+    "ambil teks dari situs",
+    "ringkas halaman",
+    "ekstrak dengan selector"
+   ],
+   "en": [
+    "read web page",
+    "scrape text",
+    "markdown"
+   ],
+   "examples": [
+    "ambil teks dari halaman situs kompetitor"
+   ]
+  },
+  "web-search": {
+   "id": [
+    "cari di web",
+    "mesin pencari",
+    "hasil pencarian terbaru",
+    "berita web"
+   ],
+   "en": [
+    "web search",
+    "tavily",
+    "brave",
+    "serpapi"
+   ],
+   "examples": [
+    "cari informasi terbaru di internet"
+   ]
+  },
+  "whatsapp-api": {
+   "id": [
+    "whatsapp resmi",
+    "template pesan",
+    "profil bisnis",
+    "whatsapp cloud"
+   ],
+   "en": [
+    "whatsapp business cloud api",
+    "templates"
+   ],
+   "examples": [
+    "kirim template pesan WhatsApp resmi"
+   ]
+  },
+  "whatsapp-web": {
+   "id": [
+    "whatsapp pribadi",
+    "kirim wa dari browser",
+    "baca chat whatsapp",
+    "whatsapp browser"
+   ],
+   "en": [
+    "whatsapp web",
+    "send message",
+    "chats"
+   ],
+   "examples": [
+    "kirim sapaan lewat WhatsApp Web"
+   ]
+  },
+  "wikipedia": {
+   "id": [
+    "wikipedia",
+    "ringkasan halaman",
+    "artikel ensiklopedia"
+   ],
+   "en": [
+    "wikipedia summary",
+    "articles"
+   ],
+   "examples": [
+    "ambil ringkasan halaman Wikipedia tentang kota"
+   ]
+  },
+  "wilayah-indonesia": {
+   "id": [
+    "provinsi",
+    "kabupaten",
+    "kecamatan",
+    "kelurahan",
+    "kode wilayah",
+    "daerah"
+   ],
+   "en": [
+    "indonesian regions",
+    "kemendagri codes"
+   ],
+   "examples": [
+    "daftar kecamatan di sebuah kabupaten"
+   ]
+  },
+  "woocommerce": {
+   "id": [
+    "toko wordpress",
+    "produk",
+    "pesanan woocommerce",
+    "pelanggan"
+   ],
+   "en": [
+    "woocommerce orders",
+    "products"
+   ],
+   "examples": [
+    "ambil pesanan baru dari WooCommerce"
+   ]
+  },
+  "x-api": {
+   "id": [
+    "twitter",
+    "posting di x",
+    "balas",
+    "dm x"
+   ],
+   "en": [
+    "tweets",
+    "x posts"
+   ],
+   "examples": [
+    "publikasikan posting di X"
+   ]
+  },
+  "xendit": {
+   "id": [
+    "pembayaran",
+    "virtual account",
+    "qris",
+    "invoice pembayaran",
+    "tagihan online",
+    "saldo"
+   ],
+   "en": [
+    "payment gateway indonesia",
+    "invoices",
+    "payouts"
+   ],
+   "examples": [
+    "buat invoice pembayaran online untuk pelanggan"
+   ]
+  },
+  "youtube-api": {
+   "id": [
+    "kanal youtube",
+    "video",
+    "komentar",
+    "live chat"
+   ],
+   "en": [
+    "youtube data",
+    "videos",
+    "comments"
+   ],
+   "examples": [
+    "ambil komentar baru di video"
+   ]
+  },
+  "youtube-transcript": {
+   "id": [
+    "teks dari video youtube",
+    "subtitle video",
+    "caption"
+   ],
+   "en": [
+    "youtube captions",
+    "transcript"
+   ],
+   "examples": [
+    "ambil transkrip video YouTube"
+   ]
+  },
+  "zerobounce": {
+   "id": [
+    "validasi email",
+    "cek email aktif",
+    "bersihkan daftar email"
+   ],
+   "en": [
+    "email validation",
+    "bounce check"
+   ],
+   "examples": [
+    "periksa apakah alamat email valid"
+   ]
+  },
+  "zoho-crm": {
+   "id": [
+    "crm zoho",
+    "peluang",
+    "kontak",
+    "lead"
+   ],
+   "en": [
+    "zoho crm",
+    "leads",
+    "coql"
+   ],
+   "examples": [
+    "tambah lead ke Zoho CRM"
+   ]
+  },
+  "zoom": {
+   "id": [
+    "rapat zoom",
+    "jadwalkan meeting",
+    "peserta rapat"
+   ],
+   "en": [
+    "zoom meetings",
+    "participants"
+   ],
+   "examples": [
+    "buat rapat Zoom dan ambil daftar peserta"
+   ]
+  }
+ }
+}

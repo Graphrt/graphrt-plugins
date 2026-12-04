@@ -1,0 +1,13 @@
+method                                            r@3 h@3    r@6 h@6    r@8 h@8
+bm25 only (free, no terms)                      0.72 0.77  0.78 0.81  0.82 0.84
+bm25 only (free, with terms)                    0.96 0.98  1.00 1.00  1.00 1.00
+cohere-v3 dense, no terms                       0.83 0.88  0.90 0.95  0.90 0.95
+cohere-v3 + bm25 0.2, no terms                  0.95 0.98  0.98 1.00  0.99 1.00
+cohere-v3 dense, with terms                     0.94 0.98  0.97 0.98  0.99 1.00
+cohere-v3 + bm25 0.2, with terms                0.95 0.98  1.00 1.00  1.00 1.00
+cohere-v4 dense, no terms                       0.77 0.82  0.92 0.93  0.92 0.93
+cohere-v4 + bm25 0.2, no terms                  0.95 0.96  0.99 1.00  0.99 1.00
+cohere-v4 dense, with terms                     0.90 0.96  0.97 0.98  0.97 0.98
+cohere-v4 + bm25 0.2, with terms                0.95 0.98  0.99 1.00  0.99 1.00
+job_match today (max 3)                         0.33 0.40  0.33 0.40  0.33 0.40
+named_by_job today (max 6)                      0.50 0.54  0.52 0.54  0.52 0.54
