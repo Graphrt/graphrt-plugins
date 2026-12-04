@@ -23,7 +23,7 @@
 # With the repository variable MARKETPLACE_SEARCH_INDEX=1 as well, the run then builds the plugin search index
 # (scripts/marketplace-search-index.mjs, docs/plans/marketplace-plugin-search.md): vectors of every indexed plugin text
 # with Bedrock (Cohere Embed Multilingual v3, only the texts that changed), a signed manifest, uploaded to
-# `v1/search/` for POST /v1/search. A failure of that step is an error annotation but does not fail the release.
+# `v1/search/` for POST /v1/search. A failure of that step is an error annotation but does not fail a real run (a dry run fails).
 # The publish job runs in the `catalog-release` environment, which only `main` and release tags may deploy to, so
 # the catalog signing key (an environment secret there) never reaches a run from another branch.
 name: Release plugins
@@ -226,11 +226,12 @@ jobs:
         run: node scripts/marketplace-publish.mjs refresh
 
       # The search index follows the head the steps above left in the bucket. Off by default: it calls Bedrock (cents for
-      # the whole catalog, nothing when no indexed text changed). continue-on-error: the release is already published
-      # and a search index is rebuilt by the next run; the script prints an error annotation.
+      # the whole catalog, nothing when no indexed text changed). A real run is continue-on-error: the release is already
+      # published and the next run builds the index again, the script prints an error annotation. A dry run is the check
+      # before the index is trusted, so there a failure fails the run.
       - name: Build the plugin search index
         if: vars.MARKETPLACE_PUBLISH == '1' && vars.MARKETPLACE_SEARCH_INDEX == '1'
-        continue-on-error: true
+        continue-on-error: ${{ inputs.dry_run != true }}
         env:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}

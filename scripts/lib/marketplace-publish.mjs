@@ -92,6 +92,8 @@ export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync } = {
   return {
     description: `s3://${bucket}/${KEY_PREFIX}`,
     get(key, downloadPath) {
+      // The AWS CLI writes the file but never creates its directory ("[Errno 2] No such file or directory").
+      mkdirSync(dirname(downloadPath), { recursive: true });
       const result = aws(["s3api", "get-object", "--bucket", bucket, "--key", `${KEY_PREFIX}${key}`, downloadPath], { allowFailure: true });
       if (result.status !== 0) {
         if (/NoSuchKey|Not Found|\(404\)/.test(result.stderr)) return null;
