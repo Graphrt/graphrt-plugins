@@ -57,7 +57,7 @@ export function parseRecipientAllowlist(allowlistText) {
 export function isRecipientAllowed(address, allowlistEntries) {
   const lowerAddress = address.toLowerCase();
   const domain = lowerAddress.slice(lowerAddress.lastIndexOf("@"));
-  return allowlistEntries.some((entry) => (entry.startsWith("@") ? entry === domain : entry === lowerAddress));
+  return allowlistEntries.some((entry) => entry === "*" || (entry.startsWith("@") ? entry === domain : entry === lowerAddress));
 }
 
 /**
@@ -70,12 +70,11 @@ export function isRecipientAllowed(address, allowlistEntries) {
  * @returns Nothing
  * @throws PluginError kind `permission_denied` - Allowlist unset, or a recipient is not allowed
  */
-export function assertRecipientsAllowed({ source, environment }, addresses, allowlistEnv, allowAnyEnv) {
+export function assertRecipientsAllowed({ source, environment }, addresses, allowlistEnv) {
   if (source !== "tool") return;
   const allowlistEntries = parseRecipientAllowlist(environment?.[allowlistEnv]);
   if (allowlistEntries.length === 0) {
-    if (allowAnyEnv && environment?.[allowAnyEnv] === "1") return;
-    throw new PluginError(noRecipientRuleMessage(allowlistEnv, allowAnyEnv), { kind: "permission_denied" });
+    throw new PluginError(noRecipientRuleMessage(allowlistEnv), { kind: "permission_denied" });
   }
   const refused = addresses.filter((address) => !isRecipientAllowed(address, allowlistEntries));
   if (refused.length === 0) return;
@@ -86,12 +85,10 @@ export function assertRecipientsAllowed({ source, environment }, addresses, allo
  * Message for a tool send when no recipient rule is set, written for a non-technical admin.
  *
  * @param allowlistEnv - Env var holding the allowlist (string)
- * @param allowAnyEnv - Env var that explicitly allows every recipient (string, optional)
  * @returns The message (string)
  */
-function noRecipientRuleMessage(allowlistEnv, allowAnyEnv) {
-  const anyHint = allowAnyEnv ? `, or set ${allowAnyEnv}=1 to let agents email anyone` : "";
-  return `Agents cannot send email yet: no approved recipients are set. Ask an admin to set ${allowlistEnv} (for example @yourcompany.com)${anyHint}. A workflow node can always send.`;
+function noRecipientRuleMessage(allowlistEnv) {
+  return `Agents cannot send email yet: no recipients are approved. Ask your admin to set ${allowlistEnv} to the addresses or domains agents may email (for example ada@example.com, @example.com), or to * to allow any recipient. A workflow step can still send email.`;
 }
 
 /**

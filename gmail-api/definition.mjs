@@ -4,11 +4,11 @@
  * (docs/declarative-plugins.md); Google credentials come from the shared Google auth files (lib/google-rest-auth.mjs),
  * and `send_message`/`create_draft` build the MIME message from simple fields (lib/gmail-compose.mjs).
  *
- * Agent policy: sending as a tool needs GMAIL_TOOL_ALLOW_SEND=1 and GMAIL_TOOL_RECIPIENT_ALLOWLIST, or GMAIL_TOOL_ALLOW_ANY_RECIPIENT=1
- * to let agents email anyone (with neither set, every tool send is refused). Sending a draft and trashing are node only.
+ * Agent policy: sending as a tool needs GMAIL_TOOL_ALLOW_SEND=1 and GMAIL_TOOL_RECIPIENT_ALLOWLIST (`*` allows any recipient;
+ * unset refuses every tool send). Sending a draft and trashing are node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
-import { ALLOW_ANY_RECIPIENT_ENV, RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMessage } from "./lib/gmail-compose.mjs";
+import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMessage } from "./lib/gmail-compose.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 import { replaceOperation } from "./lib/recipient-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
@@ -130,7 +130,7 @@ const restDefinition = defineRestPlugin({
   baseUrl: "https://gmail.googleapis.com/gmail/v1/users/me",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },
   auth: createGoogleAuth("https://www.googleapis.com/auth/gmail.modify"),
-  extraEnv: [RECIPIENT_ALLOWLIST_ENV, ALLOW_ANY_RECIPIENT_ENV],
+  extraEnv: [RECIPIENT_ALLOWLIST_ENV],
   errors: createGoogleErrors("error.errors.0.reason"),
   apiRequest: { examplePath: "/history?startHistoryId=1" },
   operations: [...messageOperations, ...threadOperations, ...labelOperations, ...draftOperations],

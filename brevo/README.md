@@ -39,8 +39,7 @@ graphrt plugin install ./brevo
 |---|---|
 | `BREVO_API_KEY` | API v3 key (`xkeysib-...`), sent in the `api-key` header |
 | `BREVO_TOOL_ALLOW_SEND` | `1` lets agent tools use `send_transactional_email` |
-| `BREVO_TOOL_RECIPIENT_ALLOWLIST` | Comma-separated addresses or `@domain`s agent tools may send to (to, cc and bcc) |
-| `BREVO_TOOL_ALLOW_ANY_RECIPIENT` | `1` lets agent tools email any address when no allowlist is set (for customer and newsletter mail). Without an allowlist or this setting, agent sends are refused |
+| `BREVO_TOOL_RECIPIENT_ALLOWLIST` | Comma-separated addresses or `@domain`s agent tools may send to (to, cc, bcc and reply_to); `*` allows any recipient (customer and newsletter mail). Unset: agent sends are refused |
 | `BREVO_TOOL_ALLOW_CONTACT_WRITES` | `1` lets agent tools create and update contacts and add them to lists |
 
 ### Getting the credentials
@@ -81,7 +80,7 @@ BREVO_API_KEY=xkeysib-... graphrt run brevo/example.yaml --plugins .
 - Reads (account, contacts, lists, templates, events, campaigns) are tools.
 - `send_transactional_email` is a tool only with `BREVO_TOOL_ALLOW_SEND=1`. With `BREVO_TOOL_RECIPIENT_ALLOWLIST`
   set, every to/cc/bcc and `reply_to_email` address of a tool send must match it. **Without the allowlist, agent sends
-  are refused** unless `BREVO_TOOL_ALLOW_ANY_RECIPIENT=1` explicitly lets agents email anyone. Tool sends also refuse non-ASCII addresses (look-alike characters
+  are refused** unless the allowlist is `*`, which explicitly lets agents email anyone. Tool sends also refuse non-ASCII addresses (look-alike characters
   cannot match an allowed entry) and address headers in `email_headers` (To, Cc, Bcc, Reply-To, From, Sender, in
   any case). Nodes are not limited by these checks.
 - `create_contact`, `update_contact` and `add_contacts_to_list` need `BREVO_TOOL_ALLOW_CONTACT_WRITES=1` as tools:
