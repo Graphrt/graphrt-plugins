@@ -16,6 +16,8 @@ const suppressionCase = (path) => ({
 });
 
 describeRestPluginContract(contractDefinition, {
+  // Tool recipients are tested in sendgrid-mail.test.mjs; here any recipient is allowed.
+  environment: { SENDGRID_TOOL_RECIPIENT_ALLOWLIST: "*" },
   operations: {
     send_mail: {
       args: { from: "news@example.com", to: ["ada@example.com"], subject: "Hi", text: "Hello", template_id: "d-1", dynamic_template_data: { name: "Ada" } },

@@ -5,7 +5,7 @@
  * (docs/declarative-plugins.md). Sends carry an Idempotency-Key, so the shared client may retry them safely.
  *
  * Agent policy: `send_email` and `reschedule_email` need RESEND_TOOL_ALLOW_SEND=1 as tools, and
- * RESEND_TOOL_RECIPIENT_ALLOWLIST further limits tool recipients. Batch sends and cancelling are node only.
+ * `send_email` as a tool also needs RESEND_TOOL_RECIPIENT_ALLOWLIST (unset refuses every agent send; `*` allows any). Batch sends and cancelling are node only.
  * api_request as a tool may only read an allowlist of paths (lib/api-request-allowlist.mjs): other GET endpoints
  * expose API keys and webhook signing secrets, and /emails is left to get_email, whose tool results omit html/text
  * (lib/tool-result-redaction.mjs) because sent emails hold reset links and codes.
@@ -18,7 +18,7 @@ import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapSendEmail } from "./lib/r
 import { omitBodyFieldsForTools } from "./lib/tool-result-redaction.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
-const PLUGIN_VERSION = "0.2.0";
+const PLUGIN_VERSION = "0.3.0";
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 // No /emails: sent and received emails are read through get_email/list_emails, whose tool results omit bodies.
 const TOOL_READ_PATH_PREFIXES = ["/domains", "/audiences", "/contacts", "/broadcasts", "/templates", "/topics", "/segments"];
@@ -95,7 +95,7 @@ const domainOperations = [
 export const restDefinition = defineRestPlugin({
   name: "resend",
   version: PLUGIN_VERSION,
-  description: "Resend: send email (idempotent retries; agent sends need an opt-in and an optional recipient allowlist), batch sends, sent emails, scheduling and domains",
+  description: "Resend: send email (idempotent retries; agent sends need an opt-in and a recipient allowlist), batch sends, sent emails, scheduling and domains",
   apiName: "Resend API",
   baseUrl: "https://api.resend.com",
   auth: { type: "bearer", env: "RESEND_API_KEY" },

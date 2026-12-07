@@ -139,3 +139,30 @@ test("SendGrid error bodies map to the expected kinds", () => {
   const invalid = parseDeclared(400, { errors: [{ field: "from.email", message: "The from address does not match a verified Sender Identity." }] });
   assert.match(invalid.message, /verified Sender Identity/);
 });
+
+test("send_mail as a tool is refused while no recipient allowlist is set, with a message a business user can act on", async () => {
+  for (const environment of [SEND_ALLOWED, { ...SEND_ALLOWED, SENDGRID_TOOL_RECIPIENT_ALLOWLIST: " , " }]) {
+    const { error, calls } = await runSendGrid("send_mail", { ...mail, bcc: [] }, { environment });
+    assert.equal(error?.kind, "permission_denied");
+    assert.match(error.message, /Agents cannot send email yet/);
+    assert.match(error.message, /SENDGRID_TOOL_RECIPIENT_ALLOWLIST/);
+    assert.match(error.message, /\*/);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("SENDGRID_TOOL_RECIPIENT_ALLOWLIST=* explicitly lets agent tools email any address, and a workflow node needs no allowlist", async () => {
+  const environment = { ...SEND_ALLOWED, SENDGRID_TOOL_RECIPIENT_ALLOWLIST: "*" };
+  const anyone = await runSendGrid("send_mail", { ...mail, to: ["new.customer@anywhere.example"], bcc: [] }, { environment });
+  if (anyone.error) throw anyone.error;
+  assert.equal(anyone.calls.length, 1);
+  const node = await runSendGrid("send_mail", { ...mail, bcc: [] }, { source: "node", environment: API_KEY });
+  if (node.error) throw node.error;
+});
+
+test("the * entry does not switch off the plain ASCII address rule for agent tools", async () => {
+  const environment = { ...SEND_ALLOWED, SENDGRID_TOOL_RECIPIENT_ALLOWLIST: "*" };
+  const { error, calls } = await runSendGrid("send_mail", { ...mail, to: ["josé@example.com"], bcc: [] }, { environment });
+  assert.equal(error?.kind, "permission_denied");
+  assert.equal(calls.length, 0);
+});

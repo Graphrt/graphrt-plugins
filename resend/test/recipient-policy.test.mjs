@@ -18,3 +18,11 @@ test("ASCII tool recipients are matched case-insensitively; nodes are not limite
   assert.throws(() => assertRecipientsAllowed(toolContext("@example.org"), ["kate@example.com"], ALLOWLIST_ENV), (error) => error.kind === "permission_denied");
   assertRecipientsAllowed({ source: "node", environment: { [ALLOWLIST_ENV]: "@example.org" } }, ["Kate@example.com"], ALLOWLIST_ENV);
 });
+
+test("an unset or empty allowlist refuses every tool send; `*` allows any plain ASCII address; nodes are never limited", () => {
+  for (const allowlist of [undefined, "", " , "]) {
+    assert.throws(() => assertRecipientsAllowed(toolContext(allowlist), ["kate@example.com"], ALLOWLIST_ENV), (error) => error.kind === "permission_denied" && /no recipients are approved/.test(error.message));
+  }
+  assertRecipientsAllowed(toolContext("*"), ["kate@example.com", "ops@example.org"], ALLOWLIST_ENV);
+  assertRecipientsAllowed({ source: "node", environment: {} }, ["kate@example.com"], ALLOWLIST_ENV);
+});

@@ -5,8 +5,8 @@
  * layer (docs/declarative-plugins.md); `send_mail` builds SendGrid's personalizations body from simple fields
  * (lib/sendgrid-mail.mjs). SENDGRID_REGION=eu selects the EU host for EU regional subusers.
  *
- * Agent policy: `send_mail` needs SENDGRID_TOOL_ALLOW_SEND=1 as a tool, and SENDGRID_TOOL_RECIPIENT_ALLOWLIST further
- * limits tool recipients. `send_mail_raw` (any body, many personalizations) is node only. api_request as a tool may
+ * Agent policy: `send_mail` needs SENDGRID_TOOL_ALLOW_SEND=1 as a tool, and SENDGRID_TOOL_RECIPIENT_ALLOWLIST (unset
+ * refuses every agent send; `*` allows any recipient). `send_mail_raw` (any body, many personalizations) is node only. api_request as a tool may
  * only read an allowlist of paths (lib/api-request-allowlist.mjs), because other GET endpoints expose API keys,
  * webhook and account settings.
  */
@@ -131,8 +131,8 @@ const statsAndSuppressionOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "sendgrid",
-  version: "0.2.0",
-  description: "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and an optional recipient allowlist), templates, stats and suppression lists",
+  version: "0.3.0",
+  description: "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and a recipient allowlist), templates, stats and suppression lists",
   apiName: "SendGrid v3 API",
   baseUrl: resolveRegionalBaseUrl,
   allowedHostSuffix: ".sendgrid.com",

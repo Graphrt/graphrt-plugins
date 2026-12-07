@@ -1,7 +1,7 @@
 {
   "name": "resend",
-  "version": "0.2.0",
-  "description": "Resend: send email (idempotent retries; agent sends need an opt-in and an optional recipient allowlist), batch sends, sent emails, scheduling and domains",
+  "version": "0.3.0",
+  "description": "Resend: send email (idempotent retries; agent sends need an opt-in and a recipient allowlist), batch sends, sent emails, scheduling and domains",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",

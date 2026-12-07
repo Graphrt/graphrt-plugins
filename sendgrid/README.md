@@ -36,7 +36,7 @@ No `npm install` needed: the plugin has no dependencies.
 | `SENDGRID_API_KEY` | yes | API key (`SG....`) |
 | `SENDGRID_REGION` | no | `global` (default, `api.sendgrid.com`) or `eu` (`api.eu.sendgrid.com`, for EU regional subusers) |
 | `SENDGRID_TOOL_ALLOW_SEND` | no | `1` lets agent tools call `send_mail` |
-| `SENDGRID_TOOL_RECIPIENT_ALLOWLIST` | no | Comma-separated addresses or `@domain`s agent tools may send to (to, cc and bcc) |
+| `SENDGRID_TOOL_RECIPIENT_ALLOWLIST` | for agent sends | Comma-separated addresses or `@domain`s agent tools may send to (to, cc, bcc and reply_to); `*` allows any recipient. Unset: agent sends are refused |
 
 A node can pass `access_token` (an API key used as-is; needs `--trust-plugin sendgrid`).
 
@@ -79,10 +79,11 @@ no body, so `data` is `null`; delivery shows up in Email Activity.
 
 ## Agent policy
 - Reads (templates, stats, suppressions, groups) are tools.
-- `send_mail` is a tool only with `SENDGRID_TOOL_ALLOW_SEND=1`. With `SENDGRID_TOOL_RECIPIENT_ALLOWLIST` set, tool
-  calls may only address listed recipients (to, cc, bcc and reply_to); nodes are not limited by it. **Without the
-  allowlist, the opt-in lets agents send to any address.** Tool sends also refuse non-ASCII addresses, so look-alike
-  characters cannot match an allowed entry.
+- `send_mail` is a tool only with `SENDGRID_TOOL_ALLOW_SEND=1` **and** `SENDGRID_TOOL_RECIPIENT_ALLOWLIST` set: tool
+  calls may only address listed recipients (to, cc, bcc and reply_to). **With the allowlist unset, agent sends are
+  refused** ("Agents cannot send email yet: no recipients are approved"); set it to `*` to allow any recipient on
+  purpose. Nodes are not limited by it. Tool sends also refuse non-ASCII addresses, even with `*`, so look-alike
+  characters cannot match an allowed entry. (Behaviour change: before, an unset allowlist let agents send to any address.)
 - `send_mail_raw` is node only (its recipients are not checked).
 - `api_request` as a tool is GET-only and limited to paths under `/templates`, `/stats` (and `/geo|devices|clients|
   mailbox_providers|browsers/stats`), `/categories`, `/suppression`, `/asm`, `/messages`, `/verified_senders` and

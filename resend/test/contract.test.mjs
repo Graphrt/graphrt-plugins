@@ -7,6 +7,8 @@ const API = "https://api.resend.com";
 const contractDefinition = wrapResendDefinition(restDefinition, { guardApiRequestPaths: false });
 
 describeRestPluginContract(contractDefinition, {
+  // Tool recipients are tested in resend.test.mjs; here any recipient is allowed.
+  environment: { RESEND_TOOL_RECIPIENT_ALLOWLIST: "*" },
   operations: {
     send_email: {
       args: { from: "Acme <news@example.com>", to: ["ada@example.com"], subject: "Hi", html: "<p>Hello</p>", scheduled_at: "in 1 hour", tags: [{ name: "category", value: "welcome" }] },

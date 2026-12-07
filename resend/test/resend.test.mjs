@@ -139,3 +139,30 @@ test("Resend error names map to kinds", () => {
   for (const [status, kind, name] of cases) assert.equal(parseDeclared(status, { statusCode: status, name, message: "x" }).kind, kind, name);
   assert.equal(parseDeclared(409, { statusCode: 409, name: "concurrent_idempotent_requests", message: "x" }).retryable, true);
 });
+
+test("send_email as a tool is refused while no recipient allowlist is set, with a message a business user can act on", async () => {
+  for (const environment of [SEND_ALLOWED, { ...SEND_ALLOWED, RESEND_TOOL_RECIPIENT_ALLOWLIST: " , " }]) {
+    const { error, calls } = await runResend("send_email", { ...mail, bcc: [] }, { environment });
+    assert.equal(error?.kind, "permission_denied");
+    assert.match(error.message, /Agents cannot send email yet/);
+    assert.match(error.message, /RESEND_TOOL_RECIPIENT_ALLOWLIST/);
+    assert.match(error.message, /\*/);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("RESEND_TOOL_RECIPIENT_ALLOWLIST=* explicitly lets agent tools email any address, and a workflow node needs no allowlist", async () => {
+  const environment = { ...SEND_ALLOWED, RESEND_TOOL_RECIPIENT_ALLOWLIST: "*" };
+  const anyone = await runResend("send_email", { ...mail, to: ["new.customer@anywhere.example"], bcc: [] }, { environment });
+  if (anyone.error) throw anyone.error;
+  assert.equal(anyone.calls.length, 1);
+  const node = await runResend("send_email", { ...mail, bcc: [] }, { source: "node", environment: API_KEY });
+  if (node.error) throw node.error;
+});
+
+test("the * entry does not switch off the plain ASCII address rule for agent tools", async () => {
+  const environment = { ...SEND_ALLOWED, RESEND_TOOL_RECIPIENT_ALLOWLIST: "*" };
+  const { error, calls } = await runResend("send_email", { ...mail, to: ["josé@example.com"], bcc: [] }, { environment });
+  assert.equal(error?.kind, "permission_denied");
+  assert.equal(calls.length, 0);
+});
