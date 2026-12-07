@@ -19,7 +19,7 @@ Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## Prerequisites
 - Node.js 20 or newer.
-- `npm install` in this directory (`qrcode` 1.5.4, `zxing-wasm` 3.1.6). Without it calls return `setup_required`.
+- `npm install` in this directory (`qrcode` 1.5.4, `zxing-wasm` 3.1.7). Without it calls return `setup_required`.
 
 ## Installation
 ```bash
@@ -38,6 +38,21 @@ graphrt plugin install ./qr-code
 | `QR_CODE_MAX_OUTPUT_PIXELS` | `16777216` (4096²) | Most pixels of a generated PNG ((modules + 2 × margin) × module_size, squared) |
 
 The plugin is local only: it asks graphrt for no network access and no secrets, and nodes have no `access_token`.
+
+## Credentials
+None. No token and no network access (`localOnly`, `noCredentials`); the only configuration is the directory and
+size variables above.
+
+## Scopes
+No API scopes. Access is limited to the directories in `QR_CODE_INPUT_DIRS` (read) and `QR_CODE_OUTPUT_DIR` (new files).
+
+## Pricing
+Free. Everything runs locally; no paid service.
+
+## Agent policy
+Neither operation is `nodeOnly` and neither needs a `toolPolicy` opt-in: `decode` only reads allowlisted images, and
+`generate` only creates new files with generated names in `QR_CODE_OUTPUT_DIR` (never overwriting), so leaving that
+variable unset is what keeps agents from writing. There is no `api_request`.
 
 ## Quick Start
 ```bash

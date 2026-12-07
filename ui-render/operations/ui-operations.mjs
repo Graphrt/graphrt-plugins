@@ -17,6 +17,8 @@ function finish(block) {
     return { data: validateUiBlock(block) };
   } catch (error) {
     if (error instanceof UiBlockError) throw new PluginError(error.message, { kind: "invalid_input" });
+    // JSON.stringify on a block nested tens of thousands of levels deep overflows the stack before the depth rules run.
+    if (error instanceof RangeError) throw new PluginError("The block is nested too deeply to check; flatten it", { kind: "invalid_input" });
     throw error;
   }
 }

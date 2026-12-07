@@ -121,6 +121,7 @@ To lay a clip over any other video by hand: `ffmpeg -i base.mp4 -i clip.mov -fil
 - `ffmpeg` and `ffprobe` (with libx264; libvpx-vp9 for `webm`; the `prores_ks` encoder for `mov`), or `THREE_RENDER_FFMPEG_BINARY` / `THREE_RENDER_FFPROBE_BINARY`.
 - **Linux:** `Xvfb` (`apt install xvfb`) and Mesa's software OpenGL (on Debian and Ubuntu `libgl1-mesa-dri` and `libglx-mesa0`;
   not yet tried on a minimal server image). The plugin starts its own private Xvfb for each render and stops it afterwards.
+- `gl` (headless-gl) is pinned to 10.0.0-rc.1, which has no install-time `node-gyp` and ships its own prebuilt software renderer (ANGLE with SwiftShader) for Node 22 and newer; the Xvfb and Mesa packages above remain the supported setup and cost nothing if unused. It is a release candidate: the pin moves to the final 10.x when it is published.
 - **Linux only** (see the note at the top). Other systems are not supported and not tested.
 
 ## Installation

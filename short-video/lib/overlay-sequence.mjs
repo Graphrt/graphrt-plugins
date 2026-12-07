@@ -21,10 +21,11 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
  * Reads and checks a sequence folder through its `sequence.json`.
  *
  * @param sequenceFile - Real path of the `sequence.json` (string)
+ * @param options - `{maxTotalBytes}`: the frames together may not be larger (number, optional; default none)
  * @returns `{directory, pattern, path, fps, frames, width, height}`; `path` is the frame pattern's full path (object)
  * @throws PluginError kind `invalid_input` or `not_found` - When the sequence is not what three-render writes
  */
-export async function readSequence(sequenceFile) {
+export async function readSequence(sequenceFile, { maxTotalBytes = Infinity } = {}) {
   const directory = dirname(sequenceFile);
   // The frames are named by an ffmpeg pattern, where `%` means something: a folder with one in its name cannot be read that way.
   if (directory.includes("%")) throw invalidInput("The sequence folder's path must not contain a % character");
@@ -40,11 +41,14 @@ export async function readSequence(sequenceFile) {
   if (document?.pattern !== SEQUENCE_PATTERN || document.start_number !== 1 || !isCount(document.frames, MAX_FRAMES) || !isCount(document.fps, 60) || !isCount(document.width, 4096) || !isCount(document.height, 4096)) {
     throw invalidInput(`sequence.json must be the one three-render writes (pattern ${SEQUENCE_PATTERN}, start_number 1, frames up to ${MAX_FRAMES}, fps up to 60)`);
   }
+  let totalBytes = 0;
   for (let frame = 1; frame <= document.frames; frame += 1) {
     const framePath = join(directory, SEQUENCE_PATTERN.replace("%06d", String(frame).padStart(6, "0")));
     const frameDetails = await lstat(framePath).catch(() => null);
     if (!frameDetails) throw notFound(`The sequence is missing frame ${frame} of ${document.frames}`);
     if (!frameDetails.isFile() || frameDetails.nlink > 1) throw invalidInput(`Frame ${frame} of the sequence must be a plain file (no links)`);
+    totalBytes += frameDetails.size;
+    if (totalBytes > maxTotalBytes) throw invalidInput(`The sequence's frames add up to more than ${maxTotalBytes} bytes (SHORT_VIDEO_MAX_INPUT_BYTES)`);
     const handle = await open(framePath, "r");
     try {
       const head = Buffer.alloc(PNG_SIGNATURE.length);

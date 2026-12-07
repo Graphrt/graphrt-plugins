@@ -76,3 +76,112 @@ test("JSON Feed: ids must be strings or numbers, items objects, urls http(s)", (
   assert.equal(items[1].link, null);
   assert.throws(() => normalizeFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1", items: {} }), OPTIONS), { kind: "api_error" });
 });
+
+// ---- SSRF, redirects, size caps and entity expansion, driven through the operations ----
+import { createOperationRunner } from "../lib/shared/operations.mjs";
+import { createRecordingFetch } from "../lib/shared/testing.mjs";
+import { pluginDefinition } from "../definition.mjs";
+
+const AS_TOOL = { source: "tool" };
+const FEED = "<rss><channel><title>t</title><item><title>one</title></item></channel></rss>";
+const publicResolver = async () => ["93.184.216.34"];
+
+function createRunner(responses, { environment = {}, resolveHostAddresses = publicResolver } = {}) {
+  const fetchImpl = createRecordingFetch(responses);
+  return { runOperation: createOperationRunner(pluginDefinition, environment, { fetchImpl, resolveHostAddresses }), fetchImpl };
+}
+
+test("read_feed refuses every spelling of an internal address before any request", async () => {
+  const { runOperation, fetchImpl } = createRunner([]);
+  const hostile = [
+    "https://127.0.0.1/f", "https://2130706433/f", "https://0x7f.0.0.1/f", "https://0177.0.0.1/f", "https://127.1/f", "https://0.0.0.0/f",
+    "https://[::1]/f", "https://[::]/f", "https://[::ffff:127.0.0.1]/f", "https://[::ffff:7f00:1]/f", "https://[64:ff9b::7f00:1]/f", "https://[fe80::1]/f", "https://[fd00::1]/f",
+    "https://169.254.169.254/latest/meta-data", "https://10.1.2.3/f", "https://172.16.0.1/f", "https://192.168.1.1/f", "https://100.64.0.1/f",
+    "https://localhost/f", "https://LOCALHOST/f", "https://app.localhost/f",
+  ];
+  for (const url of hostile) {
+    await assert.rejects(runOperation("read_feed", { url }, AS_TOOL), { kind: "invalid_input" }, url);
+  }
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test("read_feed refuses a name that resolves to any internal address (mixed answers, rebinding-style A records)", async () => {
+  const { runOperation, fetchImpl } = createRunner([], { resolveHostAddresses: async () => ["93.184.216.34", "127.0.0.1"] });
+  await assert.rejects(runOperation("read_feed", { url: "https://evil.example.com/f" }, AS_TOOL), { kind: "invalid_input", message: /public/ });
+  const empty = createRunner([], { resolveHostAddresses: async () => [] });
+  await assert.rejects(empty.runOperation("read_feed", { url: "https://evil.example.com/f" }, AS_TOOL), { kind: "invalid_input" });
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test("read_feed refuses non-https schemes, malformed URLs and URLs with credentials without echoing the password", async () => {
+  const { runOperation, fetchImpl } = createRunner([]);
+  for (const url of ["http://news.example.com/f", "file:///etc/passwd", "ftp://news.example.com/f", "gopher://news.example.com/", "//news.example.com/f", "not a url", "javascript:alert(1)"]) {
+    await assert.rejects(runOperation("read_feed", { url }, AS_TOOL), { kind: "invalid_input" }, url);
+  }
+  await assert.rejects(runOperation("read_feed", { url: "https://user:hunter2-pass@news.example.com/f" }, AS_TOOL), (error) => error.kind === "invalid_input" && !error.message.includes("hunter2"));
+  await assert.rejects(runOperation("read_feed", { url: `https://news.example.com/${"a".repeat(3000)}` }, AS_TOOL), { kind: "invalid_input", message: /2048/ });
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test("redirects: each hop is checked, https only, bounded, and a missing Location is refused", async () => {
+  const toHttp = createRunner([{ status: 301, headers: { location: "http://news.example.com/f" } }]);
+  await assert.rejects(toHttp.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL), { kind: "invalid_input", message: /https/ });
+  const relativeToLocal = createRunner([{ status: 302, headers: { location: "https://localhost/admin" } }]);
+  await assert.rejects(relativeToLocal.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL), { kind: "invalid_input" });
+  const toMappedIpv6 = createRunner([{ status: 307, headers: { location: "https://[::ffff:a9fe:a9fe]/latest" } }]);
+  await assert.rejects(toMappedIpv6.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL), { kind: "invalid_input" });
+  const loop = createRunner(Array.from({ length: 10 }, () => ({ status: 302, headers: { location: "https://news.example.com/f" } })));
+  await assert.rejects(loop.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL), { kind: "invalid_input", message: /redirected more than/ });
+  assert.ok(loop.fetchImpl.calls.length <= 6);
+  const noLocation = createRunner([{ status: 302 }]);
+  await assert.rejects(noLocation.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL), { kind: "invalid_input", message: /Location/ });
+  const fine = createRunner([{ status: 301, headers: { location: "/feed2.xml" } }, { body: FEED, headers: { "content-type": "application/xml" } }]);
+  const { data } = await fine.runOperation("read_feed", { url: "https://news.example.com/f" }, AS_TOOL);
+  assert.equal(data.items[0].title, "one");
+  assert.equal(fine.fetchImpl.calls[1].url, "https://news.example.com/feed2.xml");
+  assert.ok(fine.fetchImpl.calls.every((call) => call.method === "GET" && call.headers.cookie === undefined && call.headers.authorization === undefined));
+});
+
+test("read_feed enforces the byte cap while streaming, even without a Content-Length", async () => {
+  const chunk = new TextEncoder().encode("x".repeat(30000));
+  const streamingFetch = async () => new Response(new ReadableStream({
+    pull(controller) {
+      controller.enqueue(chunk);
+    },
+  }), { status: 200, headers: { "content-type": "application/xml" } });
+  const runOperation = createOperationRunner(pluginDefinition, { RSS_READER_MAX_FEED_BYTES: "65536" }, { fetchImpl: streamingFetch, resolveHostAddresses: publicResolver });
+  await assert.rejects(runOperation("read_feed", { url: "https://news.example.com/endless" }, AS_TOOL), { kind: "invalid_input", message: /65536/ });
+});
+
+test("read_feed: a hanging server ends as a timeout, not a hang", async () => {
+  const hangingFetch = (url, { signal }) => new Promise((resolvePromise, rejectPromise) => signal.addEventListener("abort", () => rejectPromise(signal.reason)));
+  const runOperation = createOperationRunner(pluginDefinition, { RSS_READER_TIMEOUT_MS: "1000" }, { fetchImpl: hangingFetch, resolveHostAddresses: publicResolver });
+  const keepEventLoopAlive = setInterval(() => {}, 100); // AbortSignal.timeout timers do not keep the process alive
+  try {
+    await assert.rejects(runOperation("read_feed", { url: "https://news.example.com/slow" }, AS_TOOL), { kind: "network_error", message: /timed out/ });
+  } finally {
+    clearInterval(keepEventLoopAlive);
+  }
+});
+
+test("parse_feed: entity bombs and DOCTYPE tricks cost no memory and never expand", async () => {
+  const { runOperation } = createRunner([]);
+  const bomb = `<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY x SYSTEM "file:///etc/passwd"><!ENTITY y SYSTEM "https://127.0.0.1/secret">]>
+    <rss><channel><title>&c;</title><item><title>&x;&y;</title><description>%a;</description></item></channel></rss>`;
+  const started = performance.now();
+  const { data } = await runOperation("parse_feed", { content: bomb }, AS_TOOL);
+  assert.ok(performance.now() - started < 500);
+  assert.equal(data.feed.title, "&c;");
+  assert.equal(data.items[0].title, "&x;&y;");
+  assert.equal(data.items[0].summary, "%a;");
+  const parameterEntity = `<!DOCTYPE rss [<!ENTITY % remote SYSTEM "https://evil.example/e.dtd">%remote;]><rss><channel><title>ok</title></channel></rss>`;
+  assert.equal((await runOperation("parse_feed", { content: parameterEntity }, AS_TOOL)).data.feed.title, "ok");
+  const hugeCharacterReferences = `<rss><channel><title>${"&#x41;".repeat(200000)}</title></channel></rss>`;
+  assert.equal((await runOperation("parse_feed", { content: hugeCharacterReferences }, AS_TOOL)).data.feed.title.length, 200000);
+});
+
+test("parse_feed refuses input over the byte cap and unbounded nesting", async () => {
+  const { runOperation } = createRunner([], { environment: { RSS_READER_MAX_FEED_BYTES: "65536" } });
+  await assert.rejects(runOperation("parse_feed", { content: `<rss>${"é".repeat(40000)}</rss>` }, AS_TOOL), { kind: "invalid_input", message: /65536/ });
+  await assert.rejects(runOperation("parse_feed", { content: `<rss>${"<a>".repeat(5000)}` }, AS_TOOL), { kind: "api_error", message: /deep/ });
+});

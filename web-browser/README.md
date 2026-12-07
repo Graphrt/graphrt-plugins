@@ -182,6 +182,11 @@ graphrt run web-browser/example.yaml --plugins .
 
 There is deliberately no setting that allows private hosts.
 
+## Credentials, scopes, pricing and agent policy
+- **Credentials and scopes:** none. The plugin needs no account, API key or OAuth scope; it only reads public pages.
+- **Pricing:** free. It runs a local headless Chromium and makes no paid API calls. You pay only for the bandwidth and CPU of the machine it runs on.
+- **Agent policy:** every operation is read-only: no clicking, typing or form submission, and private or internal hosts are always refused. The only file it writes is the PNG from `screenshot`, into `WEB_BROWSER_SCREENSHOT_DIR`.
+
 ## Errors
 | Kind | When |
 |------|------|

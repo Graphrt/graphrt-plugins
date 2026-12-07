@@ -107,3 +107,11 @@ test("a real render lays a PNG sequence over the background", { skip: SKIP_WITHO
     assert.ok(redPixels(layered.data.path, 5) < 200, "and gone after its one second");
   });
 });
+
+test("a sequence whose frames together exceed the input size cap is refused", async () => {
+  await withFolder(async (output) => {
+    const folder = await makeFolder(output, "heavy");
+    await assert.rejects(readSequence(join(folder, "sequence.json"), { maxTotalBytes: PNG_HEAD.length * 3 - 1 }), { kind: "invalid_input", message: /add up to more than/ });
+    assert.equal((await readSequence(join(folder, "sequence.json"), { maxTotalBytes: PNG_HEAD.length * 3 })).frames, 3);
+  });
+});

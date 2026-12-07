@@ -21,6 +21,23 @@ function parseSince(since) {
   return milliseconds;
 }
 
+const MAX_URL_LENGTH = 2048;
+
+// Refused before any request: fetch rejects URLs with credentials with a message that reads like a network failure
+// (and would be retried), and a password in a URL would be echoed into logs and errors.
+function assertPlainFeedUrl(url) {
+  if (url.length > MAX_URL_LENGTH) throw new PluginError(`\`url\` must be at most ${MAX_URL_LENGTH} characters`, { kind: "invalid_input" });
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new PluginError("`url` is not a valid URL", { kind: "invalid_input" });
+  }
+  if (parsedUrl.username !== "" || parsedUrl.password !== "") {
+    throw new PluginError("`url` must not contain a username or password; this plugin sends no credentials", { kind: "invalid_input" });
+  }
+}
+
 function isNewerThan(item, sinceMilliseconds) {
   const itemMilliseconds = Date.parse(item.published ?? item.updated ?? "");
   return !Number.isFinite(itemMilliseconds) || itemMilliseconds > sinceMilliseconds;
@@ -52,6 +69,7 @@ const readFeedOperation = {
   },
   run: async ({ client, args, signal }) => {
     parseSince(args.since); // a bad `since` fails before any request
+    assertPlainFeedUrl(args.url);
     const { bytes, contentType } = await fetchPublicHttpsBytes(args.url, {
       fetchImpl: client.fetchImpl,
       resolveHostAddresses: client.resolveHostAddresses,

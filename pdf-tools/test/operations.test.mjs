@@ -104,6 +104,15 @@ test("images_to_pdf takes jpeg/png by content, one page each", options, () =>
     await assert.rejects(runOperation("images_to_pdf", { images: ["fake.png"] }, AS_TOOL), { kind: "invalid_input" });
   }));
 
+test("images_to_pdf refuses a PNG whose header declares more pixels than the cap, before decoding it", options, () =>
+  withPdfRunner({}, async ({ runOperation, inputDirectory }) => {
+    const hugeHeader = Buffer.from(PNG_1X1);
+    hugeHeader.writeUInt32BE(30000, 16);
+    hugeHeader.writeUInt32BE(30000, 20);
+    await writeFile(join(inputDirectory, "huge.png"), hugeHeader);
+    await assert.rejects(runOperation("images_to_pdf", { images: ["huge.png"] }, AS_TOOL), (error) => error.kind === "invalid_input" && /pixel limit/.test(error.message));
+  }));
+
 test("review regression: merge and images_to_pdf refuse inputs whose combined size passes the total cap", options, () =>
   withPdfRunner({ environment: { PDF_TOOLS_MAX_TOTAL_INPUT_BYTES: "3000" } }, async ({ runOperation, inputDirectory }) => {
     await writeTestPdf(join(inputDirectory, "a.pdf"), { pageCount: 20 });

@@ -6,6 +6,8 @@
  * - Arguments after the prefix are allowed only with `argPattern`, which must match each one whole (it is
  *   anchored as ^(?:pattern)$, Unicode, no flags), and there may be at most `maxExtraArgs` of them
  *   (default 16 with a pattern, 0 without, at most 64).
+ * - `stdin` from an agent is refused unless the rule sets `"allowStdin": true` (default false): input is data the
+ *   program interprets, so it is part of what a rule must approve.
  * A call is allowed when any rule matches. Rules are read when a tool call arrives, so a malformed value never
  * blocks workflow nodes.
  */
@@ -32,13 +34,16 @@ function compileRule(rule, index, settings) {
   if (!settings.commands.some((entry) => entry.path === rule.command)) throw setupRequired(`${where}.command ${rule.command} is not in ${VARIABLES.commands}`);
   const argsPrefix = rule.argsPrefix ?? [];
   if (!Array.isArray(argsPrefix) || !argsPrefix.every((argument) => typeof argument === "string")) throw invalidInput(`${where}.argsPrefix must be an array of strings`);
-  return { command: rule.command, argsPrefix, argPattern: compilePattern(rule.argPattern, where), maxExtraArgs: readMaxExtraArgs(rule, where) };
+  if (rule.allowStdin !== undefined && typeof rule.allowStdin !== "boolean") throw invalidInput(`${where}.allowStdin must be true or false`);
+  return { command: rule.command, argsPrefix, argPattern: compilePattern(rule.argPattern, where), maxExtraArgs: readMaxExtraArgs(rule, where), allowStdin: rule.allowStdin === true };
 }
 
 function compilePattern(argPattern, where) {
   if (argPattern === undefined) return null;
   if (typeof argPattern !== "string" || argPattern.length > MAX_PATTERN_LENGTH) throw invalidInput(`${where}.argPattern must be a string of at most ${MAX_PATTERN_LENGTH} characters`);
   try {
+    // Compiled alone first: a pattern such as `a)|(b` is balanced only once wrapped, and would then be anchored wrongly.
+    new RegExp(argPattern, "u");
     return new RegExp(`^(?:${argPattern})$`, "u");
   } catch (patternError) {
     throw invalidInput(`${where}.argPattern is not a valid regular expression: ${patternError.message}`);
@@ -68,8 +73,9 @@ export function readToolRules(settings) {
   return rules.map((rule, index) => compileRule(rule, index, settings));
 }
 
-function ruleAllows(rule, commandPath, args) {
+function ruleAllows(rule, commandPath, args, stdin) {
   if (rule.command !== commandPath || args.length < rule.argsPrefix.length) return false;
+  if (stdin !== undefined && !rule.allowStdin) return false;
   if (!rule.argsPrefix.every((argument, index) => args[index] === argument)) return false;
   const extraArgs = args.slice(rule.argsPrefix.length);
   if (extraArgs.length > rule.maxExtraArgs) return false;
@@ -90,7 +96,7 @@ export function assertToolMayRun(settings, allowedCommand, args) {
   if (rules.length === 0) throw permissionDenied(`Agents may not run commands: shell-exec is for workflow nodes, and agents may only run what ${VARIABLES.toolRules} allows`);
   const forCommand = rules.filter((rule) => rule.command === allowedCommand.path);
   if (forCommand.length === 0) throw permissionDenied(`Agents may not run ${allowedCommand.path}: no ${VARIABLES.toolRules} entry for it`);
-  if (!forCommand.some((rule) => ruleAllows(rule, allowedCommand.path, args.args))) {
-    throw permissionDenied(`Agents may not run ${allowedCommand.path} with these arguments: they must start with a rule's argsPrefix, and any argument after it must match its argPattern`);
+  if (!forCommand.some((rule) => ruleAllows(rule, allowedCommand.path, args.args, args.stdin))) {
+    throw permissionDenied(`Agents may not run ${allowedCommand.path} with these arguments: they must start with a rule's argsPrefix, any argument after it must match its argPattern, and stdin needs allowStdin`);
   }
 }

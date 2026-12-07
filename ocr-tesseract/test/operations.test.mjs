@@ -27,6 +27,7 @@ test("languages must be well-formed and installed", () => {
 test("failure mapping: broken installs are setup_required, unreadable inputs invalid_input", () => {
   const longDyldError = `dyld[1]: Library not loaded: libgpgmepp.6.dylib\n  Reason: ${"tried: '/x/libgpgmepp.6.dylib' (no such file), ".repeat(20)}`;
   assert.equal(describeFailure("pdftoppm", { exitCode: null, signalCode: "SIGABRT", stderr: longDyldError }, "hint").kind, "setup_required");
+  assert.equal(describeFailure("pdftoppm", { exitCode: 1, stderr: "Command Line Error: Incorrect password" }, "hint").kind, "invalid_input");
   assert.equal(describeFailure("tesseract", { exitCode: 1, stderr: "Failed loading language 'xyz'" }, "hint").kind, "setup_required");
   assert.equal(describeFailure("pdftoppm", { exitCode: 99, stderr: "Wrong page range given" }, "hint").kind, "invalid_input");
   assert.equal(describeFailure("tesseract", { exitCode: 1, stderr: "segfault" }, "hint").kind, "plugin_error");

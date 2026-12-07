@@ -71,7 +71,7 @@ export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath
     ...globalArguments(),
     "-f", "lavfi", "-i", buildBackgroundSource(visual, seconds, seed),
     "-i", `file:${voicePath}`,
-    ...(musicPath ? ["-stream_loop", "-1", "-i", `file:${musicPath}`] : []),
+    ...(musicPath ? ["-stream_loop", "-1", ...MUSIC_INPUT_ARGUMENTS, "-i", `file:${musicPath}`] : []),
     ...overlays.flatMap((overlay) => overlayInputArguments(overlay)),
     "-filter_complex", filterGraph,
     "-map", "[v]", "-map", "[a]",
@@ -82,6 +82,9 @@ export function buildRenderArguments({ visual, seconds, seed, voicePath, assPath
     "-movflags", "+faststart", "-f", "mp4", "-n", `file:${outputPath}`,
   ];
 }
+
+/** Music is an allowlisted file, but ffmpeg picks the demuxer by content: file protocol and audio containers only, so a playlist or script renamed to .mp3 cannot pull in other files. */
+const MUSIC_INPUT_ARGUMENTS = ["-protocol_whitelist", "file", "-format_whitelist", "mp3,aac,wav,ogg,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm"];
 
 /** Demuxers an overlay clip may use (a QuickTime or Matroska file); no playlists, no scripts. */
 const OVERLAY_DEMUXERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm";
