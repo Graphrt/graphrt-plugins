@@ -49,7 +49,7 @@ function createBaseDefinition(dependencyOverrides) {
   const operations = [...appOperations, ...uiOperations, ...inputOperations, ...clipboardOperations, ...screenOperations, ...whatsappOperations].map(gateInputOperation);
   return {
     name: "computer-control",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Control macOS desktop apps through the Accessibility tree: read UI as text, click, type, press keys, clipboard, screenshots",
     tokenEnv: ALLOWED_APPS_ENV,
     extraEnv: [SCREENSHOT_DIR_ENV, ALLOW_CLIPBOARD_READ_ENV, ALLOW_FULL_SCREENSHOT_ENV, TOOL_ALLOW_INPUT_ENV],

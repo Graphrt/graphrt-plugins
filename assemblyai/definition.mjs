@@ -198,7 +198,7 @@ const listLlmModels = {
 
 const restDefinition = defineRestPlugin({
   name: "assemblyai",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "AssemblyAI: upload audio, transcribe with speakers, PII redaction and audio intelligence, subtitles and word search, and LLM Gateway prompts",
   apiName: "AssemblyAI API",
   baseUrl: (environment) => resolveRegionalBaseUrl(environment, "api"),

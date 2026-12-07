@@ -155,7 +155,7 @@ const downloadDocument = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "deepl",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "DeepL API: translate and rephrase text, translate documents, usage, languages and glossaries",
   apiName: "DeepL API",
   extraEnv: ["DEEPL_API_URL"],

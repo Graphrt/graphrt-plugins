@@ -286,7 +286,7 @@ const sequenceOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "apollo",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Apollo.io: people and organization search, person and company enrichment (credits), contacts, accounts and sequences; agent bulk enrichment and contact writes need opt-ins, sequence enrolment and webhook enrichment are node only",
   apiName: "Apollo.io API",
   baseUrl: "https://api.apollo.io/api/v1",

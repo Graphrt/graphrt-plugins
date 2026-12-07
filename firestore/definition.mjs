@@ -12,7 +12,7 @@ import { documentOperations } from "./operations/documents.mjs";
 
 const definition = {
   name: "firestore",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Cloud Firestore: get, list and query documents with plain JSON values, create and update (agents opt-in), delete (node only)",
   tokenEnv: "GOOGLE_ACCESS_TOKEN",
   extraEnv: [...GOOGLE_AUTH_ENV, ...SETTING_VARIABLES],

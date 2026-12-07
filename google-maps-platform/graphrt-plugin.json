@@ -1,6 +1,6 @@
 {
   "name": "google-maps-platform",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Google Maps Platform (billed per call): Places API (New) search, details, autocomplete and photos; Geocoding v4; Routes routes and matrices",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

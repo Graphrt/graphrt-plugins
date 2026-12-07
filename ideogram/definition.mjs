@@ -233,7 +233,7 @@ const getUsage = {
 
 const restDefinition = defineRestPlugin({
   name: "ideogram",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Ideogram: generate (4.5 and 3.0), remix, precise edit, inpaint, reframe, upscale, remove background and describe images, saved to a local folder (paid per image)",
   apiName: "Ideogram API",
   baseUrl: "https://api.ideogram.ai",

@@ -173,5 +173,13 @@ From the repo root, run `npm run sync` after changing `definition.mjs`, `operati
 ObjC call and side effect faked. It covers the frontmost checks, chunking, paste confirmation, fingerprints,
 hit-tests and app lookup without touching the keyboard, mouse, clipboard or any app.
 
+## Changelog
+All notable changes to this plugin. Versions match the `computer-control-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.2.0] - Unreleased
+
+#### Changed
+- Audit fixes (see the pull request). The plugin stays **experimental** and below 1.0: it is not offered as a production release because of its terms-of-service or verification risk (see the status line above).
+
 ## License
 Apache-2.0

@@ -168,7 +168,7 @@ const writeOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "discord",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Discord bot (REST API v10): servers, channels, messages, reactions, members and threads; agent sends need an opt-in",
   apiName: "Discord REST API",
   baseUrl: "https://discord.com/api/v10",

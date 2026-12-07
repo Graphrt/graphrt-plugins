@@ -99,6 +99,11 @@ Code layout: `lib/parse.mjs` (pure helpers), `lib/rate-guard.mjs` (pacing, CAPTC
 ## Changelog
 All notable changes to this plugin. Versions match the `google-maps-scraper-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.3.0] - Unreleased
+
+#### Changed
+- Audit fixes (see the pull request). The plugin stays **experimental** and below 1.0: it is not offered as a production release because of its terms-of-service or verification risk (see the status line above).
+
 ### [Unreleased]
 Manifest version 0.2.2, not released yet.
 

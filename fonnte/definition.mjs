@@ -76,7 +76,7 @@ const operations = [
 
 const restDefinition = defineRestPlugin({
   name: "fonnte",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "Fonnte WhatsApp gateway (Indonesia): send messages and files, validate numbers, device status and groups; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Fonnte API",
   baseUrl: "https://api.fonnte.com",

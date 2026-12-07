@@ -56,7 +56,7 @@ const getOperation = {
 
 const restDefinition = defineRestPlugin({
   name: "google-veo",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Veo 3.1 on Vertex AI: text, image (first/last frame) and extend to video as long-running operations, with inline video saving",
   apiName: "Vertex AI Veo API",
   baseUrl: resolveVertexBaseUrl,

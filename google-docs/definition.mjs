@@ -69,7 +69,7 @@ const operations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-docs",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Docs: read documents (with tabs), create, insert text, replace text for templates, raw batch updates (OAuth or service account)",
   apiName: "Google Docs API",
   baseUrl: "https://docs.googleapis.com/v1",

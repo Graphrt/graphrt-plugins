@@ -1,6 +1,6 @@
 {
   "name": "computer-control",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Control macOS desktop apps through the Accessibility tree: read UI as text, click, type, press keys, clipboard, screenshots",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

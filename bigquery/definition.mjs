@@ -14,7 +14,7 @@ import { queryOperations } from "./operations/queries.mjs";
 
 export const pluginDefinition = {
   name: "bigquery",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google BigQuery: datasets, tables and schemas, parameterised GoogleSQL queries with a bytes-billed cap, dry runs and paged results; agent tools run SELECT only",
   tokenEnv: "GOOGLE_ACCESS_TOKEN",
   extraEnv: [...GOOGLE_AUTH_ENV, ...SETTING_VARIABLES],

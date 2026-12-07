@@ -241,7 +241,7 @@ const projectOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "linear",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Linear GraphQL API: issues (list, search, create, update), comments, projects, teams, workflow states and users",
   apiName: "Linear GraphQL API",
   baseUrl: "https://api.linear.app",

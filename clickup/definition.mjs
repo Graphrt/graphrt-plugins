@@ -199,7 +199,7 @@ const timeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "clickup",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "ClickUp: workspaces, spaces, folders, lists, tasks (list, filter, get, create, update), comments and time entries (read); task deletes are node only",
   apiName: "ClickUp API v2",
   baseUrl: "https://api.clickup.com/api/v2",

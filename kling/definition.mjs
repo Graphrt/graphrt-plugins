@@ -179,7 +179,7 @@ const LIMIT_CODES = { 1302: "rate_limited", 1303: "rate_limited" };
 
 const baseDefinition = defineRestPlugin({
   name: "kling",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Kling AI (official API): text, image and omni video with Kling 4.0/3.0/2.x as polled tasks with downloads, task queries and resource packages",
   apiName: "Kling AI API",
   baseUrl: "https://api-singapore.klingai.com",

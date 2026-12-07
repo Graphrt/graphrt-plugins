@@ -1,6 +1,6 @@
 {
   "name": "lazada",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lazada seller via the Lazada Open Platform (signed, regional): products, orders and order items; price, stock and fulfilment node only",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

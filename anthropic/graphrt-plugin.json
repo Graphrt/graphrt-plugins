@@ -1,6 +1,6 @@
 {
   "name": "anthropic",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Anthropic Claude API: messages (non-streaming), token counting, models, files and message batches",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

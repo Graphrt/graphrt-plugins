@@ -21,7 +21,7 @@ import { tableOperations } from "./operations/tables.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "dynamodb",
-    version: "0.1.0",
+    version: "1.0.0-beta.1",
     description: "Amazon DynamoDB (SigV4): list and describe tables, get, query, scan and batch-get items with plain JSON values, put/update (agents opt-in) and delete (node only)",
     tokenEnv: "AWS_SECRET_ACCESS_KEY",
     extraEnv: [...CREDENTIAL_VARIABLES, ...SETTING_VARIABLES],

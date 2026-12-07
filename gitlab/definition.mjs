@@ -441,7 +441,7 @@ const repositoryOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "gitlab",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "GitLab REST API v4 (gitlab.com or self-hosted): projects, issues, merge requests, pipelines and repository files",
   apiName: "GitLab REST API",
   baseUrl: resolveGitLabApiUrl,

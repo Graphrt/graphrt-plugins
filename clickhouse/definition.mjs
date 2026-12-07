@@ -91,7 +91,7 @@ const metadataOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "clickhouse",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "ClickHouse HTTP interface: read-only parameterised queries (readonly=1, time and result caps), databases, tables and columns, JSONEachRow inserts; DDL node only",
   apiName: "ClickHouse HTTP interface",
   limits: { timeout_ms: 150000 },

@@ -122,7 +122,7 @@ const watchOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-forms",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",
   apiName: "Google Forms API",
   baseUrl: "https://forms.googleapis.com/v1",

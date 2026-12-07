@@ -258,7 +258,7 @@ const webhookOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "brevo",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an approved recipient list, `*` allows any), templates, delivery events and campaigns",
   apiName: "Brevo API v3",
   baseUrl: "https://api.brevo.com/v3",

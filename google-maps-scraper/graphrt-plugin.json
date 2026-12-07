@@ -1,6 +1,6 @@
 {
   "name": "google-maps-scraper",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Search Google Maps with a headless browser and extract business phone numbers (free, no API key). Unofficial scraping: slow, rate limited, may be blocked by Google",
   "license": "Apache-2.0",
   "runtime": "process",

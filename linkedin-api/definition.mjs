@@ -34,7 +34,7 @@ const AGENT_POLICY = {
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "linkedin-api",
-    version: "0.3.0",
+    version: "1.0.0-beta.1",
     description: "LinkedIn member and organization posts, images, comments and reactions via the official LinkedIn REST API",
     toolUserToken: { credentialEnv: ["LINKEDIN_AUTHOR_URN"] },
     tokenEnv: "LINKEDIN_ACCESS_TOKEN",

@@ -37,7 +37,7 @@ const embedTexts = {
 
 const restDefinition = defineRestPlugin({
   name: "embeddings",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Provider-agnostic text embeddings (OpenAI, Mistral, Gemini, Voyage, Ollama or any OpenAI-compatible host) and similarity ranking",
   apiName: "embeddings provider API",
   extraEnv: PROVIDER_ENV,

@@ -1,6 +1,6 @@
 # cloudflare
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; verify_token, list_zones and list_dns_records checked live with a real read token on 2026-12-08; DNS writes are covered by fixtures only. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [Cloudflare API v4](https://developers.cloudflare.com/api/).
@@ -102,6 +102,14 @@ Contract suite for every operation, plus page paging, error mapping (codes and e
 (including the update pre-check), the `api_request` allowlist with traversal and encoding bypasses, and the page-size
 minimum.
 Live check: the example with an invalid token gives `auth_error: API error 401: Invalid API Token (1000)`.
+
+## Changelog
+All notable changes to this plugin. Versions match the `cloudflare-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited, and read operations verified live with a real account on 2026-12-08 (verify_token, list_zones and list_dns_records against a real Cloudflare zone, read-only). Write and paid operations are covered by fixtures only.
 
 ## License
 Apache-2.0

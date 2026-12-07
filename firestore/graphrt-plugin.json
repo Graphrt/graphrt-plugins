@@ -1,6 +1,6 @@
 {
   "name": "firestore",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Google Cloud Firestore: get, list and query documents with plain JSON values, create and update (agents opt-in), delete (node only)",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

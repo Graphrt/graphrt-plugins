@@ -189,7 +189,7 @@ const cancelBatch = {
 
 const baseDefinition = defineRestPlugin({
   name: "groq",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Groq API: fast chat completions (non-streaming), Whisper transcription, text to speech, models, files and batches",
   apiName: "Groq API",
   baseUrl: "https://api.groq.com/openai/v1",

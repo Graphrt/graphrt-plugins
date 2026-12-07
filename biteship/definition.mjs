@@ -177,7 +177,7 @@ const trackWaybill = {
 
 const basePluginDefinition = defineRestPlugin({
   name: "biteship",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Biteship Indonesian shipping: courier rates, couriers, area search, orders (node only), cancellation (node only) and tracking",
   apiName: "Biteship API",
   baseUrl: "https://api.biteship.com",

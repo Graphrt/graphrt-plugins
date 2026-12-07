@@ -1,6 +1,6 @@
 {
   "name": "elevenlabs",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "ElevenLabs: text to speech and sound effects saved as audio files, speech to text, voices, models, history and usage",
   "license": "Apache-2.0",
   "runtime": "process",

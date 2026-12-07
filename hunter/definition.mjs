@@ -239,7 +239,7 @@ const listOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "hunter",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Hunter.io: domain search, email finder and verifier (credits), email count, enrichment, company discovery, account, leads and leads lists; agent lead writes need an opt-in, deletes are node only",
   apiName: "Hunter API v2",
   baseUrl: "https://api.hunter.io/v2",

@@ -10,7 +10,7 @@ import { recordOperations } from "./operations/records.mjs";
 
 export const pluginDefinition = {
   name: "airtable-api",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Airtable via the official Web API: bases and schemas, list/find/get records, create, update and upsert records",
   toolUserToken: true,
   tokenEnv: "AIRTABLE_TOKEN",

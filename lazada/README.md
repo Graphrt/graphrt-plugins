@@ -97,5 +97,13 @@ node-only writes, region selection, error envelopes and redaction, offset paging
 Live check: the example with an invalid app key gives
 `auth_error: API error: The specified App Key is invalid (InvalidAppKey, request_id ...)`.
 
+## Changelog
+All notable changes to this plugin. Versions match the `lazada-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.2.0] - Unreleased
+
+#### Changed
+- Audit fixes (see the pull request). The plugin stays **experimental** and below 1.0: it is not offered as a production release because of its terms-of-service or verification risk (see the status line above).
+
 ## License
 Apache-2.0
