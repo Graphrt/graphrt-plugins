@@ -86,6 +86,8 @@ The example lists the models your key can use (free).
   may already have billed it; the error says "outcome unknown" and to check usage. 429 and 529 (overloaded) are
   retried: nothing ran. `create_message_batch` and `upload_file` are never retried after an unknown outcome either.
   Free calls (`count_tokens`, reads) are retried.
+- **Tool effects:** `create_message` and `create_message_batch` are `pay`, `upload_file` is `write`, the rest are `read`. A graphrt 1.0 host asks a person before an agent runs a `pay` tool unless the workflow lists it in `auto_approve`. This needs graphrt 0.7.0 or newer.
+- **Cost caps:** `max_tokens` is capped at 32000 per message; set a spend limit on the workspace for anything more.
 - `api_request` is GET-only for agents.
 
 ## Errors

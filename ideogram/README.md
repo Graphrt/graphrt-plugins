@@ -81,7 +81,11 @@ Per image, from <https://ideogram.ai/pricing/?pricing_tab=api> (November 2026):
 
 ## Agent policy
 All operations are agent tools: generation and editing are paid writes, allowed by default as the catalog policy
-says, with the prices above. Failed writes are never retried automatically. Async mode and webhooks are not
+says, with the prices above. They carry the tool effect `pay`, so a graphrt 1.0 host asks a person before an agent
+runs one (unless the workflow lists the tool in `auto_approve`); `get_generation` and `get_usage` are `read`. Billed
+operations are `write: "unsafe"`: they are never retried automatically, and a failure that leaves the outcome unknown
+tells you to check `get_usage` before running them again. Downloaded images are capped at 100 MB each and only
+fetched from public https hosts. Async mode and webhooks are not
 offered. `api_request` is GET-only for agents.
 
 ## Errors

@@ -2,6 +2,7 @@
   "name": "luma-ai",
   "version": "0.1.0",
   "description": "Luma AI (Agents API): Ray 3.2 text/image to video, video edit and reframe, uni-1 images as polled jobs with downloads, credits and usage",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -717,7 +718,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "edit_video",
@@ -793,7 +797,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "reframe_video",
@@ -864,7 +871,10 @@
         "required": [
           "aspect_ratio"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "generate_image",
@@ -934,7 +944,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_generation",
@@ -950,7 +963,10 @@
         "required": [
           "generation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_deletion",
@@ -966,7 +982,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_credits",
@@ -975,7 +994,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_usage",
@@ -1005,7 +1027,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1040,7 +1065,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

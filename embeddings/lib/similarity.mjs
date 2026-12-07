@@ -5,7 +5,7 @@
  * is a paid, never-retried call, so a failure names how many requests already went through.
  */
 import { PluginError } from "./shared/graphrt-plugin.mjs";
-import { resolveBatchSize } from "./providers.mjs";
+import { assertTextsNotBlank, resolveBatchSize } from "./providers.mjs";
 
 const MAX_DOCUMENTS = 999;
 const DEFAULT_TOP_K = 5;
@@ -85,6 +85,9 @@ export function createRankOperation(embedOperation) {
 
 async function rankBySimilarity(embedOperation, context) {
   const { query, documents, top_k: topK, model } = context.args;
+  assertTextsNotBlank([query], "query");
+  assertTextsNotBlank(documents, "documents");
+  resolveBatchSize(context.environment ?? {});
   if (documents.length === 0) return { data: { model: model ?? null, matches: [] }, next_cursor: null };
   const { vectors, usedModel } = await embedInBatches(embedOperation, context, [query, ...documents]);
   const matches = rankDocuments({ queryVector: vectors[0], documentVectors: vectors.slice(1), documents, topK });

@@ -71,3 +71,46 @@ test("speech_to_text redacts the key when ElevenLabs echoes it", async () => {
   const result = await run("speech_to_text", { source_url: "https://media.example.com/a.mp3" }, { source: "tool" });
   assert.equal(JSON.stringify(result).includes(FAKE_KEY), false);
 });
+
+test("clone_voice is not retried after a 5xx and points to list_voices", async () => {
+  const { run, calls } = createScriptedRunner({}, (url, init, callIndex) => (callIndex === 0 ? new Response("ID3", { headers: { "content-type": "audio/mpeg" } }) : jsonResponse({ detail: { message: "busy" } }, 502)));
+  await assert.rejects(run("clone_voice", { name: "Narrator", sample: "https://media.example.com/a.mp3" }, { source: "node" }), (error) => error.retryable === false && /list_voices/.test(error.message));
+  assert.equal(calls.filter((call) => call.url.includes("/v1/voices/add")).length, 1);
+});
+
+test("delete_voice is not retried after a 5xx and points to get_voice", async () => {
+  const { run, calls } = createScriptedRunner({}, () => jsonResponse({ detail: { message: "busy" } }, 503));
+  await assert.rejects(run("delete_voice", { voice_id: "v1" }, { source: "node" }), (error) => error.retryable === false && /get_voice/.test(error.message));
+  assert.equal(calls.length, 1);
+});
+
+test("a read (list_models) is retried after a 503 and then succeeds", async () => {
+  const { run, calls } = createScriptedRunner({}, (url, init, callIndex) => (callIndex === 0 ? jsonResponse({ detail: { message: "busy" } }, 503) : jsonResponse([{ model_id: "eleven_v3" }])));
+  const result = await run("list_models", {}, { source: "tool" });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.data, [{ model_id: "eleven_v3" }]);
+});
+
+test("speech_to_text refuses an https file that streams past the cap without a content-length", async () => {
+  const oversized = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(8 * 1024 * 1024));
+    },
+  });
+  const { run, calls } = createScriptedRunner({}, () => new Response(oversized, { headers: { "content-type": "audio/mpeg" } }));
+  await assert.rejects(run("speech_to_text", { file: "https://media.example.com/endless.mp3" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  assert.equal(calls.length, 1);
+});
+
+test("speech_to_text refuses a private-network https file host before any download", async () => {
+  const calls = [];
+  const run = createOperationRunner(pluginDefinition, { ELEVENLABS_API_KEY: FAKE_KEY }, {
+    fetchImpl: async (url) => {
+      calls.push(String(url));
+      return jsonResponse({ text: "x" });
+    },
+    resolveHostAddresses: async () => ["10.0.0.5"],
+  });
+  await assert.rejects(run("speech_to_text", { file: "https://internal.example.com/a.mp3" }, { source: "tool" }));
+  assert.equal(calls.length, 0);
+});

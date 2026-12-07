@@ -58,11 +58,16 @@ export function resolveDefaultModel(environment) {
  *
  * @param environment - Environment variables (object)
  * @returns Batch size (number)
+ * @throws PluginError kind `invalid_input` - EMBEDDINGS_BATCH_SIZE is set but not a whole number in 1..1000
  */
 export function resolveBatchSize(environment) {
-  const configuredSize = Number(environment.EMBEDDINGS_BATCH_SIZE);
-  if (Number.isInteger(configuredSize) && configuredSize >= 1 && configuredSize <= MAX_BATCH_SIZE) return configuredSize;
-  return readProvider(environment).batchSize;
+  const rawSize = environment.EMBEDDINGS_BATCH_SIZE?.trim();
+  if (!rawSize) return readProvider(environment).batchSize;
+  const configuredSize = Number(rawSize);
+  if (!Number.isInteger(configuredSize) || configuredSize < 1 || configuredSize > MAX_BATCH_SIZE) {
+    throw new PluginError(`EMBEDDINGS_BATCH_SIZE must be a whole number from 1 to ${MAX_BATCH_SIZE}, not "${rawSize}"`, { kind: "invalid_input" });
+  }
+  return configuredSize;
 }
 
 /**
@@ -76,7 +81,8 @@ export function withDefaultModel(embedOperation) {
   return {
     ...embedOperation,
     run: (context) => {
-      const model = context.args.model ?? resolveModelOrFail(context.environment ?? {});
+      assertTextsNotBlank(context.args.input, "input");
+      const model = context.args.model?.trim() || resolveModelOrFail(context.environment ?? {});
       return embedOperation.run({ ...context, args: { ...context.args, model } });
     },
   };
@@ -91,4 +97,16 @@ function resolveModelOrFail(environment) {
   }
   if (!model) throw new PluginError("No embedding model: pass `model` or set EMBEDDINGS_MODEL", { kind: "invalid_input" });
   return model;
+}
+
+/**
+ * Refuses blank texts before any paid request: providers answer 400 for them (or bill an empty vector).
+ *
+ * @param texts - Texts to embed (string[])
+ * @param label - Parameter name for the error message (string)
+ * @throws PluginError kind `invalid_input` - A text is empty or only whitespace
+ */
+export function assertTextsNotBlank(texts, label) {
+  const blankPosition = texts.findIndex((text) => text.trim() === "");
+  if (blankPosition !== -1) throw new PluginError(`\`${label}\` item ${blankPosition + 1} is empty; remove it or give it text`, { kind: "invalid_input" });
 }

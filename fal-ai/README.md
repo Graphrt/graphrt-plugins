@@ -75,7 +75,8 @@ billed; a request that times out on our side keeps running, so cancel it with `c
 ## Agent policy
 All operations are agent tools. Running a model is a paid write, allowed by default as the catalog policy says, with
 the pricing above; it is never retried automatically. `cancel_request` is a tool too (it only stops work).
-Webhooks are not offered.
+Tools are classified for hosts that ask a person first: `run_model` is `pay`, `cancel_request` is `write`, the
+rest are `read`. Webhooks and callback URLs are not offered, so nothing needs `nodeOnly`.
 
 ## Errors
 | Kind | When |

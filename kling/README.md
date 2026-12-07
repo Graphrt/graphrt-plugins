@@ -94,7 +94,9 @@ The example lists your resource packages (free to call).
   with `get_tasks` `external_task_ids` before retrying. Timeouts and failures after create are never retried.
 
 ## Agent policy
-- Generation operations are paid but available to agents as tools (see Pricing).
+- Generation operations are paid but available to agents as tools (see Pricing). They carry the tool effect `pay`,
+  so a graphrt 1.0 host asks a person before an agent runs one (unless the workflow lists the tool in `auto_approve`);
+  the reads (`get_tasks`, `list_tasks`, `get_account_costs`, `api_request`) are `read`. Needs graphrt 0.7.0 or newer.
 - Callbacks are node only (`*_with_callback`): Kling would send task results to any URL, so the tool operations do
   not accept `callback_url`. Kling has no delete or cancel endpoint for video tasks.
 - `api_request` is GET-only for agents.

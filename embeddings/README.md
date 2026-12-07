@@ -38,7 +38,7 @@ No `npm install` needed: the plugin has no dependencies.
 | `EMBEDDINGS_PROVIDER` | no | `openai` (default), `mistral`, `gemini`, `voyage`, `ollama` or `custom` |
 | `EMBEDDINGS_API_KEY` | yes | The provider's API key, sent as `Authorization: Bearer`. For Ollama any non-empty value (e.g. `ollama`): Ollama ignores it |
 | `EMBEDDINGS_MODEL` | no | Model used when a call names none (required for `custom`) |
-| `EMBEDDINGS_BATCH_SIZE` | no | Texts per request for `rank_by_similarity` (1-1000); default per provider below |
+| `EMBEDDINGS_BATCH_SIZE` | no | Texts per request for `rank_by_similarity` (1-1000; anything else is refused); default per provider below |
 | `EMBEDDINGS_BASE_URL` | for `custom` | Base URL that serves `/embeddings`, e.g. `https://api.together.xyz/v1` or `http://localhost:1234/v1`; also overrides a provider's URL (https, or http on localhost only) |
 
 | Provider | Base URL | Default model | Texts per request |
@@ -58,7 +58,8 @@ override the key with `access_token` (from a secret; needs `--trust-plugin embed
 
 ## Pricing
 Embeddings are billed per input token by the provider (cents per million tokens for small models); Ollama is free.
-See the provider's pricing page. An agent with these tools can spend (a little) money.
+See the provider's pricing page. An agent with these tools can spend (a little) money. There is no cap on the total size of the texts beyond the
+provider's own limits: a long `documents` list is billed for every token, so keep lists short.
 
 ## Quick Start
 ```bash
@@ -92,7 +93,7 @@ other endpoints differ.
 | Kind | When |
 |------|------|
 | `auth_error` | missing or invalid key |
-| `invalid_input` | unknown `EMBEDDINGS_PROVIDER`, `custom` without `EMBEDDINGS_BASE_URL` or model, bad parameters for the provider (e.g. `input_type` outside Voyage) |
+| `invalid_input` | an empty or blank text/query, invalid `EMBEDDINGS_BATCH_SIZE`, unknown `EMBEDDINGS_PROVIDER`, `custom` without `EMBEDDINGS_BASE_URL` or model, bad parameters for the provider (e.g. `input_type` outside Voyage) |
 | `rate_limited` | 429 from the provider (retried) |
 | `api_error` | the provider returned fewer vectors than texts, or a 5xx |
 

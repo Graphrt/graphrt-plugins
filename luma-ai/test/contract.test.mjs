@@ -137,3 +137,17 @@ test("a moderated input (422 USER.ARTIFACT.MODERATED) is invalid_input", async (
     (error) => error.kind === "invalid_input" && error.message.includes("moderation"),
   );
 });
+
+test("paid generations carry the pay effect and the read operations read", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["generate_video", "edit_video", "reframe_video", "generate_image"]) assert.deepEqual(effectsByName[name], ["pay"], name);
+  for (const name of ["get_generation", "get_deletion", "get_credits", "get_usage"]) assert.deepEqual(effectsByName[name], ["read"], name);
+  assert.equal(effectsByName.delete_generation, undefined);
+});
+
+test("paid generations take no callback or webhook URL parameter", () => {
+  for (const name of ["generate_video", "edit_video", "reframe_video", "generate_image"]) {
+    const operation = pluginDefinition.operations.find((candidate) => candidate.name === name);
+    assert.ok(!Object.keys(operation.parameters.properties).some((param) => /callback|webhook|notify/i.test(param)), name);
+  }
+});

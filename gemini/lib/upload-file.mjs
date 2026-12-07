@@ -51,7 +51,26 @@ export function createUploadFileOperation() {
   };
 }
 
+const MIME_TYPE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
+const MAX_DISPLAY_NAME_LENGTH = 512;
+
+/**
+ * Checks the optional text arguments: a blank value is dropped, a wrong one is refused before any request.
+ *
+ * @param args - Operation arguments (object)
+ * @returns `{mimeType, displayName}`, each a string or undefined (object)
+ * @throws PluginError kind `invalid_input` - mime_type is not type/subtype, or display_name is too long
+ */
+export function readOptionalText(args) {
+  const mimeType = typeof args.mime_type === "string" ? args.mime_type.trim() : "";
+  const displayName = typeof args.display_name === "string" ? args.display_name.trim() : "";
+  if (mimeType && !MIME_TYPE_PATTERN.test(mimeType)) throw new PluginError(`mime_type must look like "application/pdf" or "text/markdown", got "${mimeType.slice(0, 80)}"`, { kind: "invalid_input" });
+  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) throw new PluginError(`display_name is too long (${displayName.length} characters; the limit is ${MAX_DISPLAY_NAME_LENGTH})`, { kind: "invalid_input" });
+  return { mimeType: mimeType || undefined, displayName: displayName || undefined };
+}
+
 async function uploadFile({ client, args, environment, signal }) {
+  const optionalText = readOptionalText(args);
   const fileInput = await readFileInput(args.file, {
     paramName: "file",
     fileDirEnv: "GEMINI_UPLOAD_DIR",
@@ -62,8 +81,8 @@ async function uploadFile({ client, args, environment, signal }) {
     signal,
   });
   const uploadClient = client.clientFor(UPLOAD_BASE_URL);
-  const mimeType = args.mime_type ?? guessMediaType(fileInput);
-  const sessionUrl = await startUploadSession(uploadClient, { byteCount: fileInput.bytes.length, mimeType, displayName: args.display_name ?? fileInput.fileName, signal });
+  const mimeType = optionalText.mimeType ?? guessMediaType(fileInput);
+  const sessionUrl = await startUploadSession(uploadClient, { byteCount: fileInput.bytes.length, mimeType, displayName: optionalText.displayName ?? fileInput.fileName, signal });
   const finalized = await sendUploadBytes(uploadClient, sessionUrl, fileInput.bytes, signal);
   return { data: finalized.body?.file ?? finalized.body, next_cursor: null };
 }

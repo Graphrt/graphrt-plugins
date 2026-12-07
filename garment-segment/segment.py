@@ -30,8 +30,11 @@ MODEL_DIR_ENV = "GARMENT_SEGMENT_MODEL_DIR"
 OFFLINE_ENV = "GARMENT_SEGMENT_OFFLINE"
 THREADS_ENV = "GARMENT_SEGMENT_THREADS"
 DOWNLOAD_TIMEOUT_SECONDS = 300
-# Largest image the plugin decodes, in pixels (a 8000 x 8000 photo). graphrt sends images already downscaled.
-MAX_INPUT_PIXELS = 64_000_000
+# Largest image the plugin decodes, in pixels (a 6000 x 6000 photo). graphrt sends images already downscaled, and
+# every detection holds a full size mask in memory, so a larger one is refused instead of risking the process.
+MAX_INPUT_PIXELS = 36_000_000
+# Most detections segmented per image (the best scoring ones): each one costs a SlimSAM pass and a full size mask.
+MAX_DETECTIONS = 24
 # OWLv2 text encoder: 16 tokens per prompt, start and end tokens included.
 MAX_PROMPT_TOKENS = 16
 MAX_PROMPTS_PER_CATEGORY = 8
@@ -917,9 +920,18 @@ def decode_image(data: bytes) -> Any:
     Image.MAX_IMAGE_PIXELS = MAX_INPUT_PIXELS
     try:
         image = Image.open(io.BytesIO(data))
+        # The size is in the header: refuse a huge image before its pixels are decoded.
+        if image.width * image.height > MAX_INPUT_PIXELS:
+            raise SegmentError(
+                f"the image is {image.width} x {image.height} pixels, more than the {MAX_INPUT_PIXELS // 1_000_000} "
+                "megapixels this plugin reads: scale it down first", kind="invalid_input")
         image.load()
-    except (OSError, ValueError, Image.DecompressionBombError) as error:
+    except SegmentError:
+        raise
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise SegmentError(f"not an image this plugin can read: {error}", kind="invalid_input") from None
+    if image.width < 1 or image.height < 1:
+        raise SegmentError("the image has no pixels", kind="invalid_input")
     return ImageOps.exif_transpose(image).convert("RGB")
 
 
@@ -944,7 +956,7 @@ def segment(data: bytes, options: Options, models: Optional[Models] = None) -> R
     whole = (0.0, 0.0, float(width), float(height))
     subject = grow_subject(person, candidates, options.min_score) if person else whole
     carried = [category.name for category in categories if not category.worn]
-    detections = select_detections(candidates, subject, options.min_score, carried)
+    detections = select_detections(candidates, subject, options.min_score, carried)[:MAX_DETECTIONS]
     result = Result(width=width, height=height,
                     subject_bbox=tuple(int(round(v)) for v in subject) if person else None)
     if not detections:

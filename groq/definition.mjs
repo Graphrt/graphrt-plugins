@@ -13,6 +13,7 @@
  * the same as the official groq-python SDK's path_template, which quotes "/".
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const GENERATION_TIMEOUT_MS = 280000;
 const PAID_CHECK_HINT = "the call may have been billed (on a paid plan); check usage in the Groq console before retrying";
@@ -186,7 +187,7 @@ const cancelBatch = {
   params: batchIdParam,
 };
 
-export const pluginDefinition = defineRestPlugin({
+const baseDefinition = defineRestPlugin({
   name: "groq",
   version: "0.1.0",
   description: "Groq API: fast chat completions (non-streaming), Whisper transcription, text to speech, models, files and batches",
@@ -214,4 +215,11 @@ export const pluginDefinition = defineRestPlugin({
     listBatches,
     cancelBatch,
   ],
+});
+
+// Paid generation is `pay`, so a graphrt 1.0 host asks a person before an agent runs it. Delete and cancel are node only.
+export const pluginDefinition = withToolEffects(baseDefinition, {
+  read: ["list_models", "get_model", "list_files", "get_file", "download_file_content", "get_batch", "list_batches", "api_request"],
+  write: ["upload_file"],
+  pay: ["create_chat_completion", "transcribe_audio", "translate_audio", "create_speech", "create_batch"],
 });

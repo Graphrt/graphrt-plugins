@@ -88,6 +88,7 @@ The example lists the models your key can use (free).
 - `upload_file` reads local files only inside `GEMINI_UPLOAD_DIR` (symlinks resolved), downloads https URLs only
   from public hosts, and sends the bytes only to Google's own upload URL.
 - `api_request` is GET-only for agents.
+- **Tool effects:** `generate_content`, `embed_content` and `batch_embed_contents` are `pay` (a graphrt 1.0 host asks a person before an agent runs them unless the workflow auto-approves), `upload_file` is `write`, the rest are `read`. `upload_file` rejects a malformed `mime_type` and a `display_name` over 512 characters.
 
 ## Errors
 | Kind | When |

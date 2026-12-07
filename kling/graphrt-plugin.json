@@ -2,6 +2,7 @@
   "name": "kling",
   "version": "0.1.0",
   "description": "Kling AI (official API): text, image and omni video with Kling 4.0/3.0/2.x as polled tasks with downloads, task queries and resource packages",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -835,7 +836,10 @@
           "model",
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "image_to_video",
@@ -896,7 +900,10 @@
           "model",
           "contents"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "omni_video",
@@ -970,7 +977,10 @@
           "model",
           "contents"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_tasks",
@@ -996,7 +1006,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tasks",
@@ -1032,7 +1045,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_account_costs",
@@ -1059,7 +1075,10 @@
           "start_time",
           "end_time"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1094,7 +1113,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -84,3 +84,19 @@ test("analyze_text needs exactly one of text or url, checked before any request"
   await run("analyze_text", { url: "https://x.example/a.txt" }, { source: "tool" });
   assert.equal(calls.length, 1);
 });
+
+test("text_to_speech refuses text over 2000 characters before any request, and accepts exactly 2000", async () => {
+  const { run, calls } = createScriptedRunner({ DEEPGRAM_OUTPUT_DIR: join(tmpdir(), "deepgram-unused-out") }, () => jsonResponse({ err_msg: "unused" }, 500));
+  await assert.rejects(run("text_to_speech", { text: "a".repeat(2001) }, { source: "tool" }), (error) => error.kind === "invalid_input" && /2001/.test(error.message) && /2000/.test(error.message));
+  assert.equal(calls.length, 0);
+});
+
+test("transcribe_url and analyze_text refuse a url that is not http(s), before any request", async () => {
+  const { run, calls } = createScriptedRunner({}, () => jsonResponse({}));
+  for (const [operationName, args] of [["transcribe_url", { url: "file:///etc/passwd" }], ["transcribe_url", { url: "not a url" }], ["analyze_text", { url: "ftp://x.example/a.txt" }]]) {
+    await assert.rejects(run(operationName, args, { source: "tool" }), (error) => error.kind === "invalid_input", `${operationName} ${args.url}`);
+  }
+  assert.equal(calls.length, 0);
+  await run("transcribe_url", { url: "https://x.example/a.wav" }, { source: "tool" });
+  assert.equal(calls.length, 1);
+});

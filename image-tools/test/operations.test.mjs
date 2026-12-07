@@ -86,6 +86,19 @@ test("decompression bombs: images over the pixel cap are refused before decoding
     assert.deepEqual(await readdir(outputDirectory), []);
   }));
 
+test("audit: an enlarged output over the pixel cap is refused before any decoding work; shrinking is unaffected", options, () =>
+  withImageRunner({ environment: { IMAGE_TOOLS_MAX_INPUT_PIXELS: "1000000" } }, async ({ runOperation, inputDirectory, outputDirectory }) => {
+    await writeTestImage(join(inputDirectory, "small.png"), { width: 400, height: 200 });
+    await assert.rejects(runOperation("resize", { input: "small.png", target_width: 16383, target_height: 16383, enlarge: true, fit: "fill" }, AS_TOOL), (error) => error.kind === "invalid_input" && /1000000-pixel/.test(error.message));
+    await assert.rejects(runOperation("resize", { input: "small.png", target_width: 8000, enlarge: true }, AS_TOOL), { kind: "invalid_input" });
+    await assert.rejects(runOperation("resize", { input: "small.png", target_width: 5000, target_height: 5000, fit: "contain" }, AS_TOOL), { kind: "invalid_input" });
+    assert.deepEqual(await readdir(outputDirectory), []);
+    const shrunk = await runOperation("resize", { input: "small.png", target_width: 100, target_height: 100 }, AS_TOOL);
+    assert.equal(shrunk.data.width, 100);
+    const enlarged = await runOperation("resize", { input: "small.png", target_width: 800, enlarge: true }, AS_TOOL);
+    assert.equal(enlarged.data.width, 800);
+  }));
+
 test("resize, crop, rotate, convert and compress write new files with the expected sizes, without EXIF", options, () =>
   withImageRunner({}, async ({ runOperation, inputDirectory, outputDirectory }) => {
     await writeTestImage(join(inputDirectory, "card.jpg"), { width: 400, height: 200, orientation: 6 });

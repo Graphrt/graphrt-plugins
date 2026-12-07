@@ -15,6 +15,37 @@ plugin = Plugin("image-matting")
 
 OUTPUTS = ("cutout", "mask")
 MAX_PADDING = 1024
+# Same as `limits.max_file_bytes` in the manifest: refuse a larger input before reading it into memory.
+MAX_FILE_BYTES = 32 * 1024 * 1024
+TRUE_WORDS = ("true", "1", "yes")
+FALSE_WORDS = ("false", "0", "no", "")
+
+
+def _flag(value, name):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, str) and value.strip().lower() in TRUE_WORDS + FALSE_WORDS:
+        return value.strip().lower() in TRUE_WORDS
+    raise PluginError(f"`{name}` must be true or false, got `{value}`", kind="invalid_config")
+
+
+def _read_image(image):
+    """Bytes of the image file value, refusing one larger than MAX_FILE_BYTES before it is read."""
+    path = image.get("path")
+    try:
+        if isinstance(path, str) and os.path.getsize(path) > MAX_FILE_BYTES:
+            raise PluginError(f"the image is larger than {MAX_FILE_BYTES // (1024 * 1024)} MiB", kind="invalid_input")
+        encoded = image.get("data_base64")
+        if not isinstance(path, str) and isinstance(encoded, str) and len(encoded) > MAX_FILE_BYTES * 4 // 3 + 4:
+            raise PluginError(f"the image is larger than {MAX_FILE_BYTES // (1024 * 1024)} MiB", kind="invalid_input")
+        data = read_file(image)
+    except OSError as error:
+        raise PluginError(f"the image file could not be read: {error.strerror or error}", kind="invalid_input") from None
+    if len(data) > MAX_FILE_BYTES:
+        raise PluginError(f"the image is larger than {MAX_FILE_BYTES // (1024 * 1024)} MiB", kind="invalid_input")
+    return data
 
 
 def _options(config):
@@ -28,12 +59,12 @@ def _options(config):
     background = str(background).strip() if background not in (None, "") else None
     if background is not None and output == "mask":
         raise PluginError("`background` only applies to `output: cutout`", kind="invalid_config")
-    crop = config.get("crop", False)
-    if isinstance(crop, str):
-        crop = crop.strip().lower() in ("true", "1", "yes")
+    crop = _flag(config.get("crop", False), "crop")
     padding = config.get("padding", 0)
     try:
-        padding = int(padding or 0)
+        if isinstance(padding, bool) or (isinstance(padding, float) and not padding.is_integer()):
+            raise ValueError(padding)
+        padding = int(padding) if padding not in (None, "") else 0
     except (TypeError, ValueError):
         raise PluginError(f"`padding` must be a whole number of pixels, got `{padding}`", kind="invalid_config") from None
     if not 0 <= padding <= MAX_PADDING:
@@ -42,7 +73,7 @@ def _options(config):
         color = matting.parse_color(background) if background else None
     except matting.MattingError as error:
         raise PluginError(error.message, kind=error.kind) from None
-    return matting.Options(model=model, output=output, background=color, crop=bool(crop), padding=padding)
+    return matting.Options(model=model, output=output, background=color, crop=crop, padding=padding)
 
 
 def _output_name(source_name, options):
@@ -61,7 +92,7 @@ async def remove_background(ctx, req):
     if not isinstance(image, dict) or image.get("$file") is not True:
         raise PluginError("`image` must be a file value, e.g. \"{{#start.photo#}}\"", kind="invalid_input")
     options = _options(req.config)
-    data = read_file(image)
+    data = _read_image(image)
     await ctx.progress("matting", {"model": options.model})
     try:
         result = await asyncio.to_thread(matting.remove_background, data, options)

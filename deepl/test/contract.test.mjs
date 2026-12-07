@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { createOperationRunner } from "../lib/shared/operations.mjs";
 import { describeRestPluginContract } from "../lib/shared/rest-plugin-testing.mjs";
@@ -99,4 +102,50 @@ test("get_document_status (free) is still retried after a 5xx", async () => {
   const recordingFetch = createRecordingFetch([{ status: 500, headers: { "retry-after": "0" }, body: {} }, { body: { status: "done" } }]);
   const run = createOperationRunner(pluginDefinition, { DEEPL_API_KEY: "k" }, { fetchImpl: recordingFetch });
   assert.deepEqual((await run("get_document_status", { document_id: "d", document_key: "k1" }, { source: "tool" })).data, { status: "done" });
+});
+
+test("translate_document and download_document are never retried after a 5xx", async () => {
+  const uploadDir = mkdtempSync(join(tmpdir(), "deepl-upload-"));
+  try {
+    writeFileSync(join(uploadDir, "a.docx"), "fake document");
+    const cases = [
+      ["translate_document", { file: join(uploadDir, "a.docx"), target_lang: "DE" }],
+      ["download_document", { document_id: "d1", document_key: "k1" }],
+    ];
+    for (const [operationName, args] of cases) {
+      const recordingFetch = createRecordingFetch([{ status: 503, headers: { "retry-after": "0" }, body: { message: "Unavailable" } }, { body: {} }]);
+      const run = createOperationRunner(pluginDefinition, { DEEPL_API_KEY: "k", DEEPL_UPLOAD_DIR: uploadDir, DEEPL_OUTPUT_DIR: uploadDir }, { fetchImpl: recordingFetch });
+      await assert.rejects(run(operationName, args, { source: "tool" }), (error) => error.retryable === false, operationName);
+      assert.equal(recordingFetch.calls.length, 1, operationName);
+    }
+  } finally {
+    rmSync(uploadDir, { recursive: true, force: true });
+  }
+});
+
+test("a network error on translate_text is not retried and says to check get_usage", async () => {
+  let calls = 0;
+  const failingFetch = async () => {
+    calls += 1;
+    throw new TypeError("fetch failed");
+  };
+  const run = createOperationRunner(pluginDefinition, { DEEPL_API_KEY: "k" }, { fetchImpl: failingFetch });
+  await assert.rejects(run("translate_text", { text: ["a"], target_lang: "DE" }, { source: "tool" }), (error) => error.retryable === false && /get_usage/.test(error.message));
+  assert.equal(calls, 1);
+});
+
+test("a 429 on translate_text is retried (DeepL had not started)", async () => {
+  const recordingFetch = createRecordingFetch([{ status: 429, headers: { "retry-after": "0" }, body: { message: "Too many requests" } }, { body: { translations: [{ detected_source_language: "ID", text: "Hello" }] } }]);
+  const run = createOperationRunner(pluginDefinition, { DEEPL_API_KEY: "k" }, { fetchImpl: recordingFetch });
+  const result = await run("translate_text", { text: ["Halo"], target_lang: "EN-US" }, { source: "tool" });
+  assert.equal(result.data.translations[0].text, "Hello");
+  assert.equal(recordingFetch.calls.length, 2);
+});
+
+test("translate_text rejects more than 50 texts and a text that is not a list, without calling DeepL", async () => {
+  const recordingFetch = createRecordingFetch([{ body: {} }]);
+  const run = createOperationRunner(pluginDefinition, { DEEPL_API_KEY: "k" }, { fetchImpl: recordingFetch });
+  await assert.rejects(run("translate_text", { text: Array(51).fill("a"), target_lang: "DE" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("translate_text", { text: "a", target_lang: "DE" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  assert.equal(recordingFetch.calls.length, 0);
 });

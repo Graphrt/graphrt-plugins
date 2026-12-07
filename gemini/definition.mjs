@@ -9,6 +9,7 @@
  * billed the call, so it is never retried and its error says how to check (429 is still retried). Free countTokens
  * stays "idempotent". The urlContext tool needs GEMINI_TOOL_ALLOW_URL_CONTEXT=1 for agents (lib/url-context.mjs).
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { createUploadFileOperation } from "./lib/upload-file.mjs";
 import { guardUrlContext, URL_CONTEXT_ENV } from "./lib/url-context.mjs";
@@ -171,8 +172,15 @@ const restDefinition = defineRestPlugin({
   operations: [generateContent, countTokens, embedContent, batchEmbedContents, listModels, getModel, listFiles, getFile, deleteFile],
 });
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   ...restDefinition,
   extraEnv: [...restDefinition.extraEnv, "GEMINI_UPLOAD_DIR", URL_CONTEXT_ENV],
   operations: [...restDefinition.operations.map((operation) => (operation.name === "generate_content" ? guardUrlContext(operation) : operation)), createUploadFileOperation()],
 };
+
+// Paid generation and embeddings are `pay`, so a graphrt 1.0 host asks a person before an agent runs them.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["count_tokens", "list_models", "get_model", "list_files", "get_file", "api_request"],
+  write: ["upload_file"],
+  pay: ["generate_content", "embed_content", "batch_embed_contents"],
+});

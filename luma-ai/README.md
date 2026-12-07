@@ -93,7 +93,7 @@ Give exactly one source: `source_generation_id` (a completed Luma video), or `so
 be sent from a workflow node with `api_request`.
 
 ## Agent policy
-- Generation operations are paid but available to agents as tools (see Pricing).
+- Generation operations (`generate_video`, `edit_video`, `reframe_video`, `generate_image`) spend credits (see Pricing). They are available to agents as tools with the effect `pay`, so a graphrt 1.0 host asks a person before an agent runs one unless the workflow lists the tool in `auto_approve`. They are never retried after a timeout. They take no callback or webhook URL.
 - `delete_generation` is node only.
 - `api_request` is GET-only for agents.
 

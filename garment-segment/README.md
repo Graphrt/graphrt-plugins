@@ -166,7 +166,8 @@ In a workflow, one tagged wardrobe item per garment:
 - **Files:** the plugin never opens a path from the workflow. graphrt hands it a read only copy of the image (after
   its own image check: real type, no EXIF or GPS, downscaled) in a directory of that request, and stores the PNGs the
   plugin writes back into the workspace, checking they really are PNGs. At most 16 PNGs per run.
-- **Decompression bombs:** at most 64 megapixels are decoded.
+- **Decompression bombs and memory:** a photo over 32 MiB or over 36 megapixels is refused from its header, before it
+  is decoded; at most 24 detections per photo are segmented.
 - **Network:** only for the first download of the models. Set `GARMENT_SEGMENT_OFFLINE=1` with prepared models to
   forbid it.
 - **Agents vs nodes:** a node only. Agents can call it through a `workflow` node.
@@ -174,17 +175,25 @@ In a workflow, one tagged wardrobe item per garment:
 ## Errors
 | Kind | When |
 |------|------|
-| `invalid_input` | `image` is not one file value, or not an image the plugin can read |
+| `invalid_input` | `image` is not one file value, not an image the plugin can read, or larger than 32 MiB or 36 megapixels |
 | `invalid_config` | An unknown category, bad `prompts`, `min_score`, `min_area`, `padding` or `background` |
 | `model_download` | A model file could not be downloaded (retryable) |
 | `model_checksum` | A downloaded model file does not match its pinned SHA-256 |
 | `model_missing` | `GARMENT_SEGMENT_OFFLINE=1` and a model file is not in the model directory |
+| `out_of_memory` | The photo needs more memory than the machine has (about 1.3 GiB) |
+| `segment_failed` | A model or image library error during the cut out (the message names it) |
 
 ## Changelog
 All notable changes to this plugin. Versions match the `garment-segment-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
 
 ### [0.2.0] - Unreleased
+
+#### Security
+- Pillow 12.0.0 to 13.0.0 in `requirements.txt` (pip-audit listed 79 known vulnerabilities in 12.0.0, none in 13.0.0).
+- Photos over 32 MiB or 36 megapixels are refused before decoding; at most 24 detections are segmented per photo;
+  numbers given as booleans are rejected; output file names are cleaned; model failures come back as
+  `segment_failed` or `out_of_memory` instead of a raw exception.
 
 #### Changed
 - A gamis, an abaya, a kaftan or a one piece dress is one `dress` instead of a `top` and a `bottom` (new dress

@@ -14,12 +14,17 @@ import segment
 plugin = Plugin("garment-segment")
 
 MAX_PADDING = 256
+# Same as `limits.max_file_bytes` in the manifest: a larger file is refused before it is read into memory.
+MAX_INPUT_BYTES = 32 * 1024 * 1024
+MAX_STEM_CHARS = 80
 
 
 def _number(config, key, default, low, high):
     value = config.get(key, default)
     if value in (None, ""):
         return default
+    if isinstance(value, bool):
+        raise PluginError(f"`{key}` must be a number, got `{value}`", kind="invalid_config")
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -75,8 +80,30 @@ def _image(config):
 
 
 def _stem(source_name):
-    stem = os.path.splitext(os.path.basename(str(source_name or "image")))[0]
+    """File name stem of the photo for the output names: no path, no odd characters, at most MAX_STEM_CHARS."""
+    name = str(source_name or "image").replace("\\", "/")
+    stem = os.path.splitext(os.path.basename(name))[0]
+    stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in stem).strip("_")[:MAX_STEM_CHARS]
     return stem or "image"
+
+
+def _read_image(image):
+    """Bytes of the photo, refused when it is larger than MAX_INPUT_BYTES."""
+    path = image.get("path")
+    if isinstance(path, str):
+        try:
+            size = os.path.getsize(path)
+        except OSError as error:
+            raise PluginError(f"the photo cannot be read: {error.strerror or error}", kind="invalid_input") from None
+    else:
+        size = len(str(image.get("data_base64") or "")) * 3 // 4
+    if size > MAX_INPUT_BYTES:
+        raise PluginError(f"the photo is {size // (1024 * 1024)} MiB, more than the {MAX_INPUT_BYTES // (1024 * 1024)} "
+                          "MiB allowed: scale it down first", kind="invalid_input")
+    try:
+        return read_file(image)
+    except OSError as error:
+        raise PluginError(f"the photo cannot be read: {error.strerror or error}", kind="invalid_input") from None
 
 
 def outputs_from(result, stem, write):
@@ -107,12 +134,18 @@ def outputs_from(result, stem, write):
 async def segment_node(ctx, req):
     image = _image(req.config)
     options = options_from(req.config)
-    data = read_file(image)
+    data = _read_image(image)
     await ctx.progress("segmenting", {"categories": len(options.categories)})
     try:
         result = await asyncio.to_thread(segment.segment, data, options)
     except segment.SegmentError as error:
         raise PluginError(error.message, kind=error.kind, retryable=error.retryable) from None
+    except MemoryError:
+        raise PluginError("not enough memory to cut out this photo (about 1.3 GiB are needed): use a smaller photo "
+                          "or free memory", kind="out_of_memory") from None
+    except Exception as error:  # noqa: BLE001 - a model or image library failure must reach the host with a clear kind
+        raise PluginError(f"the garments could not be cut out ({type(error).__name__}: {error})",
+                          kind="segment_failed") from None
 
     def write(name, png):
         if req.output_dir:

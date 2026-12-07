@@ -8,13 +8,17 @@
  * webhooks are not exposed: calls wait for the images.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { withFilteredImageReport } from "./lib/filtered-images.mjs";
 
 const OUTPUT_DIR_ENV = "IDEOGRAM_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "IDEOGRAM_UPLOAD_DIR";
 const REQUEST_TIMEOUT_MS = 240000;
+// Result images (up to 8192 px per side after upscaling) are capped per file; the layer default is 200 MB.
+const MAX_IMAGE_DOWNLOAD_BYTES = 100 * 1024 * 1024;
+const PAID_CHECK_HINT = "the call may have been billed; check get_usage (or Ideogram API dashboard usage) before retrying";
 
-const saveImages = { saveTo: { urlPaths: ["data[].url"], envDir: OUTPUT_DIR_ENV, maxFiles: 10 } };
+const saveImages = { saveTo: { urlPaths: ["data[].url"], envDir: OUTPUT_DIR_ENV, maxFiles: 10, maxBytes: MAX_IMAGE_DOWNLOAD_BYTES } };
 
 const body = (type, description, extra = {}) => ({ in: "body", type, description, ...extra });
 const imageFile = (description, required = true) => ({ in: "body", type: "string", file: true, required, description });
@@ -46,7 +50,7 @@ function imageOperation(operation) {
     description: `${operation.description}. Images are saved to $${OUTPUT_DIR_ENV}`,
     method: "POST",
     write: "unsafe",
-    checkHint: "get_usage shows what was billed; check before retrying",
+    checkHint: PAID_CHECK_HINT,
     bodyMode: "multipart",
     multipart: { fileDirEnv: UPLOAD_DIR_ENV, maxFileBytes: 50 * 1024 * 1024 },
     timeoutMs: REQUEST_TIMEOUT_MS,
@@ -193,7 +197,7 @@ const describeImage = {
   method: "POST",
   path: "/v2/image/describe/ideogram-4",
   write: "unsafe",
-  checkHint: "describing again only costs another $0.01",
+  checkHint: PAID_CHECK_HINT,
   bodyMode: "multipart",
   multipart: { fileDirEnv: UPLOAD_DIR_ENV, maxFileBytes: 10 * 1024 * 1024 },
   params: {
@@ -251,7 +255,13 @@ const restDefinition = defineRestPlugin({
 // Every operation that downloads data[].url reports safety-filtered images (empty url) as `filtered: true`.
 const imageDownloadOperations = new Set(restDefinition.restSpec.operations.filter((operation) => operation.download).map((operation) => operation.name));
 
-export const pluginDefinition = {
+const baseDefinition = {
   ...restDefinition,
   operations: restDefinition.operations.map((operation) => (imageDownloadOperations.has(operation.name) ? withFilteredImageReport(operation) : operation)),
 };
+
+// Billed generation is `pay`, so a graphrt 1.0 host asks a person before an agent runs it.
+export const pluginDefinition = withToolEffects(baseDefinition, {
+  read: ["get_generation", "get_usage", "api_request"],
+  pay: ["generate_image", "generate_image_v3", "remix_image", "precise_edit", "inpaint_image", "reframe_image", "upscale_image", "remove_background", "describe_image"],
+});

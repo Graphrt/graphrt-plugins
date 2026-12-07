@@ -2,6 +2,7 @@
   "name": "ideogram",
   "version": "0.1.0",
   "description": "Ideogram: generate (4.5 and 3.0), remix, precise edit, inpaint, reframe, upscale, remove background and describe images, saved to a local folder (paid per image)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -884,7 +885,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "generate_image_v3",
@@ -960,7 +964,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "remix_image",
@@ -1047,7 +1054,10 @@
           "prompt",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "precise_edit",
@@ -1104,7 +1114,10 @@
           "prompt",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "inpaint_image",
@@ -1174,7 +1187,10 @@
           "image",
           "mask"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "reframe_image",
@@ -1219,7 +1235,10 @@
           "image",
           "resolution"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "upscale_image",
@@ -1248,7 +1267,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "remove_background",
@@ -1272,7 +1294,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "describe_image",
@@ -1300,7 +1325,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_generation",
@@ -1316,7 +1344,10 @@
         "required": [
           "generation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_usage",
@@ -1355,7 +1386,10 @@
         "required": [
           "start_time"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1390,7 +1424,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

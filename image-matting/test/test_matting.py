@@ -153,6 +153,21 @@ class RemoveBackgroundTest(unittest.TestCase):
             matting.remove_background(b"not an image", matting.Options(), lambda model: CenterSession())
         self.assertEqual(caught.exception.kind, "invalid_input")
 
+    def test_image_over_the_pixel_cap_is_refused_before_decoding(self):
+        with mock.patch.object(matting, "MAX_INPUT_PIXELS", 100):
+            with self.assertRaises(matting.MattingError) as caught:
+                matting.remove_background(png_bytes(64, 48), matting.Options(), lambda model: CenterSession())
+        self.assertEqual(caught.exception.kind, "invalid_input")
+
+    def test_model_failure_is_one_clear_error(self):
+        class Broken(CenterSession):
+            def run(self, _outputs, feeds):
+                raise RuntimeError("onnx exploded")
+
+        with self.assertRaises(matting.MattingError) as caught:
+            matting.remove_background(png_bytes(), matting.Options(model="u2netp"), lambda model: Broken())
+        self.assertEqual(caught.exception.kind, "model_failure")
+
 
 @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
 class ProtocolTest(unittest.TestCase):
@@ -192,7 +207,25 @@ class ProtocolTest(unittest.TestCase):
                 self.run_node("b", {"image": [inline], "model": "u2netp", "output": "mask"}),
                 self.run_node("c", {"image": {"name": "x"}}),
                 self.run_node("d", {"image": by_path, "model": "rembg-xl"}),
+                self.run_node("e", {"image": by_path, "crop": "maybe"}),
+                self.run_node("f", {"image": by_path, "padding": "abc"}),
+                self.run_node("g", {"image": by_path, "padding": 2000}),
+                self.run_node("h", {"image": by_path, "padding": 2.5}),
+                self.run_node("i2", {"image": by_path, "background": "white"}),
+                self.run_node("j", {"image": by_path, "output": "mask", "background": "#fff"}),
+                self.run_node("k", {"image": {"$file": True, "name": "x.png", "path": os.path.join(directory, "missing.png")}}),
+                self.run_node("l", {"image": by_path, "model": "u2netp", "crop": "true", "padding": "3"}),
+                self.run_node("m", {"image": {"$file": True, "name": "../../evil.png", "data_base64": base64.b64encode(png_bytes()).decode()},
+                                    "model": "u2netp"}, output_dir=out),
             ])
+            for rid in ("e", "f", "g", "h", "i2", "j"):
+                self.assertEqual(replies[rid]["error"]["data"]["kind"], "invalid_config", rid)
+            self.assertEqual(replies["k"]["error"]["data"]["kind"], "invalid_input")
+            self.assertIn("result", replies["l"], replies["l"])
+            self.assertLess(replies["l"]["result"]["outputs"]["width"], 64)
+            # a hostile file name cannot leave the output directory
+            evil = replies["m"]["result"]["outputs"]["image"]["$file_out"]
+            self.assertEqual(os.path.dirname(evil["path"]), out)
             self.assertIn("result", replies["a"], replies["a"])
             outputs = replies["a"]["result"]["outputs"]
             spec = outputs["image"]["$file_out"]
@@ -204,6 +237,29 @@ class ProtocolTest(unittest.TestCase):
             self.assertTrue(base64.b64decode(spec["data_base64"]).startswith(b"\x89PNG"))
             self.assertEqual(replies["c"]["error"]["data"]["kind"], "invalid_input")
             self.assertEqual(replies["d"]["error"]["data"]["kind"], "invalid_config")
+
+
+@unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
+class SizeCapTest(unittest.TestCase):
+    def test_oversized_file_is_refused_before_reading(self):
+        import plugin
+
+        with tempfile.NamedTemporaryFile(suffix=".png") as handle:
+            handle.write(png_bytes())
+            handle.flush()
+            with mock.patch.object(plugin, "MAX_FILE_BYTES", 10):
+                with self.assertRaises(plugin.PluginError) as caught:
+                    plugin._read_image({"$file": True, "name": "a.png", "path": handle.name})
+        self.assertEqual(caught.exception.kind, "invalid_input")
+
+
+class ManifestKindTest(unittest.TestCase):
+    def test_remove_background_is_declared_and_registered(self):
+        with open(os.path.join(PLUGIN_DIR, "graphrt-plugin.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        kinds = [node["kind"] for node in manifest["nodes"]]
+        self.assertEqual(kinds, ["image-matting.remove_background"])
+        self.assertEqual(manifest["limits"]["max_file_bytes"], 32 * 1024 * 1024)
 
 
 if __name__ == "__main__":
