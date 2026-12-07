@@ -100,6 +100,7 @@ They return `{ events, cursor }`; pass `cursor` back to continue without repeats
 
 ## Safety
 - Records only after a workflow step asks for it (`start_recording`); detection reads PipeWire's object list only.
+- Meeting folders and files are created for the owner only (mode 700/600); titles and app names are cut to one line of at most 200 characters; a track over 512 MB (about 4.5 hours) is refused by `transcribe`.
 - Files stay in `MEETING_NOTES_DIR`; meeting ids are checked (`YYYYMMDD-HHMMSS-hex`), so a path never leaves it.
 - Downloads: https, public hosts, redirect hops re-checked, size caps, SHA-256 pinned; a mismatch installs nothing.
 - The recorder's own streams are named `graphrt-meeting-*` and never count as a meeting.

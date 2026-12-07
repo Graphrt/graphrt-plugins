@@ -28,6 +28,7 @@ test("manifest: OAuth envs, instance/login URL and version are allowed; delete i
     "SALESFORCE_INSTANCE_URL",
     "SALESFORCE_LOGIN_URL",
     "SALESFORCE_REFRESH_TOKEN",
+    "SALESFORCE_TOOL_ALLOW_WRITE",
     "SALESFORCE_TOOL_TOKEN_SOURCE",
   ]);
   const toolNames = manifest.tools.map((tool) => tool.name);
@@ -91,4 +92,28 @@ test("Salesforce error arrays map to kinds with the message and code", () => {
 test("query_more takes a queryAll nextRecordsUrl too", async () => {
   const { calls } = await runSalesforce("query_more", { query_locator: "/services/data/v66.0/queryAll/01gD0000002HU6KIAW-4000" });
   assert.equal(calls[1].url, `${INSTANCE}/services/data/v66.0/query/01gD0000002HU6KIAW-4000`);
+});
+
+test("create_record, update_record and upsert_record as tools are refused unless SALESFORCE_TOOL_ALLOW_WRITE=1; nodes are unaffected", async () => {
+  const writes = [
+    ["create_record", { sobject: "Account", fields: { Name: "Acme" } }],
+    ["update_record", { sobject: "Account", record_id: "001D000000IqhSLIAZ", fields: { Name: "Acme" } }],
+    ["upsert_record", { sobject: "Account", external_id_field: "Customer_Number__c", external_id: "CN42", fields: { Name: "Acme" } }],
+  ];
+  for (const [operationName, args] of writes) {
+    const refused = await runSalesforce(operationName, args);
+    assert.equal(refused.error?.kind, "permission_denied", operationName);
+    assert.equal(refused.calls.length, 0, operationName);
+    const allowed = await runSalesforce(operationName, args, { environment: { ...REFRESH_ENV, SALESFORCE_TOOL_ALLOW_WRITE: "1" } });
+    assert.equal(allowed.error, undefined, operationName);
+    const node = await runSalesforce(operationName, args, { source: "node" });
+    assert.equal(node.error, undefined, operationName);
+  }
+});
+
+test("manifest effects: reads are read, record writes are write", () => {
+  const effectsByTool = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.query, ["read"]);
+  assert.deepEqual(effectsByTool.create_record, ["write"]);
+  assert.deepEqual(effectsByTool.upsert_record, ["write"]);
 });

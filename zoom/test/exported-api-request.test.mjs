@@ -30,3 +30,29 @@ test("exported pluginDefinition: tool api_request refuses POST, even on a path t
   assert.equal(error?.kind, "permission_denied");
   assert.equal(calls.length, 0);
 });
+
+async function runWriteAsTool(operation, args, extraEnvironment) {
+  const recordingFetch = createRecordingFetch([{ status: 201, body: { id: 1 } }]);
+  const fetchWithTokenEndpoint = (url, init) => {
+    if (String(url).startsWith("https://zoom.us/oauth/token")) return Promise.resolve(Response.json({ access_token: "zoom-access-token-0001", expires_in: 3600 }));
+    return recordingFetch(url, init);
+  };
+  const run = createOperationRunner(pluginDefinition, { ...ENVIRONMENT, ...extraEnvironment }, { fetchImpl: fetchWithTokenEndpoint });
+  const outcome = await run(operation, args, { source: "tool" }).then((output) => ({ output }), (error) => ({ error }));
+  return { ...outcome, calls: recordingFetch.calls };
+}
+
+test("create_meeting and update_meeting are refused for agent tools without ZOOM_TOOL_ALLOW_WRITE=1", async () => {
+  for (const [operation, args] of [["create_meeting", { user_id: "me", topic: "Sync" }], ["update_meeting", { meeting_id: "1", topic: "Moved" }]]) {
+    const { error, calls } = await runWriteAsTool(operation, args, {});
+    assert.equal(error?.kind, "permission_denied", operation);
+    assert.match(error.message, /ZOOM_TOOL_ALLOW_WRITE/);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("create_meeting runs for agent tools when ZOOM_TOOL_ALLOW_WRITE=1", async () => {
+  const { error, calls } = await runWriteAsTool("create_meeting", { user_id: "me", topic: "Sync" }, { ZOOM_TOOL_ALLOW_WRITE: "1" });
+  if (error) throw error;
+  assert.equal(calls.length, 1);
+});

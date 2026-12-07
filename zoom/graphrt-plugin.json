@@ -15,6 +15,7 @@
       "ZOOM_CLIENT_SECRET",
       "ZOOM_ACCOUNT_ID",
       "ZOOM_CLIENT_ID",
+      "ZOOM_TOOL_ALLOW_WRITE",
       "ZOOM_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -246,7 +247,7 @@
     {
       "kind": "zoom.create_meeting",
       "title": "Create meeting",
-      "description": "Schedule a meeting for a user (no invitations are sent; share join_url yourself)",
+      "description": "Schedule a meeting for a user (no invitations are sent; share join_url yourself) (as an agent tool only when ZOOM_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -344,7 +345,7 @@
     {
       "kind": "zoom.update_meeting",
       "title": "Update meeting",
-      "description": "Change a meeting's topic, time, duration, agenda, passcode or settings (Zoom answers 204 with no body; 100 updates a day per meeting)",
+      "description": "Change a meeting's topic, time, duration, agenda, passcode or settings (Zoom answers 204 with no body; 100 updates a day per meeting) (as an agent tool only when ZOOM_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -876,7 +877,7 @@
     },
     {
       "name": "create_meeting",
-      "description": "Schedule a meeting for a user (no invitations are sent; share join_url yourself)",
+      "description": "Schedule a meeting for a user (no invitations are sent; share join_url yourself) (as an agent tool only when ZOOM_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -956,7 +957,7 @@
     },
     {
       "name": "update_meeting",
-      "description": "Change a meeting's topic, time, duration, agenda, passcode or settings (Zoom answers 204 with no body; 100 updates a day per meeting)",
+      "description": "Change a meeting's topic, time, duration, agenda, passcode or settings (Zoom answers 204 with no body; 100 updates a day per meeting) (as an agent tool only when ZOOM_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {

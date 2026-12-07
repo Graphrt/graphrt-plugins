@@ -13,8 +13,9 @@ import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 const WRITE_OPT_IN = "optIn:SENTRY_TOOL_ALLOW_WRITE";
 const REGIONS = ["us", "de"];
 const LINK_PAGES = { nextLinkHeader: true, limitParam: "per_page", maxLimit: 100 };
-// Service hooks return their signing secret: not for agent tools through api_request.
-const TOOL_API_BLOCKED_PATHS = [/(^|\/)hooks(\/|$)/];
+// Not for agent tools through api_request: service hooks return their signing secret, project keys the DSN secret,
+// and tokens, API applications, integration apps and installations carry credentials or client secrets.
+const TOOL_API_BLOCKED_PATHS = [/(^|\/)(hooks|keys|api-keys|api-tokens|auth-tokens|api-applications|sentry-apps|sentry-app-installations|user-auth-tokens)(\/|$)/];
 
 /**
  * Resolves the regional API base URL from SENTRY_REGION (us or de, default us).
@@ -216,6 +217,6 @@ const restDefinition = defineRestPlugin({
   operations: [...organizationOperations, ...issueReadOperations, ...issueWriteOperations],
 });
 
-const guardedDefinition = guardToolApiRequest(restDefinition, { blockedPaths: TOOL_API_BLOCKED_PATHS, reason: "service hooks carry signing secrets; use a workflow node" });
+const guardedDefinition = guardToolApiRequest(restDefinition, { blockedPaths: TOOL_API_BLOCKED_PATHS, reason: "service hooks, project keys, tokens and integration apps carry secrets; use a workflow node" });
 
 export const pluginDefinition = endPaginationOnEmptyPage(guardedDefinition);

@@ -179,5 +179,7 @@ const basePluginDefinition = wrapOperations(restDefinition, {
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {
   read: ["get_balance", "number_insight"],
+  // The standard and advanced insight levels are billed per request: an agent asks before running one.
+  pay: ["number_insight"],
   send: ["send_sms", "send_whatsapp_text", "send_whatsapp_image", "send_whatsapp_template", "send_whatsapp_custom"],
 });

@@ -46,6 +46,13 @@ link from the board URL also works as `board_id` for reads, but the allowlist co
 The key and token are sent in Trello's documented `Authorization: OAuth oauth_consumer_key="…", oauth_token="…"`
 header, never in URLs, and both are redacted from errors and results.
 
+### Scopes
+`scope=read` is enough for the read operations; `read,write` is needed for creating and changing cards, lists,
+comments and checklists. Prefer a token with a limited `expiration` (for example `30days`) over `never`.
+
+### Pricing
+The Trello API is free; there is no per-call cost.
+
 **Rate limits:** 300 requests per 10 s per key, 100 per 10 s per token, and 100 per 900 s on `/1/members/`. A
 429 (`API_TOKEN_LIMIT_EXCEEDED` / `API_KEY_LIMIT_EXCEEDED`) is reported as `rate_limited`. The API is free.
 

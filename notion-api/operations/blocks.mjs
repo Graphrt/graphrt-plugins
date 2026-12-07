@@ -4,7 +4,10 @@
  */
 import { buildParagraphBlocks, MAX_PARAGRAPHS_TOTAL_LENGTH, splitIntoRichText } from "../lib/rich-text.mjs";
 import { extractNotionId, notionIdSegment, rejectInput, toCursorResult, withWriteOutcomeHint } from "../lib/client.mjs";
+import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 import { buildPagination, CURSOR_PROPERTY, LIMIT_PROPERTY } from "./common.mjs";
+
+export const ALLOW_COMMENT_ENV = "NOTION_TOOL_ALLOW_COMMENT";
 
 const MAX_APPENDED_BLOCKS = 100;
 const BLOCK_ID_PROPERTY = { type: "string", description: "Block id, or a page id/URL (a page is a block)" };
@@ -13,6 +16,20 @@ function buildAppendPosition(args) {
   if (args.after_block_id && args.at_start) rejectInput("Pass either `after_block_id` or `at_start`, not both");
   if (args.after_block_id) return { type: "after_block", after_block: { id: extractNotionId(args.after_block_id) } };
   return args.at_start ? { type: "start" } : undefined;
+}
+
+/**
+ * Refuses an agent tool call to add_comment unless NOTION_TOOL_ALLOW_COMMENT=1: a comment notifies the people
+ * following the page or thread. Workflow nodes are never limited.
+ *
+ * @param context - `{source, environment}` of the operation run (object)
+ * @throws PluginError kind `permission_denied` - A tool call without the opt-in
+ */
+function assertCommentAllowed({ source, environment }) {
+  if (source !== "tool" || environment?.[ALLOW_COMMENT_ENV] === "1") return;
+  throw new PluginError(`\`add_comment\` is disabled for agent tools because comments notify people; set ${ALLOW_COMMENT_ENV}=1 to allow it, or use a workflow node`, {
+    kind: "permission_denied",
+  });
 }
 
 function buildCommentTarget(args) {
@@ -59,8 +76,9 @@ export const blockOperations = [
   },
   {
     name: "add_comment",
+    toolOptInEnv: ALLOW_COMMENT_ENV,
     title: "Add comment",
-    description: "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome.",
+    description: "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome. Agent tools need NOTION_TOOL_ALLOW_COMMENT=1.",
     parameters: {
       type: "object",
       properties: {
@@ -71,7 +89,8 @@ export const blockOperations = [
       },
       required: ["text"],
     },
-    run: async ({ client, args, signal }) => {
+    run: async ({ client, args, signal, source, environment }) => {
+      assertCommentAllowed({ source, environment });
       const json = { ...buildCommentTarget(args), rich_text: splitIntoRichText(args.text, "text") };
       const request = client.request({ method: "POST", path: "/comments", json, signal });
       return { data: await withWriteOutcomeHint(request, "list the page's comments (api_request GET /comments?block_id=...) before commenting again") };

@@ -2,6 +2,7 @@
   "name": "salesforce",
   "version": "0.1.0",
   "description": "Salesforce REST API: SOQL queries with paging, SOSL search, records (get, create, update, upsert by external id), describe and limits; deletes are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,6 +19,7 @@
       "SALESFORCE_INSTANCE_URL",
       "SALESFORCE_LOGIN_URL",
       "SALESFORCE_API_VERSION",
+      "SALESFORCE_TOOL_ALLOW_WRITE",
       "SALESFORCE_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -479,7 +481,7 @@
     {
       "kind": "salesforce.create_record",
       "title": "Create record",
-      "description": "Create a record; returns {id, success, errors}",
+      "description": "Create a record; returns {id, success, errors} (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -518,7 +520,7 @@
     {
       "kind": "salesforce.update_record",
       "title": "Update record",
-      "description": "Update fields of a record (fields not given are kept); no content on success",
+      "description": "Update fields of a record (fields not given are kept); no content on success (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -562,7 +564,7 @@
     {
       "kind": "salesforce.upsert_record",
       "title": "Upsert record",
-      "description": "Create or update the record with this external id value (201 created, 200/204 updated)",
+      "description": "Create or update the record with this external id value (201 created, 200/204 updated) (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -709,7 +711,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_global",
@@ -718,7 +723,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_sobject",
@@ -734,7 +742,10 @@
         "required": [
           "sobject"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query",
@@ -751,7 +762,10 @@
         "required": [
           "soql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_all",
@@ -768,7 +782,10 @@
         "required": [
           "soql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_more",
@@ -784,7 +801,10 @@
         "required": [
           "query_locator"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -801,7 +821,10 @@
         "required": [
           "sosl"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_recently_viewed",
@@ -817,7 +840,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_updated",
@@ -843,7 +869,10 @@
           "start",
           "end"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_deleted",
@@ -869,7 +898,10 @@
           "start",
           "end"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_record",
@@ -898,7 +930,10 @@
           "sobject",
           "record_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_record_by_external_id",
@@ -932,11 +967,14 @@
           "external_id_field",
           "external_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_record",
-      "description": "Create a record; returns {id, success, errors}",
+      "description": "Create a record; returns {id, success, errors} (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -953,11 +991,14 @@
           "sobject",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_record",
-      "description": "Update fields of a record (fields not given are kept); no content on success",
+      "description": "Update fields of a record (fields not given are kept); no content on success (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -979,11 +1020,14 @@
           "record_id",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upsert_record",
-      "description": "Create or update the record with this external id value (201 created, 200/204 updated)",
+      "description": "Create or update the record with this external id value (201 created, 200/204 updated) (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1010,7 +1054,10 @@
           "external_id",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1045,7 +1092,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

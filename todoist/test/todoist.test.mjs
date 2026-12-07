@@ -76,3 +76,22 @@ test("normalizeApiPath handles case, queries, trailing slashes and .json", () =>
   assert.equal(isAllowedReadPath("/labels/shared"), true);
   assert.equal(isAllowedReadPath("/labelsx"), false);
 });
+
+async function runWithEnvironment(operationName, args, extraEnvironment, source) {
+  const recordingFetch = createRecordingFetch([{ body: { id: "c1" } }]);
+  const run = createOperationRunner(pluginDefinition, { TODOIST_API_TOKEN: TOKEN, ...extraEnvironment }, { fetchImpl: recordingFetch });
+  const outcome = await run(operationName, args, { source }).then((output) => ({ output }), (error) => ({ error }));
+  return { ...outcome, calls: recordingFetch.calls };
+}
+
+test("add_comment is refused for tools unless TODOIST_TOOL_ALLOW_COMMENT=1, and never for nodes", async () => {
+  const args = { task_id: "t1", content: "hello" };
+  const refused = await runWithEnvironment("add_comment", args, {}, "tool");
+  assert.equal(refused.error?.kind, "permission_denied");
+  assert.equal(refused.calls.length, 0);
+  const allowed = await runWithEnvironment("add_comment", args, { TODOIST_TOOL_ALLOW_COMMENT: "1" }, "tool");
+  assert.equal(allowed.error, undefined);
+  assert.equal(allowed.calls.length, 1);
+  const node = await runWithEnvironment("add_comment", args, {}, "node");
+  assert.equal(node.error, undefined);
+});

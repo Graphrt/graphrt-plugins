@@ -13,8 +13,10 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { ACCESS_TOKEN_ENV, buildApiBaseUrl, createZohoAuth, DATA_CENTER_ENV, withZohoCredentials, ZOHO_CREDENTIAL_ENV } from "./lib/zoho-auth.mjs";
 
+const WRITE_OPT_IN = "optIn:ZOHO_CRM_TOOL_ALLOW_WRITE";
 const STANDARD_MODULES = [
   "Leads", "Contacts", "Accounts", "Deals", "Tasks", "Events", "Calls", "Notes", "Products", "Quotes", "Sales_Orders",
   "Purchase_Orders", "Invoices", "Campaigns", "Vendors", "Price_Books", "Cases", "Solutions", "Appointments__s", "Services__s",
@@ -170,6 +172,7 @@ const writeOperations = [
     method: "POST",
     path: "/{module}",
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "search_records or coql_query for the new records (e.g. by Email or Created_Time)",
     params: { module: MODULE, records: RECORDS('Records with field API names, e.g. [{"Last_Name": "Daly", "Email": "p.daly@example.com"}]'), trigger: TRIGGER },
   },
@@ -181,6 +184,7 @@ const writeOperations = [
     path: "/{module}",
     // Not retried after a 5xx: the update may have run workflows, approvals or blueprints (`trigger`).
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "get_record for each id and compare the fields",
     params: { module: MODULE, records: RECORDS('Records with id and the fields to change, e.g. [{"id": "4876876000000376008", "Lead_Status": "Contacted"}]'), trigger: TRIGGER },
   },
@@ -192,6 +196,7 @@ const writeOperations = [
     path: "/{module}/upsert",
     // Without a unique match a repeat inserts again, so it is not retried blindly.
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "search_records on the duplicate-check field values",
     params: {
       module: MODULE,
@@ -284,4 +289,12 @@ export function wrapZohoDefinition(definition, { guardApiRequestPaths = true } =
   return withZohoCredentials(wrapped);
 }
 
-export const pluginDefinition = wrapZohoDefinition(restDefinition);
+// What each tool does besides answering (manifest `effects`). Writes can start Zoho automation (workflow rules may
+// send email) when a caller sets `trigger`, so they are opt-in for tools.
+export const pluginDefinition = withToolEffects(wrapZohoDefinition(restDefinition), {
+  read: [
+    "list_modules", "list_fields", "list_related_lists", "list_users", "get_org", "list_records", "get_record",
+    "search_records", "coql_query", "list_related_records", "api_request",
+  ],
+  write: ["insert_records", "update_records", "upsert_records"],
+});

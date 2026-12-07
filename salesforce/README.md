@@ -43,6 +43,7 @@ graphrt plugin install ./salesforce
 | `SALESFORCE_CLIENT_SECRET` | yes | Consumer secret |
 | `SALESFORCE_REFRESH_TOKEN` | for the refresh token flow | A user's refresh token; when unset, the client credentials flow is used |
 | `SALESFORCE_LOGIN_URL` | no | Token host: default `https://login.salesforce.com` for refresh tokens (`https://test.salesforce.com` for sandboxes) and the instance URL for client credentials |
+| `SALESFORCE_TOOL_ALLOW_WRITE` | no | Set to `1` to let agents call `create_record`, `update_record` and `upsert_record` as tools (nodes always can) |
 | `SALESFORCE_API_VERSION` | no | REST API version, default `v66.0` (Spring '26); e.g. `v64.0` |
 
 A node can pass `access_token` (a Salesforce access token used as-is; needs `--trust-plugin salesforce`).
@@ -86,8 +87,10 @@ SOQL and SOSL are passed as written: escape quotes in values you insert from use
 returns `null` data (204); `create_record` returns `{id, success, errors}`.
 
 ## Agent policy
-- Reads, `create_record`, `update_record` and `upsert_record` are tools. Record writes can start the org's flows
-  and triggers (which may send email); limit what the integration user can edit.
+- Reads are tools.
+- **Opt-in writes** (`SALESFORCE_TOOL_ALLOW_WRITE=1`): `create_record`, `update_record`, `upsert_record`. Without it
+  tool calls are refused with `permission_denied`; workflow nodes are unaffected. Record writes can start the org's
+  flows and triggers (which may send email); limit what the integration user can edit.
 - `delete_record` is node only.
 - `api_request` is GET only for agents.
 

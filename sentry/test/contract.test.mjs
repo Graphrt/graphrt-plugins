@@ -69,7 +69,7 @@ test("no parameter uses a key graphrt reserves on workflow nodes", () => {
   }
 });
 
-for (const blockedPath of ["/projects/acme/web/hooks/", "/projects/acme/web/hooks/abc/", "/projects/acme/web/HOOKS", "/projects/acme/web/%2568ooks/", "/projects/acme/web/x/../hooks/"]) {
+for (const blockedPath of ["/projects/acme/web/hooks/", "/projects/acme/web/hooks/abc/", "/projects/acme/web/HOOKS", "/projects/acme/web/%2568ooks/", "/projects/acme/web/x/../hooks/", "/projects/acme/web/keys/", "/api-tokens/", "/sentry-apps/my-app/", "/organizations/acme/api-keys/", "/organizations/acme/sentry-app-installations/"]) {
   test(`tools cannot reach service hooks (they carry signing secrets) through api_request: ${blockedPath}`, async () => {
     const run = createOperationRunner(pluginDefinition, { SENTRY_AUTH_TOKEN: "t" }, { fetchImpl: createRecordingFetch([{ body: [] }]) });
     await assert.rejects(run("api_request", { path: blockedPath }, { source: "tool" }), (error) => error.kind === "permission_denied");

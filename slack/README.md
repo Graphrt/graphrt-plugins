@@ -45,9 +45,9 @@ graphrt plugin install ./slack
 
 A node can pass `access_token` to use another bot token (needs `--trust-plugin slack`).
 
-### Getting a token
+### Credentials
 1. Create an app at <https://api.slack.com/apps> (From scratch) and pick the workspace.
-2. **OAuth & Permissions → Bot Token Scopes:** add what you need:
+2. **OAuth & Permissions → Bot Token Scopes:** add what you need (see Scopes below):
    `channels:read`, `groups:read`, `im:read`, `mpim:read` (list/info), `channels:history`, `groups:history`,
    `im:history`, `mpim:history` (history and threads), `chat:write` (post, edit, delete), `reactions:read`,
    `reactions:write`, `users:read`, `users:read.email`, `files:write` (uploads).
@@ -56,7 +56,19 @@ A node can pass `access_token` to use another bot token (needs `--trust-plugin s
 5. Invite the bot to the channels it should read or post in (`/invite @your-app`); otherwise Slack answers
    `not_in_channel`.
 
-**Pricing / limits:** the Web API is free. Methods are rate limited per tier (e.g. chat.postMessage about 1
+### Scopes
+| Operations | Scope |
+|---|---|
+| `list_conversations`, `get_conversation_info` | `channels:read`, `groups:read`, `im:read`, `mpim:read` (by type) |
+| `get_conversation_history`, `get_thread_replies` | `channels:history`, `groups:history`, `im:history`, `mpim:history` |
+| `post_message`, `update_message`, `delete_message` | `chat:write` |
+| `get_reactions` / `add_reaction`, `remove_reaction` | `reactions:read` / `reactions:write` |
+| `list_users`, `get_user_info`, `lookup_user_by_email` | `users:read` (+ `users:read.email` for emails) |
+| `upload_file` | `files:write` |
+| `search_messages` | user token scope `search:read` |
+
+### Pricing
+**Free; limits:** the Web API is free. Methods are rate limited per tier (e.g. chat.postMessage about 1
 message per second per channel). Since 2025, `conversations.history` and `conversations.replies` for apps that
 are not Marketplace-approved and installed outside their own workspace are limited to 1 request a minute and 15
 messages per call; internal (custom) apps keep the normal limits.

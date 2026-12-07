@@ -278,3 +278,37 @@ test("chat ids from templates are trimmed, and absurd cursors are rejected", asy
   assert.equal(calls[0].query.chat_id ?? calls[0].json?.chat_id, "12345");
   await assert.rejects(run("get_updates", { cursor: "99999999999999999999" }, []), (error) => error.kind === "invalid_input");
 });
+
+test("api_request as an agent tool uses a read allowlist: get* names that are not listed are refused", async () => {
+  const { runWithResponses: run, okResponse: ok } = await import("./helpers.mjs");
+  for (const refusedPath of ["/getManagedBotToken", "/getWebhookInfo", "/GETUPDATES"]) {
+    await assert.rejects(run("api_request", { method: "GET", path: refusedPath }, []), (error) => error.kind === "permission_denied" || error.kind === "invalid_input", refusedPath);
+  }
+  const allowed = await run("api_request", { method: "GET", path: "/getChatAdministrators", query: { chat_id: "1" } }, [ok([])]);
+  assert.equal(allowed.calls.length, 1);
+  const nodeRun = await run("api_request", { method: "GET", path: "/getWebhookInfo" }, [ok({ url: "" })], { source: "node" });
+  assert.equal(nodeRun.calls.length, 1);
+});
+
+test("tool results are truncated, node results are not", async () => {
+  const { runWithResponses: run, okResponse: ok } = await import("./helpers.mjs");
+  const bigChat = { id: 1, description: "x".repeat(150000) };
+  const asTool = await run("get_chat", { chat_id: "1" }, [ok(bigChat)], { source: "tool" });
+  assert.equal(asTool.output.data.truncated, true);
+  const asNode = await run("get_chat", { chat_id: "1" }, [ok(bigChat)], { source: "node" });
+  assert.equal(asNode.output.data.description.length, 150000);
+});
+
+test("get_updates as a tool returns only the updates that fit and leaves the rest unconfirmed", async () => {
+  const { runWithResponses: run, okResponse: ok } = await import("./helpers.mjs");
+  const { fitUpdatesForTool } = await import("../operations/updates.mjs");
+  const bigUpdates = [1, 2, 3].map((updateId) => ({ update_id: updateId, message: { text: "x".repeat(60000) } }));
+  assert.equal(fitUpdatesForTool(bigUpdates).length, 1);
+  assert.equal(fitUpdatesForTool([{ update_id: 1, message: { text: "x".repeat(200000) } }]).length, 1, "always advances");
+  const asTool = await run("get_updates", {}, [ok(bigUpdates)], { source: "tool" });
+  assert.equal(asTool.output.data.length, 1);
+  assert.equal(asTool.output.next_cursor, "2", "update 2 and 3 stay unconfirmed");
+  const asNode = await run("get_updates", {}, [ok(bigUpdates)], { source: "node" });
+  assert.equal(asNode.output.data.length, 3);
+  assert.equal(asNode.output.next_cursor, "4");
+});

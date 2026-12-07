@@ -34,7 +34,7 @@ async function runZoho(operationName, args, { environment = TRIO, source = "tool
 
 test("manifest: Zoho envs are allowed; delete is not a tool", () => {
   const manifest = buildManifest(pluginDefinition);
-  assert.deepEqual(manifest.permissions.env.sort(), ["ZOHO_ACCESS_TOKEN", "ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_CRM_TOOL_TOKEN_SOURCE", "ZOHO_DATA_CENTER", "ZOHO_REFRESH_TOKEN"]);
+  assert.deepEqual(manifest.permissions.env.sort(), ["ZOHO_ACCESS_TOKEN", "ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_CRM_TOOL_ALLOW_WRITE", "ZOHO_CRM_TOOL_TOKEN_SOURCE", "ZOHO_DATA_CENTER", "ZOHO_REFRESH_TOKEN"]);
   const toolNames = manifest.tools.map((tool) => tool.name);
   assert.equal(toolNames.includes("delete_records"), false);
   assert.equal(toolNames.includes("insert_records"), true);
@@ -51,7 +51,7 @@ test("the refresh trio: token from the data center's accounts host, API on its z
 
 test("INVALID_TOKEN on a cached token: one fresh token and one retry", async () => {
   const tokenRequests = stubTokenEndpoint(["1000.access-1", "1000.access-2"]);
-  const { output, calls } = await runZoho("insert_records", { module: "Leads", records: [{ Last_Name: "Daly" }] }, { responses: [INVALID_TOKEN, { status: 201, body: { data: [{ code: "SUCCESS" }] } }] });
+  const { output, calls } = await runZoho("insert_records", { module: "Leads", records: [{ Last_Name: "Daly" }] }, { source: "node", responses: [INVALID_TOKEN, { status: 201, body: { data: [{ code: "SUCCESS" }] } }] });
   assert.equal(tokenRequests.length, 2);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].headers.authorization, "Zoho-oauthtoken 1000.access-2");
@@ -99,6 +99,7 @@ test("search_records needs one of criteria, email, phone or word before any requ
 test("update_records is never retried after a 5xx (workflows may have run)", async () => {
   const { error, calls } = await runZoho("update_records", { module: "Leads", records: [{ id: "1", Lead_Status: "Contacted" }] }, {
     environment: { ZOHO_ACCESS_TOKEN: "1000.static" },
+    source: "node",
     responses: [{ status: 500, body: { code: "INTERNAL_ERROR", message: "internal error", status: "error" } }, { body: { data: [] } }],
   });
   assert.equal(calls.length, 1);
@@ -114,4 +115,29 @@ test("Zoho error bodies map to kinds", () => {
     [429, "rate_limited", { code: "TOO_MANY_REQUESTS", details: {}, message: "too many requests", status: "error" }],
   ];
   for (const [status, kind, body] of cases) assert.equal(parseError(status, body).kind, kind, body.code);
+});
+
+test("insert_records, update_records and upsert_records as tools are refused unless ZOHO_CRM_TOOL_ALLOW_WRITE=1; nodes are unaffected", async () => {
+  stubTokenEndpoint(["1000.access-1"]);
+  const writes = [
+    ["insert_records", { module: "Leads", records: [{ Last_Name: "Daly" }] }],
+    ["update_records", { module: "Leads", records: [{ id: "4876876000000376008", Lead_Status: "Contacted" }] }],
+    ["upsert_records", { module: "Leads", records: [{ Last_Name: "Daly" }] }],
+  ];
+  for (const [operationName, args] of writes) {
+    const refused = await runZoho(operationName, args);
+    assert.equal(refused.error?.kind, "permission_denied", operationName);
+    assert.equal(refused.calls.length, 0, operationName);
+    const allowed = await runZoho(operationName, args, { environment: { ...TRIO, ZOHO_CRM_TOOL_ALLOW_WRITE: "1" } });
+    assert.equal(allowed.error, undefined, operationName);
+    const node = await runZoho(operationName, args, { source: "node" });
+    assert.equal(node.error, undefined, operationName);
+  }
+});
+
+test("manifest effects: reads are read, record writes are write", () => {
+  const effectsByTool = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.coql_query, ["read"]);
+  assert.deepEqual(effectsByTool.insert_records, ["write"]);
+  assert.deepEqual(effectsByTool.upsert_records, ["write"]);
 });

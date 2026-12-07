@@ -15,7 +15,7 @@ are also agent tools.
 - **Messages:** edit text, delete, forward; answer callback queries
 - **Info:** the bot itself, a chat, a chat's member count
 - **Webhook (node only):** set, delete, get info
-- **`api_request`:** any other Bot API method, by method name only. Agents (tool calls) may only use `get*` methods; anything that sends, pays or deletes must be a dedicated operation or a workflow node. `getUpdates`, the webhook methods, `logOut` and `close` are refused
+- **`api_request`:** any other Bot API method, by method name only. Agents (tool calls) may only use an allowlist of read methods (`getChat`, `getChatMember`, `getFile`, `getMyCommands` and similar; not every `get*` name, since some return credentials); anything that sends, pays or deletes must be a dedicated operation or a workflow node. `getUpdates`, the webhook methods, `logOut` and `close` are refused
 - The bot token never appears in errors or responses (it is redacted everywhere, including `api_request`)
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
@@ -40,6 +40,20 @@ No `npm install` needed: the plugin has no dependencies.
 
 graphrt starts plugins with a clean environment, and only these variables are passed through. A node can take
 `access_token` to use another bot's token. Pass it from a secret and trust the plugin (`--trust-plugin telegram-bot`).
+
+### Credentials
+Open [@BotFather](https://t.me/BotFather), send `/newbot` and copy the token it returns into `TELEGRAM_BOT_TOKEN`.
+The bot must be added to a group or channel (as admin for channels) before it can write there; a user must
+have started the bot before it can message them.
+
+### Scopes
+The Bot API has no OAuth scopes. What a bot may do depends on its chat rights: channels need it as an admin with
+"Post messages", `delete_message` needs "Delete messages" for other people's messages, and group privacy mode
+decides which group messages `get_updates` sees (change it with `/setprivacy` in @BotFather).
+
+### Pricing
+The Bot API is free. Limits: about 1 message per second per chat, 20 messages per minute per group, and about 30
+messages per second overall; exceeding them gives a 429 with `retry_after`. Paid broadcast is a separate Telegram feature that this plugin does not use.
 
 ## Quick Start
 ```bash
@@ -84,7 +98,7 @@ The example only calls `get_me`; it sends nothing.
 
 ### Agent policy
 - Reads (`get_updates`, `get_me`, `get_chat`, `get_chat_member_count`), `send_chat_action` and
-  `answer_callback_query` are tools. `api_request` is limited to `get*` methods for tools.
+  `answer_callback_query` are tools. `api_request` is limited to an allowlist of read methods for tools. Tool results are truncated at 100,000 characters; `get_updates` as a tool returns only as many updates as fit and leaves the rest unconfirmed, so the next call (with `next_cursor`) delivers them.
 - `send_message`, `send_photo`, `send_document`, `forward_message` and `edit_message_text` are tools only with
   `TELEGRAM_TOOL_ALLOW_SEND=1` **and** the target `chat_id` in `TELEGRAM_TOOL_RECIPIENT_ALLOWLIST`. An empty or unset
   allowlist refuses every agent send, so the opt-in alone never lets an agent write to any chat the bot is in.

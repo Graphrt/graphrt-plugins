@@ -39,6 +39,7 @@ graphrt plugin install ./todoist
 | Env var | Purpose |
 |---|---|
 | `TODOIST_API_TOKEN` | Personal API token (or an OAuth access token), sent as `Authorization: Bearer ...` |
+| `TODOIST_TOOL_ALLOW_COMMENT` | Optional. `1` lets agent tools call `add_comment` (nodes are unaffected) |
 
 A node may pass `access_token` instead (needs `--trust-plugin todoist`).
 
@@ -47,6 +48,11 @@ Todoist: **Settings** → **Integrations** → **Developer** → copy the API to
 For an app acting for other users, use OAuth (`https://todoist.com/oauth/authorize`, scopes such as `data:read`,
 `data:read_write`, `data:delete`) and pass the access token; this plugin does not refresh OAuth tokens.
 
+### Scopes
+A personal API token has full account access. For OAuth use `data:read` for reads, `data:read_write` for writes
+and `data:delete` only for node-only deletes.
+
+### Pricing
 **Pricing / limits:** the API is free. Todoist limits requests per user (about 1,000 requests per 15 minutes for
 REST-style calls); over the limit it answers 429 (`rate_limited`, honouring `retry_after`).
 
@@ -77,8 +83,10 @@ The example lists today's and overdue tasks and your projects.
 - `list_comments` and `add_comment` take exactly one of `task_id` or `project_id`.
 
 ## Agent policy
-- Every operation except `delete_task` is available to agents. Comments and assignments notify only collaborators
-  of a shared project (people who already have access).
+- Every operation except `delete_task` and `add_comment` is available to agents. Assignments notify only
+  collaborators of a shared project (people who already have access).
+- `add_comment` is a tool only with `TODOIST_TOOL_ALLOW_COMMENT=1`, because a comment (and `uids_to_notify`) reaches
+  other people. It is classified `send`, so hosts make an agent ask a person first.
 - `delete_task` is node only.
 - `close_task` is never retried after an unknown outcome: closing a recurring task again would skip an occurrence.
   `update_task`, `move_task` and `reopen_task` set a state and are retried after 5xx and network errors.

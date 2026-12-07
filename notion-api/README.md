@@ -38,9 +38,24 @@ No `npm install` needed: the plugin has no dependencies.
 |---------|----------|-------------|
 | `NOTION_TOKEN` | yes | Internal integration secret (`ntn_...`) |
 | `NOTION_TOOL_ALLOW_PEOPLE` | no | `1` lets agent tools set people properties (which notifies those people). Default: refused |
+| `NOTION_TOOL_ALLOW_COMMENT` | no | `1` lets agent tools call `add_comment` (which notifies people following the page). Default: refused |
 
 graphrt starts plugins with a clean environment, and only these variables are passed through. A node can take
 `access_token` to use another integration's secret. Pass it from a secret and trust the plugin (`--trust-plugin notion-api`).
+
+## Credentials and scopes
+Create an internal integration and copy its secret into `NOTION_TOKEN`. Notion has no OAuth scopes for internal
+integrations; it has **capabilities** you tick when creating the integration, plus per-page sharing:
+
+| Operations | Capability needed |
+|---|---|
+| `search`, `get_page`, `get_page_property`, `get_database`, `get_data_source`, `query_database`, `get_block_children` | Read content |
+| `create_page`, `update_page_properties`, `archive_page`, `restore_page`, `append_paragraphs` | Insert and update content |
+| `add_comment` | Insert comments (and Read comments for `api_request` on `/comments`) |
+
+## Pricing
+The Notion API is free on every plan and has no per-call charge. Requests are limited to about 3 per second per
+integration (`rate_limited`, retried after `Retry-After`).
 
 ## Quick Start
 ```bash
@@ -107,6 +122,14 @@ List operations take `limit` (1-100) and `cursor` and return `next_cursor` (null
 - `update_page_properties`, `archive_page` and `restore_page` set absolute values, so they are retried like reads.
 - `archive_page` moves the page to the trash (`in_trash: true`, Notion's name since 2026-03-11 for `archived`).
   It can be undone with `restore_page`, so it is available to agents.
+
+## Agent policy
+- Reads, `create_page`, `update_page_properties`, `archive_page` (reversible), `restore_page` and `append_paragraphs`
+  are tools. Create, append and comment are never retried after an unknown outcome.
+- `add_comment` notifies people, so it is classed `send` and refused for agent tools unless
+  `NOTION_TOOL_ALLOW_COMMENT=1`. Workflow nodes are not restricted.
+- People properties (which notify) are refused for agent tools unless `NOTION_TOOL_ALLOW_PEOPLE=1`.
+- `api_request` is GET-only for agent tools. There is no operation that deletes content for good, so none is node only.
 
 ## Per-user tokens (multi-user agents)
 

@@ -186,3 +186,14 @@ test("api_request is read-only for tools but allows writes from workflow nodes",
   const { calls } = await runWithResponses("api_request", { method: "DELETE", path: `/blocks/${PAGE_ID}` }, [{ body: {} }], "node");
   assert.equal(calls[0].method, "DELETE");
 });
+
+test("add_comment is refused for agent tools unless NOTION_TOOL_ALLOW_COMMENT=1; nodes may comment", async () => {
+  const args = { page_id: PAGE_ID, text: "Looks good" };
+  const refusedEnvironment = { NOTION_TOOL_ALLOW_COMMENT: "0" };
+  await assert.rejects(
+    runWithResponses("add_comment", args, [{ body: {} }], "tool", refusedEnvironment),
+    (error) => error.kind === "permission_denied" && /NOTION_TOOL_ALLOW_COMMENT/.test(error.message),
+  );
+  const { calls } = await runWithResponses("add_comment", args, [{ body: {} }], "node", refusedEnvironment);
+  assert.equal(calls.length, 1);
+});

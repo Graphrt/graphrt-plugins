@@ -132,6 +132,13 @@ receive webhooks, so this plugin can't read your inbox. To react to messages, ru
 - Without `filename`, the upload is named `upload.<extension>` from the MIME type (e.g. `upload.pdf`).
 - You can also skip uploading and pass a public https `link` to `send_media`.
 
+## Pricing
+The plugin itself is free. Meta bills the WhatsApp Business Account per delivered message, by message category
+(marketing, utility, authentication) and recipient country; service replies inside the 24 h customer window are
+free. Rates change, so check [Meta's pricing page](https://developers.facebook.com/docs/whatsapp/pricing) before a
+bulk send. Every send operation is a paid call and is never retried after a timeout, so check the number's
+message log before sending again.
+
 ## Agent policy
 - Reads (`get_media_url`, templates, phone numbers, business profile), `upload_media` and `mark_as_read` are
   tools. `api_request` is GET only for tools.

@@ -12,7 +12,9 @@
 import { GRAPH_ERRORS } from "./lib/graph-errors.mjs";
 import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
+import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 
+const API_EXTRA_PATHS_ENV = "MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS";
 const SEND_POLICY = "optIn:MICROSOFT_TEAMS_TOOL_ALLOW_SEND";
 const TEAM_ID = { in: "path", type: "string", required: true, description: "Team id (the Microsoft 365 group id)" };
 const CHANNEL_ID = { in: "path", type: "string", required: true, description: "Channel id, e.g. 19:abc...@thread.tacv2" };
@@ -134,13 +136,23 @@ const buildSpec = (tokenUrl) => ({
     // The refresh grant gets every delegated permission the user consented to.
     scope: "https://graph.microsoft.com/.default offline_access",
   },
-  extraEnv: [TENANT_ENV],
+  extraEnv: [TENANT_ENV, API_EXTRA_PATHS_ENV],
   errors: GRAPH_ERRORS,
   apiRequest: { examplePath: "/me/joinedTeams" },
   operations: [...teamOperations, ...channelMessageOperations, ...chatOperations],
 });
 
-const basePluginDefinition = defineTenantAwarePlugin(buildSpec);
+// GET paths agent tools may reach through api_request: Teams, channels and chats. The token behind the plugin
+// (scope `.default`) may also cover mail, calendar and files, which belong to other plugins. Channel files
+// (`filesFolder`, drives) are blocked as well.
+const TOOL_API_PATHS = [/^\/me$/, /^\/me\/joinedteams$/, /^\/me\/chats(\/.*)?$/, /^\/teams\/[^/]+(\/.*)?$/, /^\/chats\/[^/]+(\/.*)?$/];
+const TOOL_API_BLOCKED_PATHS = [/(^|\/)(drive|drives|filesfolder|content)(\/|$)/];
+const basePluginDefinition = guardToolApiRequest(defineTenantAwarePlugin(buildSpec), {
+  allowedPaths: TOOL_API_PATHS,
+  blockedPaths: TOOL_API_BLOCKED_PATHS,
+  extraAllowedPathsEnv: API_EXTRA_PATHS_ENV,
+  reason: "agent tools may only read teams, channels and chats (not mail, calendar, files or other Graph data); use a workflow node",
+});
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {

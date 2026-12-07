@@ -13,6 +13,8 @@ const ENCODED_CHAT = "19%3Axyz%40unq.gbl.spaces";
 const page = (items) => ({ body: { value: items, "@odata.nextLink": `${GRAPH}/teams/t1/channels?$skiptoken=abc` } });
 
 describeRestPluginContract(pluginDefinition, {
+  // The generated suite calls api_request as a tool on "/anything"; the path policy is tested in api-request-policy.test.mjs.
+  environment: { MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS: "/anything" },
   operations: {
     get_me: { args: {}, request: { method: "GET", url: `${GRAPH}/me`, query: "absent" }, response: { body: { id: "u1", displayName: "Ada" } } },
     list_joined_teams: { args: {}, request: { method: "GET", url: `${GRAPH}/me/joinedTeams`, query: "absent" }, response: { body: { value: [{ id: "t1" }] } }, expect: { data: [{ id: "t1" }] } },
@@ -93,7 +95,7 @@ test("without MICROSOFT_TENANT_ID the common endpoint is used; malformed tenants
 });
 
 test("manifest lists the OAuth env, the tenant and the send opt-in", () => {
-  assert.deepEqual(buildManifest(pluginDefinition).permissions.env, ["MICROSOFT_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_REFRESH_TOKEN", "MICROSOFT_TENANT_ID", "MICROSOFT_TEAMS_TOOL_ALLOW_SEND", "MICROSOFT_TEAMS_TOOL_TOKEN_SOURCE"]);
+  assert.deepEqual(buildManifest(pluginDefinition).permissions.env, ["MICROSOFT_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_REFRESH_TOKEN", "MICROSOFT_TENANT_ID", "MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS", "MICROSOFT_TEAMS_TOOL_ALLOW_SEND", "MICROSOFT_TEAMS_TOOL_TOKEN_SOURCE"]);
 });
 
 test("Graph errors map by error.code", async () => {

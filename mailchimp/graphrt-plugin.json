@@ -2,6 +2,7 @@
   "name": "mailchimp",
   "version": "0.1.0",
   "description": "Mailchimp Marketing API: audiences, members and tags (by email), member search, campaigns and reports; campaign sends and deletes are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1291,7 +1292,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_audiences",
@@ -1346,7 +1350,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_audience",
@@ -1376,7 +1383,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_members",
@@ -1454,7 +1464,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_member",
@@ -1493,7 +1506,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_members",
@@ -1528,7 +1544,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upsert_member",
@@ -1613,7 +1632,11 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "list_member_tags",
@@ -1649,7 +1672,10 @@
         "required": [
           "list_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_member_tags",
@@ -1687,7 +1713,11 @@
           "list_id",
           "tags"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "list_campaigns",
@@ -1776,7 +1806,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_campaign",
@@ -1806,7 +1839,10 @@
         "required": [
           "campaign_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_campaign_content",
@@ -1836,7 +1872,10 @@
         "required": [
           "campaign_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_reports",
@@ -1889,7 +1928,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_report",
@@ -1919,7 +1961,10 @@
         "required": [
           "campaign_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1954,7 +1999,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

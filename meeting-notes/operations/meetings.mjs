@@ -12,8 +12,8 @@ import { INITIAL_STATE, observe } from "../lib/detector.mjs";
 import { invalidInput, pluginError } from "../lib/errors.mjs";
 import { LANGUAGE_PATTERN } from "../lib/settings.mjs";
 import {
-  activeRecording, defaultTitle, deleteAudio, describeMeeting, listMeetings, meetingFolder, newMeetingId, readMeeting,
-  STOP_REQUEST_FILE, TRACKS, writeMeeting,
+  activeRecording, cleanLabel, defaultTitle, deleteAudio, describeMeeting, listMeetings, meetingFolder, newMeetingId, readMeeting,
+  MAX_LABEL_LENGTH, MAX_TRACK_BYTES, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STOP_REQUEST_FILE, TRACKS, writeMeeting,
 } from "../lib/store.mjs";
 import { mergeTracks, renderTranscript } from "../lib/transcript.mjs";
 import { keepVoicedSegments, MIN_SPEECH_MS, parseWav, speechMs, voicedRanges } from "../lib/vad.mjs";
@@ -94,8 +94,8 @@ const startRecordingOperation = {
   parameters: {
     type: "object",
     properties: {
-      meeting_app: { type: "string", description: "The program of the meeting, e.g. from the meeting_detected trigger" },
-      meeting_title: { type: "string", description: "Title; default \"<app> meeting, <date time>\"" },
+      meeting_app: { type: "string", maxLength: MAX_LABEL_LENGTH, description: "The program of the meeting, e.g. from the meeting_detected trigger" },
+      meeting_title: { type: "string", maxLength: MAX_LABEL_LENGTH, description: "Title; default \"<app> meeting, <date time>\"" },
     },
   },
   run: async ({ client, args }) => {
@@ -103,13 +103,13 @@ const startRecordingOperation = {
     const now = new Date(client.now());
     const active = await activeRecording(meetingsDirectory, now);
     if (active) throw pluginError("invalid_input", `Already recording ${active.title} (${active.id}); stop it first`);
-    const app = args.meeting_app?.trim() || null;
+    const app = cleanLabel(args.meeting_app);
     const id = newMeetingId(now);
     const folder = meetingFolder(meetingsDirectory, id);
-    await fs.mkdir(folder, { recursive: true });
+    await fs.mkdir(folder, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
     const meeting = {
       id,
-      title: args.meeting_title?.trim() || defaultTitle(app, now),
+      title: cleanLabel(args.meeting_title) ?? defaultTitle(app, now),
       app,
       started_at: now.toISOString(),
       ended_at: null,
@@ -149,7 +149,7 @@ const stopRecordingOperation = {
     const meeting = await readMeeting(meetingsDirectory, id);
     if (!meeting) throw pluginError("not_found", `Meeting ${id} not found`);
     if (meeting.status === "recording") {
-      await fs.writeFile(join(meetingFolder(meetingsDirectory, id), STOP_REQUEST_FILE), new Date(client.now()).toISOString());
+      await fs.writeFile(join(meetingFolder(meetingsDirectory, id), STOP_REQUEST_FILE), new Date(client.now()).toISOString(), { mode: PRIVATE_FILE_MODE });
       const deadline = client.now() + STOP_WAIT_MS;
       for (;;) {
         const current = await readMeeting(meetingsDirectory, id);
@@ -205,6 +205,10 @@ async function transcribeMeeting(client, meeting, { language, keepAudio, signal 
       const audio = join(folder, file);
       let ranges;
       try {
+        const { size } = await fs.stat(audio);
+        if (size > MAX_TRACK_BYTES) {
+          throw invalidInput(`The ${track} track of meeting ${meeting.id} is too large to transcribe (${Math.round(size / 1048576)} MB, at most ${MAX_TRACK_BYTES / 1048576} MB)`);
+        }
         const pcm = parseWav(await fs.readFile(audio));
         ranges = voicedRanges(pcm);
       } catch (readError) {
@@ -222,13 +226,18 @@ async function transcribeMeeting(client, meeting, { language, keepAudio, signal 
     if (tracks.length === 0) throw pluginError("not_found", `Meeting ${meeting.id} has no recorded tracks`);
     const lines = mergeTracks(tracks);
     const text = renderTranscript(meeting.title, lines);
-    await fs.writeFile(join(folder, "transcript.json"), `${JSON.stringify(lines, null, 2)}\n`);
-    await fs.writeFile(join(folder, "transcript.md"), text);
+    await fs.writeFile(join(folder, "transcript.json"), `${JSON.stringify(lines, null, 2)}\n`, { mode: PRIVATE_FILE_MODE });
+    await fs.writeFile(join(folder, "transcript.md"), text, { mode: PRIVATE_FILE_MODE });
     if (!keepAudio) await deleteAudio(meetingsDirectory, meeting.id);
     await writeMeeting(meetingsDirectory, { ...meeting, status: "transcribed", error: null, audio_deleted: !keepAudio });
     return { text, lines };
   } catch (transcribeError) {
-    await writeMeeting(meetingsDirectory, { ...meeting, status: "failed", error: transcribeError.message });
+    try {
+      await writeMeeting(meetingsDirectory, { ...meeting, status: "failed", error: transcribeError.message });
+    } catch (recordError) {
+      // The transcription error is the one to report; say that the failed state could not be saved either.
+      transcribeError.message = `${transcribeError.message} (the failed state could not be saved: ${recordError.message})`;
+    }
     throw transcribeError;
   }
 }
@@ -260,8 +269,14 @@ const transcribeOperation = {
     if (meeting.status === "recording") throw invalidInput(`Meeting ${id} is still being recorded; stop it first`);
     const folder = meetingFolder(meetingsDirectory, id);
     if (meeting.status === "transcribed") {
-      const lines = JSON.parse(await fs.readFile(join(folder, "transcript.json"), "utf8"));
-      const text = await fs.readFile(join(folder, "transcript.md"), "utf8");
+      let lines;
+      let text;
+      try {
+        lines = JSON.parse(await fs.readFile(join(folder, "transcript.json"), "utf8"));
+        text = await fs.readFile(join(folder, "transcript.md"), "utf8");
+      } catch (readError) {
+        throw pluginError("not_found", `The transcript of meeting ${id} cannot be read (${readError.code ?? "damaged file"}); the files in ${folder} may have been removed`);
+      }
       return { data: { ...describeMeeting(meeting), text, lines } };
     }
     const work = transcribeMeeting(client, meeting, { language, keepAudio: args.keep_audio, signal });

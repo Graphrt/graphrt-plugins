@@ -6,7 +6,7 @@
  * Auth is a Server-to-Server OAuth app (account_credentials grant). The layer's oauth2 auth cannot send that grant,
  * so it is custom auth (lib/zoom-token.mjs); createClient registers the run's fetch for the token request.
  *
- * Agent policy: deleting a meeting is node only; tool results never contain start links, recording download/play/
+ * Agent policy: create_meeting and update_meeting need ZOOM_TOOL_ALLOW_WRITE=1 for agent tools; deleting a meeting is node only; tool results never contain start links, recording download/play/
  * share links or passcodes (lib/zoom-tool-safety.mjs); api_request as a tool may only GET an allowlist of read
  * paths. create_meeting does not expose invitee or alternative-host fields, so it sends no emails.
  */
@@ -14,6 +14,9 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./lib/shared/rest-response.mjs";
 import { ACCOUNT_ID_ENV, authorizeZoomRequest, CLIENT_ID_ENV, CLIENT_SECRET_ENV, invalidateZoomToken, registerRunSignal, registerTokenFetch } from "./lib/zoom-token.mjs";
 import { prepareMeetingUuid, restrictApiRequestForTools, stripBearerFields } from "./lib/zoom-tool-safety.mjs";
+
+// Agent tools may create or change meetings only when this is 1 (workflow nodes are not affected).
+const WRITE_OPT_IN = "optIn:ZOOM_TOOL_ALLOW_WRITE";
 
 const USER_ID = { in: "path", type: "string", required: true, description: 'User id, email, or "me" for the app\'s user context' };
 const MEETING_ID = { in: "path", type: "string", required: true, description: "Meeting id (numeric)" };
@@ -81,6 +84,7 @@ const meetingOperations = [
     method: "POST",
     path: "/users/{user_id}/meetings",
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "list_meetings for the user with meeting_type upcoming and look for the topic",
     params: { user_id: USER_ID, ...meetingFields, topic: { ...meetingFields.topic, required: true, minLength: 1 } },
   },
@@ -91,6 +95,7 @@ const meetingOperations = [
     method: "PATCH",
     path: "/meetings/{meeting_id}",
     write: "idempotent",
+    toolPolicy: WRITE_OPT_IN,
     params: { meeting_id: MEETING_ID, occurrence_id: { in: "query", type: "string", description: "Change only this occurrence" }, ...meetingFields },
   },
   {

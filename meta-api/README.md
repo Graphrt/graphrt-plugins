@@ -85,6 +85,19 @@ graphrt run meta-api/example.yaml --plugins .
 - **Polling:** graphrt plugins can't receive webhooks. To react to new comments or messages, run a workflow on a schedule that lists them.
 - **Messaging rules:** you can send free-form messages only within 24 hours of the person's last message. After that, use `messaging_type: MESSAGE_TAG` with `tag: HUMAN_AGENT`, which needs the approved Human Agent permission. Meta removed the other message tags in 2026.
 
+## Credentials, scopes and pricing
+- **Credential:** one Page access token in `META_ACCESS_TOKEN` (never an operation argument, except the per-node
+  `access_token` override). Get it from `GET /me/accounts` with a user token, or generate a long-lived system user
+  Page token in Business Settings. Page tokens from long-lived user tokens do not expire; revoke them by changing the
+  user's password or removing the app.
+- **Scopes:** see the permission table under [Prerequisites](#prerequisites). Grant only the areas you use, for
+  example `pages_read_engagement` alone for read-only workflows. Without App Review the app only works for people with a
+  role on it.
+- **Pricing:** Graph API calls are free. Rate limits apply per app, Page and Instagram account (an Instagram account may publish a limited
+  number of posts per 24 hours: see `get_instagram_publishing_limit`). Posts, replies and messages are public or reach real people, so they
+  are the "send" tools that an agent must confirm.
+- **Not for ads:** this plugin cannot read ad accounts (a Page token cannot). Use `meta-ads` for that.
+
 ## Agent policy
 Meta's [Developer Policies](https://developers.facebook.com/devpolicy) require consent before publishing on someone's
 behalf and forbid spam, so agent tools start read-only. Workflow nodes are never limited.

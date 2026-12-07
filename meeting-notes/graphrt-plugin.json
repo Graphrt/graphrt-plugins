@@ -110,10 +110,12 @@
         "properties": {
           "meeting_app": {
             "type": "string",
+            "maxLength": 200,
             "description": "The program of the meeting, e.g. from the meeting_detected trigger"
           },
           "meeting_title": {
             "type": "string",
+            "maxLength": 200,
             "description": "Title; default \"<app> meeting, <date time>\""
           }
         }

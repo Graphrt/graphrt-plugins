@@ -14,8 +14,10 @@ import { GRAPH_ERRORS } from "./lib/graph-errors.mjs";
 import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMail } from "./lib/mail-message.mjs";
 import { assertNoAllowlistForUncheckedSend, replaceOperation } from "./lib/recipient-policy.mjs";
+import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
+const API_EXTRA_PATHS_ENV = "MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS";
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 const MESSAGE_ID = { in: "path", type: "string", required: true, description: "Message id" };
 const EVENT_ID = { in: "path", type: "string", required: true, description: "Event id" };
@@ -222,7 +224,7 @@ const buildSpec = (tokenUrl) => ({
     refreshTokenEnv: "MICROSOFT_REFRESH_TOKEN",
     scope: "https://graph.microsoft.com/.default offline_access",
   },
-  extraEnv: [TENANT_ENV, RECIPIENT_ALLOWLIST_ENV],
+  extraEnv: [TENANT_ENV, RECIPIENT_ALLOWLIST_ENV, API_EXTRA_PATHS_ENV],
   errors: GRAPH_ERRORS,
   apiRequest: { examplePath: "/me/mailFolders/inbox" },
   operations: [...userOperations, ...mailReads, ...mailWrites, ...calendarOperations],
@@ -238,12 +240,27 @@ const refuseWhileAllowlisted = (operation) => ({
   },
 });
 
-const basePluginDefinition = [
+const mailAndCalendarDefinition = [
   ["send_mail", wrapSendMail],
   ["create_draft", wrapCreateDraft],
   ["reply_to_message", refuseWhileAllowlisted],
   ["update_event", refuseWhileAllowlisted],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), defineTenantAwarePlugin(buildSpec));
+
+// GET paths agent tools may reach through api_request: the profile, the user's mail and calendar, and the directory.
+// The token behind the plugin (scope `.default`) may also cover files, Teams chats and more, which belong to the
+// onedrive and microsoft-teams plugins and must not be readable through this one.
+const TOOL_API_PATHS = [
+  /^\/me$/,
+  /^\/me\/(messages|mailfolders|events|calendars|calendar|calendarview|outlook|inferenceclassification)(\/.*)?$/,
+  /^\/users$/,
+  /^\/users\/[^/]+$/,
+];
+const basePluginDefinition = guardToolApiRequest(mailAndCalendarDefinition, {
+  allowedPaths: TOOL_API_PATHS,
+  extraAllowedPathsEnv: API_EXTRA_PATHS_ENV,
+  reason: "agent tools may only read the user's profile, mail, calendar and directory (not files, Teams chats or other Graph data); use a workflow node",
+});
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {

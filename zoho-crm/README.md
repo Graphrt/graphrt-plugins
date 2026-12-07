@@ -40,6 +40,7 @@ graphrt plugin install ./zoho-crm
 | `ZOHO_CLIENT_SECRET` | yes* | Client secret |
 | `ZOHO_REFRESH_TOKEN` | yes* | Refresh token (offline access) |
 | `ZOHO_DATA_CENTER` | outside the US | `us` (default, zoho.com), `eu`, `in`, `au`, `jp`, `ca`, `cn`, `sa` or `uk`: picks both the API host (`www.zohoapis.<tld>`) and the accounts host for tokens |
+| `ZOHO_CRM_TOOL_ALLOW_WRITE` | no | Set to `1` to let agents call `insert_records`, `update_records` and `upsert_records` as tools (nodes always can) |
 | `ZOHO_ACCESS_TOKEN` | no | A short-lived access token used as is when the refresh trio is not set (expires after an hour) |
 
 \* Or `ZOHO_ACCESS_TOKEN`. A node can pass `access_token` (used as is; needs `--trust-plugin zoho-crm`).
@@ -82,7 +83,9 @@ COQL and search criteria are passed as written: escape quotes (COQL) and `(`, `)
 come from user input.
 
 ## Agent policy
-- Reads, `insert_records`, `update_records` and `upsert_records` are tools.
+- Reads are tools.
+- **Opt-in writes** (`ZOHO_CRM_TOOL_ALLOW_WRITE=1`): `insert_records`, `update_records`, `upsert_records`. Without it
+  tool calls are refused with `permission_denied`; workflow nodes are unaffected.
 - Writes send `trigger: []` by default, so no workflow rules (which can send emails), approvals or blueprints run;
   a caller has to ask for them with `trigger: ["workflow"]` etc.
 - `delete_records` is node only.

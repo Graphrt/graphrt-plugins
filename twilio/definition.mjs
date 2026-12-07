@@ -209,5 +209,7 @@ export const pluginDefinition = withToolEffects(basePluginDefinition, {
     "lookup_phone_number", "get_balance", "list_messages", "get_message", "list_calls", "get_call", "api_request",
     "lookup_phone_number_data",
   ],
+  // Paid Lookup data packages are billed per package: an agent asks before buying them.
+  pay: ["lookup_phone_number_data"],
   send: ["send_sms", "send_whatsapp"],
 });

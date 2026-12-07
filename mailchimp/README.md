@@ -89,6 +89,8 @@ MAILCHIMP_API_KEY=...-us21 graphrt run mailchimp/example.yaml --plugins .
   `/campaigns`, `/campaign-folders`, `/reports`, `/templates` and `/template-folders`, without
   `/lists/<id>/webhooks`. Paths are percent-decoded repeatedly before the check, and `.`, `..`, empty segments and
   encoded slashes or backslashes are refused, so `/lists/x/members/%2e%2e/webhooks` cannot reach a webhook config.
+- Tool effects: `upsert_member` and `update_member_tags` are classified `write` and `send` (a confirmation email or
+  an automation can reach the person), so graphrt 1.0+ asks a person before an agent calls them; everything else a tool does is `read`.
 - A `subscriber_hash` given together with `email` or `email_address` must be the hash of that address.
 
 ## Errors

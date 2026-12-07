@@ -11,6 +11,25 @@ export const TRACKS = [{ track: "mic", file: "mic.wav" }, { track: "system", fil
 const MEETING_ID = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
 const META_FILE = "meta.json";
 export const STOP_REQUEST_FILE = "stop.request";
+/** Meetings are private: only the owner reads the folders and files. */
+export const PRIVATE_DIRECTORY_MODE = 0o700;
+export const PRIVATE_FILE_MODE = 0o600;
+/** Longest title or app name kept (the text goes into meta.json and the transcript heading). */
+export const MAX_LABEL_LENGTH = 200;
+/** Largest track read into memory for transcription (about 4.5 hours of 16 kHz mono 16-bit audio). */
+export const MAX_TRACK_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Cleans free text from a workflow: control characters (newlines too) become spaces, the length is capped.
+ *
+ * @param value - Text (string|undefined|null)
+ * @returns Single-line text, or null when nothing is left (string|null)
+ */
+export function cleanLabel(value) {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_LABEL_LENGTH).trim();
+  return cleaned === "" ? null : cleaned;
+}
 
 /** Whether `id` has the shape of a meeting id (it never leaves the meetings directory). */
 export const isMeetingId = (id) => typeof id === "string" && MEETING_ID.test(id);
@@ -60,9 +79,9 @@ export async function readMeeting(meetingsDirectory, id) {
 /** Writes meta.json atomically (temporary file, then rename). */
 export async function writeMeeting(meetingsDirectory, meeting) {
   const folder = meetingFolder(meetingsDirectory, meeting.id);
-  await fs.mkdir(folder, { recursive: true });
+  await fs.mkdir(folder, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
   const temporary = join(folder, `${META_FILE}.tmp`);
-  await fs.writeFile(temporary, `${JSON.stringify(meeting, null, 2)}\n`);
+  await fs.writeFile(temporary, `${JSON.stringify(meeting, null, 2)}\n`, { mode: PRIVATE_FILE_MODE });
   await fs.rename(temporary, join(folder, META_FILE));
 }
 

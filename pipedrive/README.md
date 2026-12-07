@@ -31,7 +31,7 @@ graphrt plugin install ./pipedrive
 ```
 No `npm install` needed: the plugin has no dependencies.
 
-## Configuration
+## Configuration (credentials and scopes)
 | Env var | Required | Description |
 |---|---|---|
 | `PIPEDRIVE_API_TOKEN` | yes | Personal API token, sent in the `x-api-token` header (never in the URL) |
@@ -44,6 +44,11 @@ A node may pass `access_token` to use another API token for that call.
 token. It acts as you, with your permissions and visibility. Treat it like a password; regenerating it invalidates
 the old one. (OAuth apps from the Marketplace are not supported by this plugin yet.)
 
+**Scopes:** a personal API token has no scopes: it acts as its user, with that user's permission set and
+visibility groups, so use a token of a user who may only see what the workflow needs. OAuth scopes (`deals:full`,
+`contacts:full`, `activities:full`, ...) apply only to a Marketplace app token passed as `access_token`.
+
+## Pricing
 **Billing and limits:** API access is part of every paid plan (no per-call charge). Requests are limited by a daily
 token budget per company (depending on plan and seats) and burst limits; each endpoint costs tokens (v2 lists 10,
 gets 1, searches 20, creates and updates 5, deletes 3). A `429` is reported as `rate_limited`.

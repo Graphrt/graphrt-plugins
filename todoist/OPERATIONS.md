@@ -27,5 +27,5 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `delete_task` | Delete a task and its sub-tasks | **task_id** |
 | `list_labels` | Personal labels | cursor, limit |
 | `list_comments` | Comments of a task or of a project (give exactly one of task_id, project_id) | task_id, project_id, cursor, limit |
-| `add_comment` | Comment on a task or a project (give exactly one of task_id, project_id); uids_to_notify notifies project collaborators | **content**, task_id, project_id, uids_to_notify |
+| `add_comment` | Comment on a task or a project (give exactly one of task_id, project_id); uids_to_notify notifies project collaborators (as an agent tool only when TODOIST_TOOL_ALLOW_COMMENT=1) | **content**, task_id, project_id, uids_to_notify |
 | `api_request` | Call any Todoist API v1 endpoint that has no dedicated operation, e.g. path "/projects/{project_id}/collaborators". Only the API's own host is allowed. Agent tools may only read /projects, /sections, /tasks, /labels, /comments and /folders paths. | method, **path**, query, body |

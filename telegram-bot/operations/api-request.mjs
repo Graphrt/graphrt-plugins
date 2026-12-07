@@ -6,12 +6,15 @@
  * - only GET and POST (the methods the Bot API accepts);
  * - methods that reroute or disable the bot (webhooks, logOut, close) and getUpdates are refused: they are
  *   node-only operations, have a dedicated operation, or are deliberately unsupported;
- * - agent tool calls may only use get* methods (even GET can send or pay in the Bot API).
+ * - agent tool calls may only use methods on an explicit read allowlist (even GET can send or pay in the Bot API,
+ *   and a get* name is no promise: newer methods such as getManagedBotToken return credentials).
+ * - tool results are truncated like the other plugins' tool output.
  * Responses are redacted (the token is a secret) and the Bot API `result` is returned.
  */
 import { createApiRequestOperation } from "../lib/shared/api-request-operation.mjs";
 import { rejectInput } from "../lib/arguments.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
+import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "../lib/shared/rest-response.mjs";
 
 const BOT_METHOD_PATH_PATTERN = /^\/[A-Za-z][A-Za-z0-9]{0,63}$/;
 const ALLOWED_HTTP_METHODS = new Set(["GET", "POST"]);
@@ -23,15 +26,21 @@ const REFUSED_BOT_METHODS = new Map([
   ["close", "closing the bot instance is not supported"],
   ["getupdates", "use get_updates, which keeps the update offset consistent"],
 ]);
-// Agent tool calls may only read: in the Bot API even GET can send, pay or delete, so the rule is by method name.
-const TOOL_READ_METHOD_PATTERN = /^get/i;
+// Agent tool calls may only call these read methods (lower case; names are case-insensitive in the Bot API).
+// An allowlist, not a `get*` prefix: the Bot API also has get* methods that return credentials or private data.
+export const TOOL_READ_METHODS = new Set([
+  "getme", "getchat", "getchatadministrators", "getchatmember", "getchatmembercount", "getchatmenubutton",
+  "getfile", "getuserprofilephotos", "getmycommands", "getmyname", "getmydescription", "getmyshortdescription",
+  "getmydefaultadministratorrights", "getforumtopiciconstickers", "getstickerset", "getcustomemojistickers",
+  "getavailablegifts", "getmystarbalance", "getgamehighscores",
+]);
 
 const sharedApiRequestOperation = createApiRequestOperation({ apiName: "Telegram Bot API", examplePath: "/getMyCommands" });
 
 function checkToolRequest(args, source) {
-  if (source !== "tool" || TOOL_READ_METHOD_PATTERN.test(args.path.slice(1))) return;
+  if (source !== "tool" || TOOL_READ_METHODS.has(args.path.slice(1).toLowerCase())) return;
   throw new PluginError(
-    `${args.path.slice(1)} is not available to agents through api_request: only get* methods are; use a dedicated operation or a workflow node`,
+    `${args.path.slice(1)} is not available to agents through api_request: only read methods such as getChat, getMyCommands or getFile are; use a dedicated operation or a workflow node`,
     { kind: "permission_denied" },
   );
 }
@@ -51,6 +60,7 @@ export const apiRequestOperation = {
     checkBotMethodRequest(context.args);
     checkToolRequest(context.args, context.source);
     const { data } = await sharedApiRequestOperation.run(context);
-    return { data: data?.result ?? null };
+    const result = data?.result ?? null;
+    return { data: context.source === "tool" ? truncateForTool(result, DEFAULT_TOOL_OUTPUT) : result };
   },
 };
