@@ -9,7 +9,6 @@ import { assertRecipientsAllowed, normalizeAddresses } from "./recipient-policy.
 
 export const SEND_OPT_IN_ENV = "BREVO_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "BREVO_TOOL_RECIPIENT_ALLOWLIST";
-export const ALLOW_ANY_RECIPIENT_ENV = "BREVO_TOOL_ALLOW_ANY_RECIPIENT";
 const RECIPIENT_FIELDS = ["to", "cc", "bcc"];
 const ADDRESS_HEADER_NAMES = new Set(["to", "cc", "bcc", "reply-to", "from", "sender"]);
 
@@ -82,7 +81,7 @@ export function wrapTransactionalSend(operation) {
       if (context.source === "tool" && context.environment?.[SEND_OPT_IN_ENV] !== "1") return operation.run(context);
       const recipientAddresses = collectRecipientAddresses(context.args);
       assertNoAddressHeadersForTools(context);
-      assertRecipientsAllowed(context, recipientAddresses, RECIPIENT_ALLOWLIST_ENV, ALLOW_ANY_RECIPIENT_ENV);
+      assertRecipientsAllowed(context, recipientAddresses, RECIPIENT_ALLOWLIST_ENV);
       return operation.run(context);
     },
   };
