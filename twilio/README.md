@@ -108,6 +108,7 @@ TWILIO_ACCOUNT_SID=AC... TWILIO_AUTH_TOKEN=... graphrt run twilio/example.yaml -
 - `lookup_phone_number_data` is paid (billed per data package and lookup; prices per package are on
   <https://www.twilio.com/en-us/user-authentication-identity/pricing/lookup>): a tool only with
   `TWILIO_TOOL_ALLOW_LOOKUP=1`, "unsafe" and never retried. The basic `lookup_phone_number` is free and always a tool.
+- Tool effects: the send tools are `send`, `lookup_phone_number_data` is `read` and `pay`; hosts that support effects (Graphrt 0.7.0+) make an agent ask a person first.
 
 ## Errors
 Twilio answers `{code, message, more_info, status}`. `20003` (and HTTP 401) → `auth_error`, `20404` → `not_found`,

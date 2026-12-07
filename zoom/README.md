@@ -40,6 +40,7 @@ graphrt plugin install ./zoom
 | `ZOOM_ACCOUNT_ID` | Account ID of the Server-to-Server OAuth app |
 | `ZOOM_CLIENT_ID` | Client ID of the app |
 | `ZOOM_CLIENT_SECRET` | Client secret of the app (redacted everywhere) |
+| `ZOOM_TOOL_ALLOW_WRITE` | Optional. `1` lets agent tools call `create_meeting` and `update_meeting` |
 
 The plugin POSTs `grant_type=account_credentials&account_id=...` to `https://zoom.us/oauth/token` with Basic
 client ID and secret. The access token lasts an hour. It is cached in memory until a minute before it expires, and
@@ -85,7 +86,7 @@ ZOOM_ACCOUNT_ID=... ZOOM_CLIENT_ID=... ZOOM_CLIENT_SECRET=... graphrt run zoom/e
   `get_past_meeting`, `list_past_meeting_participants` or `get_meeting_recordings`.
 
 ## Agent policy
-- Reads, `create_meeting` and `update_meeting` are tools. `create_meeting` offers no invitee, alternative-host or
+- Reads are tools. `create_meeting` and `update_meeting` are tools only when `ZOOM_TOOL_ALLOW_WRITE=1` (they create or change real meetings, including passcodes and join settings); workflow nodes are not affected. `create_meeting` offers no invitee, alternative-host or
   registrant fields, so it sends no emails. Share `join_url` yourself.
 - `delete_meeting` is node only. Its reminder options email registrants and hosts.
 - Tool results never contain `start_url` (host start link with a ZAK token), recording `download_url`,

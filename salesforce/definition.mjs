@@ -19,6 +19,9 @@ import {
   REFRESH_TOKEN_ENV,
   SALESFORCE_HOST_SUFFIX,
 } from "./lib/salesforce-org.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
+
+const WRITE_OPT_IN = "optIn:SALESFORCE_TOOL_ALLOW_WRITE";
 
 const SOBJECT = { in: "path", type: "string", required: true, description: "sObject API name, e.g. Account, Contact, Opportunity, Invoice__c" };
 const RECORD_ID = { in: "path", type: "string", required: true, description: "15- or 18-character record id" };
@@ -93,6 +96,7 @@ const recordOperations = [
     path: "/sobjects/{sobject}",
     bodyMode: "raw",
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "query the sObject for the record (e.g. by Name and CreatedDate = TODAY)",
     params: { sobject: SOBJECT, fields: RECORD_FIELDS },
   },
@@ -105,6 +109,7 @@ const recordOperations = [
     bodyMode: "raw",
     // Setting the same field values again is harmless.
     write: "idempotent",
+    toolPolicy: WRITE_OPT_IN,
     params: { sobject: SOBJECT, record_id: RECORD_ID, fields: RECORD_FIELDS },
   },
   {
@@ -116,6 +121,7 @@ const recordOperations = [
     bodyMode: "raw",
     // Keyed by the external id: a repeat updates the same record with the same values.
     write: "idempotent",
+    toolPolicy: WRITE_OPT_IN,
     params: {
       sobject: SOBJECT,
       external_id_field: { in: "path", type: "string", required: true, description: "External id field API name, e.g. Customer_Number__c" },
@@ -201,4 +207,14 @@ const acceptNextRecordsUrl = (operation) => ({
 });
 
 const orgDefinition = defineOrgAwarePlugin(buildSpec);
-export const pluginDefinition = { ...orgDefinition, operations: orgDefinition.operations.map((operation) => (operation.name === "query_more" ? acceptNextRecordsUrl(operation) : operation)) };
+const basePluginDefinition = { ...orgDefinition, operations: orgDefinition.operations.map((operation) => (operation.name === "query_more" ? acceptNextRecordsUrl(operation) : operation)) };
+
+// What each tool does besides answering (manifest `effects`). Record writes can fire the org's flows and triggers
+// (which may send email), so they are opt-in for tools.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: [
+    "get_limits", "describe_global", "describe_sobject", "query", "query_all", "query_more", "search",
+    "list_recently_viewed", "get_updated", "get_deleted", "get_record", "get_record_by_external_id", "api_request",
+  ],
+  write: ["create_record", "update_record", "upsert_record"],
+});

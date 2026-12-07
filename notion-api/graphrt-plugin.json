@@ -15,6 +15,7 @@
     "env": [
       "NOTION_TOKEN",
       "NOTION_TOOL_ALLOW_PEOPLE",
+      "NOTION_TOOL_ALLOW_COMMENT",
       "NOTION_API_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -556,7 +557,7 @@
     {
       "kind": "notion-api.add_comment",
       "title": "Add comment",
-      "description": "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome.",
+      "description": "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome. Agent tools need NOTION_TOOL_ALLOW_COMMENT=1.",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -1006,7 +1007,7 @@
     },
     {
       "name": "add_comment",
-      "description": "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome.",
+      "description": "Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome. Agent tools need NOTION_TOOL_ALLOW_COMMENT=1.",
       "parameters": {
         "type": "object",
         "properties": {

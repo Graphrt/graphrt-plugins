@@ -149,3 +149,30 @@ test("isSlackReadMethodPath accepts read methods only", () => {
   for (const readPath of ["/team.info", "/conversations.list", "/users.getPresence", "/admin.users.list", "/users.lookupByEmail?email=a", "/bookmarks.list"]) assert.equal(isSlackReadMethodPath(readPath), true, readPath);
   for (const writePath of ["/chat.postMessage", "/conversations.join", "/files.getUploadURLExternal", "/chat.delete", "/conversations.list/../chat.postMessage", "/anything", "/users.setPresence"]) assert.equal(isSlackReadMethodPath(writePath), false, writePath);
 });
+
+test("more Slack error codes map to typed errors (access, edit window, missing argument)", async () => {
+  const cases = [["access_denied", "permission_denied"], ["cant_delete_message", "permission_denied"], ["edit_window_closed", "invalid_input"], ["missing_argument", "invalid_input"], ["too_many_reactions", "invalid_input"]];
+  for (const [code, kind] of cases) {
+    const { error } = await runSlack("update_message", { channel: "C1", ts: "1.0", text: "x" }, { responses: [{ body: { ok: false, error: code } }] });
+    assert.equal(error.kind, kind, code);
+  }
+});
+
+test("upload_file refuses thread_ts without channel_id before any request", () =>
+  withUploadDirectory(async (directory) => {
+    const { error, calls } = await runSlack("upload_file", { file: join(directory, "report.txt"), thread_ts: "1.0" }, { environment: { SLACK_UPLOAD_DIR: directory } });
+    assert.equal(error.kind, "invalid_input");
+    assert.equal(calls.length, 0);
+  }));
+
+test("post_message and update_message as tools need SLACK_TOOL_ALLOW_SEND=1; reactions do not", async () => {
+  for (const [operation, args] of [["post_message", { channel: "C1", text: "x" }], ["update_message", { channel: "C1", ts: "1.0", text: "x" }]]) {
+    const refused = await runSlack(operation, args, { source: "tool" });
+    assert.equal(refused.error.kind, "permission_denied", operation);
+    assert.equal(refused.calls.length, 0);
+    const allowed = await runSlack(operation, args, { source: "tool", responses: [{ body: { ok: true } }], environment: { SLACK_TOOL_ALLOW_SEND: "1" } });
+    if (allowed.error) throw allowed.error;
+  }
+  const reaction = await runSlack("add_reaction", { channel: "C1", timestamp: "1.0", name: "thumbsup" }, { source: "tool", responses: [{ body: { ok: true } }] });
+  if (reaction.error) throw reaction.error;
+});

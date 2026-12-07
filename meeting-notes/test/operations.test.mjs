@@ -4,11 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { buildManifest } from "../lib/shared/operations.mjs";
 import { pluginDefinition } from "../definition.mjs";
-import { readMeeting, STOP_REQUEST_FILE, writeMeeting } from "../lib/store.mjs";
+import { cleanLabel, MAX_LABEL_LENGTH, MAX_TRACK_BYTES, readMeeting, STOP_REQUEST_FILE, writeMeeting } from "../lib/store.mjs";
 import { CONSENT_REMINDER } from "../operations/meetings.mjs";
 import { wav, withPlugin, ZOOM } from "./helpers.mjs";
 
@@ -172,5 +172,38 @@ test("ids and languages are checked", async () => {
     await assert.rejects(runOperation("transcribe", { meeting_id: "20261126-090000-abcdef", language: "english!" }, AS_NODE), { kind: "invalid_input" });
     await assert.rejects(runOperation("transcribe", { meeting_id: "20261126-090000-abcdef" }, AS_NODE), { kind: "not_found" });
     await assert.rejects(runOperation("stop_recording", {}, AS_NODE), { kind: "not_found" });
+  });
+});
+
+test("titles and app names are single-line and capped, and meeting files are private", async () => {
+  await withPlugin({ ...fakeSupervisor({ started: 0 }) }, async ({ runOperation, directory }) => {
+    const { data } = await runOperation("start_recording", { meeting_app: "Zoom\n# injected", meeting_title: `Weekly\nsync ${"x".repeat(500)}` }, AS_NODE);
+    assert.equal(data.meeting_app, "Zoom # injected");
+    assert.ok(data.meeting_title.startsWith("Weekly sync "));
+    assert.ok(data.meeting_title.length <= MAX_LABEL_LENGTH);
+    const folder = join(directory, data.meeting_id);
+    assert.equal((await stat(folder)).mode & 0o077, 0, "the meeting folder is for the owner only");
+    assert.equal((await stat(join(folder, "meta.json"))).mode & 0o077, 0, "meta.json is for the owner only");
+  });
+  assert.equal(cleanLabel("   "), null);
+  assert.equal(cleanLabel(undefined), null);
+});
+
+test("a track over the size cap is refused with a clear error and marks the meeting failed", async () => {
+  await withPlugin({ ...fakeSupervisor({ started: 0 }) }, async ({ runOperation, directory }) => {
+    await installFakeWhisper(directory);
+    const { data } = await runOperation("start_recording", {}, AS_NODE);
+    await runOperation("stop_recording", {}, AS_NODE);
+    await truncate(join(directory, data.meeting_id, "system.wav"), MAX_TRACK_BYTES + 1);
+    await assert.rejects(runOperation("transcribe", { meeting_id: data.meeting_id }, AS_NODE), { kind: "invalid_input", message: /too large to transcribe/ });
+    assert.equal((await readMeeting(directory, data.meeting_id)).status, "failed");
+  });
+});
+
+test("a transcribed meeting whose transcript files are gone gives a clear not_found", async () => {
+  await withPlugin({}, async ({ runOperation, directory }) => {
+    const id = "20261126-090000-abcdef";
+    await writeMeeting(directory, { id, title: "Gone", app: null, started_at: "2026-11-26T09:00:00.000Z", ended_at: "2026-11-26T09:30:00.000Z", status: "transcribed" });
+    await assert.rejects(runOperation("transcribe", { meeting_id: id }, AS_NODE), { kind: "not_found", message: /cannot be read/ });
   });
 });

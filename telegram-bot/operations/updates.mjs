@@ -6,6 +6,7 @@
  */
 import { ALLOWED_UPDATES_PROPERTY, rejectInput } from "../lib/arguments.mjs";
 import { callBotMethod } from "../lib/client.mjs";
+import { DEFAULT_TOOL_OUTPUT } from "../lib/shared/rest-response.mjs";
 
 const MAX_LONG_POLL_SECONDS = 25;
 // Telegram answers a long poll after `timeout` seconds; the request gets this much on top before it is abandoned.
@@ -41,7 +42,30 @@ function nextCursorOf(updates) {
   return Number.isFinite(highestUpdateId) ? String(highestUpdateId + 1) : null;
 }
 
-async function runGetUpdates({ client, args, signal }) {
+// An agent tool result is capped like other plugins' tool output. Updates that do not fit are left out AND left
+// unconfirmed: next_cursor points after the last update returned, so the next call delivers the rest.
+export const TOOL_UPDATES_MAX_CHARS = DEFAULT_TOOL_OUTPUT.maxChars;
+
+/**
+ * Keeps the leading updates whose JSON fits in the tool output cap (at least one, so polling always advances).
+ *
+ * @param updates - Updates from getUpdates (object[])
+ * @param maxChars - Cap on the JSON text length (number)
+ * @returns The updates that fit (object[])
+ */
+export function fitUpdatesForTool(updates, maxChars = TOOL_UPDATES_MAX_CHARS) {
+  const kept = [];
+  let usedChars = 2;
+  for (const update of updates) {
+    const updateChars = JSON.stringify(update).length + 1;
+    if (kept.length > 0 && usedChars + updateChars > maxChars) break;
+    kept.push(update);
+    usedChars += updateChars;
+  }
+  return kept;
+}
+
+async function runGetUpdates({ client, args, signal, source }) {
   const params = {
     offset: resolveOffset(args),
     limit: args.limit,
@@ -50,7 +74,9 @@ async function runGetUpdates({ client, args, signal }) {
     allowed_updates: args.allowed_updates === undefined ? undefined : JSON.stringify(args.allowed_updates),
   };
   const updates = await callBotMethod(client, "getUpdates", { params, signal, read: true, timeoutMs: getUpdatesTimeoutMs(args.long_poll_seconds) });
-  return { data: updates ?? [], next_cursor: nextCursorOf(updates) };
+  const received = updates ?? [];
+  const returned = source === "tool" ? fitUpdatesForTool(received) : received;
+  return { data: returned, next_cursor: nextCursorOf(returned) };
 }
 
 export const updateOperations = [

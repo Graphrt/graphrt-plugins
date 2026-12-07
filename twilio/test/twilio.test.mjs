@@ -128,3 +128,43 @@ test("paid lookups need TWILIO_TOOL_ALLOW_LOOKUP=1 as a tool; the free lookup do
   const free = await runTwilio("lookup_phone_number", { phone_number: "+6281234567890" }, { responses: [{ body: { valid: true } }] });
   if (free.error) throw free.error;
 });
+
+test("paid lookup data is classified as a pay effect and sends Fields comma-separated", async () => {
+  const manifest = buildManifest(pluginDefinition);
+  const lookupTool = manifest.tools.find((tool) => tool.name === "lookup_phone_number_data");
+  assert.deepEqual(lookupTool.effects, ["read", "pay"]);
+  const allowed = await runTwilio("lookup_phone_number_data", { phone_number: "+6281234567890", fields: ["line_type_intelligence", "sim_swap"] }, { environment: { TWILIO_TOOL_ALLOW_LOOKUP: "1" }, responses: [{ body: { valid: true } }] });
+  if (allowed.error) throw allowed.error;
+  assert.equal(new URL(allowed.calls[0].url).searchParams.get("Fields"), "line_type_intelligence,sim_swap");
+  assert.equal(new URL(allowed.calls[0].url).origin, "https://lookups.twilio.com");
+});
+
+test("get_message and get_call read one record by SID", async () => {
+  const message = await runTwilio("get_message", { message_sid: "SM1" }, { responses: [{ body: { sid: "SM1", status: "delivered" } }] });
+  if (message.error) throw message.error;
+  assert.equal(message.calls[0].url, `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages/SM1.json`);
+  const call = await runTwilio("get_call", { call_sid: "CA1" }, { responses: [{ body: { sid: "CA1" } }] });
+  if (call.error) throw call.error;
+  assert.match(call.calls[0].url, /\/Calls\/CA1\.json$/);
+});
+
+test("list_calls sends its filters and returns items with a cursor", async () => {
+  const { output, error, calls } = await runTwilio("list_calls", { status: "completed", page_size: 5 }, { responses: [{ body: { calls: [{ sid: "CA1" }], next_page_uri: null } }] });
+  if (error) throw error;
+  assert.deepEqual(output, { data: [{ sid: "CA1" }], next_cursor: null });
+  assert.equal(new URL(calls[0].url).searchParams.get("Status"), "completed");
+});
+
+test("create_call and delete_message work for nodes only, never retried on 5xx", async () => {
+  const placed = await runTwilio("create_call", { to: "+62 812 3456 7890", from: "+15005550006", twiml: "<Response/>" }, { source: "node" });
+  if (placed.error) throw placed.error;
+  assert.equal(formOf(placed.calls[0]).To, "+6281234567890");
+  assert.equal(placed.calls[0].method, "POST");
+  const asTool = await runTwilio("create_call", { to: "+6281234567890", from: "+15005550006", twiml: "<Response/>" });
+  assert.ok(asTool.error);
+  assert.equal(asTool.calls.length, 0);
+  const deleted = await runTwilio("delete_message", { message_sid: "SM1" }, { source: "node", responses: [{ status: 503, body: {} }, { status: 204, body: {} }] });
+  assert.equal(deleted.calls.length, 1);
+  assert.equal(deleted.calls[0].method, "DELETE");
+  assert.equal(deleted.error.retryable, false);
+});

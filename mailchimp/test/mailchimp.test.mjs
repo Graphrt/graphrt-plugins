@@ -131,3 +131,20 @@ test("Mailchimp problem+json errors map to kinds", () => {
     assert.ok(parsed.message.startsWith(body.detail), parsed.message);
   }
 });
+
+test("tool effects: reads are read, member writes are write and send, and no node-only operation has effects", () => {
+  const { tools } = buildManifest(pluginDefinition);
+  const effectsByName = Object.fromEntries(tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByName.upsert_member, ["write", "send"]);
+  assert.deepEqual(effectsByName.update_member_tags, ["write", "send"]);
+  assert.deepEqual(effectsByName.get_member, ["read"]);
+  assert.deepEqual(effectsByName.api_request, ["read"]);
+});
+
+test("the API key never appears in an error message", async () => {
+  const { error } = await runMailchimp("get_audience", { list_id: "l1" }, {
+    responses: [{ status: 401, body: { title: "API Key Invalid", status: 401, detail: `key ${ENVIRONMENT.MAILCHIMP_API_KEY} rejected` } }],
+  });
+  assert.equal(error.kind, "auth_error");
+  assert.equal(error.message.includes(ENVIRONMENT.MAILCHIMP_API_KEY), false);
+});

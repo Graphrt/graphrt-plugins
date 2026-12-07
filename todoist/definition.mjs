@@ -5,12 +5,14 @@
  * `next_cursor`). Built with the declarative REST layer (docs/declarative-plugins.md).
  *
  * Agent policy: deleting tasks is node only; get_user drops the token fields; api_request as a tool only reads the
- * paths in lib/todoist-policy.mjs.
+ * paths in lib/todoist-policy.mjs; add_comment (notifies collaborators) is a tool only with TODOIST_TOOL_ALLOW_COMMENT=1.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestForTools, withoutUserSecrets } from "./lib/todoist-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
+// Comments reach other people (collaborators of shared projects, uids_to_notify), so tools need an explicit opt-in.
+const COMMENT_OPT_IN_ENV = "TODOIST_TOOL_ALLOW_COMMENT";
 const PROJECT_ID = { in: "path", type: "string", required: true, description: "Project id (from list_projects)" };
 const TASK_ID = { in: "path", type: "string", required: true, description: "Task id (from list_tasks)" };
 const resultsPage = (dataPath = "results") => ({ dataPath, cursorPath: "next_cursor", cursorParam: "cursor", limitParam: "limit", maxLimit: 200, defaultLimit: 50 });
@@ -196,6 +198,7 @@ const labelAndCommentOperations = [
     method: "POST",
     path: "/comments",
     write: "unsafe",
+    toolPolicy: `optIn:${COMMENT_OPT_IN_ENV}`,
     checkHint: "list_comments for the task or project",
     params: {
       content: { in: "body", type: "string", required: true, minLength: 1, description: "Comment text (markdown allowed)" },
@@ -214,6 +217,7 @@ export const restDefinition = defineRestPlugin({
   baseUrl: "https://api.todoist.com/api/v1",
   toolUserToken: true,
   auth: { type: "bearer", env: "TODOIST_API_TOKEN" },
+  extraEnv: [COMMENT_OPT_IN_ENV],
   // Errors: {"error_tag": "UNAUTHORIZED", "error_code": 477, "error": "Unauthorized", "http_code": 401,
   // "error_extra": {"retry_after": 3}}.
   errors: {

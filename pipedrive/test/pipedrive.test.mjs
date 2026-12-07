@@ -105,3 +105,37 @@ test("ids must be positive integers before any request", async () => {
     assert.equal(calls.length, 0);
   }
 });
+
+for (const [status, kind] of [[403, "permission_denied"], [404, "not_found"], [400, "invalid_input"]]) {
+  test(`Pipedrive ${status} maps to ${kind} with its message`, async () => {
+    const { error } = await runPipedrive("get_deal", { deal_id: 3 }, { responses: [{ status, body: { success: false, error: "Something is wrong", errorCode: status } }] });
+    assert.equal(error?.kind, kind);
+    assert.match(error.message, /Something is wrong/);
+  });
+}
+
+test("a 429 is retried after Retry-After; the token never shows in the error", async () => {
+  const limited = { status: 429, headers: { "retry-after": "0" }, body: { success: false, error: "Rate limit" } };
+  const { output, calls, error } = await runPipedrive("list_deals", {}, { responses: [limited, { body: { success: true, data: [{ id: 1 }] } }] });
+  if (error) throw error;
+  assert.equal(calls.length, 2);
+  assert.deepEqual(output.data, [{ id: 1 }]);
+  const failed = await runPipedrive("get_deal", { deal_id: 3 }, { responses: [{ status: 401, body: { success: false, error: `bad ${TOKEN.PIPEDRIVE_API_TOKEN}` } }] });
+  assert.equal(failed.error.message.includes(TOKEN.PIPEDRIVE_API_TOKEN), false);
+});
+
+test("creates are not retried after a 5xx (outcome unknown) and say how to check; updates are retried", async () => {
+  const serverError = { status: 503, headers: { "retry-after": "0" }, body: { success: false, error: "down" } };
+  for (const [operationName, args, checkText] of [
+    ["create_deal", { deal_title: "Acme" }, /search_deals/],
+    ["create_note", { content: "x", deal_id: 1 }, /list_notes/],
+  ]) {
+    const { error, calls } = await runPipedrive(operationName, args, { responses: [serverError, { body: { success: true, data: { id: 1 } } }] });
+    assert.equal(calls.length, 1, operationName);
+    assert.equal(error?.retryable, false, operationName);
+    assert.match(error.message, checkText, operationName);
+  }
+  const update = await runPipedrive("update_deal", { deal_id: 1, status: "won" }, { responses: [serverError, { body: { success: true, data: { id: 1 } } }] });
+  if (update.error) throw update.error;
+  assert.equal(update.calls.length, 2);
+});

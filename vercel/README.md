@@ -84,6 +84,10 @@ The example prints your username and your five latest deployments.
   `*` = one segment) but never `env`, `tokens`, `secrets` or `files` paths.
 - `redeploy` and `add_project_domain` are never retried after an unknown outcome; the error says how to check.
 
+## Pricing
+The Vercel REST API is free to call on every plan; there is no per-call fee. Redeploying creates a new deployment, which
+counts against your plan's build minutes and deployment limits.
+
 ## Per-user tokens (multi-user agents)
 
 Set `VERCEL_TOOL_TOKEN_SOURCE=context` when one agent serves many end users: every tool call then uses the end user's own

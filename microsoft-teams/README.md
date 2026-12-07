@@ -38,6 +38,7 @@ graphrt plugin install ./microsoft-teams
 | `MICROSOFT_REFRESH_TOKEN` | yes | Refresh token of the signed-in user (delegated, with `offline_access`) |
 | `MICROSOFT_TENANT_ID` | for single-tenant apps | Tenant id or domain; default `common` (multi-tenant apps only) |
 | `MICROSOFT_TEAMS_TOOL_ALLOW_SEND` | no | `1` lets agent tools send channel and chat messages |
+| `MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS` | no | Extra GET paths agent tools may reach through `api_request`, comma-separated, `*` matches one segment (default: teams, channels, chats) |
 
 A node can pass `access_token` (a Graph access token used as-is; needs `--trust-plugin microsoft-teams`).
 
@@ -81,6 +82,11 @@ graphrt run microsoft-teams/example.yaml --plugins .
 - Reads are tools.
 - `send_channel_message`, `reply_to_channel_message` and `send_chat_message` are tools only with
   `MICROSOFT_TEAMS_TOOL_ALLOW_SEND=1`.
+- `api_request` as a tool is GET only and reaches `/me`, `/me/joinedTeams`, `/me/chats`, `/teams/<id>...` and
+  `/chats/<id>...` only (no mail, calendar or files; `drive` and `filesFolder` paths are blocked). Add paths with
+  `MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS`; workflow nodes can call anything.
+- Sends have no recipient or channel allowlist: with the opt-in on, an agent can post to any team or chat the user
+  can write to. Keep the opt-in off unless the agent is trusted with the user's whole Teams access.
 - There are no delete or admin operations.
 
 ## Per-user tokens (multi-user agents)
@@ -112,7 +118,7 @@ refreshes once and retries), `Forbidden`/`AccessDenied` → `permission_denied`,
 ```bash
 npm test          # from the repo root
 ```
-Generated contract suite plus tests for the tenant token URL, the refresh grant form and error mapping. Verified
+Generated contract suite plus tests for the tenant token URL, the refresh grant form, error mapping and the `api_request` path policy. Verified
 live only with invalid credentials (`auth_error`).
 
 ## License

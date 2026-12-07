@@ -10,6 +10,7 @@
  */
 import { createApiClient } from "./shared/api-client.mjs";
 import { PluginError } from "./shared/graphrt-plugin.mjs";
+import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./shared/rest-response.mjs";
 
 const TELEGRAM_ORIGIN = "https://api.telegram.org";
 // "<bot id>:<secret>" as issued by @BotFather. Anything else could change the URL path, so it is refused.
@@ -114,7 +115,8 @@ export async function callBotMethod(client, botMethod, { params = {}, signal, re
  * run: createBotMethodRunner("getChat", (args) => ({ chat_id: args.chat_id }), { read: true })
  */
 export function createBotMethodRunner(botMethod, buildParams, { read = false } = {}) {
-  return async ({ client, args, environment, signal }) => ({
-    data: await callBotMethod(client, botMethod, { params: buildParams(args, environment), signal, read }),
-  });
+  return async ({ client, args, environment, signal, source }) => {
+    const result = await callBotMethod(client, botMethod, { params: buildParams(args, environment), signal, read });
+    return { data: source === "tool" ? truncateForTool(result, DEFAULT_TOOL_OUTPUT) : result };
+  };
 }

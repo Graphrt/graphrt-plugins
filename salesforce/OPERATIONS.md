@@ -19,8 +19,8 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `get_deleted` | Ids of records of an sObject deleted in a time range (still in the recycle bin) | **sobject**, **start**, **end** |
 | `get_record` | One record by id | **sobject**, **record_id**, fields |
 | `get_record_by_external_id` | One record by the value of an external id field | **sobject**, **external_id_field**, **external_id**, fields |
-| `create_record` | Create a record; returns {id, success, errors} | **sobject**, **fields** |
-| `update_record` | Update fields of a record (fields not given are kept); no content on success | **sobject**, **record_id**, **fields** |
-| `upsert_record` | Create or update the record with this external id value (201 created, 200/204 updated) | **sobject**, **external_id_field**, **external_id**, **fields** |
+| `create_record` | Create a record; returns {id, success, errors} (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1) | **sobject**, **fields** |
+| `update_record` | Update fields of a record (fields not given are kept); no content on success (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1) | **sobject**, **record_id**, **fields** |
+| `upsert_record` | Create or update the record with this external id value (201 created, 200/204 updated) (as an agent tool only when SALESFORCE_TOOL_ALLOW_WRITE=1) | **sobject**, **external_id_field**, **external_id**, **fields** |
 | `delete_record` | Move a record to the recycle bin | **sobject**, **record_id** |
 | `api_request` | Call any Salesforce REST API endpoint that has no dedicated operation, e.g. path "/sobjects/Account/listviews". Only the API's own host is allowed. | method, **path**, query, body |

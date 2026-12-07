@@ -44,6 +44,7 @@ graphrt plugin install ./microsoft-graph
 | `MICROSOFT_TENANT_ID` | for single-tenant apps | Tenant id or domain; default `common` |
 | `MICROSOFT_GRAPH_TOOL_ALLOW_SEND` | no | `1` lets agent tools send mail, reply and update events |
 | `MICROSOFT_GRAPH_TOOL_RECIPIENT_ALLOWLIST` | no | Comma-separated addresses or `@domain`s agent tools may send to |
+| `MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS` | no | Extra GET paths agent tools may reach through `api_request`, comma-separated, `*` matches one segment (default: profile, mail, calendar, directory) |
 
 A node can pass `access_token` (a Graph access token used as-is; needs `--trust-plugin microsoft-graph`).
 
@@ -94,6 +95,9 @@ with no body); look in Sent Items for the message.
 - With `MICROSOFT_GRAPH_TOOL_RECIPIENT_ALLOWLIST` set, tool `send_mail` calls may only address listed recipients
   (to, cc and bcc), and tool `reply_to_message` and `update_event` calls are refused, because the recipients of a
   reply or of an event's update notices are not known before the call. Nodes are not limited by the allowlist.
+- `api_request` as a tool is GET only and reaches `/me`, `/me/messages`, `/me/mailFolders`, `/me/events`, `/me/calendar*`,
+  `/users` and `/users/<id>` only. The token may cover more of Graph (files, Teams, other mailboxes), which tools must
+  not read through this plugin. Add paths with `MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS`; workflow nodes can call anything.
 - `send_draft`, `delete_message` and `delete_event` are node only (a draft's recipients are not checked).
 
 ## Per-user tokens (multi-user agents)
@@ -125,7 +129,7 @@ retried after an unknown outcome: check Sent Items first.
 ```bash
 npm test          # from the repo root
 ```
-Generated contract suite plus tests for the recipient allowlist, address validation and the reply rule. Verified
+Generated contract suite plus tests for the recipient allowlist, address validation, the reply rule and the `api_request` path policy. Verified
 live only with invalid credentials (`auth_error`).
 
 ## License

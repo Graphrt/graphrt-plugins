@@ -110,3 +110,32 @@ test("a full-number allowlist entry matches exactly; broad prefixes are refused"
   assert.equal(broad.error.kind, "invalid_input");
   assert.match(broad.error.message, /too broad/);
 });
+
+test("number_insight is classified read and pay", () => {
+  const insightTool = buildManifest(pluginDefinition).tools.find((tool) => tool.name === "number_insight");
+  assert.deepEqual(insightTool.effects, ["read", "pay"]);
+});
+
+test("send_whatsapp_image, template and custom build the Messages body", async () => {
+  const base = { to: "+6281234567890", from: "+14157386102" };
+  const image = await runVonage("send_whatsapp_image", { ...base, image_url: "https://example.com/a.png", caption: "Hi" }, { source: "node" });
+  if (image.error) throw image.error;
+  assert.equal(image.calls[0].json.channel, "whatsapp");
+  assert.equal(image.calls[0].json.message_type, "image");
+  assert.equal(image.calls[0].json.image.url, "https://example.com/a.png");
+  const template = await runVonage("send_whatsapp_template", { ...base, template_name: "order_update", template_parameters: ["Ada"] }, { source: "node" });
+  if (template.error) throw template.error;
+  assert.equal(template.calls[0].json.message_type, "template");
+  assert.equal(template.calls[0].json.whatsapp.policy, "deterministic");
+  assert.equal(template.calls[0].json.to, "6281234567890");
+  const custom = await runVonage("send_whatsapp_custom", { ...base, custom: { type: "text", text: { body: "x" } } }, { source: "node" });
+  if (custom.error) throw custom.error;
+  assert.equal(custom.calls[0].json.message_type, "custom");
+});
+
+test("get_balance reads the account balance from rest.nexmo.com", async () => {
+  const { output, error, calls } = await runVonage("get_balance", {}, { responses: [{ body: { value: 3.5, autoReload: false } }] });
+  if (error) throw error;
+  assert.equal(new URL(calls[0].url).origin, "https://rest.nexmo.com");
+  assert.equal(output.data?.value ?? output.value, 3.5);
+});

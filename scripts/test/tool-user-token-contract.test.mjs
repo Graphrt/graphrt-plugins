@@ -32,6 +32,8 @@ const READ_PATHS = {
   hubspot: "/crm/v3/owners",
   pipedrive: "/v2/persons",
   slack: "/users.list",
+  "microsoft-graph": "/me",
+  "microsoft-teams": "/me/joinedTeams",
   onedrive: "/me/drive",
   todoist: "/projects",
   trello: "/members/me/boards",

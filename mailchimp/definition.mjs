@@ -13,6 +13,7 @@
  * read an allowlist of paths, without webhook configs (lib/api-request-allowlist.mjs).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { wrapMemberOperation } from "./lib/subscriber-hash.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 
@@ -318,4 +319,15 @@ export function wrapMailchimpDefinition(definition, { guardApiRequestPaths = tru
   return { ...definition, operations: definition.operations.map(wrapOperation) };
 }
 
-export const pluginDefinition = wrapMailchimpDefinition(restDefinition);
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send`.
+// A new or pending member gets Mailchimp's confirmation email and a tag can start an automation that emails them.
+const TOOL_EFFECTS = {
+  read: [
+    "ping", "list_audiences", "get_audience", "list_members", "get_member", "search_members", "list_member_tags",
+    "list_campaigns", "get_campaign", "get_campaign_content", "list_reports", "get_report", "api_request",
+  ],
+  write: ["upsert_member", "update_member_tags"],
+  send: ["upsert_member", "update_member_tags"],
+};
+
+export const pluginDefinition = withToolEffects(wrapMailchimpDefinition(restDefinition), TOOL_EFFECTS);

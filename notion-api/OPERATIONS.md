@@ -19,5 +19,5 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `query_database` | Query the pages of a Notion database (its data source) with an optional Notion filter and sorts, one page of results at a time. | data_source_id, database_id, filter, sorts, limit, cursor |
 | `get_block_children` | Read the content of a page or block: its child blocks (paragraphs, headings, lists, ...), one page at a time. | **block_id**, limit, cursor |
 | `append_paragraphs` | Append plain-text paragraphs (at most 100 per call, 400000 characters in total) to a page or block, at the end by default. Never retried after an unknown outcome. | **block_id**, **paragraphs**, after_block_id, at_start |
-| `add_comment` | Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome. | page_id, block_id, discussion_id, **text** |
+| `add_comment` | Add a plain-text comment to a page, a block or an existing discussion thread. Never retried after an unknown outcome. Agent tools need NOTION_TOOL_ALLOW_COMMENT=1. | page_id, block_id, discussion_id, **text** |
 | `api_request` | Call any Notion API endpoint that has no dedicated operation, e.g. path "/users/me". Only the API's own host is allowed. | method, **path**, query, body |

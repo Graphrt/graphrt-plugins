@@ -2,7 +2,7 @@ import { createOperationRunner } from "../lib/shared/operations.mjs";
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
-export const TEST_ENVIRONMENT = { NOTION_TOKEN: "ntn_test_secret_token" };
+export const TEST_ENVIRONMENT = { NOTION_TOKEN: "ntn_test_secret_token", NOTION_TOOL_ALLOW_COMMENT: "1" };
 export const PAGE_ID = "0123456789abcdef0123456789abcdef";
 export const DATA_SOURCE_ID = "11111111-2222-3333-4444-555555555555";
 export const DATABASE_ID = "99999999999999999999999999999999";

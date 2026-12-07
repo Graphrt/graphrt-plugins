@@ -70,8 +70,12 @@ The example lists your organizations and the five most frequent unresolved issue
   data-scrubbing settings cover).
 - **Opt-in writes** (`SENTRY_TOOL_ALLOW_WRITE=1`): `update_issue`, `resolve_issue`, `ignore_issue`.
 - **Node only:** `delete_issue`.
-- `api_request` is GET-only for agents and refuses service-hook paths (`.../hooks/`, they return the hook's signing
-  secret), after decoding and resolving `.`/`..`.
+- `api_request` is GET-only for agents and refuses secret-bearing paths (`hooks` signing secrets, project `keys` with the DSN secret, `api-tokens`,
+  `auth-tokens`, `api-applications`, `sentry-apps` and `sentry-app-installations`), after decoding and resolving `.`/`..`.
+
+## Pricing
+The Sentry API itself is free; it is included in every Sentry plan and no per-call fee applies. Rate limits depend on
+your plan. The plugin makes no paid calls.
 
 ## Per-user tokens (multi-user agents)
 

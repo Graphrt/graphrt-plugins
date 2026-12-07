@@ -106,7 +106,8 @@ VONAGE_API_KEY=... VONAGE_API_SECRET=... graphrt run vonage/example.yaml --plugi
 ## Agent policy
 - `get_balance` and `number_insight` at level `basic` (free) are tools. The paid `standard` and `advanced` levels
   (billed per request, shown as `request_price`) are tools only with `VONAGE_TOOL_ALLOW_INSIGHT=1`; insights are
-  never retried.
+  never retried. `number_insight` carries the `pay` effect, so a host that supports effects (Graphrt 0.7.0+) asks a
+  person before an agent runs it, at any level.
 - Every send is a tool only with `VONAGE_TOOL_ALLOW_SEND=1` **and** a `VONAGE_TOOL_RECIPIENT_ALLOWLIST` matching
   the recipient (unset refuses every agent send; full numbers match exactly, `+62812*` matches by prefix). Workflow
   nodes are not limited by either.

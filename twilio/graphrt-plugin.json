@@ -695,7 +695,8 @@
         ]
       },
       "effects": [
-        "read"
+        "read",
+        "pay"
       ]
     },
     {

@@ -7,6 +7,8 @@ const EVENT_SELECT = "id,subject,start,end,location,organizer,attendees,isOnline
 const page = (items) => ({ body: { value: items, "@odata.nextLink": `${GRAPH}/me/messages?$skip=25` } });
 
 describeRestPluginContract(pluginDefinition, {
+  // The generated suite calls api_request as a tool on "/anything"; the path policy is tested in api-request-policy.test.mjs.
+  environment: { MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS: "/anything" },
   operations: {
     get_me: { args: {}, request: { method: "GET", url: `${GRAPH}/me`, query: "absent" }, response: { body: { id: "u1", mail: "ada@example.com" } } },
     list_users: {

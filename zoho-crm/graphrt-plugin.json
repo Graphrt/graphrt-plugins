@@ -2,6 +2,7 @@
   "name": "zoho-crm",
   "version": "0.1.0",
   "description": "Zoho CRM API v8 (any data center): list, get, search and COQL-query records, related records, insert, update and upsert, module and field metadata, users; deletes are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -14,6 +15,7 @@
     "env": [
       "ZOHO_ACCESS_TOKEN",
       "ZOHO_DATA_CENTER",
+      "ZOHO_CRM_TOOL_ALLOW_WRITE",
       "ZOHO_CLIENT_ID",
       "ZOHO_CLIENT_SECRET",
       "ZOHO_REFRESH_TOKEN",
@@ -548,7 +550,7 @@
     {
       "kind": "zoho-crm.insert_records",
       "title": "Insert records",
-      "description": "Create up to 100 records; data[] reports each record's status (HTTP 207 when some failed)",
+      "description": "Create up to 100 records; data[] reports each record's status (HTTP 207 when some failed) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -606,7 +608,7 @@
     {
       "kind": "zoho-crm.update_records",
       "title": "Update records",
-      "description": "Update up to 100 records; each needs its id (fields not given are kept)",
+      "description": "Update up to 100 records; each needs its id (fields not given are kept) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -664,7 +666,7 @@
     {
       "kind": "zoho-crm.upsert_records",
       "title": "Upsert records",
-      "description": "Update records that match on duplicate-check fields, insert the rest (up to 100)",
+      "description": "Update records that match on duplicate-check fields, insert the rest (up to 100) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -836,7 +838,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_fields",
@@ -859,7 +864,10 @@
         "required": [
           "module"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_related_lists",
@@ -875,7 +883,10 @@
         "required": [
           "module"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_users",
@@ -912,7 +923,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_org",
@@ -921,7 +935,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_records",
@@ -995,7 +1012,10 @@
           "module",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_record",
@@ -1024,7 +1044,10 @@
           "module",
           "record_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_records",
@@ -1085,7 +1108,10 @@
         "required": [
           "module"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "coql_query",
@@ -1102,7 +1128,10 @@
         "required": [
           "select_query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_related_records",
@@ -1165,11 +1194,14 @@
           "related_list",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "insert_records",
-      "description": "Create up to 100 records; data[] reports each record's status (HTTP 207 when some failed)",
+      "description": "Create up to 100 records; data[] reports each record's status (HTTP 207 when some failed) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1205,11 +1237,14 @@
           "module",
           "records"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_records",
-      "description": "Update up to 100 records; each needs its id (fields not given are kept)",
+      "description": "Update up to 100 records; each needs its id (fields not given are kept) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1245,11 +1280,14 @@
           "module",
           "records"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upsert_records",
-      "description": "Update records that match on duplicate-check fields, insert the rest (up to 100)",
+      "description": "Update records that match on duplicate-check fields, insert the rest (up to 100) (as an agent tool only when ZOHO_CRM_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1293,7 +1331,10 @@
           "module",
           "records"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1328,7 +1369,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }
