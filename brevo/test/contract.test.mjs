@@ -8,6 +8,7 @@ const pluginDefinition = wrapBrevoDefinition(restDefinition, { guardApiRequestPa
 const API = "https://api.brevo.com/v3";
 
 describeRestPluginContract(pluginDefinition, {
+  environment: { BREVO_TOOL_ALLOW_ANY_RECIPIENT: "1" },
   operations: {
     get_account: { args: {}, request: { method: "GET", url: `${API}/account`, query: "absent" }, response: { body: { email: "shop@example.com", plan: [] } } },
     list_contacts: {

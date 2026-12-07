@@ -40,7 +40,7 @@ const listHolidays = {
 export function createPluginDefinition({ cache = createTtlCache(), now = Date.now } = {}) {
   const restDefinition = defineRestPlugin({
     name: "libur-nasional",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "Indonesian public holidays (libur nasional) and cuti bersama, 2011 to next year: list, check a date, upcoming holidays, working-day counts (no API key, cached)",
     apiName: "API Hari Libur",
     baseUrl: (environment) => (environment[API_URL_ENV]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),

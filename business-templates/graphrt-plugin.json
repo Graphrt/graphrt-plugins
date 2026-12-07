@@ -1,6 +1,6 @@
 {
   "name": "business-templates",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Starter prompts in Indonesian for business people: monthly report, ad campaign recap, data quality check, customer feedback summary, release notes and posts, weekly content calendar. No operations, no credentials",
   "license": "Apache-2.0",
   "runtime": "process",

@@ -208,7 +208,7 @@ const operations = [
 
 export const pluginDefinition = defineRestPlugin({
   name: "coingecko",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "CoinGecko crypto data (public, Demo or Pro key): prices, markets, coin details, charts, OHLC, search, trending and global stats",
   apiName: "CoinGecko API",
   extraEnv: [KEY_ENV, PLAN_ENV],

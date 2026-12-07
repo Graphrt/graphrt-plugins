@@ -1,6 +1,6 @@
 {
   "name": "libur-nasional",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Indonesian public holidays (libur nasional) and cuti bersama, 2011 to next year: list, check a date, upcoming holidays, working-day counts (no API key, cached)",
   "license": "Apache-2.0",
   "runtime": "process",

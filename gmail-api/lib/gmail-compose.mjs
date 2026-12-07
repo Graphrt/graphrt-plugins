@@ -9,6 +9,7 @@ import { assertRecipientsAllowed } from "./recipient-policy.mjs";
 
 export const SEND_OPT_IN_ENV = "GMAIL_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "GMAIL_TOOL_RECIPIENT_ALLOWLIST";
+export const ALLOW_ANY_RECIPIENT_ENV = "GMAIL_TOOL_ALLOW_ANY_RECIPIENT";
 const addressList = (description) => ({ type: "array", items: { type: "string" }, maxItems: 100, description });
 
 export const COMPOSE_FIELDS = {
@@ -38,7 +39,7 @@ export function wrapSendMessage(operation) {
       const { mime, recipients, replyTo } = buildMimeMessage(context.args);
       if (recipients.length === 0) throw new PluginError("Give at least one address in `to`, `cc` or `bcc`", { kind: "invalid_input" });
       // Reply-To is checked too: replies to the message would otherwise go to an address outside the allowlist.
-      assertRecipientsAllowed(context, [...recipients, ...replyTo], RECIPIENT_ALLOWLIST_ENV);
+      assertRecipientsAllowed(context, [...recipients, ...replyTo], RECIPIENT_ALLOWLIST_ENV, ALLOW_ANY_RECIPIENT_ENV);
       return operation.run({ ...context, args: { raw: encodeRawMessage(mime), thread_id: context.args.thread_id } });
     },
   };

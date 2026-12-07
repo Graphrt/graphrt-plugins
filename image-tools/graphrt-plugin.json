@@ -1,6 +1,6 @@
 {
   "name": "image-tools",
-  "version": "0.1.3",
+  "version": "1.0.0",
   "description": "Local images with sharp: metadata, resize, crop, rotate, convert (jpeg/png/webp/avif), compress, text or image watermarks and thumbnails, on files in allowed directories",
   "min_graphrt_version": "0.10.0",
   "license": "Apache-2.0",

@@ -84,5 +84,13 @@ npm test          # from the repo root
 `test/contract.test.mjs` runs the generated contract suite plus `convert` cases. Verified live with a real read
 (`graphrt run currency-rates/example.yaml --plugins .`).
 
+## Changelog
+All notable changes to this plugin. Versions match the `currency-rates-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited: public no-auth API, rate-limit handling.
+
 ## License
 Apache-2.0

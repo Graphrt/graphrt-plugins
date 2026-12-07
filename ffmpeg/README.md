@@ -114,5 +114,13 @@ Paths may be absolute, `~/...`, or relative to the first input directory. Result
 | `timeout` / `cancelled` | The run passed `FFMPEG_TIMEOUT_MS` or was cancelled; nothing is kept |
 | `plugin_error` | ffmpeg failed for another reason (its last message is included) |
 
+## Changelog
+All notable changes to this plugin. Versions match the `ffmpeg-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited (no shell, protocol and demuxer allowlists, output size cap); output pixel cap added for resize, thumbnail and GIF.
+
 ## License
 Apache-2.0

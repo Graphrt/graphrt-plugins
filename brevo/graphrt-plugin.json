@@ -1,7 +1,7 @@
 {
   "name": "brevo",
   "version": "0.2.0",
-  "description": "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an optional recipient allowlist), templates, delivery events and campaigns",
+  "description": "Brevo: contacts and lists, transactional email (agent sends need an opt-in and either a recipient allowlist or an explicit allow-any setting), templates, delivery events and campaigns",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -15,6 +15,7 @@
     "env": [
       "BREVO_API_KEY",
       "BREVO_TOOL_RECIPIENT_ALLOWLIST",
+      "BREVO_TOOL_ALLOW_ANY_RECIPIENT",
       "BREVO_TOOL_ALLOW_CONTACT_WRITES",
       "BREVO_TOOL_ALLOW_SEND"
     ]

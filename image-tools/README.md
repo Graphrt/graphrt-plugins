@@ -94,6 +94,11 @@ Paths may be absolute, `~/...`, or relative to the first input directory. A resu
 ## Changelog
 All notable changes to this plugin. Versions match the `image-tools-v<version>` tags and GitHub Releases, and dates are the release dates (UTC).
 
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited; resized images are checked against the pixel cap before processing; `npm audit` clean.
+
 ### [0.1.3] - Unreleased
 
 #### Fixed

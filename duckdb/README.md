@@ -1,6 +1,6 @@
 # duckdb
 
-**Status:** beta · **ToS risk:** none. Local only; the tests run the real DuckDB engine on temporary files (2026-12-01). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; the tests run the real DuckDB engine on temporary files (2026-12-01). See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that runs **SQL over local files and over rows from earlier
@@ -112,6 +112,11 @@ A spreadsheet read with `excel-csv`, joined with a CSV export, the SQL in projec
 
 ## Changelog
 All notable changes to this plugin. Versions match the `duckdb-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited (sandbox, file access, flag and parameter validation); `npm audit` clean.
 
 ### [0.1.1] - Unreleased
 

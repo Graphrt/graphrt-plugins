@@ -18,3 +18,16 @@ test("ASCII tool recipients are matched case-insensitively; nodes are not limite
   assert.throws(() => assertRecipientsAllowed(toolContext("@example.org"), ["kate@example.com"], ALLOWLIST_ENV), (error) => error.kind === "permission_denied");
   assertRecipientsAllowed({ source: "node", environment: { [ALLOWLIST_ENV]: "@example.org" } }, ["Kate@example.com"], ALLOWLIST_ENV);
 });
+
+test("with no allowlist a tool send is refused unless the allow-any setting is 1, and the message says what to ask for", () => {
+  const ALLOW_ANY_ENV = "TEST_TOOL_ALLOW_ANY_RECIPIENT";
+  assert.throws(
+    () => assertRecipientsAllowed(toolContext(), ["kate@example.com"], ALLOWLIST_ENV, ALLOW_ANY_ENV),
+    (error) => error.kind === "permission_denied" && error.message.includes(ALLOWLIST_ENV) && error.message.includes(`${ALLOW_ANY_ENV}=1`),
+  );
+  assert.throws(() => assertRecipientsAllowed({ source: "tool", environment: { [ALLOW_ANY_ENV]: "true" } }, ["kate@example.com"], ALLOWLIST_ENV, ALLOW_ANY_ENV), (error) => error.kind === "permission_denied");
+  assertRecipientsAllowed({ source: "tool", environment: { [ALLOW_ANY_ENV]: "1" } }, ["kate@example.com"], ALLOWLIST_ENV, ALLOW_ANY_ENV);
+  // The allowlist wins over allow-any, and look-alike addresses stay refused.
+  assert.throws(() => assertRecipientsAllowed({ source: "tool", environment: { [ALLOWLIST_ENV]: "@example.org", [ALLOW_ANY_ENV]: "1" } }, ["kate@example.com"], ALLOWLIST_ENV, ALLOW_ANY_ENV), (error) => error.kind === "permission_denied");
+  assert.throws(() => assertRecipientsAllowed({ source: "tool", environment: { [ALLOW_ANY_ENV]: "1" } }, ["josé@example.com"], ALLOWLIST_ENV, ALLOW_ANY_ENV), (error) => /ASCII/.test(error.message));
+});

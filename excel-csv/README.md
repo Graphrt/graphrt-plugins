@@ -155,5 +155,13 @@ set, and older releases refuse the manifest field.
 | `permission_denied` | A tool tried to turn CSV-injection protection off |
 | `plugin_error` | Another failure |
 
+## Changelog
+All notable changes to this plugin. Versions match the `excel-csv-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited (CSV injection, zip bombs, path allowlist, row and cell caps); tool effects declared.
+
 ## License
 Apache-2.0

@@ -92,5 +92,13 @@ npm test          # from the repo root
 `test/nowcast-xml.test.mjs` covers the RSS/CAP readers. Verified live with a real read
 (`graphrt run bmkg/example.yaml --plugins .`).
 
+## Changelog
+All notable changes to this plugin. Versions match the `bmkg-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited: public no-auth API, input validated before any request, body size capped.
+
 ## License
 Apache-2.0. Data © BMKG; credit BMKG as the source.

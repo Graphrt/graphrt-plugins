@@ -1,6 +1,6 @@
 # image-matting
 
-**Status:** beta · **ToS risk:** none. Local only; unit-tested with a stub model and run end to end through graphrt serve on real photos with the pinned models during the build. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; unit-tested with a stub model and run end to end through graphrt serve on real photos with the pinned models during the build. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that **removes the background of an image** on this machine:
@@ -92,6 +92,11 @@ In a workflow:
 ## Changelog
 All notable changes to this plugin. Versions match the `image-matting-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited; Pillow updated to 13.0.0 (79 advisories fixed), image pixel and byte caps enforced before decoding.
 
 ### [0.1.1] - Unreleased
 

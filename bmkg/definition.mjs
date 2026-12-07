@@ -79,7 +79,7 @@ const weatherOperations = [
 /** The declarative definition before argument checks, shaping and the body cap (used by the contract test). */
 export const restDefinition = defineRestPlugin({
   name: "bmkg",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "BMKG open data (no API key): latest, M5.0+ and felt earthquakes, 3-day village weather forecasts by adm4 code, nowcast weather warnings (credit BMKG as the source)",
   apiName: "BMKG open data",
   baseUrl: "https://data.bmkg.go.id",

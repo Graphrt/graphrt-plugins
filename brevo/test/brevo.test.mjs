@@ -6,7 +6,8 @@ import { createErrorParser } from "../lib/shared/rest-errors.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
 const API_KEY = { BREVO_API_KEY: "xkeysib-test-key-1" };
-const SEND_ALLOWED = { ...API_KEY, BREVO_TOOL_ALLOW_SEND: "1" };
+const SEND_ALLOWED = { ...API_KEY, BREVO_TOOL_ALLOW_SEND: "1", BREVO_TOOL_ALLOW_ANY_RECIPIENT: "1" };
+const SEND_OPTED_IN_ONLY = { ...API_KEY, BREVO_TOOL_ALLOW_SEND: "1" };
 const mail = {
   sender_email: "shop@example.com",
   to: [{ email: "ada@example.com", name: "Ada" }],
@@ -24,7 +25,7 @@ async function runBrevo(operationName, args, { environment = API_KEY, source = "
 
 test("manifest: api key, opt-ins and the allowlist are the plugin's env; sends and deletes are guarded", () => {
   const manifest = buildManifest(pluginDefinition);
-  assert.deepEqual(manifest.permissions.env.sort(), ["BREVO_API_KEY", "BREVO_TOOL_ALLOW_CONTACT_WRITES", "BREVO_TOOL_ALLOW_SEND", "BREVO_TOOL_RECIPIENT_ALLOWLIST"]);
+  assert.deepEqual(manifest.permissions.env.sort(), ["BREVO_API_KEY", "BREVO_TOOL_ALLOW_ANY_RECIPIENT", "BREVO_TOOL_ALLOW_CONTACT_WRITES", "BREVO_TOOL_ALLOW_SEND", "BREVO_TOOL_RECIPIENT_ALLOWLIST"]);
   const toolNames = manifest.tools.map((tool) => tool.name);
   for (const nodeOnlyName of ["delete_contact", "send_campaign_now", "list_webhooks", "get_webhook"]) assert.equal(toolNames.includes(nodeOnlyName), false, nodeOnlyName);
   assert.equal(toolNames.includes("send_transactional_email"), true);
@@ -147,4 +148,14 @@ test("an incomplete send is refused before any request, for nodes and tools alik
   if (withTemplate.error) throw withTemplate.error;
   const textOnly = await runBrevo("send_transactional_email", { ...mail, bcc: [], html_content: undefined, text_content: "Hello" }, { source: "node" });
   if (textOnly.error) throw textOnly.error;
+});
+
+test("with the opt-in but no allowlist and no allow-any setting, a tool send is refused with a message an admin can act on", async () => {
+  const refused = await runBrevo("send_transactional_email", { ...mail, bcc: [] }, { environment: SEND_OPTED_IN_ONLY });
+  assert.equal(refused.error?.kind, "permission_denied");
+  assert.match(refused.error.message, /BREVO_TOOL_RECIPIENT_ALLOWLIST/);
+  assert.match(refused.error.message, /BREVO_TOOL_ALLOW_ANY_RECIPIENT=1/);
+  assert.equal(refused.calls.length, 0);
+  const fromNode = await runBrevo("send_transactional_email", { ...mail, bcc: [] }, { source: "node", environment: SEND_OPTED_IN_ONLY });
+  if (fromNode.error) throw fromNode.error;
 });

@@ -95,5 +95,13 @@ Paths in changes are relative to the watched directory.
 | `invalid_input` | Not a directory, a damaged or foreign cursor, neither `path` nor `cursor` for a wait |
 | `cancelled` | The call was cancelled or passed the tool deadline |
 
+## Changelog
+All notable changes to this plugin. Versions match the `file-watcher-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited; `settle_ms` waits for a file to stop changing, and results say when the comparison was cut short (`comparison_incomplete`).
+
 ## License
 Apache-2.0

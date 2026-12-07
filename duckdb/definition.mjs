@@ -18,7 +18,7 @@ import { queryOperations } from "./operations/query.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "duckdb",
-    version: "0.1.1",
+    version: "1.0.0",
     description: "SQL over local CSV, TSV, Parquet and JSON files and rows from earlier nodes (DuckDB): named queries, $name parameters, hashed personal data columns, read only",
     extraEnv: [ALLOWED_DIRS_VARIABLE, ...LIMIT_VARIABLES],
     localOnly: true,

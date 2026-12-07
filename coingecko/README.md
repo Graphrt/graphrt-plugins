@@ -93,5 +93,13 @@ npm test          # from the repo root
 Verified live: the example with no key (real read) and `/ping` with an invalid key (clean `auth_error`, code 10002).
 Price endpoints answer from CoinGecko's cache even with an invalid key.
 
+## Changelog
+All notable changes to this plugin. Versions match the `coingecko-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited: required lists validated, agent result caps, rate-limit handling.
+
 ## License
 Apache-2.0
