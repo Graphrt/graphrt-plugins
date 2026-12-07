@@ -11,6 +11,7 @@
  * process with a heap cap, an RSS watchdog, a timeout and SIGKILL on cancel
  * (see lib/isolated-task.mjs).
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { CALL_TIMEOUT_MS, FILE_VARIABLES, FONTS_VARIABLE, LIMIT_VARIABLES, createDocumentClient } from "./lib/client.mjs";
 import { brandOperations } from "./operations/brand-operations.mjs";
 import { documentOperations } from "./operations/document-operations.mjs";
@@ -23,7 +24,7 @@ import { templateOperations } from "./operations/template-operations.mjs";
  * @returns Plugin definition (object)
  */
 export function createPluginDefinition(dependencies = {}) {
-  return {
+  return withToolEffects({
     name: "document-templates",
     version: "0.7.1",
     description: "Invoices and other documents from templates, fully local: a ready-made invoice with your logo, colour and wording or your own layout to PDF, fillable PDF forms and Word templates filled in, saved in tidy folders with running numbers",
@@ -34,7 +35,14 @@ export function createPluginDefinition(dependencies = {}) {
     limits: { timeout_ms: CALL_TIMEOUT_MS, max_concurrency: 4 },
     createClient: ({ environment }) => createDocumentClient(environment, dependencies),
     operations: [...templateOperations, ...brandOperations, ...documentOperations],
-  };
+  }, TOOL_EFFECTS_BY_KIND);
 }
+
+// Nothing here sends or pays: the plugin is local only. Tools that save a file, a number or the saved look change
+// data the plugin keeps (and never replace a document for a tool); the rest only read.
+const TOOL_EFFECTS_BY_KIND = {
+  read: ["list_templates", "describe_template", "show_brand", "check_values"],
+  write: ["next_number", "save_template_copy", "save_brand", "render_pdf", "fill_pdf_form", "fill_docx"],
+};
 
 export const pluginDefinition = createPluginDefinition();

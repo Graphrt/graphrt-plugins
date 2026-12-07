@@ -1,7 +1,7 @@
 import { createOperationRunner } from "../lib/shared/operations.mjs";
 import { createComputerControlDefinition } from "../definition.mjs";
 
-export const TEST_ENVIRONMENT = { COMPUTER_CONTROL_ALLOWED_APPS: "Finder, WhatsApp", COMPUTER_CONTROL_SCREENSHOT_DIR: "/tmp/never-used" };
+export const TEST_ENVIRONMENT = { COMPUTER_CONTROL_ALLOWED_APPS: "Finder, WhatsApp", COMPUTER_CONTROL_SCREENSHOT_DIR: "/tmp/never-used", COMPUTER_CONTROL_TOOL_ALLOW_INPUT: "1" };
 
 /**
  * Creates fake side-effect dependencies that record every call.

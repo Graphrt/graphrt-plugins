@@ -378,7 +378,10 @@
         "required": [
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read",
@@ -442,7 +445,10 @@
         "required": [
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "write",
@@ -501,7 +507,10 @@
         "required": [
           "rows"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "convert",
@@ -560,7 +569,10 @@
           "input",
           "to"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "extract_blocks",
@@ -623,7 +635,10 @@
         "required": [
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

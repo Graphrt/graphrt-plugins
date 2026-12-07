@@ -2,6 +2,7 @@
   "name": "computer-control",
   "version": "0.1.0",
   "description": "Control macOS desktop apps through the Accessibility tree: read UI as text, click, type, press keys, clipboard, screenshots",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,8 @@
       "COMPUTER_CONTROL_ALLOWED_APPS",
       "COMPUTER_CONTROL_SCREENSHOT_DIR",
       "COMPUTER_CONTROL_ALLOW_CLIPBOARD_READ",
-      "COMPUTER_CONTROL_ALLOW_FULL_SCREENSHOT"
+      "COMPUTER_CONTROL_ALLOW_FULL_SCREENSHOT",
+      "COMPUTER_CONTROL_TOOL_ALLOW_INPUT"
     ]
   },
   "limits": {
@@ -294,7 +296,7 @@
     {
       "kind": "computer-control.click_element",
       "title": "Click element",
-      "description": "Press an element by ref (AXPress). If it has no press action, click its centre with the mouse (brings the app to the front); the click is refused when the centre is outside the element's window or another app's window covers it.",
+      "description": "Press an element by ref (AXPress). If it has no press action, click its centre with the mouse (brings the app to the front); the click is refused when the centre is outside the element's window or another app's window covers it. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -334,7 +336,7 @@
     {
       "kind": "computer-control.set_value",
       "title": "Set element value",
-      "description": "Set the text of a text field or text area by ref (AXValue), without typing. Some apps ignore values set this way; then use focus_element + type_text.",
+      "description": "Set the text of a text field or text area by ref (AXValue), without typing. Some apps ignore values set this way; then use focus_element + type_text. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -409,7 +411,7 @@
     {
       "kind": "computer-control.type_text",
       "title": "Type text",
-      "description": "Bring an app to the front and type text into its focused element. method keystroke (default, at most 1000 characters) types key by key in chunks, and \"\\n\" presses Return; insert puts the text into the focused text field through Accessibility (no keys, no clipboard; \"\\n\" is a line break) and checks it arrived; paste uses the clipboard, checks the text arrived, then restores the clipboard. Typing stops if another app takes focus.",
+      "description": "Bring an app to the front and type text into its focused element. method keystroke (default, at most 1000 characters) types key by key in chunks, and \"\\n\" presses Return; insert puts the text into the focused text field through Accessibility (no keys, no clipboard; \"\\n\" is a line break) and checks it arrived; paste uses the clipboard, checks the text arrived, then restores the clipboard. Typing stops if another app takes focus. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -454,7 +456,7 @@
     {
       "kind": "computer-control.press_keys",
       "title": "Press keys",
-      "description": "Bring an app to the front and press key combos, e.g. \"cmd+f\", \"enter\", \"cmd+shift+n\" or a space-separated sequence \"cmd+a delete\". Modifiers: cmd, shift, ctrl, opt. Keys: letters, digits, punctuation, enter, tab, space, delete, escape, arrows (up/down/left/right), home, end, pageup, pagedown, f1-f12. System-wide shortcuts (cmd+tab, cmd+space, ctrl+arrows, cmd+q, cmd+h, cmd+m, screenshots, lock screen, force quit) are refused.",
+      "description": "Bring an app to the front and press key combos, e.g. \"cmd+f\", \"enter\", \"cmd+shift+n\" or a space-separated sequence \"cmd+a delete\". Modifiers: cmd, shift, ctrl, opt. Keys: letters, digits, punctuation, enter, tab, space, delete, escape, arrows (up/down/left/right), home, end, pageup, pagedown, f1-f12. System-wide shortcuts (cmd+tab, cmd+space, ctrl+arrows, cmd+q, cmd+h, cmd+m, screenshots, lock screen, force quit) are refused. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -489,7 +491,7 @@
     {
       "kind": "computer-control.click_at",
       "title": "Click at point",
-      "description": "Bring an app to the front and click at screen coordinates (points, as in read_ui positions). The point must be inside one of that app's windows and not covered by another app's window.",
+      "description": "Bring an app to the front and click at screen coordinates (points, as in read_ui positions). The point must be inside one of that app's windows and not covered by another app's window. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -566,7 +568,7 @@
     {
       "kind": "computer-control.set_clipboard",
       "title": "Set clipboard",
-      "description": "Replace the clipboard with plain text.",
+      "description": "Replace the clipboard with plain text. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -670,7 +672,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "open_app",
@@ -686,7 +691,10 @@
         "required": [
           "app"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "focus_app",
@@ -702,7 +710,10 @@
         "required": [
           "app"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_windows",
@@ -718,7 +729,10 @@
         "required": [
           "app"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read_ui",
@@ -764,7 +778,10 @@
         "required": [
           "app"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "find_elements",
@@ -816,11 +833,14 @@
         "required": [
           "app"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "click_element",
-      "description": "Press an element by ref (AXPress). If it has no press action, click its centre with the mouse (brings the app to the front); the click is refused when the centre is outside the element's window or another app's window covers it.",
+      "description": "Press an element by ref (AXPress). If it has no press action, click its centre with the mouse (brings the app to the front); the click is refused when the centre is outside the element's window or another app's window covers it. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -842,11 +862,15 @@
           "app",
           "ref"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "set_value",
-      "description": "Set the text of a text field or text area by ref (AXValue), without typing. Some apps ignore values set this way; then use focus_element + type_text.",
+      "description": "Set the text of a text field or text area by ref (AXValue), without typing. Some apps ignore values set this way; then use focus_element + type_text. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -868,7 +892,11 @@
           "ref",
           "value"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "focus_element",
@@ -889,11 +917,14 @@
           "app",
           "ref"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "type_text",
-      "description": "Bring an app to the front and type text into its focused element. method keystroke (default, at most 1000 characters) types key by key in chunks, and \"\\n\" presses Return; insert puts the text into the focused text field through Accessibility (no keys, no clipboard; \"\\n\" is a line break) and checks it arrived; paste uses the clipboard, checks the text arrived, then restores the clipboard. Typing stops if another app takes focus.",
+      "description": "Bring an app to the front and type text into its focused element. method keystroke (default, at most 1000 characters) types key by key in chunks, and \"\\n\" presses Return; insert puts the text into the focused text field through Accessibility (no keys, no clipboard; \"\\n\" is a line break) and checks it arrived; paste uses the clipboard, checks the text arrived, then restores the clipboard. Typing stops if another app takes focus. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -920,11 +951,15 @@
           "app",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "press_keys",
-      "description": "Bring an app to the front and press key combos, e.g. \"cmd+f\", \"enter\", \"cmd+shift+n\" or a space-separated sequence \"cmd+a delete\". Modifiers: cmd, shift, ctrl, opt. Keys: letters, digits, punctuation, enter, tab, space, delete, escape, arrows (up/down/left/right), home, end, pageup, pagedown, f1-f12. System-wide shortcuts (cmd+tab, cmd+space, ctrl+arrows, cmd+q, cmd+h, cmd+m, screenshots, lock screen, force quit) are refused.",
+      "description": "Bring an app to the front and press key combos, e.g. \"cmd+f\", \"enter\", \"cmd+shift+n\" or a space-separated sequence \"cmd+a delete\". Modifiers: cmd, shift, ctrl, opt. Keys: letters, digits, punctuation, enter, tab, space, delete, escape, arrows (up/down/left/right), home, end, pageup, pagedown, f1-f12. System-wide shortcuts (cmd+tab, cmd+space, ctrl+arrows, cmd+q, cmd+h, cmd+m, screenshots, lock screen, force quit) are refused. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -941,11 +976,15 @@
           "app",
           "keys"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "click_at",
-      "description": "Bring an app to the front and click at screen coordinates (points, as in read_ui positions). The point must be inside one of that app's windows and not covered by another app's window.",
+      "description": "Bring an app to the front and click at screen coordinates (points, as in read_ui positions). The point must be inside one of that app's windows and not covered by another app's window. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -982,7 +1021,11 @@
           "x",
           "y"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
     },
     {
       "name": "get_clipboard",
@@ -990,11 +1033,14 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "set_clipboard",
-      "description": "Replace the clipboard with plain text.",
+      "description": "Replace the clipboard with plain text. (as an agent tool only when COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1006,7 +1052,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "take_screenshot",
@@ -1026,7 +1075,10 @@
             "description": "1-based window index from list_windows (1 = frontmost)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

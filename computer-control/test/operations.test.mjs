@@ -233,3 +233,50 @@ test("operations run one at a time", async () => {
   await Promise.all([runOperation("focus_app", { app: "Finder" }, { source: "tool" }), runOperation("list_apps", {}, { source: "tool" })]);
   assert.deepEqual(executionOrder, ["start focus_app", "end focus_app", "start list_apps", "end list_apps"]);
 });
+
+const INPUT_CASES = [
+  ["type_text", { app: "Finder", text: "hi" }],
+  ["press_keys", { app: "Finder", keys: "enter" }],
+  ["click_at", { app: "Finder", x: 1, y: 2 }],
+  ["click_element", { app: "Finder", ref: "w1/3#0a1b2c3" }],
+  ["set_value", { app: "Finder", ref: "w1/3#0a1b2c3", value: "x" }],
+  ["set_clipboard", { text: "x" }],
+];
+const ENVIRONMENT_WITHOUT_INPUT = { COMPUTER_CONTROL_ALLOWED_APPS: "Finder" };
+
+for (const [operationName, args] of INPUT_CASES) {
+  test(`${operationName} as an agent tool is refused without COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1 and runs nothing`, async () => {
+    const { error, dependencies } = await runExpectingError(operationName, args, {}, { environment: ENVIRONMENT_WITHOUT_INPUT });
+    assert.equal(error.kind, "permission_denied");
+    assert.match(error.message, /COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1/);
+    assert.equal(dependencies.jxaCalls.length, 0);
+  });
+
+  test(`${operationName} as a workflow node does not need COMPUTER_CONTROL_TOOL_ALLOW_INPUT`, async () => {
+    const { dependencies } = await runWithFakes(operationName, args, {}, { environment: ENVIRONMENT_WITHOUT_INPUT, source: "node" });
+    assert.equal(dependencies.jxaCalls.length, 1);
+  });
+}
+
+test("a value other than exactly 1 does not open the input gate", async () => {
+  const { error } = await runExpectingError("type_text", { app: "Finder", text: "hi" }, {}, { environment: { ...ENVIRONMENT_WITHOUT_INPUT, COMPUTER_CONTROL_TOOL_ALLOW_INPUT: "true" } });
+  assert.equal(error.kind, "permission_denied");
+});
+
+test("read-only tools do not need the input gate", async () => {
+  const { dependencies } = await runWithFakes("list_windows", { app: "Finder" }, { jxaResults: { list_windows: { app: "Finder", windows: [] } } }, { environment: ENVIRONMENT_WITHOUT_INPUT });
+  assert.equal(dependencies.jxaCalls.length, 1);
+});
+
+test("every tool carries effects: input tools are write+send, reads are read, node-only ops have none", async () => {
+  const { buildManifest } = await import("../lib/shared/operations.mjs");
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const [operationName] of INPUT_CASES.filter(([name]) => name !== "set_clipboard")) assert.deepEqual(effectsByTool[operationName], ["write", "send"], operationName);
+  assert.deepEqual(effectsByTool.set_clipboard, ["write"]);
+  assert.deepEqual(effectsByTool.read_ui, ["read"]);
+  assert.deepEqual(effectsByTool.get_clipboard, ["read"]);
+  assert.ok(manifest.tools.every((tool) => Array.isArray(tool.effects) && tool.effects.length > 0));
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+  assert.ok(manifest.permissions.env.includes("COMPUTER_CONTROL_TOOL_ALLOW_INPUT"));
+});

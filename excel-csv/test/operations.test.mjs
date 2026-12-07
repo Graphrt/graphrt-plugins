@@ -20,6 +20,11 @@ test("manifest: local only, no secrets, five tools, row and unzip caps declared"
   for (const variableName of ["EXCEL_CSV_INPUT_DIRS", "EXCEL_CSV_OUTPUT_DIR", "EXCEL_CSV_MAX_ROWS", "EXCEL_CSV_MAX_UNZIPPED_BYTES"]) assert.ok(manifest.permissions.env.includes(variableName));
 });
 
+test("manifest: tool effects classify write and convert as write, the rest as read", () => {
+  const effectsByTool = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool, { list_sheets: ["read"], read: ["read"], write: ["write"], convert: ["write"], extract_blocks: ["read"] });
+});
+
 test("A1 ranges, cell values, header names and row shaping", () => {
   assert.deepEqual(parseA1Range("b2:$D$20"), { firstRow: 2, lastRow: 20, firstColumn: 2, lastColumn: 4 });
   assert.deepEqual(parseA1Range("AA1"), { firstRow: 1, lastRow: 1, firstColumn: 27, lastColumn: 27 });

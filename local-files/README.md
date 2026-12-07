@@ -89,7 +89,7 @@ A read result looks like:
   appeared meanwhile the write fails and nothing is replaced. An overwrite (nodes only) refuses symlinks, hard-linked
   files, FIFOs, devices and directories, and `rename()`s over the target atomically. Failed writes leave nothing behind.
 - **Agents vs nodes:** tool calls are read-only by default. `LOCAL_FILES_TOOL_ALLOW_WRITES=1` lets them create new
-  files, never overwrite. `delete_path` is never a tool. An allowed directory itself can never be written or deleted.
+  files, never overwrite. `delete_path` is never a tool. An allowed directory itself can never be written or deleted. Tool effects: the five read tools are `read`, `write_file` is `write` (a local file change, no send or pay); this raises the manifest's `min_graphrt_version` to 0.7.0.
 - **Error messages** keep the system's reason but replace absolute paths outside the allowlist with `[path]`. Names with spaces are hidden whole: a quoted path up to its closing quote, otherwise up to the word with a file extension (`My File.txt`); a name without an extension takes along the words that start with a capital letter (`C:\Users\Budi Santoso`), so the message text after it stays.
 - **File access code** (`lib/file-access.mjs`, `lib/errors.mjs`, `lib/environment-readers.mjs`) is a copy of the
   local media plugins' (ffmpeg, image-tools, pdf-tools, excel-csv, ocr-tesseract, qr-code); keep the copies in step.
@@ -108,6 +108,7 @@ A read result looks like:
 All notable changes to this plugin. Versions match the `local-files-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
 ### [0.2.1] - Unreleased
+- Tool effects declared (reads `read`, `write_file` `write`); `list_directory` skips an entry deleted mid-listing instead of failing.
 
 #### Fixed
 - graphrt Desktop no longer asks for the search limit as a required secret when the plugin is installed. The

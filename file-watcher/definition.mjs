@@ -12,8 +12,8 @@ import { sleepUnlessCancelled } from "./lib/shared/sleep.mjs";
 import { ALLOWED_DIRS_VARIABLE, MAX_ENTRIES_VARIABLE, readFileWatcherSettings } from "./lib/settings.mjs";
 import { MAX_WAIT_SECONDS, watchOperations } from "./operations/watch.mjs";
 
-// The longest wait plus a rescan, plus the tool deadline margin (10 s) the shared runner subtracts.
-const CALL_TIMEOUT_MS = (MAX_WAIT_SECONDS + 30) * 1000;
+// The longest wait plus a settle phase and rescans, plus the tool deadline margin (10 s) the shared runner subtracts.
+const CALL_TIMEOUT_MS = (MAX_WAIT_SECONDS + 90) * 1000;
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).

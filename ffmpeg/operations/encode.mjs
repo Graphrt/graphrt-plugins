@@ -10,7 +10,7 @@ import {
   AUDIO_CODEC_PARAMETER, DIMENSION_SCHEMA, INPUT_PARAMETER, OUTPUT_NAME_PARAMETER, QUALITY_PARAMETER, TIME_PARAMETER_DESCRIPTION,
   VIDEO_CODEC_PARAMETER,
 } from "./parameters.mjs";
-import { openMediaInput } from "./media-input.mjs";
+import { assertScaledSizeAllowed, openMediaInput } from "./media-input.mjs";
 
 const ALL_FORMAT_NAMES = Object.keys(OUTPUT_FORMATS);
 
@@ -101,7 +101,8 @@ const resizeOperation = {
   },
   run: async ({ client, args, signal, source }) => {
     const scaleFilter = buildScaleFilter({ width: args.target_width, height: args.target_height, keepAspect: args.keep_aspect });
-    const { realPath } = await openMediaInput(client, args.input, { source, signal });
+    const { realPath, summary } = await openMediaInput(client, args.input, { source, signal });
+    assertScaledSizeAllowed(client, summary, { width: args.target_width, height: args.target_height });
     const encoding = { format: chooseOutputFormat(args.format, realPath, "mp4"), quality: args.quality };
     return { data: await encodeSingleInput(client, { realPath, args, encoding, filterArguments: ["-vf", scaleFilter], signal }) };
   },

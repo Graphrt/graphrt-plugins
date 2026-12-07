@@ -67,3 +67,28 @@ test("review regression: real ffmpeg honours -max_pixels and FFMPEG_MAX_INPUT_PI
     const thumbnail = await runOperation("thumbnail", { input: "small.mp4", format: "png" }, AS_TOOL);
     assert.deepEqual(await readdir(outputDirectory), [thumbnail.data.file_name]);
   }));
+
+test("output size: a scaled picture over FFMPEG_MAX_INPUT_PIXELS is refused before ffmpeg runs (extreme aspect ratios, big boxes)", () => {
+  const narrow = createFakeProcessRunner({ probeResult: probeOf({ width: 16, height: 7680 }) });
+  return withFfmpegRunner({ runProcess: narrow.runProcess }, async ({ runOperation, inputDirectory, outputDirectory }) => {
+    await writeFile(join(inputDirectory, "narrow.mp4"), "x");
+    // 1280 wide from a 16x7680 video would be 1280x614400 = 786M pixels per frame.
+    for (const [operation, args] of [["make_gif", { target_width: 1280 }], ["thumbnail", { target_width: 7680 }], ["resize", { target_width: 7680 }]]) {
+      await assert.rejects(runOperation(operation, { input: "narrow.mp4", ...args }, AS_TOOL), (error) => error.kind === "invalid_input" && /pixels/.test(error.message), operation);
+    }
+    await assert.rejects(runOperation("resize", { input: "narrow.mp4", target_height: 7680, target_width: 7680, keep_aspect: false }, AS_TOOL), { kind: "invalid_input" });
+    assert.ok(narrow.requests.every((request) => request.displayName === "ffprobe"));
+    assert.deepEqual(await readdir(outputDirectory), []);
+  });
+});
+
+test("output size: normal scaling still works, and a small box with a big source is fine", () => {
+  const fake = createFakeProcessRunner({ probeResult: probeOf({ width: 1920, height: 1080 }) });
+  return withFfmpegRunner({ runProcess: fake.runProcess }, async ({ runOperation, inputDirectory }) => {
+    await writeFile(join(inputDirectory, "clip.mp4"), "x");
+    assert.match((await runOperation("resize", { input: "clip.mp4", target_width: 1280 }, AS_TOOL)).data.file_name, /\.mp4$/);
+    assert.match((await runOperation("resize", { input: "clip.mp4", target_width: 640, target_height: 640 }, AS_TOOL)).data.file_name, /\.mp4$/);
+    assert.match((await runOperation("make_gif", { input: "clip.mp4" }, AS_TOOL)).data.file_name, /\.gif$/);
+    assert.match((await runOperation("thumbnail", { input: "clip.mp4", target_width: 320 }, AS_TOOL)).data.file_name, /\.jpg$/);
+  });
+});

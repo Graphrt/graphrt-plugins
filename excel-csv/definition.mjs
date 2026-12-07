@@ -9,6 +9,7 @@
  * and a cell budget; CSV output is protected against formula injection.
  */
 import { CALL_TIMEOUT_MS, createTableClient, FILE_VARIABLES, LIMIT_VARIABLES } from "./lib/client.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { blockOperations } from "./operations/block-operations.mjs";
 import { tableOperations } from "./operations/table-operations.mjs";
 
@@ -19,7 +20,7 @@ import { tableOperations } from "./operations/table-operations.mjs";
  * @returns Plugin definition (object)
  */
 export function createPluginDefinition(dependencies = {}) {
-  return {
+  const definition = {
     name: "excel-csv",
     version: "0.3.0",
     minGraphrtVersion: "0.8.0",
@@ -31,6 +32,8 @@ export function createPluginDefinition(dependencies = {}) {
     createClient: ({ environment, workflowDir }) => createTableClient(environment, { ...dependencies, workflowDir }),
     operations: [...tableOperations, ...blockOperations],
   };
+  // write and convert create new files (never overwrite) in EXCEL_CSV_OUTPUT_DIR; the rest only read.
+  return withToolEffects(definition, { read: ["list_sheets", "read", "extract_blocks"], write: ["write", "convert"] });
 }
 
 export const pluginDefinition = createPluginDefinition();

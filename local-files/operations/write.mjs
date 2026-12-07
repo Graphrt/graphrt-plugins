@@ -52,6 +52,7 @@ const writeFileOperation = {
     },
     required: ["path", "content"],
   },
+  toolOptInEnv: TOOL_WRITES_VARIABLE,
   run: async ({ client, args, source }) => {
     assertWriteAllowed(client, source, args);
     const bytes = decodeContent(args, client.settings.maxWriteBytes);

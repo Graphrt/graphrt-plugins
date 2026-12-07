@@ -4,7 +4,7 @@
 import { buildGifFilter, buildInputArguments, buildScaleFilter, parseTimestamp } from "../lib/ffmpeg-arguments.mjs";
 import { buildNameHint } from "../lib/file-access.mjs";
 import { DIMENSION_SCHEMA, INPUT_PARAMETER, OUTPUT_NAME_PARAMETER, TIME_PARAMETER_DESCRIPTION } from "./parameters.mjs";
-import { openMediaInput } from "./media-input.mjs";
+import { assertScaledSizeAllowed, openMediaInput } from "./media-input.mjs";
 
 const IMAGE_ENCODERS = {
   jpg: ["-c:v", "mjpeg", "-q:v", "3", "-pix_fmt", "yuvj420p", "-f", "image2"],
@@ -30,7 +30,8 @@ const thumbnailOperation = {
   },
   run: async ({ client, args, signal, source }) => {
     const seekSeconds = parseTimestamp(args.time, "time");
-    const { realPath } = await openMediaInput(client, args.input, { source, signal });
+    const { realPath, summary } = await openMediaInput(client, args.input, { source, signal });
+    if (args.target_width) assertScaledSizeAllowed(client, summary, { width: args.target_width });
     const scaleArguments = args.target_width ? ["-vf", buildScaleFilter({ width: args.target_width })] : [];
     const outputFile = await client.produceOutput({
       naming: { nameHint: buildNameHint(args.output_name, realPath), extension: args.format },
@@ -59,7 +60,8 @@ const makeGifOperation = {
   },
   run: async ({ client, args, signal, source }) => {
     const seekSeconds = parseTimestamp(args.start, "start");
-    const { realPath } = await openMediaInput(client, args.input, { source, signal });
+    const { realPath, summary } = await openMediaInput(client, args.input, { source, signal });
+    assertScaledSizeAllowed(client, summary, { width: args.target_width });
     const outputFile = await client.produceOutput({
       naming: { nameHint: buildNameHint(args.output_name, realPath), extension: "gif" },
       buildArguments: () => [

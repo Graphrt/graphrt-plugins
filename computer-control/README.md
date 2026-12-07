@@ -51,6 +51,7 @@ You don't need to run `npm install`. The plugin has no dependencies: it uses `/u
 | `COMPUTER_CONTROL_ALLOWED_APPS` | yes | Comma-separated app names or bundle ids the plugin may control, e.g. `Finder,TextEdit,net.whatsapp.WhatsApp`. ASCII letters are case-insensitive. `*` allows **every** app. That is risky: an agent could then type into your terminal or password manager. |
 | `COMPUTER_CONTROL_ALLOW_CLIPBOARD_READ` | no | Set to `1` to allow `get_clipboard`. The clipboard holds whatever was last copied in **any** app, passwords included. |
 | `COMPUTER_CONTROL_ALLOW_FULL_SCREENSHOT` | no | Set to `1` to allow `take_screenshot` without `app` (the whole screen, which shows every app). Window screenshots don't need it. |
+| `COMPUTER_CONTROL_TOOL_ALLOW_INPUT` | no | Set to `1` to let an **agent tool** type, press keys, click, set values or write the clipboard (`type_text`, `press_keys`, `click_at`, `click_element`, `set_value`, `set_clipboard`). Without it these tools are refused with `permission_denied`. Workflow nodes are not affected: a workflow author chose them on purpose. Reading the UI, listing apps and windows, opening or focusing apps and window screenshots need no opt-in. |
 | `COMPUTER_CONTROL_SCREENSHOT_DIR` | no | Where screenshots go (default `$TMPDIR/graphrt-computer-control`) |
 
 Every operation that targets an app checks it against the allowlist before any script runs. If
@@ -159,6 +160,8 @@ It returns `delivery_confirmed: false`, because it doesn't check that the messag
 
   A check and the input event that follows it are still separate steps. Focus that changes in the few milliseconds between them isn't caught, so treat this as damage limitation, not isolation.
 - `get_clipboard` and full-screen screenshots are outside the app allowlist, so each needs its own opt-in variable. A window screenshot captures that window by its window id, so other apps' windows on top of it never appear.
+- Tool `effects` (graphrt 0.7.0+; a graphrt 1.0 host asks a person before a `send` call): `type_text`, `press_keys`, `click_at`, `click_element` and `set_value` are `write` and `send` (they can press Send or Delete in an allowed app); `open_app`, `focus_app`, `focus_element` and `set_clipboard` are `write`; the rest are `read`.
+- Agent tools that type, click or write the clipboard also need `COMPUTER_CONTROL_TOOL_ALLOW_INPUT=1`, on top of the app allowlist.
 - `quit_app` and `whatsapp_desktop_send` are node only, so agents can't quit apps or send WhatsApp messages through this plugin.
 
 ## Development
