@@ -48,19 +48,26 @@ No `npm install` needed: the plugin has no dependencies.
 | `STRIPE_TOOL_ALLOW_PAYMENT_INTENTS` | no | `1` lets agent tools create (unconfirmed) PaymentIntents, within the cap below |
 | `STRIPE_TOOL_MAX_AMOUNT` | for agent PaymentIntents and prices | Maximum `amount` of an agent-created PaymentIntent and `unit_amount` of an agent-created price, in Stripe's minor units (see below). Unset or `0` refuses both |
 | `STRIPE_TOOL_ALLOWED_CURRENCIES` | for agent PaymentIntents and prices | Comma-separated currencies agents may use, e.g. `usd,eur`. Unset refuses both |
+| `STRIPE_TOOL_API_EXTRA_PATHS` | no | More GET paths agents may reach with `api_request`, comma-separated, `*` = one segment |
 
 **One cap, minor units.** `STRIPE_TOOL_MAX_AMOUNT` is a single number compared with Stripe's `amount` as sent, in
 each currency's minor unit, for every allowed currency. `5000` is $50.00 or €50.00, but ¥5000 (JPY and KRW are
 zero-decimal) and 5.000 KWD/BHD/JOD/OMR/TND (three-decimal). Stripe treats IDR as two-decimal, so `5000` is Rp50.
 List only currencies whose minor units are worth about the same, or run separate plugin instances. `currency` is
 trimmed and lowercased before the cap and before it is sent.
-| `STRIPE_TOOL_API_EXTRA_PATHS` | no | More GET paths agents may reach with `api_request`, comma-separated, `*` = one segment |
 
+## Credentials
 **Getting a key:** Dashboard → Developers → API keys. Prefer a
 [restricted key](https://docs.stripe.com/keys#limit-access) with only the resources you use (Customers, PaymentIntents,
 Payment Links, Invoices, Products, Prices, Charges, Balance, Refunds, Subscriptions: read, plus write where needed).
 A restricted key without write access is the strongest guard for agent-only setups.
 
+**Test vs live:** the plugin does not tell the two apart; the key decides. `sk_test_` / `rk_test_` keys touch only test-mode data and never move real money. Use a test key until the workflow is proven, and keep the live key out of agent-facing setups.
+
+## Scopes
+A restricted key needs these permissions: Customers (read, write for `create_customer` / `update_customer`), PaymentIntents (read, write for `create_payment_intent`, `confirm_payment_intent`, `capture_payment_intent`, `cancel_payment_intent`), Payment Links, Invoices and Invoice Items (read, write for the invoice operations), Products and Prices, Charges and Refunds (write for `create_refund`), Balance and balance transactions (read), Subscriptions (write for `cancel_subscription`). A missing permission is a 403 `permission_denied`.
+
+## Pricing
 **Pricing:** API calls are free; Stripe charges its processing fees on successful payments (and Billing/Invoicing
 fees on paid invoices). Nothing here bills by itself until a customer pays or a node confirms/charges.
 

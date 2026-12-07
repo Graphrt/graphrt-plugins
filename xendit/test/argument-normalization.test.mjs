@@ -26,3 +26,22 @@ test("invoice redirect URLs must be https", async () => {
   const { calls } = await run("create_invoice", { external_id: "INV-1", amount: 5000, success_redirect_url: "https://shop.example/ok" });
   assert.equal(calls[0].json.success_redirect_url, "https://shop.example/ok");
 });
+
+test("create_refund must name the payment to refund", async () => {
+  await assert.rejects(run("create_refund", { amount: 1000, reason: "OTHERS" }), (error) => error.kind === "invalid_input" && error.message.includes("payment_request_id"));
+  const { calls } = await run("create_refund", { invoice_id: "inv_1", amount: 1000, reason: "OTHERS" });
+  assert.equal(calls[0].json.invoice_id, "inv_1");
+});
+
+test("create_refund refuses a zero amount", async () => {
+  await assert.rejects(run("create_refund", { invoice_id: "inv_1", amount: 0, reason: "OTHERS" }), (error) => error.kind === "invalid_input");
+});
+
+test("create_payout refuses a non-positive amount before any request", async () => {
+  const base = { reference_id: "po-1", recipient: { type: "INDIVIDUAL" }, source_of_fund: "BUSINESS_REVENUE", purpose_code: "SALARY" };
+  for (const amount of [0, -5, "100"]) {
+    await assert.rejects(run("create_payout", { ...base, payout_details: { source_currency: "IDR", source_amount: amount } }), (error) => error.kind === "invalid_input" && error.message.includes("source_amount"), String(amount));
+  }
+  const { calls } = await run("create_payout", { ...base, payout_details: { source_currency: "IDR", source_amount: 10000 } });
+  assert.equal(calls.length, 1);
+});

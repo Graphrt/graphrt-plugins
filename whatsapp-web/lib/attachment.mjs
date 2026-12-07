@@ -10,6 +10,7 @@ import { mkdtemp, open, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join, sep } from "node:path";
 import { PluginError } from "./shared/graphrt-plugin.mjs";
+import { fetchPublicHttps } from "./shared/public-https-fetch.mjs";
 import { cancelled, invalidInput, notFound } from "./errors.mjs";
 
 /** WhatsApp Web's own limit for media is lower, but documents may be up to 2 GB; keep downloads bounded. */
@@ -33,14 +34,15 @@ export function isMediaFile(fileName) {
  * @param source - Absolute local path or https URL (string)
  * @param options.allowedDirectories - Directories local files must be inside (string[])
  * @param options.fetchImpl - fetch implementation (function, optional)
+ * @param options.resolveHostAddresses - DNS resolver `async (hostname) => string[]`, for tests (function, optional)
  * @param options.signal - Cancellation signal (AbortSignal, optional)
  * @param options.maxBytes - Size limit, defaults to MAX_ATTACHMENT_BYTES (number, optional)
  * @returns `{filePath, cleanup}`; call `cleanup()` when done (Promise<object>)
  * @throws PluginError kinds `invalid_input` (bad URL/path, not allowed, too big), `not_found` (missing file or 404),
  *   `network_error` (download failed or timed out), `cancelled`
  */
-export async function resolveAttachment(source, { allowedDirectories, fetchImpl = fetch, signal, maxBytes = MAX_ATTACHMENT_BYTES }) {
-  if (/^https:\/\//i.test(source)) return downloadAttachment(source, { fetchImpl, signal, maxBytes });
+export async function resolveAttachment(source, { allowedDirectories, fetchImpl = fetch, resolveHostAddresses, signal, maxBytes = MAX_ATTACHMENT_BYTES }) {
+  if (/^https:\/\//i.test(source)) return downloadAttachment(source, { fetchImpl, resolveHostAddresses, signal, maxBytes });
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) throw invalidInput("`file` URLs must use https://");
   return { filePath: await resolveLocalFile(source, allowedDirectories, maxBytes), cleanup: async () => {} };
 }
@@ -62,13 +64,13 @@ async function resolveLocalFile(localPath, allowedDirectories, maxBytes) {
   return resolvedPath;
 }
 
-async function downloadAttachment(url, { fetchImpl, signal, maxBytes }) {
+// Public hosts only: every redirect hop is re-checked, so `file` cannot reach localhost, a private network or a cloud metadata address.
+async function downloadAttachment(url, { fetchImpl, resolveHostAddresses, signal, maxBytes }) {
   const timeoutSignal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
   const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-  const response = await fetchImpl(url, { redirect: "follow", signal: requestSignal }).catch((fetchError) => {
-    throw classifyDownloadError(fetchError, url, signal);
+  const response = await fetchPublicHttps(url, { fetchImpl, resolveHostAddresses, signal: requestSignal, label: "file" }).catch((fetchError) => {
+    throw fetchError instanceof PluginError ? fetchError : classifyDownloadError(fetchError, url, signal);
   });
-  if (response.url && !/^https:\/\//i.test(response.url)) throw invalidInput("`file` URL redirected to a non-https address");
   if (response.status === 404) throw notFound(`File URL returned 404: ${url}`);
   if (!response.ok) throw invalidInput(`File URL returned HTTP ${response.status}: ${url}`);
   if (Number(response.headers.get("content-length") ?? 0) > maxBytes) throw tooLarge(url, maxBytes);

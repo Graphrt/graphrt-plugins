@@ -22,6 +22,7 @@ export const SEND_STATE_FILE_NAME = "graphrt-send-state.json";
  * @param dependencies.timers - `{setTimeout, clearTimeout}` for the idle shutdown (object)
  * @param dependencies.clock - `{now(), sleep(ms, signal)}` for the send guard (object)
  * @param dependencies.fetchImpl - fetch used to download `send_file` URLs (function)
+ * @param dependencies.resolveHostAddresses - DNS resolver for those URLs, `async (hostname) => string[]` (function)
  * @returns `{createClient({environment}), closeAllClients()}` (object)
  */
 export function createClientFactory(dependencies = {}) {
@@ -40,7 +41,7 @@ export function createClientFactory(dependencies = {}) {
       dailyLimit: settings.dailySendLimit,
       clock: dependencies.clock,
     });
-    return { settings, driver: createDriver(session, settings), sendGuard, fetchImpl: dependencies.fetchImpl ?? fetch };
+    return { settings, driver: createDriver(session, settings), sendGuard, fetchImpl: dependencies.fetchImpl ?? fetch, resolveHostAddresses: dependencies.resolveHostAddresses };
   };
   return {
     createClient({ environment }) {

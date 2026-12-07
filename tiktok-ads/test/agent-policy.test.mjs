@@ -120,3 +120,10 @@ test("list arguments are JSON arrays; graphrt template strings are accepted", as
   const { calls } = await run("get_report", { advertiser_id: ADVERTISER, data_level: "AUCTION_AD", dimensions: '["ad_id"]', query_lifetime: true });
   assert.equal(calls[0].query.dimensions, '["ad_id"]');
 });
+
+test("tool effects: reads are read, status and budget changes are write and pay, node-only operations have none", () => {
+  const effectsByName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["get_report", "list_campaigns", "get_lead", "download_leads", "api_request"]) assert.deepEqual(effectsByName.get(name), ["read"], name);
+  for (const name of ["set_campaign_status", "set_ad_group_status", "set_ad_status", "set_campaign_budget", "set_ad_group_budgets"]) assert.deepEqual(effectsByName.get(name), ["write", "pay"], name);
+  for (const name of ["create_campaign", "delete_ads"]) assert.equal(effectsByName.get(name), undefined, name);
+});

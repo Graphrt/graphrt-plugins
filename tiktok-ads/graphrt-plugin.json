@@ -2,6 +2,7 @@
   "name": "tiktok-ads",
   "version": "0.1.0",
   "description": "TikTok ads (API for Business v1.3): advertiser info, campaigns, ad groups, ads, integrated reports, Instant Form leads (opt-in); agent enable/disable and capped budget changes after opt-in, creates and deletes node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1177,7 +1178,10 @@
         "required": [
           "advertiser_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_campaigns",
@@ -1216,7 +1220,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_ad_groups",
@@ -1255,7 +1262,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_ads",
@@ -1294,7 +1304,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_report",
@@ -1391,7 +1404,10 @@
           "advertiser_id",
           "dimensions"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_lead_forms",
@@ -1430,7 +1446,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_lead_form_fields",
@@ -1459,7 +1478,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_lead",
@@ -1488,7 +1510,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_lead_download_task",
@@ -1525,7 +1550,10 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "set_campaign_status",
@@ -1559,7 +1587,11 @@
           "campaign_ids",
           "operation_status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_ad_group_status",
@@ -1593,7 +1625,11 @@
           "adgroup_ids",
           "operation_status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_ad_status",
@@ -1627,7 +1663,11 @@
           "ad_ids",
           "operation_status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_campaign_budget",
@@ -1654,7 +1694,11 @@
           "campaign_id",
           "budget"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_ad_group_budgets",
@@ -1687,7 +1731,11 @@
         "required": [
           "advertiser_id"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "api_request",
@@ -1722,7 +1770,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "download_leads",
@@ -1753,7 +1804,10 @@
           "advertiser_id",
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

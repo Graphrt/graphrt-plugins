@@ -47,6 +47,7 @@ test("agents need the opt-in, can never post publicly, and only send .mp4 files 
     await assert.rejects(allowed("publish_video", publishArguments(join(folder, "notes.txt")), AS_TOOL), { kind: "invalid_input" });
     await assert.rejects(allowed("publish_video", publishArguments("/etc/hostname"), AS_TOOL), { kind: "not_found" });
     await assert.rejects(allowed("publish_video", publishArguments(videoPath, { hashtags: ["no spaces"] }), AS_TOOL), /not a hashtag/);
+    await assert.rejects(allowed("publish_video", publishArguments(videoPath, { video_title: "   " }), AS_TOOL), /must not be blank/);
     await assert.rejects(runner({ ...environment }, createFakeFetch([]))("publish_video", publishArguments(videoPath), AS_NODE), /Set SOCIAL_PUBLISHER_INPUT_DIRS/);
   });
 });

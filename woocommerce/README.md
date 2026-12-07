@@ -38,12 +38,16 @@ No `npm install` needed: the plugin has no dependencies.
 | `WOOCOMMERCE_TOOL_ALLOW_ORDER_STATUS` | no | `1` lets agent tools put an order on hold (`on-hold` only) |
 | `WOOCOMMERCE_TOOL_API_EXTRA_PATHS` | no | More GET paths agents may reach with `api_request`, comma-separated, `*` = one segment |
 
-**Getting keys:** WordPress admin → WooCommerce → Settings → Advanced → REST API → Add key. Choose a user with
+### Credentials and scopes
+
+WordPress admin → WooCommerce → Settings → Advanced → REST API → Add key. Choose a user with
 the shop manager role and **Read** permission for read-only workflows, **Read/Write** only when nodes or opted-in
 tools write. Some hosts strip the `Authorization` header; the plugin never falls back to keys in the query string,
 so fix the server (e.g. `SetEnvIf Authorization` on Apache) if every call fails with `auth_error`.
 
-**Pricing:** the REST API is part of WooCommerce (free). Refunds through a gateway follow that gateway's fees.
+### Pricing
+
+The REST API is part of WooCommerce (free). Refunds through a gateway follow that gateway's fees.
 
 ## Quick Start
 ```bash

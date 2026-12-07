@@ -4,8 +4,7 @@
     "sql-lint": "no test mentions: sql-lint.check, sql-lint.compare"
   },
   "dependency-pinning": {
-    "web-browser": "dependencies.playwright is `^1.49.0`, not an exact version",
-    "whatsapp-web": "dependencies.playwright is `^1.49.0`, not an exact version"
+    "web-browser": "dependencies.playwright is `^1.49.0`, not an exact version"
   },
   "dangerous-code": {},
   "npm-audit": {

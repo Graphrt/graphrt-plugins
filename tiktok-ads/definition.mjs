@@ -20,6 +20,7 @@
  * TIKTOK_ADS_TOOL_MAX_BUDGET. Creates and deletes are node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { encodeListArgsAsJson } from "./lib/json-query-args.mjs";
 import { createDownloadLeadsOperation } from "./lib/lead-download.mjs";
 import { guardToolWrites, validateBudgetArguments } from "./lib/tiktok-write-guards.mjs";
@@ -285,4 +286,15 @@ const guardedDefinition = guardToolApiRequest(adGroupCappedDefinition, {
 });
 
 // Outermost: malformed budget arguments are refused before any cap, read or request.
-export const pluginDefinition = validateBudgetArguments(stripSecretFieldsForTools(guardedDefinition, ["access_token", "refresh_token", "secret"]));
+const validatedDefinition = validateBudgetArguments(stripSecretFieldsForTools(guardedDefinition, ["access_token", "refresh_token", "secret"]));
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `pay`. Enabling
+// an object or raising a budget makes the ad account spend money, so those tools are `write` and `pay`.
+export const pluginDefinition = withToolEffects(validatedDefinition, {
+  read: [
+    "get_advertiser_info", "list_campaigns", "list_ad_groups", "list_ads", "get_report", "list_lead_forms",
+    "get_lead_form_fields", "get_lead", "create_lead_download_task", "download_leads", "api_request",
+  ],
+  write: ["set_campaign_status", "set_ad_group_status", "set_ad_status", "set_campaign_budget", "set_ad_group_budgets"],
+  pay: ["set_campaign_status", "set_ad_group_status", "set_ad_status", "set_campaign_budget", "set_ad_group_budgets"],
+});

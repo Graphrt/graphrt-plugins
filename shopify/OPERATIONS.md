@@ -10,7 +10,7 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `get_shop` | The store's name, domains and currency; a cheap way to check the token |  |
 | `list_products` | List products with their first 20 variants, newest first | query, reverse, cursor, limit |
 | `get_product` | Retrieve a product with its description and first 20 variants | **product_id** |
-| `list_orders` | List orders, newest first (orders older than 60 days need the read_all_orders scope) | query, reverse, cursor, limit |
+| `list_orders` | List orders, newest first, with their first 10 line items (get_order returns up to 50); orders older than 60 days need the read_all_orders scope | query, reverse, cursor, limit |
 | `get_order` | Retrieve an order with its line items | **order_id** |
 | `list_customers` | List customers, newest first | query, reverse, cursor, limit |
 | `get_customer` | Retrieve a customer | **customer_id** |

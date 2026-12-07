@@ -8,9 +8,9 @@ A [graphrt](https://github.com/Graphrt/graphrt) plugin for a seller's shop on th
 Every request is signed with your app's partner key, as Shopee requires.
 
 Every operation is a workflow node. Most are also agent tools; `update_stock`, `update_price`, `ship_order` and
-`refresh_access_token` are **node only** (see [Agent safety](#agent-safety)).
+`refresh_access_token` are **node only** (see [Agent policy](#agent-policy)).
 
-## Agent safety
+## Agent policy
 - **Node only by design:** `update_stock`, `update_price` and `ship_order` change money, inventory or shipments, so
   they are never offered to an LLM as tools. They run only where a person placed them in a workflow.
   `refresh_access_token` is node only too, so tokens never reach an LLM. As a tool, `api_request` is read-only (GET).
@@ -53,7 +53,7 @@ graphrt plugin install ./shopee-api
 ```
 No `npm install` needed: the plugin has no dependencies.
 
-## Configuration
+## Environment variables
 | Env var | Required | Description |
 |---------|----------|-------------|
 | `SHOPEE_PARTNER_ID` | yes | App partner id (a number). Test and live apps have different ids |
@@ -62,11 +62,27 @@ No `npm install` needed: the plugin has no dependencies.
 | `SHOPEE_ACCESS_TOKEN` | for shop operations | Shop access token. It is valid for 4 hours |
 | `SHOPEE_REFRESH_TOKEN` | for `refresh_access_token` | Refresh token. It is valid for 30 days and can be used once |
 | `SHOPEE_ENV` | no | `live` (default, `partner.shopeemobile.com`) or `test` (sandbox, `openplatform.sandbox.test-stable.shopee.sg`) |
-| `SHOPEE_TOOL_ALLOW_SEND` | no | `1` lets **agent tools** call `sellerchat_send_message` (see [Agent safety](#agent-safety)). Workflow nodes don't need it |
+| `SHOPEE_TOOL_ALLOW_SEND` | no | `1` lets **agent tools** call `sellerchat_send_message` (see [Agent policy](#agent-policy)). Workflow nodes don't need it |
 | `SHOPEE_TOOL_RECIPIENT_ALLOWLIST` | with `SHOPEE_TOOL_ALLOW_SEND` | Comma-separated buyer user ids agent tools may message, matched exactly. Unset refuses every agent send |
 
 graphrt starts plugins with a clean environment and passes through only these variables. A node can also take
 `access_token`, which overrides `SHOPEE_ACCESS_TOKEN`. Pass it from a secret and trust the plugin (`--trust-plugin shopee-api`).
+
+## Credentials
+1. Register as a developer at the [Shopee Open Platform](https://open.shopee.com) and create an app: you get a partner id and a partner key (test and live apps have different ones).
+2. Have the shop owner authorize the app (`/api/v2/shop/auth_partner`); exchange the returned code for the first access and refresh tokens (`/api/v2/auth/token/get`).
+3. Put the partner id, partner key, shop id and tokens in the environment variables above, from a secret store. They are never arguments.
+
+## Scopes
+Shopee grants API access per app and API group in the Open Platform console, not through OAuth scopes: products
+(`get_item_list`, `get_item_base_info`, `update_stock`, `update_price`), orders and logistics (`get_order_list`,
+`get_order_detail`, `get_shipping_parameter`, `ship_order`, `get_tracking_number`), shop (`get_shop_info`) and
+seller chat (`sellerchat_*`, a separate permission). A missing permission is `permission_denied`.
+
+## Pricing
+The Shopee Open Platform API is free for registered partners. Calls are rate limited per app and shop (HTTP 429 and
+`error_rate_limit` are retried for up to 60 s), and some APIs have a daily quota (`error_limit`, not retried). No
+operation of this plugin is billed.
 
 ### Keeping the token fresh
 The access token lasts 4 hours. Run `refresh_access_token` before it expires and **store both returned tokens**: each

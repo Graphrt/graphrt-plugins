@@ -70,6 +70,10 @@ minimums (e.g. USD 50 a day for campaigns, USD 20 for ad groups; see
 The OAuth endpoints (`/oauth2/...`) take the app secret, so this plugin offers no operation for them and agents
 cannot reach them with `api_request`.
 
+**Scopes:** the app needs Ad Account Management (advertiser info), Ads Management (campaigns, ad groups, ads, status and
+budget changes), Reporting, and Lead/Instant Form access for the lead operations. A missing scope fails with
+`permission_denied`.
+
 **Pricing:** API calls are free. Enabling ads and raising budgets spends money on the ad account.
 
 ## Quick Start

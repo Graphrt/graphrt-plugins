@@ -32,7 +32,7 @@ can read chats and messages and send text and files in the background.
   - A minimum interval between sends (30 s by default), and a daily cap that is stored in the profile directory.
     If the counter file is unreadable or corrupt, sending is blocked until you fix or delete it.
   - No automatic retries. Every send is logged to stderr.
-  - Local files must be inside `WHATSAPP_WEB_ALLOWED_FILE_DIRS`. URL downloads are streamed and stop at 100 MB.
+  - Local files must be inside `WHATSAPP_WEB_ALLOWED_FILE_DIRS`. URL downloads are streamed and stop at 100 MB. URLs must be https on a public host: localhost, private networks and cloud metadata addresses are refused, and every redirect is checked again.
   - Before every send the plugin clears the message (or caption) box, types the text, and then checks that the
     box holds exactly that text. If it doesn't, or the run was cancelled, nothing is sent.
 - **One browser per plugin process:**
@@ -127,6 +127,21 @@ from git, run the `npm`/`npx` commands inside the installed copy (`~/.graphrt/pl
 Treat the profile directory like a password: anyone with a copy of it can read and send your WhatsApp
 messages. To log out, unlink the device on your phone, or delete the directory.
 
+## Credentials
+There is no API key. Authentication is the linked-device session in the profile directory: run the `login` node once
+and scan the QR code (WhatsApp > Settings > Linked devices > Link a device). The session is stored in
+`WHATSAPP_WEB_PROFILE_DIR` and nothing secret goes through environment variables, logs or tool results. Treat the
+directory like a password (see Configuration).
+
+## Scopes
+None. WhatsApp Web gives the linked device the same access as your phone: every chat, contact and group. The plugin
+only reads and sends what its operations ask for, and agent tools are limited by the send opt-in and the number allowlist.
+
+## Pricing
+Free: no API and no per-message fee. The cost is the account risk. WhatsApp can ban a number that automates its
+account, and the plugin cannot prevent that (see the warning at the top). Limits are the ones the plugin sets itself:
+one send per 30 s and 50 sends a day by default.
+
 ## Errors
 | Kind | When |
 |------|------|
@@ -189,6 +204,7 @@ Manifest version 0.3.1, not released yet.
 - **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
 
 #### Fixed
+- `send_file` URLs are fetched only from public https hosts, with every redirect re-checked: localhost, private networks and cloud metadata addresses are refused (SSRF).
 - Windows: opening the profile right after the browser was closed no longer fails with `EPERM` while the old lock file is still being deleted; the plugin waits a moment and takes the lock (#111).
 
 ### [0.2.0] - 2026-11-19

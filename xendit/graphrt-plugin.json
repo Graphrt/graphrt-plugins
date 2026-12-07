@@ -507,7 +507,7 @@
           "amount": {
             "type": "number",
             "description": "Default the full amount",
-            "minimum": 0
+            "minimum": 0.01
           },
           "currency": {
             "type": "string"

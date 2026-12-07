@@ -160,7 +160,7 @@ const ledgerOperations = [
       payment_request_id: { in: "body", type: "string", description: "Payment request id (or invoice_id)" },
       invoice_id: { in: "body", type: "string" },
       reference_id: { in: "body", type: "string" },
-      amount: { in: "body", type: "number", min: 0, description: "Default the full amount" },
+      amount: { in: "body", type: "number", min: 0.01, description: "Default the full amount" },
       currency: { in: "body", type: "string" },
       reason: { in: "body", type: "string", required: true, enum: ["FRAUDULENT", "DUPLICATE", "REQUESTED_BY_CUSTOMER", "CANCELLATION", "OTHERS"] },
       metadata: { in: "body", type: "object" },

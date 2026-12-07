@@ -128,3 +128,19 @@ test("publish_thread rejects poll options that are empty or over 25 characters b
     );
   }
 });
+
+test("publish_thread names the container_id when Threads fails processing the media, and publishes nothing", async () => {
+  const { calls } = await runWithResponses("publish_thread", { media_type: "VIDEO", video_url: "https://v.test/a.mp4" }, [
+    { body: { id: "c5" } },
+    { body: { status: "ERROR", error_message: "bad codec" } },
+  ]).then(
+    () => assert.fail("expected a rejection"),
+    (error) => {
+      assert.equal(error.retryable, false);
+      assert.match(error.message, /bad codec/);
+      assert.match(error.message, /container_id c5/);
+      return { calls: [] };
+    },
+  );
+  assert.equal(calls.length, 0);
+});

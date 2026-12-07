@@ -11,6 +11,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardRecipients, normalizeE164, wrapOperations } from "./lib/agent-send-policy.mjs";
+import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { createDeviceInfoOperation, TOKEN_ENV } from "./lib/device-info.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
@@ -24,11 +25,13 @@ const SEND_CHECK_HINT = "list_message_reports with the phone (or ref_id) before 
 
 // Fields of one v2 data row, besides `phone`; the wrapper below builds `{data: [row]}`.
 const ROW_FIELDS = {
-  send_message: { message: { type: "string", minLength: 1, description: "Message text" } },
-  send_image: { image: { type: "string", description: "Public URL of a JPG or PNG (max 2 MB)" }, caption: { type: "string", description: "Caption (up to 1024 characters)" } },
-  send_document: { document: { type: "string", description: "Public URL of a doc, docx, pdf, odt, csv, ppt, pptx, xls, xlsx or txt file" }, caption: { type: "string", description: "Document name / caption" } },
-  send_video: { video: { type: "string", description: "Public URL of an MP4 video" }, caption: { type: "string", description: "Caption" } },
+  send_message: { message: { type: "string", minLength: 1, maxLength: 4096, description: "Message text (up to 4096 characters)" } },
+  send_image: { image: { type: "string", description: "Public URL of a JPG or PNG (max 2 MB)" }, caption: { type: "string", maxLength: 1024, description: "Caption (up to 1024 characters)" } },
+  send_document: { document: { type: "string", description: "Public URL of a doc, docx, pdf, odt, csv, ppt, pptx, xls, xlsx or txt file" }, caption: { type: "string", maxLength: 1024, description: "Document name / caption" } },
+  send_video: { video: { type: "string", description: "Public URL of an MP4 video" }, caption: { type: "string", maxLength: 1024, description: "Caption" } },
 };
+const MEDIA_URL_FIELDS = ["image", "document", "video"];
+const MAX_MEDIA_URL_LENGTH = 2048;
 const REQUIRED_ROW_FIELDS = { send_message: ["message"], send_image: ["image"], send_document: ["document"], send_video: ["video", "caption"] };
 
 const sendOperation = (name, title, description, path) => ({
@@ -161,6 +164,27 @@ const restDefinition = defineRestPlugin({
 });
 
 /**
+ * Wablas downloads the media itself, so a media field must be a plain https URL: no other scheme, no embedded
+ * user:password, and a bounded length.
+ *
+ * @param fieldName - image, document or video (string)
+ * @param value - Value from the call (any)
+ * @returns Nothing
+ * @throws PluginError kind `invalid_input` - Not an https URL
+ */
+function assertMediaUrl(fieldName, value) {
+  let parsedUrl = null;
+  try {
+    parsedUrl = typeof value === "string" && value.length <= MAX_MEDIA_URL_LENGTH ? new URL(value) : null;
+  } catch {
+    parsedUrl = null; // Reported below as invalid_input.
+  }
+  if (parsedUrl === null || parsedUrl.protocol !== "https:" || parsedUrl.username !== "" || parsedUrl.password !== "") {
+    throw new PluginError(`\`${fieldName}\` must be a public https URL without a user name or password (up to ${MAX_MEDIA_URL_LENGTH} characters)`, { kind: "invalid_input" });
+  }
+}
+
+/**
  * Wraps a v2 send: `phone` plus the row fields become `{data: [row]}`, and the recipient is checked.
  *
  * @param operation - Generated send operation (object)
@@ -171,10 +195,19 @@ function wrapSend(operation) {
   const properties = {
     phone: { type: "string", description: 'Recipient in E.164 with +, e.g. "+6281234567890"' },
     ...rowFields,
-    ref_id: { type: "string", description: "Your reference, to find the message in reports" },
+    ref_id: { type: "string", maxLength: 100, description: "Your reference, to find the message in reports" },
   };
   const prepareSend = (args) => {
     const phone = normalizeE164(args.phone, "phone");
+    for (const [fieldName, fieldSchema] of Object.entries(properties)) {
+      const value = args[fieldName];
+      if (typeof value === "string" && fieldSchema.maxLength !== undefined && value.length > fieldSchema.maxLength) {
+        throw new PluginError(`\`${fieldName}\` is too long (up to ${fieldSchema.maxLength} characters)`, { kind: "invalid_input" });
+      }
+    }
+    for (const fieldName of MEDIA_URL_FIELDS) {
+      if (fieldName in rowFields) assertMediaUrl(fieldName, args[fieldName]);
+    }
     const row = Object.fromEntries(Object.entries({ ...args, phone: phone.slice(1) }).filter(([fieldName, value]) => fieldName in properties && value !== undefined));
     return { args: { rows: [row] }, recipients: [phone] };
   };

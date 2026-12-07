@@ -17,7 +17,10 @@ variables; there is no free-form GraphQL and no `api_request`. Built with the de
 - **Customers:** `list_customers`, `get_customer`
 - **Inventory:** `list_locations`, `list_inventory_levels`, `adjust_inventory`
 
-Lists follow GraphQL cursors: pass `next_cursor` back as `cursor` (`limit` is `first`, up to 250).
+Lists follow GraphQL cursors: pass `next_cursor` back as `cursor` (`limit` is `first`). Shopify rejects a query
+whose cost is over 1000 points, and nested connections count, so the page size is capped per list: `list_products` and
+`list_orders` default 10, at most 20 (orders carry their first 10 line items; `get_order` returns up to 50);
+`list_customers` at most 200; `list_locations` and `list_inventory_levels` at most 250.
 Full reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## Prerequisites
@@ -30,22 +33,26 @@ graphrt plugin install ./shopify
 ```
 No `npm install` needed: the plugin has no dependencies.
 
-## Configuration
+## Environment variables
 | Variable | Required | Description |
 |---|---|---|
 | `SHOPIFY_SHOP_DOMAIN` | yes | Your store's `<name>.myshopify.com` domain (custom domains are refused) |
 | `SHOPIFY_ACCESS_TOKEN` | yes | Admin API access token (`shpat_...`), sent as `X-Shopify-Access-Token` |
 | `SHOPIFY_TOOL_ALLOW_PRODUCTS` | no | `1` lets agent tools create and update products |
 
-**Getting a token:** create an app in the Shopify Dev Dashboard (or a custom app in the store admin: Settings →
-Apps and sales channels → Develop apps), install it on the store and copy the Admin API access token. Scopes:
+## Credentials
+Create an app in the Shopify Dev Dashboard (or a custom app in the store admin: Settings →
+Apps and sales channels → Develop apps), install it on the store and copy the Admin API access token (`shpat_...`). Keep it in a secret store; it is never an argument.
+
+## Scopes
 `read_products`, `read_orders`, `read_customers`, `read_inventory`, `read_locations` for reads; `write_products`
 for product writes; `write_inventory` for `adjust_inventory`; `write_orders` for order edits, refunds and
 cancellations. Orders older than 60 days need `read_all_orders`; customer data needs Shopify's protected customer
 data approval.
 
-**Pricing:** the Admin API is free; requests are rate limited by query cost (a leaky bucket per app and store).
-Throttled requests (`THROTTLED`) are `rate_limited` and reads are retried.
+## Pricing
+The Admin API is free; requests are rate limited by query cost (a leaky bucket per app and store).
+Throttled requests (`THROTTLED`) are `rate_limited` and reads are retried. No operation is billed.
 
 ## Quick Start
 ```bash
