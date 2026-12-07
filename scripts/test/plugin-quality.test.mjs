@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 import {
-  applyBaseline, findCapabilityTestProblems, findDangerousCodeLines, findDependencyPinningProblems, findManifestProblems, findSecretLines,
+  applyBaseline, findCapabilityTestProblems, findDangerousCodeLines, findDependencyPinningProblems, findManifestProblems, findSecretLines, findStableVersionProblems,
 } from "../lib/plugin-quality.mjs";
 
 const goodNode = { kind: "demo.list_items", title: "List items", description: "List the items of the account", config_schema: { type: "object" } };
@@ -100,4 +100,13 @@ test("workflow run steps never interpolate pull-request or input text into shell
       assert.doesNotMatch(body, /\$\{\{\s*(?:github\.event\.(?:pull_request|issue|comment|head_commit|commits)|github\.head_ref|inputs\.)/, `${fileName}: a run step interpolates untrusted text; pass it through env`);
     }
   }
+});
+
+test("a production version of an experimental plugin is refused, a beta of it is fine", () => {
+  const experimental = { status: "experimental", reason: "scraping" };
+  assert.match(findStableVersionProblems({ version: "1.0.0" }, experimental)[0], /production release.*experimental/);
+  assert.deepEqual(findStableVersionProblems({ version: "1.0.0-beta.1" }, experimental), []);
+  assert.deepEqual(findStableVersionProblems({ version: "0.4.0" }, experimental), []);
+  assert.deepEqual(findStableVersionProblems({ version: "1.2.0" }, { status: "beta" }), []);
+  assert.deepEqual(findStableVersionProblems({ version: "1.2.0" }, undefined), []);
 });

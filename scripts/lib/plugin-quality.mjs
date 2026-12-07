@@ -11,6 +11,9 @@
  *   whose purpose is running commands, and it is not exempt from review, only from this textual rule).
  * - `npm-audit`: no high or critical advisory in production dependencies (scripts/audit-dependencies.mjs, its own CI job
  *   because it needs the network).
+ * - `stable-version`: a version 1.0.0 or newer without a pre-release suffix is a production release, so the plugin
+ *   cannot be `experimental` in plugin-status.json (unofficial access, scraping, ToS risk): fix that first or ship
+ *   `1.0.0-beta.N`. No baseline.
  * - `secrets`: no tracked file holds something that looks like a real credential. No baseline: remove the secret
  *   and rotate it.
  *
@@ -120,6 +123,19 @@ export function findManifestProblems(manifest, directoryName) {
 }
 
 /**
+ * A production version (1.0.0 or newer, no pre-release suffix) of an experimental plugin.
+ *
+ * @param manifest - Parsed graphrt-plugin.json (object)
+ * @param statusEntry - The plugin's plugin-status.json entry, if any (object|undefined)
+ * @returns Human-readable problems (string[])
+ */
+export function findStableVersionProblems(manifest, statusEntry) {
+  const match = PLAIN_VERSION_PATTERN.exec(manifest.version ?? "");
+  if (!match || Number(match[1]) < 1 || statusEntry?.status !== "experimental") return [];
+  return [`version ${manifest.version} is a production release but plugin-status.json marks the plugin \`experimental\` (${statusEntry.reason ?? "no reason"}); resolve that first or release it as ${match[1]}.0.0-beta.1`];
+}
+
+/**
  * Lists the capabilities (node kinds) that no test mentions.
  *
  * @param manifest - Parsed graphrt-plugin.json (object)
@@ -216,9 +232,10 @@ function readScannableText(filePath) {
  *
  * @param repositoryRoot - Absolute repository root (string)
  * @param pluginName - Plugin directory name (string)
+ * @param statuses - plugin-status.json content (object, default none)
  * @returns Problems per rule id (`{manifest: string[], ...}`) (object)
  */
-export function checkPlugin(repositoryRoot, pluginName) {
+export function checkPlugin(repositoryRoot, pluginName, statuses = {}) {
   const pluginDirectory = join(repositoryRoot, pluginName);
   const manifest = JSON.parse(readFileSync(join(pluginDirectory, "graphrt-plugin.json"), "utf8"));
   const files = listFiles(pluginDirectory);
@@ -243,6 +260,7 @@ export function checkPlugin(repositoryRoot, pluginName) {
     "capability-tests": findCapabilityTestProblems(manifest, testText),
     "dependency-pinning": existsSync(packageJsonPath) ? findDependencyPinningProblems(JSON.parse(readFileSync(packageJsonPath, "utf8"))) : [],
     "dangerous-code": dangerousCode.length === 0 ? [] : [`eval, new Function or shell: true in ${dangerousCode.join("; ")}`],
+    "stable-version": findStableVersionProblems(manifest, statuses[pluginName]),
     secrets,
   };
 }

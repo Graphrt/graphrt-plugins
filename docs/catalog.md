@@ -16,7 +16,7 @@ see the [README](../README.md#install). Maintainers publish with `npm run publis
 Every plugin version is published as a GitHub Release with a ready-to-run tarball, and one `catalog` release
 lists them all.
 
-Each release has the tag `<name>-v<version>` (a pre-release while the version is 0.x) and the asset
+Each release has the tag `<name>-v<version>` (a normal release; a pre-release only when the version has a suffix such as `-beta.1` or `-rc.1`) and the asset
 `<name>-<version>.tar.gz`. The tarball holds one directory `<name>/`: the plugin files (tests excluded),
 `lib/shared`, production npm dependencies (no `node_modules/.bin`, no browsers) and a `graphrt-plugin.json`
 whose `checksums` pin every `.mjs`/`.js`/`.cjs`/`.json` file outside `node_modules`. Graphrt verifies them on

@@ -26,7 +26,7 @@ import { SUBMISSIONS_DIRECTORY_NAME, communityReleaseTagFor, findCommunityEntryP
 import { findCommunityRuntimeProblems, findCommunityTextProblems } from "./community-manifest.mjs";
 import { findRebuildDifferences, rebuildCommunityPluginFromTag, rebuildSubmittedPlugin, summarizeRebuildDifferences } from "./community-rebuild.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
-import { marketplaceBaseUrl } from "./marketplace.mjs";
+import { isPrereleaseVersion, marketplaceBaseUrl } from "./marketplace.mjs";
 import {
   COMMUNITY_SOURCE, MANIFEST_FILE_NAME, README_FILE_NAME, assembleCatalogEntry, dependsOnBrowser, extractCatalogWarning, isPinnedPath, releaseAssetUrl, sha256Hex,
   stripCatalogEntrySchemas, tarballNameFor,
@@ -476,7 +476,7 @@ function createMirror(pluginName, registryEntry, { mirror, releaseTag, version, 
     tarballPath,
     title: `${registryEntry.display_name} ${version} (community)`,
     notes: renderCommunityReleaseNotes(pluginName, registryEntry, version, shippedSha256),
-    prerelease: version.startsWith("0.") || version.includes("-"),
+    prerelease: isPrereleaseVersion(version),
   }));
 }
 
