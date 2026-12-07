@@ -79,6 +79,18 @@ export function channelForVersion(version) {
 }
 
 /**
+ * Whether a version is a pre-release: only a semver pre-release suffix (`1.3.0-beta.1`, `2.0.0-rc.1`) makes it one.
+ * `0.x` and `1.x` versions without a suffix are normal releases (GitHub "latest-able", marketplace `stable`).
+ *
+ * @param version - Semver version (string)
+ * @returns True for a pre-release (boolean)
+ * @throws Error - When the version is not semver
+ */
+export function isPrereleaseVersion(version) {
+  return channelForVersion(version) === "beta";
+}
+
+/**
  * Compares two semver versions (pre-releases sort before their release, identifiers per semver 2.0.0).
  *
  * @returns Negative, zero or positive (number)

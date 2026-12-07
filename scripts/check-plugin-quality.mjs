@@ -10,11 +10,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./plugins.mjs";
+import { readPluginStatuses } from "./lib/plugin-status.mjs";
 import { listPluginNames } from "./lib/plugin-package.mjs";
 import { AUDIT_RULE, BASELINED_RULES, QUALITY_BASELINE_FILE_NAME, applyBaseline, checkPlugin } from "./lib/plugin-quality.mjs";
 
 const pluginNames = listPluginNames();
-const resultsByPlugin = Object.fromEntries(pluginNames.map((pluginName) => [pluginName, checkPlugin(REPO_ROOT, pluginName)]));
+const statuses = readPluginStatuses();
+const resultsByPlugin = Object.fromEntries(pluginNames.map((pluginName) => [pluginName, checkPlugin(REPO_ROOT, pluginName, statuses)]));
 const baselinePath = join(REPO_ROOT, QUALITY_BASELINE_FILE_NAME);
 
 if (process.argv.includes("--write-baseline")) {

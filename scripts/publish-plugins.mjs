@@ -19,7 +19,7 @@
  *
  * Steps: check generated files are in sync, run each plugin's tests (failing plugins
  * are skipped), pack and verify tarballs, create every missing `<name>-v<version>`
- * release (pre-release for 0.x), then rebuild the catalog from the assets that are
+ * release (a pre-release only for a version with a suffix such as `-beta.1`; every other version is a normal release), then rebuild the catalog from the assets that are
  * actually published and upload it to the `catalog` release: first the plugin icons
  * (`<plugin>/icon.svg`, as content-addressed `icon-<plugin>-<hash>.svg`) and the v2 detail
  * files (`plugin-<name>-<version>.json`, immutable: a published one with other bytes makes
@@ -64,7 +64,7 @@ import {
 import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT, detailConflictError, planDetailUploads } from "./lib/catalog-v2.mjs";
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
-import { writeMarketplaceFiles } from "./lib/marketplace.mjs";
+import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
 import {
   findPublishedTarballs,
@@ -222,7 +222,7 @@ function createPluginRelease(packed, targetCommit, outputDirectory) {
   const tarballPaths = packed.artifacts.map((artifact) => artifact.tarballPath);
   const releaseArguments = ["release", "create", packed.tag, ...tarballPaths, "-R", RELEASE_REPOSITORY, "--target", targetCommit,
     "--title", `${packed.name} ${packed.version}`, "--notes-file", notesPath, "--latest=false"];
-  if (packed.version.startsWith("0.") || packed.version.includes("-")) releaseArguments.push("--prerelease");
+  if (isPrereleaseVersion(packed.version)) releaseArguments.push("--prerelease");
   runCommand("gh", releaseArguments);
 }
 
@@ -469,7 +469,7 @@ function createGithubSkillReleases({ outputDirectory }, targetCommit) {
       writeFileSync(notesPath, notes);
       const releaseArguments = ["release", "create", packed.tag, packed.tarballPath, "-R", RELEASE_REPOSITORY, "--target", targetCommit,
         "--title", `Skill ${packed.name} ${packed.version}`, "--notes-file", notesPath, "--latest=false"];
-      if (packed.version.startsWith("0.") || packed.version.includes("-")) releaseArguments.push("--prerelease");
+      if (isPrereleaseVersion(packed.version)) releaseArguments.push("--prerelease");
       runCommand("gh", releaseArguments);
     },
   };

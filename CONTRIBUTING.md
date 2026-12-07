@@ -461,11 +461,22 @@ Expect change requests; most plugins go through a round or two.
 ## Releases
 Maintainers do the releasing; contributors never tag or publish.
 
-- Each plugin version is its own GitHub Release, tagged `<plugin>-v<version>` (a pre-release while the version is
-  0.x), with the asset `<plugin>-<version>.tar.gz`. A plugin with a native binding (such as `duckdb` or
+- Each plugin version is its own GitHub Release, tagged `<plugin>-v<version>` (a normal release; a pre-release only when the version has a
+  suffix such as `-beta.1`), with the asset `<plugin>-<version>.tar.gz`. A plugin with a native binding (such as `duckdb` or
   `image-tools`) has one `<plugin>-<version>-<platform>.tar.gz` per platform instead and needs
   `minGraphrtVersion: "0.10.0"` (see [Native plugins](docs/catalog.md#native-plugins)). A published release is never
   modified.
+- **Version scheme (production).** [SemVer](https://semver.org). A plugin that has passed the audit (quality gate,
+  tests for every capability, no open high advisory, README and manifest complete) is released as **`1.0.0`**, a
+  normal (stable) GitHub Release and the marketplace `stable` channel. After that: a fix is a patch (`1.0.1`), a
+  backwards-compatible capability or option a minor (`1.1.0`), and removing or renaming a capability, a parameter or
+  an output field a major (`2.0.0`). A version with a suffix (`1.1.0-beta.1`, `2.0.0-rc.1`) is the only thing that
+  is published as a **Pre-release**, goes to the marketplace `beta` channel only and never into the static
+  catalog. `0.x` versions that are already released stay as they are (they are no longer flagged Pre-release for
+  new releases). A plugin whose `plugin-status.json` status is `experimental` cannot be released as `1.x` without a
+  suffix (the quality gate refuses it); reasons it cannot be production (unofficial API, scraping, ToS risk) are
+  decided by the owner. `min_graphrt_version` is the oldest graphrt release that really runs the plugin, never
+  `1.0.0` or a pre-release as a placeholder.
 - To ship a change, **bump the version** in `definition.mjs` (the manifest is generated from it) or, for a plugin
   without a definition such as `google-maps-scraper`, in `graphrt-plugin.json`. Mention the bump and a short
   changelog in the PR. A new plugin starts at `0.1.0`.
