@@ -3,7 +3,8 @@
  *
  * The allowlist env holds comma-separated entries: full addresses (`ada@example.com`) or domains (`@example.com`),
  * compared case-insensitively. When it is set, a tool call may only address recipients that match an entry. When it
- * is unset, tool sends are limited only by the operation's opt-in env. Workflow nodes are never limited by it.
+ * is unset, tool sends are refused unless the caller passes an explicit allow-any env set to `1` (for plugins used to
+ * email customers and newsletters). Workflow nodes are never limited by it.
  * Tool sends also refuse non-ASCII addresses: case-insensitive matching would otherwise let a look-alike such as
  * U+212A (Kelvin sign, lower-cased to `k`) match an allowed address.
  *
@@ -70,17 +71,22 @@ export function isRecipientAllowed(address, allowlistEntries) {
  * @param context - Operation context `{source, environment}` (object)
  * @param addresses - Every recipient of the send (string[])
  * @param allowlistEnv - Env var holding the allowlist (string)
+ * @param allowAnyEnv - Env var that, set to `1`, lets agents email anyone when the allowlist is unset (string, optional)
  * @returns Nothing
- * @throws PluginError kind `permission_denied` - A recipient is not allowed, or (tool calls) is not ASCII
+ * @throws PluginError kind `permission_denied` - No allowlist and no allow-any, a recipient is not allowed, or (tool calls) is not ASCII
  */
-export function assertRecipientsAllowed({ source, environment }, addresses, allowlistEnv) {
+export function assertRecipientsAllowed({ source, environment }, addresses, allowlistEnv, allowAnyEnv) {
   if (source !== "tool") return;
   const nonAsciiAddresses = addresses.filter((address) => /[^\x20-\x7e]/.test(address));
   if (nonAsciiAddresses.length > 0) {
     throw new PluginError(`Agent tools may only send to plain ASCII addresses; refused: ${nonAsciiAddresses.join(", ")}`, { kind: "permission_denied" });
   }
   const allowlistEntries = parseRecipientAllowlist(environment?.[allowlistEnv]);
-  if (allowlistEntries.length === 0) return;
+  if (allowlistEntries.length === 0) {
+    if (allowAnyEnv && environment?.[allowAnyEnv] === "1") return;
+    const anyHint = allowAnyEnv ? `, or set ${allowAnyEnv}=1 to let agents email anyone` : "";
+    throw new PluginError(`Agents cannot send email yet: no approved recipients are set. Ask an admin to set ${allowlistEnv} (for example @yourcompany.com)${anyHint}. A workflow node can always send.`, { kind: "permission_denied" });
+  }
   const refused = addresses.filter((address) => !isRecipientAllowed(address, allowlistEntries));
   if (refused.length === 0) return;
   throw new PluginError(`Agent tools may only send to recipients in ${allowlistEnv}; not allowed: ${refused.join(", ")}`, { kind: "permission_denied" });

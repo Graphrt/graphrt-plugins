@@ -95,7 +95,7 @@ const listProviders = {
 
 export const restDefinition = defineRestPlugin({
   name: "currency-rates",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "Exchange rates from Frankfurter (ECB and other central banks, no API key): latest, historical, time series, pair rates and conversion",
   apiName: "Frankfurter API",
   baseUrl: "https://api.frankfurter.dev",

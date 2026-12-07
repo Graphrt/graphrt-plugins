@@ -539,5 +539,13 @@ Indonesian text or its reason to stay English, so none slips through):
 [Inter](https://rsms.me/inter/) and [EB Garamond](https://github.com/octaviopardo/EBGaramond12) ship in `fonts/`
 under the SIL Open Font License 1.1; the licence texts are next to them.
 
+## Changelog
+All notable changes to this plugin. Versions match the `document-templates-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited for zip bombs, XML entities, template injection and path traversal; tool effects declared (needs graphrt 0.7.0); 113 tests.
+
 ## License
 Apache-2.0

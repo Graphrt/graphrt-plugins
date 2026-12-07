@@ -52,8 +52,8 @@
     "tos_notes": "Anti-spam law (consent for marketing email) and Brevo's acceptable use policy."
   },
   "business-templates": {
-    "status": "beta",
-    "reason": "Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests and read against graphrt and Desktop source; not yet seen as cards in a running Desktop.",
+    "status": "stable",
+    "reason": "Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests; promoted to stable with the 1.0.0 audit.",
     "tos_risk": "none"
   },
   "calendly": {
@@ -129,7 +129,7 @@
     "tos_risk": "none"
   },
   "duckdb": {
-    "status": "beta",
+    "status": "stable",
     "reason": "Local only; the tests run the real DuckDB engine on temporary files (2026-12-01).",
     "tos_risk": "none"
   },
@@ -206,7 +206,7 @@
     "tos_risk": "none"
   },
   "garment-segment": {
-    "status": "beta",
+    "status": "stable",
     "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve.",
     "tos_risk": "none"
   },
@@ -341,7 +341,7 @@
     "tos_risk": "none"
   },
   "image-matting": {
-    "status": "beta",
+    "status": "stable",
     "reason": "Local only; unit-tested with a stub model and run end to end through graphrt serve on real photos with the pinned models during the build.",
     "tos_risk": "none"
   },

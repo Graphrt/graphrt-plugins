@@ -107,6 +107,11 @@ A read result looks like:
 ## Changelog
 All notable changes to this plugin. Versions match the `local-files-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited (realpath allowlist, symlink, FIFO and device refusal); tool effects declared (needs graphrt 0.7.0).
+
 ### [0.2.1] - Unreleased
 - Tool effects declared (reads `read`, `write_file` `write`); `list_directory` skips an entry deleted mid-listing instead of failing.
 

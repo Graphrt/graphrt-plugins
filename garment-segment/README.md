@@ -1,6 +1,6 @@
 # garment-segment
 
-**Status:** beta · **ToS risk:** none. Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that **cuts each garment of the person in a photo out on its
@@ -186,6 +186,11 @@ In a workflow, one tagged wardrobe item per garment:
 ## Changelog
 All notable changes to this plugin. Versions match the `garment-segment-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited; Pillow updated to 13.0.0 (79 advisories fixed), image caps enforced before decoding, clear error kinds.
 
 ### [0.2.0] - Unreleased
 

@@ -120,5 +120,13 @@ npm test          # from the repo root
 cases; `test/holiday-calendar.test.mjs` and `test/holiday-cache.test.mjs` cover the date logic and the cache.
 Verified live with a real read (`graphrt run libur-nasional/example.yaml --plugins .`).
 
+## Changelog
+All notable changes to this plugin. Versions match the `libur-nasional-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited: public data, cache with TTL, dates in Asia/Jakarta, input validation tests.
+
 ## License
 Apache-2.0. Holiday data: api-hari-libur (MIT), based on the SKB 3 Menteri.

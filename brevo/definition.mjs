@@ -4,13 +4,13 @@
  * (docs/declarative-plugins.md); the transactional send checks its recipients (lib/transactional-email.mjs).
  *
  * Agent policy: reads are tools. Transactional sends need BREVO_TOOL_ALLOW_SEND=1 as tools, and
- * BREVO_TOOL_RECIPIENT_ALLOWLIST further limits tool recipients. Creating and updating contacts and adding them
+ * Tool sends also need BREVO_TOOL_RECIPIENT_ALLOWLIST, or BREVO_TOOL_ALLOW_ANY_RECIPIENT=1 to let agents email anyone (unset refuses). Creating and updating contacts and adding them
  * to lists (which can start automations that email them) need BREVO_TOOL_ALLOW_CONTACT_WRITES=1. Deleting
  * contacts, sending campaigns and webhook reads (their configs can hold credentials) are node only. api_request as
  * a tool may only read an allowlist of paths (lib/api-request-allowlist.mjs): no webhooks and no sent email content.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
-import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapTransactionalSend } from "./lib/transactional-email.mjs";
+import { ALLOW_ANY_RECIPIENT_ENV, RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapTransactionalSend } from "./lib/transactional-email.mjs";
 import { replaceOperation } from "./lib/recipient-policy.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
@@ -259,11 +259,11 @@ const webhookOperations = [
 export const restDefinition = defineRestPlugin({
   name: "brevo",
   version: "0.2.0",
-  description: "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an optional recipient allowlist), templates, delivery events and campaigns",
+  description: "Brevo: contacts and lists, transactional email (agent sends need an opt-in and either a recipient allowlist or an explicit allow-any setting), templates, delivery events and campaigns",
   apiName: "Brevo API v3",
   baseUrl: "https://api.brevo.com/v3",
   auth: { type: "header", header: "api-key", env: "BREVO_API_KEY" },
-  extraEnv: [RECIPIENT_ALLOWLIST_ENV],
+  extraEnv: [RECIPIENT_ALLOWLIST_ENV, ALLOW_ANY_RECIPIENT_ENV],
   // Errors are {"code": "...", "message": "..."}.
   errors: {
     messagePath: "message",

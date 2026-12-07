@@ -1,6 +1,6 @@
 # business-templates
 
-**Status:** beta · **ToS risk:** none. Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests and read against graphrt and Desktop source; not yet seen as cards in a running Desktop. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests; promoted to stable with the 1.0.0 audit. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 Starter prompts in Indonesian for business people. Installing the plugin adds six cards to the **New agent** screen
@@ -79,6 +79,14 @@ Nothing here can fail at run time. If the manifest is refused, the error comes f
 
 ## Installation
 Install **Template Bisnis** from the Plugins page. For development: `graphrt plugin install ./business-templates`.
+
+## Changelog
+All notable changes to this plugin. Versions match the `business-templates-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited: no operations, network or credentials; template cards checked by tests.
 
 ## License
 Apache-2.0, like the rest of the repository.

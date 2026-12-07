@@ -25,7 +25,7 @@ import { writeOperations } from "./operations/write.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return withToolEffects({
     name: "local-files",
-    version: "0.2.1",
+    version: "1.0.0",
     description: "Local files in allowed directories: list, stat, read (text or base64, capped), search by name or content, and staged writes that never overwrite unless a node asks; deletes are node only",
     extraEnv: ALL_VARIABLES,
     localOnly: true,
