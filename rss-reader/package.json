@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-rss-reader",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: fetch and normalise RSS, Atom and JSON feeds",
   "type": "module",

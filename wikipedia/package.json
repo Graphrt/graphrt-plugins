@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-wikipedia",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: Wikipedia search, summaries, plain-text content, media and nearby pages (no API key)",
   "type": "module",

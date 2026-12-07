@@ -1,6 +1,6 @@
 {
   "name": "wikipedia",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Wikipedia (any language, no API key): search, page summaries, plain-text content, media lists, nearby pages and language links (WebAssembly build)",
   "license": "Apache-2.0",
   "runtime": "wasm",

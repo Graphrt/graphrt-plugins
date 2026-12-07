@@ -23,7 +23,7 @@ export function createPluginDefinition(dependencies = {}) {
   const clientDependencies = { launchWorker: dependencies.launchWorker ?? createWorkerLauncher(), fileSystem: dependencies.fileSystem };
   return {
     name: "sqlite",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "SQLite files in allowed directories: parameterised queries on read-only connections, writes and DDL (nodes, or agents with an opt-in), tables, columns and query plans",
     tokenEnv: ALLOWED_DIRS_VARIABLE,
     extraEnv: [DEFAULT_PATH_VARIABLE, ...LIMIT_VARIABLES, TOOL_WRITES_VARIABLE],

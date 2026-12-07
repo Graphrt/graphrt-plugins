@@ -18,7 +18,7 @@ import { feedOperations } from "./operations/feeds.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "rss-reader",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "RSS 2.0, RSS 1.0, Atom and JSON Feed: fetch from public https URLs (size-capped) or parse given text into normalised items, with since and item limits; no DTDs or entity expansion",
     extraEnv: [MAX_FEED_BYTES_VARIABLE, TIMEOUT_VARIABLE],
     noCredentials: true,

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-shell-exec",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: run allowlisted local executables without a shell (dangerous)",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-pdf-tools",
-  "version": "0.2.2",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: read, merge, split, rotate and watermark local PDF files",
   "type": "module",

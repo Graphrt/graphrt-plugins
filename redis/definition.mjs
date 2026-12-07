@@ -27,7 +27,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...stringOperations, ...collectionOperations, ...streamOperations, createCommandOperation({ loadFinder: dependencies.loadFinder })];
   return {
     name: "redis",
-    version: "0.1.0",
+    version: "1.0.0",
     description:
       "Redis: binary-safe strings, hashes, lists, sets, sorted sets, streams, SCAN and publish, with an optional key prefix (agent tools read-only unless REDIS_TOOL_ALLOW_WRITES=1)",
     tokenEnv: REDIS_URL_ENV,

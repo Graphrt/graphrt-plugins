@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-mysql",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: parameterised MySQL queries, read-only for agents",
   "type": "module",

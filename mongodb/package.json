@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-mongodb",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: read and (opt-in) write MongoDB collections with EJSON values",
   "type": "module",

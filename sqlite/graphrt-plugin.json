@@ -1,6 +1,6 @@
 {
   "name": "sqlite",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "SQLite files in allowed directories: parameterised queries on read-only connections, writes and DDL (nodes, or agents with an opt-in), tables, columns and query plans",
   "license": "Apache-2.0",
   "runtime": "process",

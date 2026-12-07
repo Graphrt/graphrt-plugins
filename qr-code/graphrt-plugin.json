@@ -1,6 +1,6 @@
 {
   "name": "qr-code",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "QR codes: generate PNG or SVG files (error correction, size, colours) and decode QR codes from local images in allowed directories",
   "license": "Apache-2.0",
   "runtime": "process",

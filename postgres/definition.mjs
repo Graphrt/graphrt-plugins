@@ -29,7 +29,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...statementOperations, ...schemaOperations];
   const definition = {
     name: "postgres",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "PostgreSQL: parameterised queries in read-only transactions, writes and DDL (nodes, or agents with an opt-in), tables, columns and query plans",
     tokenEnv: URL_VARIABLE,
     extraEnv: [...CONNECTION_PART_VARIABLES, ...LIMIT_VARIABLES, TOOL_WRITES_VARIABLE, ALLOW_SUPERUSER_VARIABLE],

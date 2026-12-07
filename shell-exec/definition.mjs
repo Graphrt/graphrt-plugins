@@ -23,7 +23,7 @@ export function createPluginDefinition(dependencies = {}) {
   const runCommand = dependencies.runCommand ?? createCommandRunner();
   return {
     name: "shell-exec",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "DANGEROUS: run allowlisted local executables with argument arrays (never a shell) in allowed directories, with a clean environment, timeouts that kill the process group, output caps and secret redaction; agents only for what SHELL_EXEC_TOOL_RULES allows",
     extraEnv: Object.values(VARIABLES),
     localOnly: true,
