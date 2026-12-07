@@ -634,6 +634,25 @@
     "prediksi penjualan 3 bulan ke depan dari data 8 bulan terakhir"
    ]
   },
+  "freshdesk": {
+   "id": [
+    "tiket bantuan",
+    "helpdesk",
+    "layanan pelanggan",
+    "balas pelanggan",
+    "keluhan pelanggan"
+   ],
+   "en": [
+    "freshdesk",
+    "tickets",
+    "customer support",
+    "helpdesk"
+   ],
+   "examples": [
+    "cari tiket Freshdesk yang belum dibalas",
+    "balas tiket 1 dengan permintaan maaf"
+   ]
+  },
   "garment-segment": {
    "id": [
     "potong pakaian dari foto",
@@ -2587,6 +2606,25 @@
    ],
    "examples": [
     "ambil transkrip video YouTube"
+   ]
+  },
+  "zendesk": {
+   "id": [
+    "tiket bantuan",
+    "helpdesk",
+    "layanan pelanggan",
+    "balas pelanggan",
+    "keluhan pelanggan"
+   ],
+   "en": [
+    "zendesk support",
+    "tickets",
+    "customer support",
+    "helpdesk"
+   ],
+   "examples": [
+    "cari tiket Zendesk prioritas tinggi yang masih terbuka",
+    "tambahkan catatan internal ke tiket 35436"
    ]
   },
   "zerobounce": {

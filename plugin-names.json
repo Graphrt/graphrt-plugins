@@ -38,6 +38,7 @@
   "firestore": "Google Firestore",
   "fonnte": "Fonnte",
   "forecast": "Prakiraan Penjualan",
+  "freshdesk": "Freshdesk",
   "garment-segment": "Garment Segment",
   "gemini": "Google Gemini",
   "github": "GitHub",
@@ -164,6 +165,7 @@
   "xero": "Xero",
   "youtube-api": "YouTube",
   "youtube-transcript": "YouTube Transcript",
+  "zendesk": "Zendesk",
   "zerobounce": "ZeroBounce",
   "zoho-crm": "Zoho CRM",
   "zoom": "Zoom"

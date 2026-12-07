@@ -1,0 +1,1284 @@
+{
+  "name": "freshdesk",
+  "version": "1.0.0-beta.1",
+  "description": "Freshdesk: tickets, conversations, search, contacts, companies and agents; create and update tickets and private notes need an opt-in for agents, and a reply to the customer needs its own opt-in",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "FRESHDESK_API_KEY",
+      "FRESHDESK_DOMAIN",
+      "FRESHDESK_TOOL_ALLOW_WRITE",
+      "FRESHDESK_TOOL_ALLOW_REPLY"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "freshdesk.get_me",
+      "title": "Who am I",
+      "description": "The agent this API key belongs to",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.list_tickets",
+      "title": "List tickets",
+      "description": "Tickets of the last 30 days (use updated_since for older), newest first, 30 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "A built-in view",
+            "enum": [
+              "new_and_my_open",
+              "watching",
+              "spam",
+              "deleted"
+            ]
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Only tickets of this contact"
+          },
+          "email": {
+            "type": "string",
+            "description": "Only tickets of this requester email"
+          },
+          "company_id": {
+            "type": "integer",
+            "description": "Only tickets of this company"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "Only tickets updated after this time, ISO 8601, e.g. 2026-12-01T00:00:00Z"
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Sort field (default created_at)",
+            "enum": [
+              "created_at",
+              "due_by",
+              "updated_at",
+              "status"
+            ]
+          },
+          "order_type": {
+            "type": "string",
+            "description": "asc or desc (default desc)",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load this for every ticket",
+            "enum": [
+              "requester",
+              "company",
+              "stats",
+              "description"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.get_ticket",
+      "title": "Get ticket",
+      "description": "One ticket, optionally with its conversations, requester, company or stats",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "include": {
+            "type": "string",
+            "description": "Comma separated: conversations, requester, company, stats"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.list_conversations",
+      "title": "Read a ticket's conversation",
+      "description": "The replies and notes of a ticket, oldest first, 30 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.search_tickets",
+      "title": "Search tickets",
+      "description": "Search tickets with Freshdesk's query language, e.g. \"status:2 AND priority:4\" or \"tag:'refund'\"; 30 per page, at most 10 pages",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Query in Freshdesk syntax, in double quotes, field:value joined by AND / OR, e.g. \"status:2 AND priority:4\"",
+            "minLength": 3
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.list_contacts",
+      "title": "List contacts",
+      "description": "Customers, 30 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Only this email"
+          },
+          "company_id": {
+            "type": "integer",
+            "description": "Only contacts of this company"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "Only contacts updated after this time, ISO 8601"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.get_contact",
+      "title": "Get contact",
+      "description": "One customer",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "integer",
+            "description": "Contact id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.list_companies",
+      "title": "List companies",
+      "description": "Customer companies, 30 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.list_agents",
+      "title": "List agents",
+      "description": "Support agents (ids for assigning tickets), 30 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Only this email"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.create_ticket",
+      "title": "Create ticket",
+      "description": "Open a ticket for a customer (Freshdesk may email the customer according to your automations) (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "Subject line",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "description": "First message (HTML allowed)",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "description": "Customer email (a contact is created if new); give this or requester_id"
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Existing contact id, instead of the email"
+          },
+          "name": {
+            "type": "string",
+            "description": "Customer name for a new contact"
+          },
+          "source": {
+            "type": "integer",
+            "description": "1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email",
+            "enum": [
+              1,
+              2,
+              3,
+              7,
+              9,
+              10
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "description": "2 open, 3 pending, 4 resolved, 5 closed",
+            "enum": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "default": 2
+          },
+          "priority": {
+            "type": "integer",
+            "description": "1 low, 2 medium, 3 high, 4 urgent",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "default": 1
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type as set up in your account, e.g. Question, Incident"
+          },
+          "responder_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags (replaces the existing ones on update)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Your own ticket fields, e.g. {\"cf_order_number\": \"A-100\"}"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "subject",
+          "description"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.update_ticket",
+      "title": "Update ticket",
+      "description": "Change a ticket's status, priority, type, assignee, group, tags or custom fields (no message is sent) (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "status": {
+            "type": "integer",
+            "description": "2 open, 3 pending, 4 resolved, 5 closed",
+            "enum": [
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "description": "1 low, 2 medium, 3 high, 4 urgent",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type as set up in your account, e.g. Question, Incident"
+          },
+          "responder_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags (replaces the existing ones on update)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Your own ticket fields, e.g. {\"cf_order_number\": \"A-100\"}"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.add_private_note",
+      "title": "Add a private note",
+      "description": "Add a note that only agents see; the customer is not told (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Note text (HTML allowed)",
+            "minLength": 1
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.reply_to_customer",
+      "title": "Reply to the customer",
+      "description": "Send a reply on a ticket; Freshdesk emails it to the customer who opened the ticket (as an agent tool only when FRESHDESK_TOOL_ALLOW_REPLY=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply text (HTML allowed)",
+            "minLength": 1
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "freshdesk.api_request",
+      "title": "Freshdesk API v2 request",
+      "description": "Call any Freshdesk API v2 endpoint that has no dedicated operation, e.g. path \"/tickets/1\". Only the API's own host is allowed.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/tickets/1\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_me",
+      "description": "The agent this API key belongs to",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_tickets",
+      "description": "Tickets of the last 30 days (use updated_since for older), newest first, 30 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "A built-in view",
+            "enum": [
+              "new_and_my_open",
+              "watching",
+              "spam",
+              "deleted"
+            ]
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Only tickets of this contact"
+          },
+          "email": {
+            "type": "string",
+            "description": "Only tickets of this requester email"
+          },
+          "company_id": {
+            "type": "integer",
+            "description": "Only tickets of this company"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "Only tickets updated after this time, ISO 8601, e.g. 2026-12-01T00:00:00Z"
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Sort field (default created_at)",
+            "enum": [
+              "created_at",
+              "due_by",
+              "updated_at",
+              "status"
+            ]
+          },
+          "order_type": {
+            "type": "string",
+            "description": "asc or desc (default desc)",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load this for every ticket",
+            "enum": [
+              "requester",
+              "company",
+              "stats",
+              "description"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_ticket",
+      "description": "One ticket, optionally with its conversations, requester, company or stats",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "include": {
+            "type": "string",
+            "description": "Comma separated: conversations, requester, company, stats"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_conversations",
+      "description": "The replies and notes of a ticket, oldest first, 30 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "search_tickets",
+      "description": "Search tickets with Freshdesk's query language, e.g. \"status:2 AND priority:4\" or \"tag:'refund'\"; 30 per page, at most 10 pages",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Query in Freshdesk syntax, in double quotes, field:value joined by AND / OR, e.g. \"status:2 AND priority:4\"",
+            "minLength": 3
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_contacts",
+      "description": "Customers, 30 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Only this email"
+          },
+          "company_id": {
+            "type": "integer",
+            "description": "Only contacts of this company"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "Only contacts updated after this time, ISO 8601"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_contact",
+      "description": "One customer",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "integer",
+            "description": "Contact id"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_companies",
+      "description": "Customer companies, 30 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_agents",
+      "description": "Support agents (ids for assigning tickets), 30 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Only this email"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "create_ticket",
+      "description": "Open a ticket for a customer (Freshdesk may email the customer according to your automations) (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "Subject line",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "description": "First message (HTML allowed)",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "description": "Customer email (a contact is created if new); give this or requester_id"
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Existing contact id, instead of the email"
+          },
+          "name": {
+            "type": "string",
+            "description": "Customer name for a new contact"
+          },
+          "source": {
+            "type": "integer",
+            "description": "1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email",
+            "enum": [
+              1,
+              2,
+              3,
+              7,
+              9,
+              10
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "description": "2 open, 3 pending, 4 resolved, 5 closed",
+            "enum": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "default": 2
+          },
+          "priority": {
+            "type": "integer",
+            "description": "1 low, 2 medium, 3 high, 4 urgent",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "default": 1
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type as set up in your account, e.g. Question, Incident"
+          },
+          "responder_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags (replaces the existing ones on update)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Your own ticket fields, e.g. {\"cf_order_number\": \"A-100\"}"
+          }
+        },
+        "required": [
+          "subject",
+          "description"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "update_ticket",
+      "description": "Change a ticket's status, priority, type, assignee, group, tags or custom fields (no message is sent) (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "status": {
+            "type": "integer",
+            "description": "2 open, 3 pending, 4 resolved, 5 closed",
+            "enum": [
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "description": "1 low, 2 medium, 3 high, 4 urgent",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type as set up in your account, e.g. Question, Incident"
+          },
+          "responder_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags (replaces the existing ones on update)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Your own ticket fields, e.g. {\"cf_order_number\": \"A-100\"}"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "add_private_note",
+      "description": "Add a note that only agents see; the customer is not told (as an agent tool only when FRESHDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Note text (HTML allowed)",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "reply_to_customer",
+      "description": "Send a reply on a ticket; Freshdesk emails it to the customer who opened the ticket (as an agent tool only when FRESHDESK_TOOL_ALLOW_REPLY=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply text (HTML allowed)",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "api_request",
+      "description": "Call any Freshdesk API v2 endpoint that has no dedicated operation, e.g. path \"/tickets/1\". Only the API's own host is allowed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/tickets/1\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1206 @@
+{
+  "name": "zendesk",
+  "version": "1.0.0-beta.1",
+  "description": "Zendesk Support: tickets, conversations, search, users and organizations; create and update tickets and internal notes need an opt-in for agents, and a public reply to the customer needs its own opt-in",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "ZENDESK_API_TOKEN",
+      "ZENDESK_SUBDOMAIN",
+      "ZENDESK_EMAIL",
+      "ZENDESK_TOOL_ALLOW_WRITE",
+      "ZENDESK_TOOL_ALLOW_REPLY"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "zendesk.get_me",
+      "title": "Who am I",
+      "description": "The agent this login belongs to, with role and account",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.list_tickets",
+      "title": "List tickets",
+      "description": "Tickets, newest first by default, 25 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "description": "Sort field, prefix - for descending, e.g. -created_at"
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load related records, comma separated, e.g. users,groups,organizations"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.get_ticket",
+      "title": "Get ticket",
+      "description": "One ticket with status, priority, requester, assignee and tags",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load related records, comma separated, e.g. users,groups,organizations"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.list_ticket_comments",
+      "title": "Read a ticket's conversation",
+      "description": "The public replies and internal notes of a ticket, oldest first",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc (default) or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.search",
+      "title": "Search tickets, users and organizations",
+      "description": "Zendesk search, e.g. \"type:ticket status:open priority:high\" or \"type:user email:ada@example.com\"; up to 1000 results in total, 100 per page",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text with Zendesk operators, e.g. type:ticket status<solved created>2026-12-01",
+            "minLength": 2
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort field (default: relevance)",
+            "enum": [
+              "updated_at",
+              "created_at",
+              "priority",
+              "status",
+              "ticket_type"
+            ]
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.list_users",
+      "title": "List users",
+      "description": "Customers and agents, 25 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "Only this role",
+            "enum": [
+              "end-user",
+              "agent",
+              "admin"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.get_user",
+      "title": "Get user",
+      "description": "One customer or agent",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.list_organizations",
+      "title": "List organizations",
+      "description": "Customer organizations, 25 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.create_ticket",
+      "title": "Create ticket",
+      "description": "Open a ticket for a customer (the customer may get an email according to your Zendesk triggers) (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "Subject line",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "description": "First message of the ticket",
+            "minLength": 1
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "Customer email (created as a user if new)"
+          },
+          "requester_name": {
+            "type": "string",
+            "description": "Customer name"
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Existing customer id, instead of the email"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "new, open, pending, hold or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "urgent, high, normal or low",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type",
+            "enum": [
+              "problem",
+              "incident",
+              "question",
+              "task"
+            ]
+          },
+          "assignee_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "add_tags": {
+            "type": "array",
+            "description": "Tags to add (existing tags stay)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "subject",
+          "description"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.update_ticket",
+      "title": "Update ticket",
+      "description": "Change a ticket's status, priority, type, assignee, group or add tags (no message is sent) (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "status": {
+            "type": "string",
+            "description": "new, open, pending, hold or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "urgent, high, normal or low",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type",
+            "enum": [
+              "problem",
+              "incident",
+              "question",
+              "task"
+            ]
+          },
+          "assignee_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "add_tags": {
+            "type": "array",
+            "description": "Tags to add (existing tags stay)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.add_internal_note",
+      "title": "Add an internal note",
+      "description": "Add a private note that only agents see; the customer is not told (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Note text",
+            "minLength": 1
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.reply_to_customer",
+      "title": "Reply to the customer",
+      "description": "Send a public reply on a ticket; Zendesk emails it to the customer (as an agent tool only when ZENDESK_TOOL_ALLOW_REPLY=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply text",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "description": "Set the status with the reply, e.g. pending or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "zendesk.api_request",
+      "title": "Zendesk Support API request",
+      "description": "Call any Zendesk Support API endpoint that has no dedicated operation, e.g. path \"/tickets/1\". Only the API's own host is allowed.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/tickets/1\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_me",
+      "description": "The agent this login belongs to, with role and account",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_tickets",
+      "description": "Tickets, newest first by default, 25 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "description": "Sort field, prefix - for descending, e.g. -created_at"
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load related records, comma separated, e.g. users,groups,organizations"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_ticket",
+      "description": "One ticket with status, priority, requester, assignee and tags",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "include": {
+            "type": "string",
+            "description": "Also load related records, comma separated, e.g. users,groups,organizations"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_ticket_comments",
+      "description": "The public replies and internal notes of a ticket, oldest first",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc (default) or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "search",
+      "description": "Zendesk search, e.g. \"type:ticket status:open priority:high\" or \"type:user email:ada@example.com\"; up to 1000 results in total, 100 per page",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text with Zendesk operators, e.g. type:ticket status<solved created>2026-12-01",
+            "minLength": 2
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort field (default: relevance)",
+            "enum": [
+              "updated_at",
+              "created_at",
+              "priority",
+              "status",
+              "ticket_type"
+            ]
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_users",
+      "description": "Customers and agents, 25 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "Only this role",
+            "enum": [
+              "end-user",
+              "agent",
+              "admin"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_user",
+      "description": "One customer or agent",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User id"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_organizations",
+      "description": "Customer organizations, 25 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page[size]`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "create_ticket",
+      "description": "Open a ticket for a customer (the customer may get an email according to your Zendesk triggers) (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "Subject line",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "description": "First message of the ticket",
+            "minLength": 1
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "Customer email (created as a user if new)"
+          },
+          "requester_name": {
+            "type": "string",
+            "description": "Customer name"
+          },
+          "requester_id": {
+            "type": "integer",
+            "description": "Existing customer id, instead of the email"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "new, open, pending, hold or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "urgent, high, normal or low",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type",
+            "enum": [
+              "problem",
+              "incident",
+              "question",
+              "task"
+            ]
+          },
+          "assignee_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "add_tags": {
+            "type": "array",
+            "description": "Tags to add (existing tags stay)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "subject",
+          "description"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "update_ticket",
+      "description": "Change a ticket's status, priority, type, assignee, group or add tags (no message is sent) (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "status": {
+            "type": "string",
+            "description": "new, open, pending, hold or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "urgent, high, normal or low",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "ticket_type": {
+            "type": "string",
+            "description": "Ticket type",
+            "enum": [
+              "problem",
+              "incident",
+              "question",
+              "task"
+            ]
+          },
+          "assignee_id": {
+            "type": "integer",
+            "description": "Agent id to assign to"
+          },
+          "group_id": {
+            "type": "integer",
+            "description": "Group id to assign to"
+          },
+          "add_tags": {
+            "type": "array",
+            "description": "Tags to add (existing tags stay)",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "add_internal_note",
+      "description": "Add a private note that only agents see; the customer is not told (as an agent tool only when ZENDESK_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Note text",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "reply_to_customer",
+      "description": "Send a public reply on a ticket; Zendesk emails it to the customer (as an agent tool only when ZENDESK_TOOL_ALLOW_REPLY=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "Ticket number"
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply text",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "description": "Set the status with the reply, e.g. pending or solved",
+            "enum": [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved"
+            ]
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "api_request",
+      "description": "Call any Zendesk Support API endpoint that has no dedicated operation, e.g. path \"/tickets/1\". Only the API's own host is allowed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/tickets/1\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}
