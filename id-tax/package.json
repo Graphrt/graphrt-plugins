@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-id-tax",
+  "version": "1.0.0",
+  "private": true,
+  "description": "graphrt plugin: Indonesian tax calculators (PPN, PPh 23 and final withholding, UMKM final tax, invoice totals), offline",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

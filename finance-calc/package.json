@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-finance-calc",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "graphrt plugin: business money maths (loan schedules, margin, break-even, NPV/IRR, runway, growth), offline",
   "type": "module",

@@ -1,0 +1,14 @@
+# Forecast the next 3 months of sales from 8 months of history. Offline, no account needed.
+#   graphrt run forecast/example.yaml --plugins .
+version: "1"
+name: forecast-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: next, type: forecast.forecast_series, values: [120, 135, 128, 150, 162, 158, 175, 181], periods_ahead: 3 }
+    - id: answer
+      type: answer
+      answer: "Method {{#next.data.method#}}; next months: {{#next.data.forecast#}}"
+  edges:
+    - { source: start, target: next }
+    - { source: next, target: answer }

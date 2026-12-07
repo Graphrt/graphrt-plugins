@@ -10,7 +10,7 @@ const loanSchedule = {
   parameters: {
     type: "object",
     properties: {
-      principal: { type: "number", description: "Loan amount, e.g. 50000000" },
+      principal: { type: "number", maximum: 1e13, description: "Loan amount, e.g. 50000000" },
       annual_rate_percent: { type: "number", minimum: 0, maximum: 500, description: "Interest per year in percent, e.g. 12" },
       term_months: { type: "integer", minimum: 1, maximum: 600, description: "Number of monthly installments, e.g. 36" },
       method: { type: "string", enum: ["annuity", "flat", "declining_principal"], default: "annuity", description: "annuity: equal installments, interest on the remaining balance (typical bank loan or KPR). flat: interest on the full amount every month (typical motorbike or consumer credit). declining_principal: equal principal, falling installments" },
@@ -70,7 +70,7 @@ const evaluateInvestment = {
     type: "object",
     properties: {
       cash_flows: { type: "array", items: { type: "number" }, maxItems: 1200, description: "Cash flow per period starting at period 0, e.g. [-100000000, 30000000, 40000000, 50000000]" },
-      discount_rate_percent: { type: "number", default: 10, description: "Your required return per period in percent" },
+      discount_rate_percent: { type: "number", default: 10, description: "Your required return per period in percent (10 if you leave it out; the result shows the rate used)" },
       decimals: DECIMALS,
     },
     required: ["cash_flows"],
@@ -105,7 +105,7 @@ const compoundGrowth = {
       start_value: { type: "number", description: "Starting value" },
       end_value: { type: "number", description: "End value; give this to find the growth rate per period" },
       rate_percent: { type: "number", description: "Growth per period in percent; give this to find the end value" },
-      periods: { type: "number", description: "Number of periods (years, months, ...)" },
+      periods: { type: "number", minimum: 0, maximum: 1000, description: "Number of periods (years, months, ...)" },
       decimals: DECIMALS,
     },
     required: ["start_value", "periods"],

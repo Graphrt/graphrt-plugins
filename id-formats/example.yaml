@@ -1,0 +1,16 @@
+# Clean up a customer phone number and write an amount in words for a receipt. Offline, no account needed.
+#   graphrt run id-formats/example.yaml --plugins .
+version: "1"
+name: id-formats-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: phone, type: id-formats.normalize_phone, phone: "0812-3456-7890" }
+    - { id: words, type: id-formats.terbilang, amount: "1250000" }
+    - id: answer
+      type: answer
+      answer: "{{#phone.data.results.0.e164#}}; {{#words.data.text#}}"
+  edges:
+    - { source: start, target: phone }
+    - { source: phone, target: words }
+    - { source: words, target: answer }

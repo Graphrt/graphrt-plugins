@@ -1,6 +1,6 @@
 {
   "name": "finance-calc",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Business money maths, offline: loan installments (annuity, flat, declining), price and margin, break-even, NPV/IRR/payback, cash runway and growth rate",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -29,6 +29,7 @@
         "properties": {
           "principal": {
             "type": "number",
+            "maximum": 10000000000000,
             "description": "Loan amount, e.g. 50000000"
           },
           "annual_rate_percent": {
@@ -210,7 +211,7 @@
           "discount_rate_percent": {
             "type": "number",
             "default": 10,
-            "description": "Your required return per period in percent"
+            "description": "Your required return per period in percent (10 if you leave it out; the result shows the rate used)"
           },
           "decimals": {
             "type": "integer",
@@ -309,6 +310,8 @@
           },
           "periods": {
             "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
             "description": "Number of periods (years, months, ...)"
           },
           "decimals": {
@@ -347,6 +350,7 @@
         "properties": {
           "principal": {
             "type": "number",
+            "maximum": 10000000000000,
             "description": "Loan amount, e.g. 50000000"
           },
           "annual_rate_percent": {
@@ -495,7 +499,7 @@
           "discount_rate_percent": {
             "type": "number",
             "default": 10,
-            "description": "Your required return per period in percent"
+            "description": "Your required return per period in percent (10 if you leave it out; the result shows the rate used)"
           },
           "decimals": {
             "type": "integer",
@@ -572,6 +576,8 @@
           },
           "periods": {
             "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
             "description": "Number of periods (years, months, ...)"
           },
           "decimals": {

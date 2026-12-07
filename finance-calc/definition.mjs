@@ -8,7 +8,7 @@ import { financeOperations } from "./operations/finance-operations.mjs";
 export const pluginDefinition = withToolEffects(
   {
     name: "finance-calc",
-    version: "1.0.0",
+    version: "1.0.1",
     description: "Business money maths, offline: loan installments (annuity, flat, declining), price and margin, break-even, NPV/IRR/payback, cash runway and growth rate",
     localOnly: true,
     noCredentials: true,

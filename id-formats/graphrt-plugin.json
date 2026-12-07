@@ -1,0 +1,360 @@
+{
+  "name": "id-formats",
+  "version": "1.0.0",
+  "description": "Indonesian data formats, offline: amount in words (terbilang), Rupiah formatting, +62 phone cleanup, NPWP check and NIK structure",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 8
+  },
+  "nodes": [
+    {
+      "kind": "id-formats.terbilang",
+      "title": "Amount in words (terbilang)",
+      "description": "Write an amount in Indonesian words for invoices and receipts, e.g. 1250000 becomes \"satu juta dua ratus lima puluh ribu rupiah\"",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Amount as a plain number, up to 2 decimals, e.g. 1250000 or 1250000.50"
+          },
+          "currency_word": {
+            "type": "string",
+            "default": "rupiah",
+            "description": "Word added after the amount, e.g. rupiah or dolar"
+          },
+          "include_currency": {
+            "type": "boolean",
+            "default": true,
+            "description": "false to write the number only, without the currency word"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-formats.format_amount",
+      "title": "Format an amount as money",
+      "description": "Format a number as money the way people in a country write it, e.g. 1250000 as \"Rp 1.250.000\" (id-ID) or \"IDR 1,250,000\" (en-US)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount to format"
+          },
+          "currency": {
+            "type": "string",
+            "default": "IDR",
+            "description": "3-letter currency code, e.g. IDR, USD, SGD"
+          },
+          "locale": {
+            "type": "string",
+            "default": "id-ID",
+            "description": "Language tag that decides separators, e.g. id-ID or en-US"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places shown"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-formats.normalize_phone",
+      "title": "Clean up phone numbers (+62)",
+      "description": "Turn phone numbers written any way (0812-3456-7890, +62 812 3456 7890, 62812...) into one clean +62 form and say whether each looks like a valid Indonesian mobile or landline number; checks the format only, not that the number is in use",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "One phone number"
+          },
+          "phone_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-formats.check_npwp",
+      "title": "Check an NPWP number",
+      "description": "Check that an NPWP has the right format (15 digits, or the new 16 digits) and show it in the standard layout; does not ask the tax office whether it is registered",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "npwp": {
+            "type": "string",
+            "description": "One NPWP number"
+          },
+          "npwp_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-formats.read_nik",
+      "title": "Read the structure of a NIK",
+      "description": "Read the area codes, birth date and gender that are written inside a 16-digit NIK and check they make sense; personal data, so use it only on numbers you are allowed to process, and it does not prove the NIK is issued",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "nik": {
+            "type": "string",
+            "description": "One NIK"
+          },
+          "nik_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "terbilang",
+      "description": "Write an amount in Indonesian words for invoices and receipts, e.g. 1250000 becomes \"satu juta dua ratus lima puluh ribu rupiah\"",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Amount as a plain number, up to 2 decimals, e.g. 1250000 or 1250000.50"
+          },
+          "currency_word": {
+            "type": "string",
+            "default": "rupiah",
+            "description": "Word added after the amount, e.g. rupiah or dolar"
+          },
+          "include_currency": {
+            "type": "boolean",
+            "default": true,
+            "description": "false to write the number only, without the currency word"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "format_amount",
+      "description": "Format a number as money the way people in a country write it, e.g. 1250000 as \"Rp 1.250.000\" (id-ID) or \"IDR 1,250,000\" (en-US)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount to format"
+          },
+          "currency": {
+            "type": "string",
+            "default": "IDR",
+            "description": "3-letter currency code, e.g. IDR, USD, SGD"
+          },
+          "locale": {
+            "type": "string",
+            "default": "id-ID",
+            "description": "Language tag that decides separators, e.g. id-ID or en-US"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places shown"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "normalize_phone",
+      "description": "Turn phone numbers written any way (0812-3456-7890, +62 812 3456 7890, 62812...) into one clean +62 form and say whether each looks like a valid Indonesian mobile or landline number; checks the format only, not that the number is in use",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "One phone number"
+          },
+          "phone_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "check_npwp",
+      "description": "Check that an NPWP has the right format (15 digits, or the new 16 digits) and show it in the standard layout; does not ask the tax office whether it is registered",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "npwp": {
+            "type": "string",
+            "description": "One NPWP number"
+          },
+          "npwp_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "read_nik",
+      "description": "Read the area codes, birth date and gender that are written inside a 16-digit NIK and check they make sense; personal data, so use it only on numbers you are allowed to process, and it does not prove the NIK is issued",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "nik": {
+            "type": "string",
+            "description": "One NIK"
+          },
+          "nik_list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "description": "Several at once (up to 1000)"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

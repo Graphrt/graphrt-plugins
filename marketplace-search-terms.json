@@ -615,6 +615,25 @@
     "kirim pengingat pembayaran lewat WhatsApp"
    ]
   },
+  "forecast": {
+   "id": [
+    "prakiraan penjualan",
+    "forecast",
+    "proyeksi",
+    "prediksi omzet",
+    "tren penjualan",
+    "musiman"
+   ],
+   "en": [
+    "sales forecast",
+    "demand forecast",
+    "time series",
+    "trend"
+   ],
+   "examples": [
+    "prediksi penjualan 3 bulan ke depan dari data 8 bulan terakhir"
+   ]
+  },
   "garment-segment": {
    "id": [
     "potong pakaian dari foto",
@@ -978,6 +997,54 @@
     "cari alamat email kontak di sebuah domain"
    ]
   },
+  "id-formats": {
+   "id": [
+    "terbilang",
+    "nomor hp",
+    "format nomor telepon",
+    "+62",
+    "npwp",
+    "nik",
+    "format rupiah",
+    "bersihkan data kontak",
+    "validasi npwp"
+   ],
+   "en": [
+    "amount in words indonesian",
+    "phone number cleanup",
+    "npwp validation",
+    "format rupiah"
+   ],
+   "examples": [
+    "tulis 1250000 dalam terbilang",
+    "rapikan daftar nomor HP pelanggan jadi format +62",
+    "cek apakah NPWP ini formatnya benar"
+   ]
+  },
+  "id-tax": {
+   "id": [
+    "pajak",
+    "ppn",
+    "pph 23",
+    "pph final umkm",
+    "omzet 0,5 persen",
+    "hitung pajak",
+    "faktur pajak",
+    "potong pajak",
+    "total invoice"
+   ],
+   "en": [
+    "indonesian tax calculator",
+    "vat indonesia",
+    "withholding tax",
+    "invoice total with vat"
+   ],
+   "examples": [
+    "hitung PPN 11 persen dari 1 juta",
+    "berapa PPh 23 untuk jasa 5 juta",
+    "pajak final UMKM bulan ini dari omzet 80 juta"
+   ]
+  },
   "ideogram": {
    "id": [
     "buat gambar",
@@ -1053,6 +1120,32 @@
    ],
    "examples": [
     "ubah foto produk jadi video pendek"
+   ]
+  },
+  "kpi-analytics": {
+   "id": [
+    "kpi",
+    "target vs aktual",
+    "lampu hijau merah",
+    "bandingkan bulan lalu",
+    "anomali",
+    "angka janggal",
+    "pareto",
+    "analisis abc",
+    "laporan bulanan"
+   ],
+   "en": [
+    "kpi",
+    "target status",
+    "period comparison",
+    "anomaly detection",
+    "pareto",
+    "abc analysis"
+   ],
+   "examples": [
+    "apakah omzet bulan ini on target",
+    "produk mana yang menyumbang 80 persen penjualan",
+    "cari angka penjualan harian yang janggal"
    ]
   },
   "lazada": {
@@ -1643,6 +1736,25 @@
    ],
    "examples": [
     "hitung ongkir 2 kg dari Bandung ke Medan"
+   ]
+  },
+  "reconcile": {
+   "id": [
+    "rekonsiliasi",
+    "rekening koran",
+    "mutasi bank",
+    "cocokkan pembayaran",
+    "invoice belum dibayar",
+    "transaksi ganda"
+   ],
+   "en": [
+    "bank reconciliation",
+    "match payments to invoices",
+    "duplicate transactions"
+   ],
+   "examples": [
+    "cocokkan mutasi bank bulan ini dengan invoice",
+    "cari transaksi yang tercatat dua kali"
    ]
   },
   "redis": {

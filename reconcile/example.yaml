@@ -1,0 +1,21 @@
+# Match a bank statement with open invoices. Offline, no account needed.
+#   graphrt run reconcile/example.yaml --plugins .
+version: "1"
+name: reconcile-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - id: match
+      type: reconcile.match_transactions
+      bank:
+        - { id: B1, date: "2026-12-01", amount: 1500000, description: "TRF INV-0042 PT MAJU" }
+        - { id: B2, date: "2026-12-03", amount: 99000, description: "Biaya admin" }
+      records:
+        - { id: INV-0042, date: "2026-11-30", amount: 1500000, reference: "INV-0042" }
+        - { id: INV-0050, date: "2026-12-01", amount: 700000, reference: "INV-0050" }
+    - id: answer
+      type: answer
+      answer: "{{#match.data.summary.matched#}} matched; bank rows left: {{#match.data.unmatched_bank#}}; invoices still unpaid: {{#match.data.unmatched_records#}}"
+  edges:
+    - { source: start, target: match }
+    - { source: match, target: answer }

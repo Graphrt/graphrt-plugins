@@ -227,6 +227,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "forecast": {
+    "source": "lucide",
+    "slug": "trending-up",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "garment-segment": {
     "source": "lucide",
     "slug": "shirt",
@@ -365,6 +371,18 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "id-formats": {
+    "source": "lucide",
+    "slug": "badge-check",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
+  "id-tax": {
+    "source": "lucide",
+    "slug": "receipt",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "ideogram": {
     "source": "lucide",
     "slug": "palette",
@@ -392,6 +410,12 @@
   "kling": {
     "source": "lucide",
     "slug": "clapperboard",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
+  "kpi-analytics": {
+    "source": "lucide",
+    "slug": "gauge",
     "version": "1.78.0",
     "color": "#64748B"
   },
@@ -626,6 +650,12 @@
   "rajaongkir": {
     "source": "lucide",
     "slug": "package",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
+  "reconcile": {
+    "source": "lucide",
+    "slug": "git-compare",
     "version": "1.78.0",
     "color": "#64748B"
   },

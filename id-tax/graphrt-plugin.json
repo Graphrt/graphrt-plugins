@@ -1,0 +1,395 @@
+{
+  "name": "id-tax",
+  "version": "1.0.0",
+  "description": "Indonesian tax calculators, offline: PPN, PPh 23 and other withholding, monthly final tax for small businesses, and invoice totals with PPN",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 8
+  },
+  "nodes": [
+    {
+      "kind": "id-tax.calculate_ppn",
+      "title": "PPN (VAT) on an amount",
+      "description": "PPN on a price: the tax base, the PPN and the total, from a price without PPN or a price that already includes it (default effective rate 11% for non-luxury goods and services)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Price in Rupiah"
+          },
+          "amount_includes_tax": {
+            "type": "boolean",
+            "default": false,
+            "description": "true when the price already includes PPN (harga sudah termasuk PPN)"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 11,
+            "description": "Effective PPN rate in percent. 11 for most goods and services (12% on a tax base of 11/12); use 12 for luxury goods"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-tax.calculate_withholding",
+      "title": "Tax withheld from a payment (PPh 23, PPh 4(2), final)",
+      "description": "The income tax to withhold from a payment, and the net amount the recipient gets: PPh 23 on services (2%) or on dividends, interest, royalties and prizes (15%), PPh 4(2) on rent of land and buildings (10%), PPh final for small businesses (0.5%), or your own rate",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pph23_services",
+              "pph23_dividend_interest_royalty",
+              "pph4_2_rent_land_building",
+              "pph_final_umkm",
+              "custom"
+            ],
+            "description": "What is being paid: pph23_services, pph23_dividend_interest_royalty, pph4_2_rent_land_building, pph_final_umkm, or custom with your own rate_percent"
+          },
+          "gross": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Payment before tax, without PPN, in Rupiah"
+          },
+          "has_npwp": {
+            "type": "boolean",
+            "default": true,
+            "description": "false when the recipient has no NPWP: PPh 23 is then 100% higher"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Overrides the built-in rate; required for kind custom"
+          }
+        },
+        "required": [
+          "kind",
+          "gross"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-tax.umkm_final_tax",
+      "title": "Monthly final tax for a small business (0.5% of turnover)",
+      "description": "The PPh final (PP 55/2022) due for one month from gross turnover, with the Rp500 million yearly tax-free turnover of an individual taxpayer counted over the year so far",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "month_turnover": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Gross turnover (omzet) of this month in Rupiah"
+          },
+          "turnover_before_this_month": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Gross turnover from January up to last month, same year"
+          },
+          "is_individual": {
+            "type": "boolean",
+            "default": true,
+            "description": "true for an individual (orang pribadi), who gets the Rp500 million tax-free; false for a company, CV or cooperative"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0.5,
+            "description": "Final tax rate in percent"
+          }
+        },
+        "required": [
+          "month_turnover"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "id-tax.invoice_totals",
+      "title": "Invoice totals with PPN",
+      "description": "Add up an invoice: line totals with discounts, subtotal, PPN, total, and optionally the tax the customer withholds and the amount they actually pay",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 500,
+            "description": "Lines: [{\"description\": \"Konsultasi\", \"quantity\": 2, \"unit_price\": 1500000, \"discount_percent\": 10, \"ppn\": true}]; set ppn to false for a line without PPN"
+          },
+          "ppn_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 11,
+            "description": "Effective PPN rate in percent"
+          },
+          "prices_include_ppn": {
+            "type": "boolean",
+            "default": false,
+            "description": "true when the unit prices already include PPN"
+          },
+          "withholding_kind": {
+            "type": "string",
+            "enum": [
+              "pph23_services",
+              "pph23_dividend_interest_royalty",
+              "pph4_2_rent_land_building",
+              "pph_final_umkm"
+            ],
+            "description": "Tax the customer will withhold from the payment, if any (rate from calculate_withholding)"
+          },
+          "withholding_has_npwp": {
+            "type": "boolean",
+            "default": true,
+            "description": "false when you have no NPWP (PPh 23 doubles)"
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "calculate_ppn",
+      "description": "PPN on a price: the tax base, the PPN and the total, from a price without PPN or a price that already includes it (default effective rate 11% for non-luxury goods and services)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Price in Rupiah"
+          },
+          "amount_includes_tax": {
+            "type": "boolean",
+            "default": false,
+            "description": "true when the price already includes PPN (harga sudah termasuk PPN)"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 11,
+            "description": "Effective PPN rate in percent. 11 for most goods and services (12% on a tax base of 11/12); use 12 for luxury goods"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "calculate_withholding",
+      "description": "The income tax to withhold from a payment, and the net amount the recipient gets: PPh 23 on services (2%) or on dividends, interest, royalties and prizes (15%), PPh 4(2) on rent of land and buildings (10%), PPh final for small businesses (0.5%), or your own rate",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pph23_services",
+              "pph23_dividend_interest_royalty",
+              "pph4_2_rent_land_building",
+              "pph_final_umkm",
+              "custom"
+            ],
+            "description": "What is being paid: pph23_services, pph23_dividend_interest_royalty, pph4_2_rent_land_building, pph_final_umkm, or custom with your own rate_percent"
+          },
+          "gross": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Payment before tax, without PPN, in Rupiah"
+          },
+          "has_npwp": {
+            "type": "boolean",
+            "default": true,
+            "description": "false when the recipient has no NPWP: PPh 23 is then 100% higher"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Overrides the built-in rate; required for kind custom"
+          }
+        },
+        "required": [
+          "kind",
+          "gross"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "umkm_final_tax",
+      "description": "The PPh final (PP 55/2022) due for one month from gross turnover, with the Rp500 million yearly tax-free turnover of an individual taxpayer counted over the year so far",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "month_turnover": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Gross turnover (omzet) of this month in Rupiah"
+          },
+          "turnover_before_this_month": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Gross turnover from January up to last month, same year"
+          },
+          "is_individual": {
+            "type": "boolean",
+            "default": true,
+            "description": "true for an individual (orang pribadi), who gets the Rp500 million tax-free; false for a company, CV or cooperative"
+          },
+          "rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0.5,
+            "description": "Final tax rate in percent"
+          }
+        },
+        "required": [
+          "month_turnover"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "invoice_totals",
+      "description": "Add up an invoice: line totals with discounts, subtotal, PPN, total, and optionally the tax the customer withholds and the amount they actually pay",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 500,
+            "description": "Lines: [{\"description\": \"Konsultasi\", \"quantity\": 2, \"unit_price\": 1500000, \"discount_percent\": 10, \"ppn\": true}]; set ppn to false for a line without PPN"
+          },
+          "ppn_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 11,
+            "description": "Effective PPN rate in percent"
+          },
+          "prices_include_ppn": {
+            "type": "boolean",
+            "default": false,
+            "description": "true when the unit prices already include PPN"
+          },
+          "withholding_kind": {
+            "type": "string",
+            "enum": [
+              "pph23_services",
+              "pph23_dividend_interest_royalty",
+              "pph4_2_rent_land_building",
+              "pph_final_umkm"
+            ],
+            "description": "Tax the customer will withhold from the payment, if any (rate from calculate_withholding)"
+          },
+          "withholding_has_npwp": {
+            "type": "boolean",
+            "default": true,
+            "description": "false when you have no NPWP (PPh 23 doubles)"
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

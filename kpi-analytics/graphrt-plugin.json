@@ -1,0 +1,484 @@
+{
+  "name": "kpi-analytics",
+  "version": "1.0.0",
+  "description": "KPI maths for reports, offline: this period vs last, target status with traffic light and pace, series summary, unusual numbers, and ABC (Pareto) ranking",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 8
+  },
+  "nodes": [
+    {
+      "kind": "kpi-analytics.compare_periods",
+      "title": "This period vs another",
+      "description": "Compare this month (or week, or year) with last month or the same month last year: the change, the percentage and whether it is better or worse",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "number",
+            "description": "This period's number"
+          },
+          "previous": {
+            "type": "number",
+            "description": "The number to compare with"
+          },
+          "higher_is_better": {
+            "type": "boolean",
+            "default": true,
+            "description": "true when a bigger number is good (sales); false when smaller is good (costs, complaints)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "kpi-analytics.target_status",
+      "title": "Are we on target? (green, amber, red)",
+      "description": "Actual against target (0 or more) as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "actual": {
+            "type": "number",
+            "description": "What you have so far"
+          },
+          "target": {
+            "type": "number",
+            "description": "The goal for the whole period"
+          },
+          "higher_is_better": {
+            "type": "boolean",
+            "default": true,
+            "description": "true when a bigger number is good (sales); false when smaller is good (costs, complaints)"
+          },
+          "green_at_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 100,
+            "description": "Attainment at or above this is green"
+          },
+          "amber_at_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 80,
+            "description": "Attainment at or above this (and below green) is amber; lower is red"
+          },
+          "elapsed_percent": {
+            "type": "number",
+            "description": "How much of the period has passed (e.g. 40 on day 12 of 30); adds pace and a projection"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "actual",
+          "target"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "kpi-analytics.summarize_series",
+      "title": "Summarize a list of numbers",
+      "description": "Total, average, middle value, lowest, highest, spread and the change between each period for a list of numbers such as daily or monthly sales",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 20000,
+            "description": "Numbers in time order, oldest first"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "kpi-analytics.find_anomalies",
+      "title": "Find unusual numbers",
+      "description": "Spot numbers that stand out from the rest, such as a sudden drop in daily sales or a spike in refunds, and say whether each is unusually high or low",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 20000,
+            "description": "Numbers in time order, at least 4"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "iqr",
+              "zscore"
+            ],
+            "default": "iqr",
+            "description": "iqr: robust to outliers (default). zscore: distance from the average of the other numbers in standard deviations"
+          },
+          "threshold": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 10,
+            "description": "How far out counts as unusual. Default 1.5 for iqr and 3 for zscore"
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "kpi-analytics.abc_analysis",
+      "title": "Which items matter most (ABC / Pareto)",
+      "description": "Rank products, customers or costs by value and label them A (the few that make most of the money), B or C (the long tail)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 20000,
+            "description": "Items: [{\"name\": \"Kopi Susu\", \"value\": 4200000}, ...] where value is revenue, profit or cost"
+          },
+          "a_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "default": 80,
+            "description": "Items making up the first this-many percent of the total are class A"
+          },
+          "b_percent": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 100,
+            "default": 95,
+            "description": "Up to this cumulative percent is class B, the rest C"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "compare_periods",
+      "description": "Compare this month (or week, or year) with last month or the same month last year: the change, the percentage and whether it is better or worse",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "number",
+            "description": "This period's number"
+          },
+          "previous": {
+            "type": "number",
+            "description": "The number to compare with"
+          },
+          "higher_is_better": {
+            "type": "boolean",
+            "default": true,
+            "description": "true when a bigger number is good (sales); false when smaller is good (costs, complaints)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "target_status",
+      "description": "Actual against target (0 or more) as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "actual": {
+            "type": "number",
+            "description": "What you have so far"
+          },
+          "target": {
+            "type": "number",
+            "description": "The goal for the whole period"
+          },
+          "higher_is_better": {
+            "type": "boolean",
+            "default": true,
+            "description": "true when a bigger number is good (sales); false when smaller is good (costs, complaints)"
+          },
+          "green_at_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 100,
+            "description": "Attainment at or above this is green"
+          },
+          "amber_at_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 80,
+            "description": "Attainment at or above this (and below green) is amber; lower is red"
+          },
+          "elapsed_percent": {
+            "type": "number",
+            "description": "How much of the period has passed (e.g. 40 on day 12 of 30); adds pace and a projection"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "actual",
+          "target"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "summarize_series",
+      "description": "Total, average, middle value, lowest, highest, spread and the change between each period for a list of numbers such as daily or monthly sales",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 20000,
+            "description": "Numbers in time order, oldest first"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "find_anomalies",
+      "description": "Spot numbers that stand out from the rest, such as a sudden drop in daily sales or a spike in refunds, and say whether each is unusually high or low",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 20000,
+            "description": "Numbers in time order, at least 4"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "iqr",
+              "zscore"
+            ],
+            "default": "iqr",
+            "description": "iqr: robust to outliers (default). zscore: distance from the average of the other numbers in standard deviations"
+          },
+          "threshold": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 10,
+            "description": "How far out counts as unusual. Default 1.5 for iqr and 3 for zscore"
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "abc_analysis",
+      "description": "Rank products, customers or costs by value and label them A (the few that make most of the money), B or C (the long tail)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 20000,
+            "description": "Items: [{\"name\": \"Kopi Susu\", \"value\": 4200000}, ...] where value is revenue, profit or cost"
+          },
+          "a_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "default": 80,
+            "description": "Items making up the first this-many percent of the total are class A"
+          },
+          "b_percent": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 100,
+            "default": 95,
+            "description": "Up to this cumulative percent is class B, the rest C"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 2,
+            "description": "Decimal places in results"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}
