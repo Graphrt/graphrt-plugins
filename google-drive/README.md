@@ -100,6 +100,11 @@ GOOGLE_REFRESH_TOKEN=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... graphrt r
   limited.
 - `share_file`, `remove_permission`, `trash_file` and `delete_file` are node only: an agent cannot change who
   has access or remove files.
+- Every tool declares its effect to the host (`read` for lists, searches, exports and downloads; `write` for
+  `upload_file`, `create_folder`, `copy_file` and `update_file`). None sends or pays, since sharing (the only call
+  that can email people) is node only. This needs graphrt 0.7.0 or newer.
+- A blank `name` is refused, and `update_file` with nothing to change is refused instead of succeeding silently.
+  Empty strings count as "not given", so a description cannot be cleared with an empty value.
 
 ## Per-user tokens (multi-user agents)
 
@@ -132,7 +137,7 @@ search for the name first.
 npm test          # from the repo root
 ```
 Generated contract suite plus tests for query escaping, the multipart/related upload, size and directory limits,
-node-only operations and the 403 rate-limit mapping. Verified live only with an invalid token (`auth_error`).
+node-only operations, tool effects, blank-name and no-change checks, write calls that are not retried, and the 401/403/404 mapping. Verified live only with an invalid token (`auth_error`).
 
 ## Changelog
 All notable changes to this plugin. Versions match the `google-drive-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
@@ -141,6 +146,10 @@ All notable changes to this plugin. Versions match the `google-drive-v<version>`
 
 #### Added
 - `GOOGLE_DRIVE_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).
+- Tool `effects` (read/write) on every tool; the plugin now needs graphrt 0.7.0 or newer.
+
+#### Fixed
+- A blank `name` on `create_folder`, `copy_file`, `update_file` and `upload_file`, and an `update_file` call with nothing to change, are refused instead of being sent to Drive.
 
 ### [0.1.0] - 2026-11-19
 

@@ -247,6 +247,7 @@ test("update_location validation", async () => {
     { regular_hours: ["MONDAY 9-5"] },
     { special_hours: [{ date: "2026-02-30", closed: true }] },
     { special_hours: [{ date: "2026-12-31", open_time: "10:00" }] },
+    { special_hours: [{ date: "2026-12-31", end_date: "2026-12-25", closed: true }] },
     { additional_phones: ["1", "2", "3"] },
   ];
   for (const extraArgs of invalidCases) {
@@ -378,4 +379,18 @@ test("update_location server failures are retryable because the PATCH is safe to
     assert.match(error.message, /safe to (retry|resend)/);
     return true;
   });
+});
+
+test("update_location keeps end_date on a closed special-hours period (multi-day closure)", async () => {
+  const { calls } = await runWithResponses("update_location", { location_id: "222", special_hours: [{ date: "2026-12-24", end_date: "2026-12-26", closed: true }] }, [{ body: {} }]);
+  const sentBody = JSON.parse(calls[0].body);
+  assert.deepEqual(sentBody.specialHours.specialHourPeriods, [
+    { startDate: { year: 2026, month: 12, day: 24 }, endDate: { year: 2026, month: 12, day: 26 }, closed: true },
+  ]);
+});
+
+test("blank review reply and blank STANDARD post summary are rejected before any request", async () => {
+  const { runWithResponses: run } = await import("./helpers.mjs");
+  await assert.rejects(run("reply_to_review", { ...LOCATION, review_id: "R1", comment: "   " }, []), isInvalidInput);
+  await assert.rejects(run("create_local_post", { ...LOCATION, summary: "   " }, []), isInvalidInput);
 });

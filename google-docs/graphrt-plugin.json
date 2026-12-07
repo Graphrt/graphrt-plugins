@@ -2,6 +2,7 @@
   "name": "google-docs",
   "version": "0.1.0",
   "description": "Google Docs: read documents (with tabs), create, insert text, replace text for templates, raw batch updates (OAuth or service account)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -353,7 +354,10 @@
         "required": [
           "document_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_document",
@@ -370,7 +374,10 @@
         "required": [
           "document_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "insert_text",
@@ -405,7 +412,10 @@
           "document_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "replace_all_text",
@@ -450,7 +460,10 @@
           "document_id",
           "find"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "batch_update",
@@ -479,7 +492,10 @@
           "document_id",
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -514,7 +530,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

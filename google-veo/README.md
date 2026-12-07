@@ -107,7 +107,8 @@ always with `image_mime_type`. `video_gcs_uri` extends an existing Veo video. Re
 exposed yet; send them from a workflow node with `api_request`.
 
 ## Agent policy
-- `generate_video` is paid but available to agents as a tool (see Pricing).
+- `generate_video` is paid and available to agents as a tool classified `pay` (manifest `effects`): graphrt 1.0 makes an agent ask a person before each call unless the workflow lists it in `auto_approve`. The plugin needs graphrt 0.7.0 or newer.
+- Only `veo-*` model names are accepted, and input frames/videos must be `gs://` URIs.
 - There are no delete or cancel operations.
 - `api_request` is GET-only for agents.
 

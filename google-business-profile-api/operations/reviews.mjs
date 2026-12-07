@@ -52,6 +52,7 @@ export const reviewOperations = [
       required: ["account_id", "location_id", "review_id", "comment"],
     },
     run: async ({ client, args, signal }) => {
+      if (args.comment.trim() === "") rejectInput("`comment` must not be empty");
       if (Buffer.byteLength(args.comment, "utf8") > MAX_REPLY_LENGTH) rejectInput(`\`comment\` must be at most ${MAX_REPLY_LENGTH} bytes`);
       return { data: await client.my_business_v4.request({ method: "PUT", path: `${reviewPath(args)}/reply`, json: { comment: args.comment }, signal }) };
     },
@@ -63,7 +64,7 @@ export const reviewOperations = [
     parameters: { type: "object", properties: { ...LOCATION_PARAMETERS, review_id: REVIEW_ID_PROPERTY }, required: ["account_id", "location_id", "review_id"] },
     run: async ({ client, args, signal }) => {
       const { alreadyAbsent } = await client.deleteResource("my_business_v4", { path: `${reviewPath(args)}/reply`, signal });
-      return { data: { deleted: true, ...(alreadyAbsent ? { already_absent: true } : {}), review_id: args.review_id } };
+      return { data: { deleted: true, ...(alreadyAbsent ? { already_absent: true } : {}), review_id: normalizeResourceId(args.review_id, "reviews", "review_id") } };
     },
   },
 ];

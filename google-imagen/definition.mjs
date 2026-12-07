@@ -11,6 +11,7 @@
  * (lib/edit-image.mjs) because it has to read local or https images and inline them as base64 blocks.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createEditImageOperation } from "./lib/edit-image.mjs";
 
 const OUTPUT_DIR_ENV = "GOOGLE_IMAGEN_OUTPUT_DIR";
@@ -156,7 +157,15 @@ const stripModelsPrefix = (operation) => ({
   run: (context) => operation.run({ ...context, args: { ...context.args, model: String(context.args.model).replace(/^models\//, "") } }),
 });
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   ...restDefinition,
   operations: [...restDefinition.operations.map((operation) => (operation.name === getModel.name ? stripModelsPrefix(operation) : operation)), editImageOperation],
 };
+
+// What each tool does besides answering (manifest `effects`): generation is billed per image (`pay`) and keeps the
+// interaction at Google (`write`); hosts make an agent ask a person before a `pay` call. delete_interaction is node only.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["list_models", "get_model", "get_interaction", "api_request"],
+  write: ["generate_image", "create_interaction", "edit_image"],
+  pay: ["generate_image", "create_interaction", "edit_image"],
+});

@@ -28,7 +28,7 @@
     {
       "kind": "google-analytics.run_report",
       "title": "Run report",
-      "description": "A GA4 report: dimensions x metrics over date ranges, with filters, sorting and totals",
+      "description": "Report on website or app traffic, e.g. visitors, sessions or purchases by country, page or day, over a date range, with filters, sorting and totals",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -137,7 +137,7 @@
     {
       "kind": "google-analytics.run_realtime_report",
       "title": "Realtime report",
-      "description": "Events of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country",
+      "description": "Who is on the site or app right now: activity of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -222,7 +222,7 @@
     {
       "kind": "google-analytics.run_pivot_report",
       "title": "Pivot report",
-      "description": "A pivot table report (pivots group dimensions into rows and columns)",
+      "description": "Cross-table report that spreads a dimension across columns, e.g. sessions by country (rows) and device (columns)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -313,7 +313,7 @@
     {
       "kind": "google-analytics.batch_run_reports",
       "title": "Batch reports",
-      "description": "Up to 5 runReport requests in one call (each item like run_report's body in API field names)",
+      "description": "Several reports (up to 5) in one call; each item is like run_report but uses the API's field names (dateRanges, orderBys)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -356,7 +356,7 @@
     {
       "kind": "google-analytics.get_metadata",
       "title": "Dimensions and metrics",
-      "description": "Every dimension and metric a property supports, with custom ones (property_id 0: only the common ones)",
+      "description": "List the dimensions (what you group by) and metrics (what you count) a property supports, including custom ones (property_id 0: only the common ones)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -390,7 +390,7 @@
     {
       "kind": "google-analytics.check_compatibility",
       "title": "Check compatibility",
-      "description": "Which dimensions and metrics can be combined with the given ones in run_report",
+      "description": "Check which dimensions and metrics can be combined in one report before running it",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -450,7 +450,7 @@
     {
       "kind": "google-analytics.list_account_summaries",
       "title": "Accounts and properties",
-      "description": "Every account the caller can access with its properties (ids and names)",
+      "description": "Find your Google Analytics accounts and their properties (ids and names); start here to get a property_id",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -489,7 +489,7 @@
     {
       "kind": "google-analytics.list_properties",
       "title": "List properties",
-      "description": "Properties under an account",
+      "description": "List the properties of one Google Analytics account",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -538,7 +538,7 @@
     {
       "kind": "google-analytics.get_property",
       "title": "Get property",
-      "description": "A property's name, time zone, currency, industry and service level",
+      "description": "Show one property's name, time zone, currency, industry and service level",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -572,7 +572,7 @@
     {
       "kind": "google-analytics.list_data_streams",
       "title": "List data streams",
-      "description": "Web and app data streams of a property (measurement ids, app ids)",
+      "description": "List the website and app data streams of a property (measurement ids, app ids)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -671,7 +671,7 @@
   "tools": [
     {
       "name": "run_report",
-      "description": "A GA4 report: dimensions x metrics over date ranges, with filters, sorting and totals",
+      "description": "Report on website or app traffic, e.g. visitors, sessions or purchases by country, page or day, over a date range, with filters, sorting and totals",
       "parameters": {
         "type": "object",
         "properties": {
@@ -762,7 +762,7 @@
     },
     {
       "name": "run_realtime_report",
-      "description": "Events of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country",
+      "description": "Who is on the site or app right now: activity of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country",
       "parameters": {
         "type": "object",
         "properties": {
@@ -829,7 +829,7 @@
     },
     {
       "name": "run_pivot_report",
-      "description": "A pivot table report (pivots group dimensions into rows and columns)",
+      "description": "Cross-table report that spreads a dimension across columns, e.g. sessions by country (rows) and device (columns)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -902,7 +902,7 @@
     },
     {
       "name": "batch_run_reports",
-      "description": "Up to 5 runReport requests in one call (each item like run_report's body in API field names)",
+      "description": "Several reports (up to 5) in one call; each item is like run_report but uses the API's field names (dateRanges, orderBys)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -927,7 +927,7 @@
     },
     {
       "name": "get_metadata",
-      "description": "Every dimension and metric a property supports, with custom ones (property_id 0: only the common ones)",
+      "description": "List the dimensions (what you group by) and metrics (what you count) a property supports, including custom ones (property_id 0: only the common ones)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -943,7 +943,7 @@
     },
     {
       "name": "check_compatibility",
-      "description": "Which dimensions and metrics can be combined with the given ones in run_report",
+      "description": "Check which dimensions and metrics can be combined in one report before running it",
       "parameters": {
         "type": "object",
         "properties": {
@@ -985,7 +985,7 @@
     },
     {
       "name": "list_account_summaries",
-      "description": "Every account the caller can access with its properties (ids and names)",
+      "description": "Find your Google Analytics accounts and their properties (ids and names); start here to get a property_id",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1006,7 +1006,7 @@
     },
     {
       "name": "list_properties",
-      "description": "Properties under an account",
+      "description": "List the properties of one Google Analytics account",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1037,7 +1037,7 @@
     },
     {
       "name": "get_property",
-      "description": "A property's name, time zone, currency, industry and service level",
+      "description": "Show one property's name, time zone, currency, industry and service level",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1053,7 +1053,7 @@
     },
     {
       "name": "list_data_streams",
-      "description": "Web and app data streams of a property (measurement ids, app ids)",
+      "description": "List the website and app data streams of a property (measurement ids, app ids)",
       "parameters": {
         "type": "object",
         "properties": {

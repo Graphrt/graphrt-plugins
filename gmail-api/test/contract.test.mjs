@@ -11,6 +11,7 @@ const RAW_HELLO = Buffer.from(
 const RAW_EMPTY_DRAFT = Buffer.from("Subject: \r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n").toString("base64url");
 
 describeRestPluginContract(pluginDefinition, {
+  environment: { GMAIL_TOOL_RECIPIENT_ALLOWLIST: "@example.com" },
   checkAuth: (call, credential) => assert.equal(call.headers.authorization, `Bearer ${credential}`),
   operations: {
     get_profile: { args: {}, request: { method: "GET", url: `${API}/profile`, query: "absent" }, response: { body: { emailAddress: "ada@example.com" } } },

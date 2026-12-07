@@ -9,6 +9,8 @@
  * folder need that folder in GOOGLE_DRIVE_TOOL_FOLDER_ALLOWLIST (lib/folder-policy.mjs).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
+import { requireNonBlankName, requireSomeChange } from "./lib/input-checks.mjs";
 import { wrapSearchFiles } from "./lib/drive-query.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 import { FOLDER_ALLOWLIST_ENV, guardToolFolders } from "./lib/folder-policy.mjs";
@@ -160,10 +162,17 @@ const restDefinition = defineRestPlugin({
 const googleDefinition = withGoogleCredentials(restDefinition);
 const wrappers = {
   search_files: wrapSearchFiles,
-  copy_file: (operation) => guardToolFolders(operation, (args) => args.parent_ids),
-  create_folder: (operation) => guardToolFolders(operation, (args) => args.parent_ids),
-  update_file: (operation) => guardToolFolders(operation, (args) => [args.add_parents]),
+  copy_file: (operation) => requireNonBlankName(guardToolFolders(operation, (args) => args.parent_ids)),
+  create_folder: (operation) => requireNonBlankName(guardToolFolders(operation, (args) => args.parent_ids)),
+  update_file: (operation) => requireSomeChange(requireNonBlankName(guardToolFolders(operation, (args) => [args.add_parents]))),
 };
 const operationsWithSearch = googleDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation);
 const apiRequestIndex = operationsWithSearch.findIndex((operation) => operation.name === "api_request");
-export const pluginDefinition = { ...googleDefinition, operations: [...operationsWithSearch.slice(0, apiRequestIndex), guardToolFolders(uploadFileOperation, (args) => [args.folder_id]), ...operationsWithSearch.slice(apiRequestIndex)] };
+const baseDefinition = { ...googleDefinition, operations: [...operationsWithSearch.slice(0, apiRequestIndex), requireNonBlankName(guardToolFolders(uploadFileOperation, (args) => [args.folder_id])), ...operationsWithSearch.slice(apiRequestIndex)] };
+
+// What each tool does besides answering (manifest `effects`). Sharing, trashing and deleting are node only, so no
+// tool sends (no notification email) or pays.
+export const pluginDefinition = withToolEffects(baseDefinition, {
+  read: ["get_about", "list_files", "search_files", "get_file", "export_file", "download_file", "list_permissions", "list_drives", "api_request"],
+  write: ["create_folder", "copy_file", "update_file", "upload_file"],
+});

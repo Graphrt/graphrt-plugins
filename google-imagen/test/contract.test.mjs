@@ -68,3 +68,11 @@ test("a generation without GOOGLE_IMAGEN_OUTPUT_DIR keeps the base64 but tool ou
 test("delete_interaction is node only", async () => {
   await assert.rejects(runOperation("delete_interaction", { interaction_id: "v1" }, []), (error) => error.kind === "invalid_input" && /Unknown operation/.test(error.message));
 });
+
+test("billed generation tools carry the pay effect, reads do not", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["generate_image", "create_interaction", "edit_image"]) assert.deepEqual(effectsByName[name], ["write", "pay"], name);
+  for (const name of ["list_models", "get_model", "get_interaction", "api_request"]) assert.deepEqual(effectsByName[name], ["read"], name);
+  assert.equal(effectsByName.delete_interaction, undefined);
+  assert.equal(pluginDefinition.minGraphrtVersion, "0.7.0");
+});

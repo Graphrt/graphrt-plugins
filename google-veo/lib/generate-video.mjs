@@ -17,6 +17,7 @@ import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./shared/rest-response.mjs
 
 export const DEFAULT_VEO_MODEL = "veo-3.1-generate-001";
 const DEFAULT_POLL_INTERVAL_MS = 10000;
+const VEO_MODEL = /^veo-[a-z0-9][a-z0-9.-]*$/;
 const CHECK_HINT = "Veo has no operation list; look for new files under storage_uri (or in billing) before retrying";
 
 // Friendly parameter name -> Vertex `parameters` field.
@@ -81,9 +82,12 @@ export function buildPredictRequestBody(args) {
 }
 
 function buildInstance(args) {
+  if (String(args.prompt ?? "").trim() === "") throw invalidInput("prompt must not be empty");
   const instance = { prompt: args.prompt };
   const firstFrame = describeFirstFrame(args);
   if (firstFrame) instance.image = firstFrame;
+  requireGcsUri("last_frame_gcs_uri", args.last_frame_gcs_uri);
+  requireGcsUri("video_gcs_uri", args.video_gcs_uri);
   if (args.last_frame_gcs_uri) instance.lastFrame = { gcsUri: args.last_frame_gcs_uri, mimeType: requireImageMimeType(args) };
   if (args.video_gcs_uri) instance.video = { gcsUri: args.video_gcs_uri, mimeType: "video/mp4" };
   return instance;
@@ -91,9 +95,14 @@ function buildInstance(args) {
 
 function describeFirstFrame(args) {
   if (args.image_gcs_uri && args.image_base64) throw invalidInput("give the first frame as image_gcs_uri or image_base64, not both");
+  requireGcsUri("image_gcs_uri", args.image_gcs_uri);
   if (args.image_gcs_uri) return { gcsUri: args.image_gcs_uri, mimeType: requireImageMimeType(args) };
   if (args.image_base64) return { bytesBase64Encoded: args.image_base64, mimeType: requireImageMimeType(args) };
   return undefined;
+}
+
+function requireGcsUri(parameterName, value) {
+  if (value !== undefined && !String(value).startsWith("gs://")) throw invalidInput(`${parameterName} must be a Cloud Storage URI starting with gs://`);
 }
 
 function requireImageMimeType(args) {
@@ -143,6 +152,7 @@ export function createGenerateVideoOperation({ getOperation, jobBudgetCapMs }) {
 async function generateVideo(context, settings) {
   const startedAt = Date.now();
   const model = context.args.model ?? DEFAULT_VEO_MODEL;
+  if (!VEO_MODEL.test(model)) throw invalidInput("model must be a Veo model name such as veo-3.1-generate-001");
   const createBody = await startOperation(context, model);
   const operationName = createBody?.name;
   if (typeof operationName !== "string" || operationName === "") {

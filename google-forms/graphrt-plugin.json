@@ -31,7 +31,7 @@
     {
       "kind": "google-forms.get_form",
       "title": "Get form",
-      "description": "A form's title, description, settings, questions (items with questionId) and publish state; responderUri is the link respondents use",
+      "description": "A form's title, description, settings, questions (items with questionId) and whether it is published; responderUri is the link people use to fill it in",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -65,7 +65,7 @@
     {
       "kind": "google-forms.create_form",
       "title": "Create form",
-      "description": "Create an empty form with a title (add questions with batch_update); it is created in the caller's Drive",
+      "description": "Create a new empty form with a title in your Google Drive; add the questions afterwards with batch_update",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -108,7 +108,7 @@
     {
       "kind": "google-forms.batch_update",
       "title": "Batch update form",
-      "description": "Apply batchUpdate requests in order: updateFormInfo, updateSettings, createItem, updateItem, moveItem, deleteItem (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_EDIT=1)",
+      "description": "Change a form: add, edit, move or delete questions and change its title or settings. Several changes run in order and are applied together (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_EDIT=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -159,7 +159,7 @@
     {
       "kind": "google-forms.set_publish_settings",
       "title": "Publish or close form",
-      "description": "Set whether the form is published and whether it accepts responses (accepting needs published) (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_PUBLISH=1)",
+      "description": "Open a form to respondents or close it (is_published, is_accepting_responses). A form can only accept responses while it is published (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_PUBLISH=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -201,7 +201,7 @@
     {
       "kind": "google-forms.list_responses",
       "title": "List responses",
-      "description": "Submitted responses of a form (answers keyed by questionId; match them with get_form items)",
+      "description": "The answers people submitted to a form (each answer is keyed by questionId; match it with the questions from get_form). Use filter to get only newer ones",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -507,7 +507,7 @@
   "tools": [
     {
       "name": "get_form",
-      "description": "A form's title, description, settings, questions (items with questionId) and publish state; responderUri is the link respondents use",
+      "description": "A form's title, description, settings, questions (items with questionId) and whether it is published; responderUri is the link people use to fill it in",
       "parameters": {
         "type": "object",
         "properties": {
@@ -526,7 +526,7 @@
     },
     {
       "name": "create_form",
-      "description": "Create an empty form with a title (add questions with batch_update); it is created in the caller's Drive",
+      "description": "Create a new empty form with a title in your Google Drive; add the questions afterwards with batch_update",
       "parameters": {
         "type": "object",
         "properties": {
@@ -554,7 +554,7 @@
     },
     {
       "name": "batch_update",
-      "description": "Apply batchUpdate requests in order: updateFormInfo, updateSettings, createItem, updateItem, moveItem, deleteItem (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_EDIT=1)",
+      "description": "Change a form: add, edit, move or delete questions and change its title or settings. Several changes run in order and are applied together (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_EDIT=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -590,7 +590,7 @@
     },
     {
       "name": "set_publish_settings",
-      "description": "Set whether the form is published and whether it accepts responses (accepting needs published) (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_PUBLISH=1)",
+      "description": "Open a form to respondents or close it (is_published, is_accepting_responses). A form can only accept responses while it is published (as an agent tool only when GOOGLE_FORMS_TOOL_ALLOW_PUBLISH=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -617,7 +617,7 @@
     },
     {
       "name": "list_responses",
-      "description": "Submitted responses of a form (answers keyed by questionId; match them with get_form items)",
+      "description": "The answers people submitted to a form (each answer is keyed by questionId; match it with the questions from get_form). Use filter to get only newer ones",
       "parameters": {
         "type": "object",
         "properties": {

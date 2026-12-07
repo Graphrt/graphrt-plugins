@@ -9,6 +9,13 @@ import { PluginError } from "../graphrt-plugin.mjs";
 export const DEFAULT_MAX_RESULTS = 20;
 export const MAX_RESULTS_LIMIT = 100;
 export const DEFAULT_LANGUAGE = "id";
+export const MAX_QUERY_LENGTH = 200;
+
+// Hosts the browser may navigate to: Google's own domains (google.com, google.co.id, google.com.br, ...),
+// including subdomains such as consent.google.com. The structure after `google.` is a real TLD shape, so
+// `google.evil.com` or `google.com.evil.com` do not match.
+const GOOGLE_HOST_PATTERN = /^(?:[a-z0-9-]+\.)*google\.(?:com?\.[a-z]{2}|[a-z]{2,3})$/;
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
 
 // BCP-47-ish language tag (e.g. "id", "en", "pt-BR"). Rejecting anything else
 // keeps user input from injecting extra query parameters into the Maps URL.
@@ -32,23 +39,60 @@ const NO_RESULTS_PATTERN = /Google Maps (can't|cannot|can’t) find|Google Maps 
  * // { query: "cafe", maxResults: 20, language: "id", headless: true }
  */
 export function validateSearchConfig(config) {
-  const { query, max_results: rawMaxResults = DEFAULT_MAX_RESULTS, language = DEFAULT_LANGUAGE, headless = true } =
-    config ?? {};
-  const maxResults = parseWholeNumber(rawMaxResults);
+  if (config !== undefined && config !== null && (typeof config !== "object" || Array.isArray(config))) {
+    throw invalidInput("The search settings must be an object with at least a `query`");
+  }
+  const { query, max_results: rawMaxResults, language: rawLanguage, headless: rawHeadless } = config ?? {};
+  const maxResults = parseWholeNumber(rawMaxResults ?? DEFAULT_MAX_RESULTS);
+  const language = rawLanguage ?? DEFAULT_LANGUAGE;
+  const headless = parseBoolean(rawHeadless ?? true);
 
-  if (typeof query !== "string" || query.trim() === "") {
-    throw invalidInput("`query` must be a non-empty string");
+  if (typeof query !== "string") throw invalidInput("`query` must be text, e.g. \"bengkel motor Bandung\"");
+  const cleanQuery = query.replace(CONTROL_CHARACTERS, " ").replace(/\s+/g, " ").trim();
+  if (cleanQuery === "") throw invalidInput("`query` must not be empty");
+  if (cleanQuery.length > MAX_QUERY_LENGTH) {
+    throw invalidInput(`\`query\` is too long (${cleanQuery.length} characters; the limit is ${MAX_QUERY_LENGTH})`);
   }
   if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > MAX_RESULTS_LIMIT) {
-    throw invalidInput(`\`max_results\` must be an integer between 1 and ${MAX_RESULTS_LIMIT}`);
+    throw invalidInput(`\`max_results\` must be a whole number between 1 and ${MAX_RESULTS_LIMIT}`);
   }
   if (typeof language !== "string" || !LANGUAGE_PATTERN.test(language)) {
     throw invalidInput("`language` must be a language code such as `id` or `en`");
   }
   if (typeof headless !== "boolean") {
-    throw invalidInput("`headless` must be a boolean");
+    throw invalidInput("`headless` must be true or false");
   }
-  return { query: query.trim(), maxResults, language, headless };
+  return { query: cleanQuery, maxResults, language, headless };
+}
+
+/**
+ * Tells whether the browser may navigate to a URL: https (or http) on a Google domain only.
+ * Used for every place link read from the page and for every main-frame navigation, so a
+ * tampered link or a redirect cannot make the browser visit another host.
+ *
+ * @param rawUrl - URL to check (string)
+ * @returns True for http(s) URLs on a Google host (boolean)
+ */
+export function isAllowedNavigationUrl(rawUrl) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") return false;
+  if (parsedUrl.username !== "" || parsedUrl.password !== "") return false;
+  return GOOGLE_HOST_PATTERN.test(parsedUrl.hostname.toLowerCase());
+}
+
+/**
+ * Tells whether a URL read from the result feed is a Google Maps place page worth visiting.
+ *
+ * @param rawUrl - Link taken from the page (string)
+ * @returns True for an allowed Google URL whose path contains `/maps/place/` (boolean)
+ */
+export function isMapsPlaceUrl(rawUrl) {
+  return isAllowedNavigationUrl(rawUrl) && new URL(rawUrl).pathname.includes("/maps/place/");
 }
 
 /**
@@ -198,6 +242,15 @@ export function classifyLaunchError(launchError) {
 // Template-resolved config (e.g. "{{#start.n#}}") can arrive as a string.
 function parseWholeNumber(rawValue) {
   if (typeof rawValue === "string" && /^\s*\d+\s*$/.test(rawValue)) return Number(rawValue);
+  return rawValue;
+}
+
+// Same for booleans: "true" / "false" (any case) are accepted, anything else stays as is and is rejected.
+function parseBoolean(rawValue) {
+  if (typeof rawValue !== "string") return rawValue;
+  const normalized = rawValue.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
   return rawValue;
 }
 

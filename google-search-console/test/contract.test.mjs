@@ -174,3 +174,34 @@ test("service account tokens: webmasters.readonly for reads, webmasters only for
   assert.equal(read.calls[0].headers.authorization, "Bearer fake-token-1");
   assert.equal(write.calls[0].headers.authorization, "Bearer fake-token-2");
 });
+
+test("manifest: every tool has an effect (reads read, add_site and submit_sitemap write), host 0.7.0+", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.add_site, ["write"]);
+  assert.deepEqual(effectsByTool.submit_sitemap, ["write"]);
+  for (const name of ["list_sites", "get_site", "query_search_analytics", "list_sitemaps", "get_sitemap", "inspect_url"]) assert.deepEqual(effectsByTool[name], ["read"], name);
+  assert.equal(Object.values(effectsByTool).some((effects) => effects?.includes("send") || effects?.includes("pay")), false);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+});
+
+test("no Google credential: refused with auth_error before any request", async () => {
+  const { error, calls } = await runSearchConsole("list_sites", {}, { environment: {} });
+  assert.equal(error?.kind, "auth_error");
+  assert.equal(calls.length, 0);
+});
+
+test("401 from the API is a clear auth_error and the token is not echoed", async () => {
+  const body = { error: { code: 401, message: "Request had invalid authentication credentials.", status: "UNAUTHENTICATED" } };
+  const { error } = await runSearchConsole("list_sites", {}, { responses: [{ status: 401, body }] });
+  assert.equal(error?.kind, "auth_error");
+  assert.equal(String(error.message).includes("fake-google-token"), false);
+});
+
+test("search analytics refuses a row limit above 25000 and missing dates", async () => {
+  const tooMany = await runSearchConsole("query_search_analytics", { site_url: SITE, start_date: "2026-10-01", end_date: "2026-10-02", limit: 25001 });
+  assert.equal(tooMany.error?.kind, "invalid_input");
+  const noDates = await runSearchConsole("query_search_analytics", { site_url: SITE });
+  assert.equal(noDates.error?.kind, "invalid_input");
+  assert.equal(tooMany.calls.length + noDates.calls.length, 0);
+});

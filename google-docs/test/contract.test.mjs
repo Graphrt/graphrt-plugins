@@ -95,3 +95,40 @@ test("Docs errors map by error.status", async () => {
   const run = createOperationRunner(pluginDefinition, { GOOGLE_ACCESS_TOKEN: "ya29.docs-token-1" }, { fetchImpl: recordingFetch });
   await assert.rejects(run("get_document", { document_id: DOC }, { source: "tool" }), (error) => error.kind === "permission_denied" && /\(PERMISSION_DENIED\)/.test(error.message));
 });
+
+test("tool effects: reads are read, every edit is write, nothing sends or pays", () => {
+  const tools = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(tools.get_document, ["read"]);
+  for (const name of ["create_document", "insert_text", "replace_all_text", "batch_update"]) assert.deepEqual(tools[name], ["write"], name);
+  assert.equal(buildManifest(pluginDefinition).min_graphrt_version, "0.7.0");
+});
+
+test("numbers and booleans sent as strings: index is coerced or refused, never sent as a string", async () => {
+  const ok = await runDocs("insert_text", { document_id: DOC, text: "x", index: "5" }, { source: "node" });
+  if (ok.error) assert.equal(ok.error.kind, "invalid_input");
+  else assert.equal(ok.calls[0].json.requests[0].insertText.location.index, 5);
+  const bad = await runDocs("insert_text", { document_id: DOC, text: "x", index: "abc" }, { source: "node" });
+  assert.equal(bad.error?.kind, "invalid_input");
+  assert.equal(bad.calls.length, 0);
+  const zero = await runDocs("insert_text", { document_id: DOC, text: "x", index: 0 }, { source: "node" });
+  assert.equal(zero.error?.kind, "invalid_input");
+});
+
+test("batch_update from a tool is refused without the opt-in env, allowed with it", async () => {
+  const args = { document_id: DOC, requests: [{ deleteContentRange: { range: { startIndex: 1, endIndex: 5 } } }] };
+  const refused = await runDocs("batch_update", args);
+  assert.equal(refused.error?.kind, "permission_denied");
+  assert.equal(refused.calls.length, 0);
+  const allowed = await runDocs("batch_update", args, { environment: { GOOGLE_DOCS_TOOL_ALLOW_BATCH_UPDATE: "1" } });
+  if (allowed.error) throw allowed.error;
+  assert.equal(allowed.calls.length, 1);
+});
+
+test("a 401 gives a clear auth error and a 429 is rate_limited, and the token is not in the message", async () => {
+  for (const [status, status_, kind] of [[401, "UNAUTHENTICATED", "auth_error"], [429, "RESOURCE_EXHAUSTED", "rate_limited"]]) {
+    const failure = { status, headers: { "retry-after": "0" }, body: { error: { code: status, message: "bad", status: status_ } } };
+    const fake = createRecordingFetch([failure, failure, failure, failure, failure]);
+    const run = createOperationRunner(pluginDefinition, { GOOGLE_ACCESS_TOKEN: "ya29.docs-token-1" }, { fetchImpl: fake });
+    await assert.rejects(run("get_document", { document_id: DOC }, { source: "tool" }), (error) => error.kind === kind && !error.message.includes("ya29.docs-token-1"));
+  }
+});

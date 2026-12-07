@@ -12,6 +12,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
+import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 
 // Scopes for the service account grant: edit forms (forms.body also covers reads and watches) and read responses.
 const FORMS_SCOPES = "https://www.googleapis.com/auth/forms.body https://www.googleapis.com/auth/forms.responses.readonly";
@@ -22,14 +23,14 @@ const formOperations = [
   {
     name: "get_form",
     title: "Get form",
-    description: "A form's title, description, settings, questions (items with questionId) and publish state; responderUri is the link respondents use",
+    description: "A form's title, description, settings, questions (items with questionId) and whether it is published; responderUri is the link people use to fill it in",
     path: "/forms/{form_id}",
     params: { form_id: FORM_ID },
   },
   {
     name: "create_form",
     title: "Create form",
-    description: "Create an empty form with a title (add questions with batch_update); it is created in the caller's Drive",
+    description: "Create a new empty form with a title in your Google Drive; add the questions afterwards with batch_update",
     method: "POST",
     path: "/forms",
     write: "unsafe",
@@ -43,7 +44,7 @@ const formOperations = [
   {
     name: "batch_update",
     title: "Batch update form",
-    description: "Apply batchUpdate requests in order: updateFormInfo, updateSettings, createItem, updateItem, moveItem, deleteItem",
+    description: "Change a form: add, edit, move or delete questions and change its title or settings. Several changes run in order and are applied together",
     method: "POST",
     path: "/forms/{form_id}:batchUpdate",
     // Repeating a createItem adds the question twice, so a failed edit is never retried blindly.
@@ -60,7 +61,7 @@ const formOperations = [
   {
     name: "set_publish_settings",
     title: "Publish or close form",
-    description: "Set whether the form is published and whether it accepts responses (accepting needs published)",
+    description: "Open a form to respondents or close it (is_published, is_accepting_responses). A form can only accept responses while it is published",
     method: "POST",
     path: "/forms/{form_id}:setPublishSettings",
     // Setting the same state twice has the same effect.
@@ -79,7 +80,7 @@ const responseOperations = [
   {
     name: "list_responses",
     title: "List responses",
-    description: "Submitted responses of a form (answers keyed by questionId; match them with get_form items)",
+    description: "The answers people submitted to a form (each answer is keyed by questionId; match it with the questions from get_form). Use filter to get only newer ones",
     path: "/forms/{form_id}/responses",
     params: {
       form_id: FORM_ID,
@@ -139,10 +140,29 @@ const createUnpublishedForTools = (operation) => ({
   run: (context) => operation.run(context.source === "tool" ? { ...context, args: { ...context.args, unpublished: true } } : context),
 });
 
+// Checks Google would reject later with a vague message, or accept silently, are refused up front in plain words.
+const asBoolean = (value) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+const invalid = (message) => new PluginError(message, { kind: "invalid_input" });
+const checkArgs = (operationName, check) => (operation) =>
+  operation.name === operationName ? { ...operation, run: (context) => { check(context.args ?? {}); return operation.run(context); } } : operation;
+
+const requireFormTitle = checkArgs("create_form", (args) => {
+  if (typeof args.form_title !== "string" || args.form_title.trim() === "") throw invalid("Give the form a title (form_title cannot be blank).");
+});
+const requireChanges = checkArgs("batch_update", (args) => {
+  if (Array.isArray(args.requests) && args.requests.length === 0) throw invalid("`requests` is empty: list at least one change to make to the form.");
+});
+const requirePublishedToAccept = checkArgs("set_publish_settings", (args) => {
+  if (asBoolean(args.is_accepting_responses) && !asBoolean(args.is_published)) {
+    throw invalid("A form can only accept responses while it is published: set is_published to true, or is_accepting_responses to false.");
+  }
+});
+const validateArgs = (operation) => requirePublishedToAccept(requireChanges(requireFormTitle(operation)));
+
 const googleDefinition = withGoogleCredentials(restDefinition);
 const basePluginDefinition = {
   ...googleDefinition,
-  operations: googleDefinition.operations.map((operation) => (operation.name === "create_form" ? createUnpublishedForTools(operation) : operation)),
+  operations: googleDefinition.operations.map((operation) => validateArgs(operation.name === "create_form" ? createUnpublishedForTools(operation) : operation)),
 };
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.

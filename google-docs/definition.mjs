@@ -9,6 +9,7 @@
  * tables and images) needs GOOGLE_DOCS_TOOL_ALLOW_BATCH_UPDATE=1 as a tool.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { wrapInsertText, wrapReplaceAllText } from "./lib/docs-requests.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 
@@ -81,4 +82,11 @@ const restDefinition = defineRestPlugin({
 
 const wrappers = { insert_text: wrapInsertText, replace_all_text: wrapReplaceAllText };
 const googleDefinition = withGoogleCredentials(restDefinition);
-export const pluginDefinition = { ...googleDefinition, operations: googleDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+const basePluginDefinition = { ...googleDefinition, operations: googleDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+
+// Effects for agent approval: every write changes a document the service keeps; nothing here reaches other people
+// (no sharing, no comments, no email), so there is no `send` or `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["get_document", "api_request"],
+  write: ["create_document", "insert_text", "replace_all_text", "batch_update"],
+});

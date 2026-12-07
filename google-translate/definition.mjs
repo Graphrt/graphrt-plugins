@@ -12,9 +12,16 @@
  * may already have billed them, so they are never retried and the error says how to check (429 is still retried).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
+import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
+
+// Google bills per character and recommends at most 30k characters per request; a cap here stops an agent from
+// sending (and paying for) one huge call by mistake. Split longer input over several calls.
+const MAX_TOTAL_CHARACTERS = 30000;
+const LANGUAGE_CODE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
 const PAID_CHECK_HINT = "the characters may have been billed; check the API's usage in the Cloud console before retrying";
-const textsParam = { in: "body", type: "array", items: { type: "string" }, required: true, maxItems: 128, wireName: "q", description: "Texts (at most 128 per call, 30k characters recommended)" };
+const textsParam = { in: "body", type: "array", items: { type: "string" }, required: true, maxItems: 128, wireName: "q", description: "Texts (at most 128 per call and 30000 characters in total, none empty)" };
 
 const translateText = {
   name: "translate_text",
@@ -58,7 +65,7 @@ const listLanguages = {
   response: { dataPath: "data.languages" },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const baseDefinition = defineRestPlugin({
   name: "google-translate",
   version: "0.1.0",
   description: "Google Cloud Translation (Basic, v2) with an API key: translate text, detect language, list languages",
@@ -81,4 +88,47 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/language/translate/v2/languages" },
   operations: [translateText, detectLanguage, listLanguages],
+});
+
+function invalidInput(message) {
+  return new PluginError(message, { kind: "invalid_input" });
+}
+
+function assertTexts(texts) {
+  if (!Array.isArray(texts) || texts.length === 0) throw invalidInput("`text` needs at least one text to process");
+  if (texts.some((text) => typeof text !== "string" || text.trim() === "")) {
+    throw invalidInput("`text` must not contain empty texts; remove them so nothing is billed for nothing");
+  }
+  const totalCharacters = texts.reduce((sum, text) => sum + text.length, 0);
+  if (totalCharacters > MAX_TOTAL_CHARACTERS) {
+    throw invalidInput(`\`text\` has ${totalCharacters} characters; at most ${MAX_TOTAL_CHARACTERS} per call (Google bills per character). Split it over several calls`);
+  }
+}
+
+function assertLanguageCode(name, value) {
+  if (value !== undefined && !LANGUAGE_CODE_PATTERN.test(value)) {
+    throw invalidInput(`\`${name}\` must be a language code such as en, id or zh-CN`);
+  }
+}
+
+// Checks run before any request, so a bad call is refused for free.
+function withInputChecks(operation) {
+  if (operation.name !== "translate_text" && operation.name !== "detect_language") return operation;
+  return {
+    ...operation,
+    run: (context) => {
+      assertTexts(context.args.text);
+      assertLanguageCode("target", context.args.target);
+      assertLanguageCode("source", context.args.source);
+      return operation.run(context);
+    },
+  };
+}
+
+const checkedDefinition = { ...baseDefinition, operations: baseDefinition.operations.map(withInputChecks) };
+
+// translate_text and detect_language spend money (per character): hosts make an agent ask a person first.
+export const pluginDefinition = withToolEffects(checkedDefinition, {
+  pay: ["translate_text", "detect_language"],
+  read: ["list_languages", "api_request"],
 });

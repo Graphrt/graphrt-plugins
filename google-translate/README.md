@@ -73,6 +73,12 @@ never retried after a 5xx, timeout or network error, because Google may already 
 "outcome unknown" and to check usage. 429 is retried: nothing ran. `list_languages` is retried. `api_request` is
 GET-only for agents.
 
+**Paid tools and limits:** `translate_text` and `detect_language` are declared with tool effect `pay`, so graphrt 1.0
+makes an agent ask a person first (unless the workflow lists them in `auto_approve`); the manifest needs graphrt
+0.7.0 or newer. A call is refused before any request when `text` is empty, has an empty entry, has more than 128
+entries or more than 30000 characters in total (Google bills per character), or when `target`/`source` is not a
+language code like `en` or `zh-CN`.
+
 ## Errors
 | Kind | When |
 |------|------|

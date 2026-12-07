@@ -4,8 +4,8 @@
  * (docs/declarative-plugins.md); Google credentials come from the shared Google auth files (lib/google-rest-auth.mjs),
  * and `send_message`/`create_draft` build the MIME message from simple fields (lib/gmail-compose.mjs).
  *
- * Agent policy: sending needs GMAIL_TOOL_ALLOW_SEND=1 as a tool, and GMAIL_TOOL_RECIPIENT_ALLOWLIST further limits
- * tool recipients. Sending a draft and trashing are node only.
+ * Agent policy: sending as a tool needs GMAIL_TOOL_ALLOW_SEND=1 and GMAIL_TOOL_RECIPIENT_ALLOWLIST (unset refuses every
+ * tool send). Sending a draft and trashing are node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapCreateDraft, wrapSendMessage } from "./lib/gmail-compose.mjs";
@@ -50,7 +50,7 @@ const messageOperations = [
   {
     name: "send_message",
     title: "Send email",
-    description: "Send an email from the signed-in account",
+    description: "Send an email from the signed-in account (as an agent tool only to recipients in GMAIL_TOOL_RECIPIENT_ALLOWLIST)",
     method: "POST",
     path: "/messages/send",
     write: "unsafe",
@@ -125,7 +125,7 @@ const draftOperations = [
 const restDefinition = defineRestPlugin({
   name: "gmail-api",
   version: "0.2.0",
-  description: "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and an optional recipient allowlist)",
+  description: "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and a recipient allowlist)",
   apiName: "Gmail API",
   baseUrl: "https://gmail.googleapis.com/gmail/v1/users/me",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },

@@ -44,6 +44,7 @@ Set **one** of these credential options.
 | `GOOGLE_CLIENT_SECRET` | OAuth client secret |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | **Path** to a service account JSON key file |
 | `GOOGLE_ACCESS_TOKEN` | A ready OAuth access token (expires after about an hour), e.g. from `gcloud auth print-access-token` |
+| `GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE` | `1` lets agent tools call `update_range` and `clear_range` (see [Agent policy](#agent-policy)) |
 
 - **Refresh trio:** the plugin exchanges the refresh token at `https://oauth2.googleapis.com/token`, caches the
   access token until a minute before it expires, and refreshes once when Sheets answers 401.
@@ -102,6 +103,15 @@ graphrt run google-sheets/example.yaml --plugins .
   can both append, and if rows are inserted, deleted or sorted above row N between the read and the write, the
   update lands on the wrong row. Run upserts against a sheet from one workflow at a time.
 - **Polling:** graphrt plugins can't receive webhooks. To react to new rows, run a workflow on a schedule.
+
+## Agent policy
+- Reads, `append_rows`, `upsert_row`, `create_spreadsheet` and `add_sheet` are tools. The manifest lists each tool's
+  effect (`read` or `write`); nothing here sends a message or moves money. Needs graphrt 0.7.0 or newer.
+- `update_range` and `clear_range` overwrite or erase existing cells, so they are tools only with
+  `GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE=1`. Workflow nodes are unaffected.
+- `read_range` and `batch_read` as tools return at most about 5000 cells (whole rows) and set `truncated: true`
+  with a note when they cut the result; read a smaller range for the rest. Nodes get everything.
+- `api_request` is GET only for agents.
 
 ## Quota
 Sheets allows 300 read and 300 write requests per minute per project, and 60 per minute per user. `find_rows`

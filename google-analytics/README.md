@@ -51,7 +51,8 @@ graphrt plugin install ./google-analytics
 
 Credential order: a node's `access_token` (needs `--trust-plugin google-analytics`), then the refresh trio, then the
 service account, then `GOOGLE_ACCESS_TOKEN`. `GOOGLE_ACCESS_TOKEN` is ignored whenever a grant is configured (the
-plugin cannot refresh after a 401). Grant tokens are cached in memory until a minute before they expire.
+plugin cannot refresh after a 401). Grant tokens are cached in memory until a minute before they expire. If Google revokes a cached token early,
+calls fail with `auth_error` until the cache entry expires (at most an hour) or the plugin restarts.
 
 ### Getting the credentials
 1. Google Cloud console: enable the Google Analytics Data API and the Google Analytics Admin API.
@@ -92,7 +93,8 @@ request.
 ## Agent policy
 Every operation only reads and is an agent tool. The report methods are POSTs, declared `idempotent` because they
 change nothing, so they are retried after timeouts and 5xx. `api_request` is GET-only for agents and reaches only
-the Data API host.
+the Data API host. Agent results over 100,000 characters are cut and marked `truncated: true` (with
+`total_chars`); narrow the report (`limit`, fewer dimensions) or run it from a workflow node to get everything.
 
 ## Per-user tokens (multi-user agents)
 
@@ -124,8 +126,10 @@ refused before any request.
 ```bash
 npm test          # from the repo root
 ```
-Generated contract suite plus tests for the name shorthand, retries and error mapping. Verified live only with an
-invalid token (`auth_error`).
+Generated contract suite plus tests for the name shorthand, input checks (empty `metrics`, empty batch, string
+numbers, wrong types), retries, error mapping, result truncation for agents, and the credential flows (refresh
+trio, service account JWT, static token, rejected grants, secrets absent from errors; all against fakes, never the
+network). Verified live only with an invalid token (`auth_error`).
 
 ## License
 Apache-2.0

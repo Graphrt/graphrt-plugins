@@ -83,9 +83,18 @@ export function buildAttendees(attendees) {
     const attendeeObject = typeof attendee === "string" ? { email: attendee } : attendee;
     const email = typeof attendeeObject?.email === "string" ? attendeeObject.email.trim() : "";
     if (!EMAIL_PATTERN.test(email)) rejectInput(`\`attendees[${index}]\` needs an email address`);
-    const optional = attendeeObject.optional === undefined ? undefined : Boolean(attendeeObject.optional);
+    const optional = readOptionalFlag(attendeeObject.optional, index);
     return { email, optional, displayName: attendeeObject.display_name };
   });
+}
+
+// Booleans arrive as text from workflow templates ("false" must not become true).
+function readOptionalFlag(rawFlag, index) {
+  if (rawFlag === undefined || typeof rawFlag === "boolean") return rawFlag;
+  const flagText = String(rawFlag).trim().toLowerCase();
+  if (flagText === "true") return true;
+  if (flagText === "false") return false;
+  return rejectInput(`\`attendees[${index}].optional\` must be true or false`);
 }
 
 /**
@@ -101,7 +110,7 @@ export function buildReminders({ reminders, use_default_reminders: useDefaultRem
   if (reminders.length > MAX_REMINDERS) rejectInput(`At most ${MAX_REMINDERS} reminders`);
   const overrides = reminders.map((reminder, index) => {
     const method = reminder?.method ?? "popup";
-    const minutes = Number(reminder?.minutes);
+    const minutes = isBlank(reminder?.minutes) ? Number.NaN : Number(reminder.minutes);
     if (!["popup", "email"].includes(method)) rejectInput(`\`reminders[${index}].method\` must be popup or email`);
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > MAX_REMINDER_MINUTES) {
       rejectInput(`\`reminders[${index}].minutes\` must be a whole number from 0 to ${MAX_REMINDER_MINUTES}`);
@@ -109,6 +118,10 @@ export function buildReminders({ reminders, use_default_reminders: useDefaultRem
     return { method, minutes };
   });
   return { useDefault: false, overrides };
+}
+
+function isBlank(value) {
+  return value === undefined || value === null || (typeof value === "string" && value.trim() === "");
 }
 
 /**

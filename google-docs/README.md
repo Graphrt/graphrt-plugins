@@ -87,6 +87,9 @@ GOOGLE_REFRESH_TOKEN=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... graphrt r
 - `batch_update` is a tool only with `GOOGLE_DOCS_TOOL_ALLOW_BATCH_UPDATE=1`, because raw requests can delete
   ranges, tables and images.
 
+Tool effects (graphrt 0.7.0+): `get_document` and `api_request` are `read`; `create_document`, `insert_text`,
+`replace_all_text` and `batch_update` are `write`. Nothing here sends to other people or pays, so no `send` or `pay`.
+
 ## Per-user tokens (multi-user agents)
 
 Set `GOOGLE_DOCS_TOOL_TOKEN_SOURCE=context` when one agent serves many end users: every tool call then uses the end user's own
@@ -124,6 +127,9 @@ invalid token (`auth_error`).
 All notable changes to this plugin. Versions match the `google-docs-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
 ### [Unreleased]
+
+#### Changed
+- Tools are classified with effects (`read` / `write`); the plugin now needs graphrt 0.7.0 or newer.
 
 #### Added
 - `GOOGLE_DOCS_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#62).

@@ -78,7 +78,7 @@ function buildOffer(args) {
  * @throws PluginError kind `invalid_input` - When fields do not fit the topic type
  */
 export function buildLocalPost(args) {
-  if (args.topic_type === "STANDARD" && !args.summary) rejectInput("A STANDARD post needs `summary`");
+  if (args.topic_type === "STANDARD" && !args.summary?.trim()) rejectInput("A STANDARD post needs `summary`");
   if (args.summary !== undefined && args.summary.length > MAX_SUMMARY_LENGTH) rejectInput(`\`summary\` must have at most ${MAX_SUMMARY_LENGTH} characters`);
   return {
     languageCode: args.language_code,

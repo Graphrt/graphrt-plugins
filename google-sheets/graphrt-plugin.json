@@ -2,6 +2,7 @@
   "name": "google-sheets",
   "version": "0.1.0",
   "description": "Google Sheets via the official Sheets API v4: spreadsheets, ranges, appends and header-based records",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,6 +18,7 @@
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "GOOGLE_SERVICE_ACCOUNT_JSON",
+      "GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE",
       "GOOGLE_SHEETS_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -702,7 +704,10 @@
         "required": [
           "spreadsheet_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_spreadsheet",
@@ -735,7 +740,10 @@
         "required": [
           "spreadsheet_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "add_sheet",
@@ -774,7 +782,10 @@
           "spreadsheet_id",
           "sheet_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "read_range",
@@ -824,7 +835,10 @@
         "required": [
           "spreadsheet_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "batch_read",
@@ -879,7 +893,10 @@
           "spreadsheet_id",
           "ranges"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "append_rows",
@@ -930,7 +947,10 @@
           "spreadsheet_id",
           "rows"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_range",
@@ -973,7 +993,10 @@
           "range",
           "rows"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "clear_range",
@@ -1002,7 +1025,10 @@
         "required": [
           "spreadsheet_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "find_rows",
@@ -1073,7 +1099,10 @@
           "spreadsheet_id",
           "sheet"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upsert_row",
@@ -1114,7 +1143,10 @@
           "key_column",
           "record"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1149,7 +1181,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

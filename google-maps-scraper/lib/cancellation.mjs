@@ -47,3 +47,25 @@ export function toCancelledIfAborted(error, signal) {
 export function createDeadlineSignal(timeoutMs) {
   return AbortSignal.timeout(timeoutMs);
 }
+
+/**
+ * Merges signals into one that aborts when any of them does (AbortSignal.any needs Node 20.3+).
+ *
+ * @param signals - Signals to merge; undefined entries are ignored (Array<AbortSignal | undefined>)
+ * @returns Signal that aborts with the first abort (AbortSignal)
+ */
+export function combineSignals(...signals) {
+  const activeSignals = signals.filter(Boolean);
+  const combined = new AbortController();
+  const abortedSignal = activeSignals.find((signal) => signal.aborted);
+  if (abortedSignal) {
+    combined.abort(abortedSignal.reason);
+    return combined.signal;
+  }
+  const onAbort = (event) => {
+    for (const signal of activeSignals) signal.removeEventListener("abort", onAbort);
+    combined.abort(event.target.reason);
+  };
+  for (const signal of activeSignals) signal.addEventListener("abort", onAbort, { once: true });
+  return combined.signal;
+}

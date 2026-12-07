@@ -40,7 +40,7 @@ const reportRead = (name, title, description, path, params) => ({ name, title, d
 const adminPage = (dataPath) => ({ dataPath, cursorPath: "nextPageToken", cursorParam: "pageToken", limitParam: "pageSize", maxLimit: 200, defaultLimit: 50 });
 
 const dataOperations = [
-  reportRead("run_report", "Run report", "A GA4 report: dimensions x metrics over date ranges, with filters, sorting and totals", "/properties/{property_id}:runReport", {
+  reportRead("run_report", "Run report", "Report on website or app traffic, e.g. visitors, sessions or purchases by country, page or day, over a date range, with filters, sorting and totals", "/properties/{property_id}:runReport", {
     ...reportFields,
     metrics: { ...reportFields.metrics, required: true },
     date_ranges: { ...dateRanges, wireName: "dateRanges" },
@@ -49,7 +49,7 @@ const dataOperations = [
     order_bys: orderBys,
     ...sharedReportFields,
   }),
-  reportRead("run_realtime_report", "Realtime report", "Events of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country", "/properties/{property_id}:runRealtimeReport", {
+  reportRead("run_realtime_report", "Realtime report", "Who is on the site or app right now: activity of the last 30 minutes (60 for Analytics 360), e.g. activeUsers by country", "/properties/{property_id}:runRealtimeReport", {
     ...reportFields,
     metrics: { ...reportFields.metrics, required: true },
     limit: rowWindow.limit,
@@ -58,34 +58,34 @@ const dataOperations = [
     return_property_quota: sharedReportFields.return_property_quota,
     minute_ranges: { ...objectList('Up to 2 minute ranges, e.g. [{"startMinutesAgo": 29, "endMinutesAgo": 0}] (default: the last 30 minutes)', 2), wireName: "minuteRanges" },
   }),
-  reportRead("run_pivot_report", "Pivot report", "A pivot table report (pivots group dimensions into rows and columns)", "/properties/{property_id}:runPivotReport", {
+  reportRead("run_pivot_report", "Pivot report", "Cross-table report that spreads a dimension across columns, e.g. sessions by country (rows) and device (columns)", "/properties/{property_id}:runPivotReport", {
     ...reportFields,
     date_ranges: { ...dateRanges, wireName: "dateRanges" },
     pivots: { ...objectList('Pivots, e.g. [{"fieldNames": ["country"], "limit": 10}]'), required: true },
     ...sharedReportFields,
   }),
-  reportRead("batch_run_reports", "Batch reports", "Up to 5 runReport requests in one call (each item like run_report's body in API field names)", "/properties/{property_id}:batchRunReports", {
+  reportRead("batch_run_reports", "Batch reports", "Several reports (up to 5) in one call; each item is like run_report but uses the API's field names (dateRanges, orderBys)", "/properties/{property_id}:batchRunReports", {
     requests: { ...objectList('Report requests, e.g. [{"dimensions": ["country"], "metrics": ["activeUsers"], "dateRanges": [{"startDate": "7daysAgo", "endDate": "today"}]}]', 5), required: true },
   }),
   {
     name: "get_metadata",
     title: "Dimensions and metrics",
-    description: "Every dimension and metric a property supports, with custom ones (property_id 0: only the common ones)",
+    description: "List the dimensions (what you group by) and metrics (what you count) a property supports, including custom ones (property_id 0: only the common ones)",
     path: "/properties/{property_id}/metadata",
     params: { property_id: PROPERTY_ID },
   },
-  reportRead("check_compatibility", "Check compatibility", "Which dimensions and metrics can be combined with the given ones in run_report", "/properties/{property_id}:checkCompatibility", {
+  reportRead("check_compatibility", "Check compatibility", "Check which dimensions and metrics can be combined in one report before running it", "/properties/{property_id}:checkCompatibility", {
     ...reportFields,
     compatibility_filter: { in: "body", type: "string", enum: ["COMPATIBLE", "INCOMPATIBLE"], wireName: "compatibilityFilter", description: "Only return compatible or incompatible fields" },
   }),
 ];
 
 const adminOperations = [
-  { name: "list_account_summaries", title: "Accounts and properties", description: "Every account the caller can access with its properties (ids and names)", baseUrl: ADMIN_API, path: "/accountSummaries", response: adminPage("accountSummaries") },
+  { name: "list_account_summaries", title: "Accounts and properties", description: "Find your Google Analytics accounts and their properties (ids and names); start here to get a property_id", baseUrl: ADMIN_API, path: "/accountSummaries", response: adminPage("accountSummaries") },
   {
     name: "list_properties",
     title: "List properties",
-    description: "Properties under an account",
+    description: "List the properties of one Google Analytics account",
     baseUrl: ADMIN_API,
     path: "/properties",
     params: {
@@ -94,8 +94,8 @@ const adminOperations = [
     },
     response: adminPage("properties"),
   },
-  { name: "get_property", title: "Get property", description: "A property's name, time zone, currency, industry and service level", baseUrl: ADMIN_API, path: "/properties/{property_id}", params: { property_id: PROPERTY_ID } },
-  { name: "list_data_streams", title: "List data streams", description: "Web and app data streams of a property (measurement ids, app ids)", baseUrl: ADMIN_API, path: "/properties/{property_id}/dataStreams", params: { property_id: PROPERTY_ID }, response: adminPage("dataStreams") },
+  { name: "get_property", title: "Get property", description: "Show one property's name, time zone, currency, industry and service level", baseUrl: ADMIN_API, path: "/properties/{property_id}", params: { property_id: PROPERTY_ID } },
+  { name: "list_data_streams", title: "List data streams", description: "List the website and app data streams of a property (measurement ids, app ids)", baseUrl: ADMIN_API, path: "/properties/{property_id}/dataStreams", params: { property_id: PROPERTY_ID }, response: adminPage("dataStreams") },
 ];
 
 const restDefinition = defineRestPlugin({

@@ -101,7 +101,12 @@ All operations are agent tools: they read map data and change nothing in the acc
   `places.` for searches, plus `nextPageToken`). `*`, `places` and Enterprise/Atmosphere fields (rating, phone,
   website, opening hours, price level, reviews, editorial summary, photos, ...) are refused with `permission_denied`
   unless `GOOGLE_MAPS_TOOL_ALLOW_EXPENSIVE_FIELDS=1`. Nodes may request any field;
-- `get_place_photo` only accepts photo names of the form `places/<place id>/photos/<photo id>` (nodes and agents).
+- `get_place_photo` only accepts photo names of the form `places/<place id>/photos/<photo id>` (nodes and agents);
+- a blank `text_query`, `input`, `address` or `place_id`, or an empty `origins`/`destinations` list, is refused with
+  `invalid_input` before any billed request is sent (nodes and agents);
+- the manifest declares tool effects `read` and `pay` for every operation: on Graphrt 0.7.0 and newer (1.0 asks) an
+  agent asks a person before each call, because each call is billed. Add `google-maps-platform/<tool>` to
+  `auto_approve` to skip the question for tools you trust. Older hosts refuse the plugin (`min_graphrt_version` 0.7.0).
 
 ## Errors
 | Kind | When |
@@ -117,7 +122,7 @@ All operations are agent tools: they read map data and change nothing in the acc
 npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite plus field mask defaults, the agent field allowlist,
-photo names, paging, error-code and matrix limit cases. Verified live with an invalid key (clean `auth_error`, `API_KEY_INVALID`).
+photo names, blank inputs, string coercion, path encoding, 429 retry versus no retry on 5xx, tool effects, paging, error-code and matrix limit cases. Verified live with an invalid key (clean `auth_error`, `API_KEY_INVALID`).
 
 ## License
 Apache-2.0

@@ -141,3 +141,40 @@ test("Forms errors map by error.status", () => {
     assert.equal(parseDeclared(status, body).kind, kind, body.error.status);
   }
 });
+
+test("blank titles, empty batch_update and accepting-while-unpublished are refused before any request", async () => {
+  const environment = { GOOGLE_FORMS_TOOL_ALLOW_EDIT: "1", GOOGLE_FORMS_TOOL_ALLOW_PUBLISH: "1" };
+  const cases = [
+    ["create_form", { form_title: "   " }, /title/],
+    ["batch_update", { form_id: FORM, requests: [] }, /at least one change/],
+    ["set_publish_settings", { form_id: FORM, is_published: false, is_accepting_responses: true }, /published/],
+    ["set_publish_settings", { form_id: FORM, is_published: "false", is_accepting_responses: "true" }, /published/],
+  ];
+  for (const [operationName, args, message] of cases) {
+    const { error, calls } = await runForms(operationName, args, { environment });
+    assert.equal(error?.kind, "invalid_input", operationName);
+    assert.match(error.message, message);
+    assert.equal(calls.length, 0);
+  }
+  // String booleans from a node are accepted when consistent.
+  const ok = await runForms("set_publish_settings", { form_id: FORM, is_published: "true", is_accepting_responses: "true" }, { source: "node" });
+  if (ok.error) throw ok.error;
+  assert.equal(JSON.parse(ok.calls[0].body).publishSettings.publishState.isAcceptingResponses, true);
+});
+
+test("list_responses rejects non-numeric and out-of-range limits", async () => {
+  for (const limit of [0, -1, 5001, "abc"]) {
+    const { error, calls } = await runForms("list_responses", { form_id: FORM, limit });
+    assert.equal(error?.kind, "invalid_input", String(limit));
+    assert.equal(calls.length, 0);
+  }
+  const ok = await runForms("list_responses", { form_id: FORM, limit: "25" });
+  if (ok.error) throw ok.error;
+  assert.equal(new URL(ok.calls[0].url).searchParams.get("pageSize"), "25");
+});
+
+test("a form id cannot escape its path segment", async () => {
+  const { error, calls } = await runForms("get_form", { form_id: "a/../b?x=1" });
+  if (error) throw error;
+  assert.equal(new URL(calls[0].url).pathname, "/v1/forms/a%2F..%2Fb%3Fx%3D1");
+});

@@ -24,6 +24,7 @@ import { createReportOperations, normalizeCustomerIds, simplifyStatusAndBudgetMu
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { stripSecretFieldsForTools } from "./lib/tool-secret-fields.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const GOOGLE_ADS_API_VERSION = "v26";
 const WRITE_POLICY = "optIn:GOOGLE_ADS_TOOL_ALLOW_WRITES";
@@ -155,4 +156,12 @@ const guardedDefinition = guardToolApiRequest(searchGuardedDefinition, {
   reason: "agent tools may only list accessible customers and read field metadata; use search for data or a workflow node",
 });
 
-export const pluginDefinition = stripSecretFieldsForTools(guardedDefinition, ["access_token", "refresh_token", "developer_token"]);
+const strippedDefinition = stripSecretFieldsForTools(guardedDefinition, ["access_token", "refresh_token", "developer_token"]);
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+// Enabling a campaign or ad group, or raising a budget, makes the account spend money, so those are `pay` as well as `write`.
+export const pluginDefinition = withToolEffects(strippedDefinition, {
+  read: ["list_accessible_customers", "search", "search_stream", "get_campaign_performance", "get_keyword_performance", "get_search_terms", "api_request"],
+  write: ["set_campaign_status", "set_ad_group_status", "set_campaign_budget_amount"],
+  pay: ["set_campaign_status", "set_ad_group_status", "set_campaign_budget_amount"],
+});

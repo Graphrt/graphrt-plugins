@@ -142,3 +142,56 @@ test("get_place_photo only takes a places/<id>/photos/<id> name", async () => {
   const { calls } = await runOperation("get_place_photo", { photo_name: "places/ChIJ1/photos/Aap-9_x" }, [{ body: { photoUri: "https://lh3.googleusercontent.com/p" } }], { source: "node" });
   assert.equal(new URL(calls[0].url).pathname, "/v1/places/ChIJ1/photos/Aap-9_x/media");
 });
+
+test("blank queries and empty matrix lists are refused before a billed request", async () => {
+  const blank = [
+    ["search_text", { text_query: "   " }],
+    ["autocomplete_places", { input: " " }],
+    ["get_place", { place_id: "  " }],
+    ["geocode_address", { address: "\t" }],
+    ["compute_route_matrix", { origins: [], destinations: [{ waypoint: monas }] }],
+    ["compute_route_matrix", { origins: [{ waypoint: monas }], destinations: "[]" }],
+  ];
+  for (const [operationName, args] of blank) {
+    for (const source of ["tool", "node"]) {
+      const recordingFetch = createRecordingFetch([]);
+      const run = createOperationRunner(pluginDefinition, { GOOGLE_MAPS_API_KEY: KEY }, { fetchImpl: recordingFetch });
+      await assert.rejects(run(operationName, args, { source }), (error) => error.kind === "invalid_input", `${operationName} ${source}`);
+      assert.equal(recordingFetch.calls.length, 0);
+    }
+  }
+});
+
+test("numbers and booleans sent as strings are coerced; out-of-range coordinates are refused", async () => {
+  const { calls } = await runOperation("search_text", { text_query: "x", open_now: "true", min_rating: "4" }, [{ body: {} }]);
+  assert.deepEqual([JSON.parse(calls[0].body).openNow, JSON.parse(calls[0].body).minRating], [true, 4]);
+  await assert.rejects(runOperation("reverse_geocode", { latitude: 95, longitude: 0 }, []), (error) => error.kind === "invalid_input");
+  await assert.rejects(runOperation("search_nearby", { latitude: 0, longitude: 0, radius_meters: 60000 }, []), (error) => error.kind === "invalid_input");
+});
+
+test("a place id cannot reach another path: slashes and query characters are encoded", async () => {
+  const { calls } = await runOperation("get_place", { place_id: "../places:searchText?x=1" }, [{ body: {} }]);
+  const url = new URL(calls[0].url);
+  assert.equal(url.pathname, "/v1/places/..%2Fplaces%3AsearchText%3Fx%3D1");
+  assert.equal(url.search, "");
+});
+
+test("a 429 is retried, a 5xx is not (the call may already be billed) and says so", async () => {
+  const rateLimited = { status: 429, body: { error: { message: "slow down", details: [{ reason: "RATE_LIMIT_EXCEEDED" }] } }, headers: { "retry-after": "0" } };
+  const first = await runOperation("compute_routes", { origin: monas, destination: bundaran }, [rateLimited, { body: { routes: [] } }]);
+  assert.equal(first.calls.length, 2);
+  const failing = createRecordingFetch([{ status: 503, body: { error: { message: "unavailable" } } }, { body: { routes: [] } }]);
+  const run = createOperationRunner(pluginDefinition, { GOOGLE_MAPS_API_KEY: KEY }, { fetchImpl: failing });
+  await assert.rejects(run("compute_routes", { origin: monas, destination: bundaran }, { source: "tool" }), (error) => error.retryable === false && /outcome unknown/.test(error.message) && /Metrics/.test(error.message));
+  assert.equal(failing.calls.length, 1);
+});
+
+test("the API key never appears in an error message", async () => {
+  const body = { error: { message: "denied", details: [{ reason: "API_KEY_SERVICE_BLOCKED" }] } };
+  await assert.rejects(runOperation("geocode_address", { address: "x" }, [{ status: 403, body }]), (error) => error.kind === "permission_denied" && !JSON.stringify(error).includes(KEY) && !error.message.includes(KEY));
+});
+
+test("every operation is a read that is billed: tool effects read + pay", () => {
+  assert.equal(pluginDefinition.minGraphrtVersion, "0.7.0");
+  for (const operation of pluginDefinition.operations) assert.deepEqual(operation.effects, ["read", "pay"], operation.name);
+});

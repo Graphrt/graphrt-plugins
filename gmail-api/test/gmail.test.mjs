@@ -102,3 +102,43 @@ test("get_attachment saves the base64url data into GMAIL_ATTACHMENT_DIR", async 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("send_message as a tool is refused while the allowlist is unset, even with the opt-in", async () => {
+  const { error, calls } = await runGmail("send_message", { to: ["ada@example.com"], subject: "Hi", text: "Hello" }, { environment: { ...STATIC_TOKEN, GMAIL_TOOL_ALLOW_SEND: "1" } });
+  assert.equal(error.kind, "permission_denied");
+  assert.match(error.message, /GMAIL_TOOL_RECIPIENT_ALLOWLIST/);
+  assert.equal(calls.length, 0);
+});
+
+test("send_message as a tool also checks reply_to against the allowlist", async () => {
+  const environment = { ...STATIC_TOKEN, GMAIL_TOOL_ALLOW_SEND: "1", GMAIL_TOOL_RECIPIENT_ALLOWLIST: "@example.com" };
+  const refused = await runGmail("send_message", { to: ["ada@example.com"], reply_to: ["eve@evil.example"], subject: "Hi", text: "Hello" }, { environment });
+  assert.equal(refused.error.kind, "permission_denied");
+  assert.match(refused.error.message, /eve@evil\.example/);
+  assert.equal(refused.calls.length, 0);
+  const allowed = await runGmail("send_message", { to: ["ada@example.com"], reply_to: ["bob@example.com"], subject: "Hi", text: "Hello" }, { environment });
+  if (allowed.error) throw allowed.error;
+  assert.equal(allowed.calls.length, 1);
+});
+
+test("send_message needs at least one recipient and a to given as a string is refused", async () => {
+  const environment = { ...STATIC_TOKEN, GMAIL_TOOL_ALLOW_SEND: "1", GMAIL_TOOL_RECIPIENT_ALLOWLIST: "@example.com" };
+  const empty = await runGmail("send_message", { to: [], subject: "Hi", text: "Hello" }, { environment });
+  assert.equal(empty.error.kind, "invalid_input");
+  const asString = await runGmail("send_message", { to: "ada@example.com", subject: "Hi", text: "Hello" }, { environment });
+  assert.equal(asString.error.kind, "invalid_input");
+  assert.equal(empty.calls.length + asString.calls.length, 0);
+});
+
+test("create_draft as a tool needs no opt-in or allowlist (nothing is sent)", async () => {
+  const { error, calls } = await runGmail("create_draft", { to: ["ada@example.com"], subject: "Hi", text: "Hello" });
+  if (error) throw error;
+  assert.equal(calls.length, 1);
+});
+
+test("manifest: send_message is classified send, drafts and labels write, reads read", () => {
+  const effectsOf = (name) => buildManifest(pluginDefinition).tools.find((tool) => tool.name === name).effects;
+  assert.deepEqual(effectsOf("send_message"), ["send"]);
+  assert.deepEqual(effectsOf("create_draft"), ["write"]);
+  assert.deepEqual(effectsOf("get_message"), ["read"]);
+});
