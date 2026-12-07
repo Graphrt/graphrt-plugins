@@ -1,6 +1,6 @@
 {
   "name": "wilayah-indonesia",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Indonesian administrative regions with Kemendagri codes: provinces, regencies/cities, districts and villages, lookups with full addresses, and name search (no API key)",
   "license": "Apache-2.0",
   "runtime": "process",

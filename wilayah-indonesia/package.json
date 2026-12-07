@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-wilayah-indonesia",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: Indonesian administrative regions with Kemendagri codes and name search (no API key)",
   "type": "module",

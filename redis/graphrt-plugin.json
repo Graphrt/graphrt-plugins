@@ -1,6 +1,6 @@
 {
   "name": "redis",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Redis: binary-safe strings, hashes, lists, sets, sorted sets, streams, SCAN and publish, with an optional key prefix (agent tools read-only unless REDIS_TOOL_ALLOW_WRITES=1)",
   "license": "Apache-2.0",
   "runtime": "process",

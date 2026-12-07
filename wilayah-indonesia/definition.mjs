@@ -127,7 +127,7 @@ export function createWilayahDefinition({ now, pinnedSha256 } = {}) {
     loadRegionIndex({ settings: readDatasetSettings(environment, { pinnedSha256 }), downloadDataset: client.downloadDataset, signal });
   return {
     name: "wilayah-indonesia",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "Indonesian administrative regions with Kemendagri codes: provinces, regencies/cities, districts and villages, lookups with full addresses, and name search (no API key)",
     noCredentials: true,
     extraEnv: [DATA_REF_ENV, DATA_SHA256_ENV, CACHE_DIR_ENV, CACHE_TTL_ENV],

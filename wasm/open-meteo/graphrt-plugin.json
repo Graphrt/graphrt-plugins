@@ -1,6 +1,6 @@
 {
   "name": "open-meteo",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Open-Meteo weather (no API key): forecasts with current, hourly and daily values, and place search for coordinates (WebAssembly build)",
   "license": "Apache-2.0",
   "runtime": "wasm",

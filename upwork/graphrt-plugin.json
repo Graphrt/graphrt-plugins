@@ -1,6 +1,6 @@
 {
   "name": "upwork",
-  "version": "1.0.0",
+  "version": "1.0.1-beta.1",
   "description": "Upwork's official MCP server: find jobs and write proposals as a freelancer, or post jobs and review applicants as a client, with your own Upwork account",
   "license": "Apache-2.0",
   "homepage": "https://www.upwork.com/ai/mcp",

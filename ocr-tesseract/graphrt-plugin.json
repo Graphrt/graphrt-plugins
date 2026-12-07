@@ -1,6 +1,6 @@
 {
   "name": "ocr-tesseract",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "OCR with the system Tesseract: text, hOCR or TSV from images or PDF pages in allowed directories, with language and page segmentation choices",
   "license": "Apache-2.0",
   "runtime": "process",

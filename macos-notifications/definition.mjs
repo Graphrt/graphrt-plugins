@@ -22,7 +22,7 @@ export function createPluginDefinition(dependencies = {}) {
   const rateLimiter = createRateLimiter(dependencies.now ?? Date.now);
   return {
     name: "macos-notifications",
-    version: "0.1.0",
+    version: "1.0.0",
     description: "Local macOS notifications (title, subtitle, message, system sound) via osascript with a constant script and the text as separate arguments; agent calls rate limited",
     extraEnv: [RATE_LIMIT_VARIABLE],
     localOnly: true,

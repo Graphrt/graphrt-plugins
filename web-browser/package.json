@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-web-browser",
-  "version": "0.2.2",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: read-only web browsing in a headless Chromium with public-host-only network access",
   "type": "module",

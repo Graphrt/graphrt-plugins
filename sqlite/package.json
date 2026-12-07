@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-sqlite",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: parameterised SQLite queries on files in allowed directories, read-only for agents",
   "type": "module",

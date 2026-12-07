@@ -27,7 +27,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...readingOperations, ...listingOperations, ...writingOperations];
   return {
     name: "mongodb",
-    version: "0.1.0",
+    version: "1.0.0",
     description:
       "MongoDB: find, count, distinct and aggregate with Extended JSON, list databases and collections, and insert/update/replace/delete (agent tools read-only unless MONGODB_TOOL_ALLOW_WRITES=1)",
     tokenEnv: MONGODB_URL_ENV,

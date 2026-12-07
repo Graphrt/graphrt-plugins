@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-redis",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "graphrt plugin: binary-safe Redis strings, hashes, lists, sets, sorted sets, streams and pub/sub with key-prefix isolation",
   "type": "module",
