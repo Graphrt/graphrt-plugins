@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-sftp",
-  "version": "0.1.2",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: list, stat, read, download and upload files over SFTP with host key pinning",
   "type": "module",

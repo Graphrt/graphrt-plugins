@@ -107,5 +107,16 @@ npm test          # from the repo root
 and the 402/403 mapping. Live check: `graphrt run stability-ai/example.yaml --plugins .` with an invalid key returns
 `auth_error`.
 
+## Moving to stable
+`stability-ai` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
+## Changelog
+All notable changes to this plugin. Versions match the `stability-ai-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+
 ## License
 Apache-2.0

@@ -202,7 +202,7 @@ const ledgerOperations = [
 /** The declarative definition before the wrappers. */
 export const restDefinition = defineRestPlugin({
   name: "xendit",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Xendit: invoices (hosted payment pages), payment requests, balance, transactions; refunds, payouts and expiry node only",
   apiName: "Xendit API",
   baseUrl: "https://api.xendit.co",

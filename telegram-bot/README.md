@@ -1,6 +1,6 @@
 # telegram-bot
 
-**Status:** beta · **ToS risk:** low. Official Bot API; checked live only with an invalid token (401); no message sent live. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** low. Official API; a real read-only call ran against a live account on 2026-12-08 (get_me), plus review and tests with fakes. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the official **Telegram Bot API**. It reads a
@@ -128,6 +128,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 
 ## Changelog
 All notable changes to this plugin. Versions match the `telegram-bot-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited for input validation, agent-tool limits and error handling; a real read-only call ran against a live account on 2026-12-08. Audit notes: [docs/audits/m-z-release.md](../docs/audits/m-z-release.md).
 
 ### [Unreleased]
 Manifest version 0.2.0, not released yet.

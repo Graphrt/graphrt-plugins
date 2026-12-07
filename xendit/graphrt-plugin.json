@@ -1,6 +1,6 @@
 {
   "name": "xendit",
-  "version": "0.2.0",
+  "version": "1.0.0-beta.1",
   "description": "Xendit: invoices (hosted payment pages), payment requests, balance, transactions; refunds, payouts and expiry node only",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "weaviate",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Weaviate: near-text, vector, hybrid and BM25 search with filters, counts, objects and schema; agent writes need an opt-in, deletes are node only",
   "license": "Apache-2.0",
   "runtime": "process",

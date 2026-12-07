@@ -189,6 +189,9 @@ replaces the template. `read` is a tool too: it reads from the allowed folders a
 Problems inside the deck (a slide, box or value not found) are not errors: the deck is saved (or read) and they come
 back as flags.
 
+## Moving to stable
+`pptx-template` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
 ## Changelog
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).

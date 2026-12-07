@@ -105,7 +105,7 @@ const editImageFromReferences = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "openai-images",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "OpenAI Images: generate and edit images with GPT Image and DALL·E models, saved to a local folder (paid)",
   apiName: "OpenAI API",
   baseUrl: "https://api.openai.com/v1",

@@ -168,5 +168,16 @@ tool_context:
   (32 hex characters or a dashed UUID) is used.
 - The query endpoint's `filter_properties` (a repeated query parameter) is not supported. Use `api_request` with it in the path, e.g. `/pages/{id}?filter_properties=title&filter_properties=abc`.
 
+## Moving to stable
+`notion-api` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
+## Changelog
+All notable changes to this plugin. Versions match the `notion-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+
 ## License
 Apache-2.0

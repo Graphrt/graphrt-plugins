@@ -1,6 +1,6 @@
 {
   "name": "web-search",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Web and news search through Tavily, Brave Search or SerpAPI (provider and key from env; paid per query) (WebAssembly build)",
   "license": "Apache-2.0",
   "runtime": "wasm",

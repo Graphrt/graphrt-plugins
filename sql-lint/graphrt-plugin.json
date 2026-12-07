@@ -1,6 +1,6 @@
 {
   "name": "sql-lint",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Check SQL before it runs and compare queries by structure, on this machine with sqlglot (no database, no credentials): parse errors in any dialect, tables that must be documented and fully qualified, read-only statements, SELECT * and personal columns in row-level outputs; tables, filters, join keys and aggregates of two queries scored side by side",
   "license": "Apache-2.0",
   "min_graphrt_version": "0.10.0",

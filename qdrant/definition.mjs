@@ -315,7 +315,7 @@ const pointWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "qdrant",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Qdrant vector database (Cloud or self-hosted): collections, query (vector, hybrid, recommend, groups), scroll, retrieve, count, facets; writes opt-in for agents, deletes node only",
   apiName: "Qdrant REST API",
   baseUrl: resolveQdrantBaseUrl,

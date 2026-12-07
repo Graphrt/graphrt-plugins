@@ -137,7 +137,7 @@ const getAccount = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "stable-audio",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Stability AI Stable Audio: music and sound effects from text, audio-to-audio and inpainting saved as audio files, plus credit balance",
   apiName: "Stability AI API",
   baseUrl: "https://api.stability.ai",

@@ -509,8 +509,8 @@
     "tos_risk": "none"
   },
   "openai": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; a real read-only call ran against a live account on 2026-12-08 (list_models), plus review and tests with fakes.",
     "tos_risk": "none"
   },
   "openai-audio": {
@@ -720,8 +720,8 @@
     "tos_risk": "none"
   },
   "telegram-bot": {
-    "status": "beta",
-    "reason": "Official Bot API; checked live only with an invalid token (401); no message sent live.",
+    "status": "stable",
+    "reason": "Official API; a real read-only call ran against a live account on 2026-12-08 (get_me), plus review and tests with fakes.",
     "tos_risk": "low",
     "tos_notes": "Telegram Bot Platform rules: no spam; bots message only users who started them."
   },

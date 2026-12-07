@@ -1,6 +1,6 @@
 {
   "name": "replicate-video",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Replicate predictions for video models (Veo, Kling, Hailuo, Wan, ...): run and wait with downloads, prediction status, model discovery",
   "license": "Apache-2.0",
   "runtime": "process",

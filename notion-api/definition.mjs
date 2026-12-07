@@ -12,7 +12,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const basePluginDefinition = {
   name: "notion-api",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
   toolUserToken: true,
   tokenEnv: "NOTION_TOKEN",

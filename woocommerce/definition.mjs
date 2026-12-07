@@ -179,7 +179,7 @@ const customerOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "woocommerce",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "WooCommerce REST API v3: products, variations, orders, customers, refunds; product and order-status writes opt-in, prices, stock and refunds node only",
   apiName: "WooCommerce REST API",
   baseUrl: resolveWooCommerceBaseUrl,

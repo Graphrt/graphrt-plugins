@@ -141,6 +141,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 ## Changelog
 All notable changes to this plugin. Versions match the `tiktok-shop-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.2.1] - Unreleased
+
+#### Changed
+- Audit fixes (input limits and safer defaults); the plugin stays `experimental`.
+
 ### [Unreleased]
 Manifest version 0.2.0, not released yet.
 

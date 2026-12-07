@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-mistral",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Mistral AI API: chat, FIM, embeddings, moderation, OCR, files and batch jobs",
   "type": "module",

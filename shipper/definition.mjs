@@ -169,7 +169,7 @@ const createLabel = {
 
 export const restDefinition = defineRestPlugin({
   name: "shipper",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Shipper.id logistics: locations, domestic rates, orders with tracking, labels; creating, cancelling and pickups node only",
   apiName: "Shipper API v3",
   extraEnv: [ENVIRONMENT_ENV],

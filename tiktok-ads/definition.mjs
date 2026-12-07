@@ -252,7 +252,7 @@ const creationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "tiktok-ads",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "TikTok ads (API for Business v1.3): advertiser info, campaigns, ad groups, ads, integrated reports, Instant Form leads (opt-in); agent enable/disable and capped budget changes after opt-in, creates and deletes node only",
   apiName: "TikTok API for Business",
   extraEnv: ["TIKTOK_ADS_TOOL_ADVERTISER_IDS", "TIKTOK_ADS_TOOL_MAX_BUDGET", "TIKTOK_ADS_TOOL_API_EXTRA_PATHS", "TIKTOK_ADS_TOOL_ALLOW_LEADS", "TIKTOK_ADS_LEADS_DIR"],

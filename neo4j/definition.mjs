@@ -144,7 +144,7 @@ const serverOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "neo4j",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description:
     "Neo4j Cypher over the HTTP Query API v2: read queries (accessMode Read plus an agent statement guard), schema (labels, types, indexes, constraints), nodes by elementId; writes need an opt-in for agents, deletes are node only",
   apiName: "Neo4j Query API",

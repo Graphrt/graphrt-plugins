@@ -22,7 +22,7 @@ import { assertToolBucketsAllowed } from "./operations/properties.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "s3",
-    version: "0.1.0",
+    version: "1.0.0-beta.1",
     description: "Amazon S3 and S3-compatible storage (R2, MinIO): list buckets and objects, metadata, download to an allowed directory, upload, copy, delete and presigned URLs (SigV4)",
     tokenEnv: "AWS_SECRET_ACCESS_KEY",
     extraEnv: [...CREDENTIAL_VARIABLES, ...SETTING_VARIABLES],

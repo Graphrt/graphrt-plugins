@@ -18,7 +18,7 @@ import { statementOperations } from "./operations/statements.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "snowflake",
-    version: "0.1.0",
+    version: "1.0.0-beta.1",
     description: "Snowflake SQL API with key-pair JWT auth: run statements with bindings, poll async statements, page result partitions, cancel; agent tools read-only with a dedicated role",
     tokenEnv: "SNOWFLAKE_PRIVATE_KEY_PATH",
     extraEnv: [...KEY_VARIABLES, ...SETTING_VARIABLES],

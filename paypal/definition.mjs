@@ -182,7 +182,7 @@ const OPERATIONS = [...orderOperations, ...paymentOperations, ...invoiceOperatio
 function buildRestDefinition(baseUrl) {
   return defineRestPlugin({
     name: "paypal",
-    version: "0.2.0",
+    version: "1.0.0-beta.1",
     description: "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",
     apiName: "PayPal REST API",
     baseUrl,

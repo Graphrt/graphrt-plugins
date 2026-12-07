@@ -329,7 +329,7 @@ const DATA_PLANE_OPERATIONS = [...namespaceOperations, ...vectorReadOperations, 
 
 const restDefinition = defineRestPlugin({
   name: "pinecone",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Pinecone vector database (API 2026-07): indexes, stats, namespaces, query/fetch/list vectors, document search; upserts opt-in for agents, deletes node only",
   apiName: "Pinecone control plane API",
   baseUrl: "https://api.pinecone.io",

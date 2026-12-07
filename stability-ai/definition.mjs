@@ -260,7 +260,7 @@ const controlStyle = imageOperation({
 
 export const pluginDefinition = defineRestPlugin({
   name: "stability-ai",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Stability AI Stable Image: generate (Ultra, Core, SD 3.5), upscale, edit and control images, saved to a local folder (paid in credits)",
   apiName: "Stability AI REST API",
   baseUrl: "https://api.stability.ai",

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-whatsapp-api",
-  "version": "0.4.1",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: WhatsApp Business Cloud API (messages, media, templates, business profile)",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-twilio",
-  "version": "0.1.1",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Twilio SMS, WhatsApp, calls, Lookup and balance",
   "type": "module",

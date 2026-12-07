@@ -458,7 +458,7 @@ const ledgerOperations = [
 /** The declarative definition before the agent wrappers; tests use it for the generated contract suite. */
 export const restDefinition = defineRestPlugin({
   name: "stripe",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Stripe: customers, PaymentIntents, payment links, invoices, products, prices, charges, balance, refunds, subscriptions; money movement node only",
   apiName: "Stripe API",
   baseUrl: "https://api.stripe.com",

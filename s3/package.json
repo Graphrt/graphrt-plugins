@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-s3",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Amazon S3 and S3-compatible storage with SigV4 signing, read-only for agents by default",
   "type": "module",

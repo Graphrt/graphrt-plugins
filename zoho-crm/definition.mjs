@@ -251,7 +251,7 @@ const ZOHO_ERRORS = {
 
 export const restDefinition = defineRestPlugin({
   name: "zoho-crm",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Zoho CRM API v8 (any data center): list, get, search and COQL-query records, related records, insert, update and upsert, module and field metadata, users; deletes are node only",
   apiName: "Zoho CRM API",
   baseUrl: buildApiBaseUrl,

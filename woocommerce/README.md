@@ -101,5 +101,16 @@ Contract suite for every operation, plus the site URL check, Basic auth, the pri
 agents, error codes and the `api_request` allowlist. Live check: the example against a WooCommerce site with invalid
 keys gives `auth_error: API error 401: ... Unknown username ... (invalid_username)`.
 
+## Moving to stable
+`woocommerce` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
+## Changelog
+All notable changes to this plugin. Versions match the `woocommerce-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+
 ## License
 Apache-2.0

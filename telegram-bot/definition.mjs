@@ -39,7 +39,7 @@ const operations = [...updateOperations, ...sendingOperations, ...editingOperati
 
 const basePluginDefinition = {
   name: "telegram-bot",
-  version: "0.2.0",
+  version: "1.0.0",
   description: "Telegram Bot API: read updates, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook",
   tokenEnv: "TELEGRAM_BOT_TOKEN",
   extraEnv: ["TELEGRAM_WEBHOOK_SECRET", SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV],

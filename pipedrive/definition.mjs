@@ -323,7 +323,7 @@ export const TOOL_API_PATHS = [new RegExp(`^/v[12]/(${TOOL_API_RESOURCES.join("|
 
 export const restDefinition = defineRestPlugin({
   name: "pipedrive",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Pipedrive CRM (API v2/v1, API token): persons, organizations, deals and activities (list, get, search, create, update), pipelines, stages and notes; deletes are node only",
   apiName: "Pipedrive API",
   baseUrl: buildPipedriveBaseUrl,

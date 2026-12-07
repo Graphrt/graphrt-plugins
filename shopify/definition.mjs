@@ -240,7 +240,7 @@ const writeOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "shopify",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Shopify Admin GraphQL API: shop, products, orders, customers, locations, inventory levels; product writes opt-in, inventory, refunds and cancellations node only",
   apiName: "Shopify Admin GraphQL API",
   baseUrl: resolveShopOrigin,

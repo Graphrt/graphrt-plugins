@@ -131,7 +131,7 @@ const statsAndSuppressionOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "sendgrid",
-  version: "0.3.0",
+  version: "1.0.0-beta.1",
   description: "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and a recipient allowlist), templates, stats and suppression lists",
   apiName: "SendGrid v3 API",
   baseUrl: resolveRegionalBaseUrl,

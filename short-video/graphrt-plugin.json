@@ -1,6 +1,6 @@
 {
   "name": "short-video",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

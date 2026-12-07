@@ -1,6 +1,6 @@
 {
   "name": "twilio",
-  "version": "0.2.0",
+  "version": "1.0.0-beta.1",
   "description": "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

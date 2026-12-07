@@ -160,7 +160,7 @@ const writeOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "onedrive",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "OneDrive (Microsoft Graph): browse, search, download to a directory, upload up to 250 MB, folders, rename/move/copy (agents: folder allowlist), sharing links and deletes node only",
   apiName: "Microsoft Graph",
   baseUrl: "https://graph.microsoft.com/v1.0",

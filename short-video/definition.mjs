@@ -30,7 +30,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "short-video",
-    version: "0.3.0",
+    version: "0.3.1",
     description: "Short vertical videos from a niche: script, voice, captions, motion graphics; private posts to Shorts, TikTok and Reels",
     extraEnv: ALL_VARIABLES,
     // Three services with their own keys (OpenAI, ElevenLabs, Composio), all from the environment: no node token.

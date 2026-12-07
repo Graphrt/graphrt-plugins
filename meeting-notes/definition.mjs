@@ -41,7 +41,7 @@ const MEETING_OUTPUTS = [
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "meeting-notes",
-    version: "0.1.0",
+    version: "1.0.0-beta.1",
     description: "Meeting notes on this computer (Linux, PipeWire): notice a meeting app on the microphone, record your microphone and the computer's sound as two tracks after you agree, and transcribe them locally with whisper.cpp (downloaded on first use); triggers for detected and recorded meetings",
     extraEnv: Object.values(VARIABLES),
     noCredentials: true,

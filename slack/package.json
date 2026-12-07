@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-slack",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Slack Web API (conversations, messages, reactions, users, files, search)",
   "type": "module",

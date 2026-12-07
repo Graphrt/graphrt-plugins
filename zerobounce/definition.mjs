@@ -176,7 +176,7 @@ const bulkOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "zerobounce",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "ZeroBounce email validation API v2 (default, US or EU host): validate one address (credits), batches of up to 100 (agent opt-in), credits and usage; bulk file upload, status, results and delete are node only",
   apiName: "ZeroBounce API v2",
   baseUrl: resolveRegionalBaseUrl,

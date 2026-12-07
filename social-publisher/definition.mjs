@@ -23,7 +23,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "social-publisher",
-    version: "0.1.0",
+    version: "0.1.1",
     description: "Posts videos to YouTube Shorts, TikTok and Instagram Reels through their official APIs; private/draft by default",
     extraEnv: ALL_VARIABLES,
     // Tokens come from the owner's local token folder (written by the connect command), not from a node token.

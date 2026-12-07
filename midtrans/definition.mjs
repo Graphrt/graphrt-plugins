@@ -139,7 +139,7 @@ const coreOperations = [
 /** The declarative definition before the wrappers; tests use it for the generated contract suite. */
 export const restDefinition = defineRestPlugin({
   name: "midtrans",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Midtrans (Indonesia): Snap payment pages and Core API transaction status; cancel, expire, refund and capture node only",
   apiName: "Midtrans Core API",
   baseUrl: (environment) => selectMidtransHosts(environment).core,

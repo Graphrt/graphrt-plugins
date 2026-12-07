@@ -103,7 +103,7 @@ const operations = [
 
 export const restDefinition = defineRestPlugin({
   name: "rajaongkir",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "RajaOngkir by Komerce: Indonesian shipping cost quotes (domestic and international), destination search and waybill tracking",
   apiName: "RajaOngkir (Komerce) API",
   baseUrl: "https://rajaongkir.komerce.id/api/v1",

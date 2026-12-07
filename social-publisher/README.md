@@ -164,5 +164,13 @@ An Instagram `media_publish` that did not answer cleanly is never repeated, beca
 - The Meta docs disagree on whether `media_publish` wants the user or the Page token. The plugin uses the user
   token while it is valid, and the Page token after it or when the user token is refused.
 
+## Changelog
+All notable changes to this plugin. Versions match the `social-publisher-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.1.1] - Unreleased
+
+#### Changed
+- Audit fixes (input limits and safer defaults); the plugin stays `experimental`.
+
 ## License
 Apache-2.0.

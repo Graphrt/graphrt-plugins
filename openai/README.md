@@ -1,6 +1,6 @@
 # openai
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; a real read-only call ran against a live account on 2026-12-08 (list_models), plus review and tests with fakes. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [OpenAI API](https://platform.openai.com/docs/api-reference).
@@ -106,6 +106,14 @@ npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite plus OpenAI-specific cases. Verified live with an invalid
 key (clean `auth_error`).
+
+## Changelog
+All notable changes to this plugin. Versions match the `openai-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited for input validation, agent-tool limits and error handling; a real read-only call ran against a live account on 2026-12-08. Audit notes: [docs/audits/m-z-release.md](../docs/audits/m-z-release.md).
 
 ## License
 Apache-2.0

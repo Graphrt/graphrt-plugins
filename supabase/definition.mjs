@@ -305,7 +305,7 @@ const SUPABASE_ERRORS = {
 
 const restDefinition = defineRestPlugin({
   name: "supabase",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Supabase: table rows via the Data API (PostgREST) with safely encoded filters, inserts/updates/upserts and RPC, and Storage files",
   apiName: "Supabase project API (Data API /rest/v1, Storage /storage/v1)",
   limits: { timeout_ms: 130000 },

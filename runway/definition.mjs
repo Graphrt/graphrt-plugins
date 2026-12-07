@@ -192,7 +192,7 @@ const queryUsage = {
 
 const definition = defineRestPlugin({
   name: "runway",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Runway API: image/text/video to video, video upscale and text to image as polled tasks (paid per credit), task status and credits",
   apiName: "Runway API",
   baseUrl: "https://api.dev.runwayml.com",

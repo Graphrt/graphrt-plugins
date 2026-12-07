@@ -61,7 +61,7 @@ const listSources = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "news-api",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "NewsAPI.org: search news articles and blogs, top headlines by country or category, and news sources",
   apiName: "NewsAPI",
   baseUrl: "https://newsapi.org",

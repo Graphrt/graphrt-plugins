@@ -260,7 +260,7 @@ const domainOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "vercel",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Vercel REST API: deployments (list, inspect, build logs, cancel, redeploy), projects, environment variables and domains",
   apiName: "Vercel REST API",
   baseUrl: "https://api.vercel.com",

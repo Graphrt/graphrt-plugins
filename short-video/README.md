@@ -294,5 +294,13 @@ before making and before posting.
 
 `publish_video` reports a failure per platform (`status: failed` with the reason) and carries on with the others.
 
+## Changelog
+All notable changes to this plugin. Versions match the `short-video-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.3.1] - Unreleased
+
+#### Changed
+- Audit fixes (input limits and safer defaults); the plugin stays `experimental`.
+
 ## License
 Apache-2.0. The bundled Inter font is under the SIL Open Font License 1.1 ([fonts/Inter-LICENSE.txt](fonts/Inter-LICENSE.txt)).
