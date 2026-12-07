@@ -1,5 +1,6 @@
 # Runs on every pull request, on every merge queue entry and on pushes to main: generated files must be in
-# sync, no plugin may use a graphrt-reserved parameter name, every plugin's tests pass, and the
+# sync, every plugin passes the quality gate (scripts/check-plugin-quality.mjs), production dependencies have no
+# high advisory (npm audit), no plugin may use a graphrt-reserved parameter name, every plugin's tests pass, and the
 # WebAssembly modules built from their source pass the parity tests.
 #
 # Pull requests skip work their changes cannot affect (see the `changes` job); merge queue entries, pushes to
@@ -16,6 +17,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Weekly: a new advisory in a dependency that did not change shows up here, not on an unrelated pull request.
+  schedule:
+    - cron: "41 3 * * 1"
 
 permissions:
   contents: read
@@ -39,6 +43,7 @@ jobs:
     outputs:
       code: ${{ steps.code.outputs.code }}
       wasm: ${{ steps.wasm.outputs.wasm }}
+      deps: ${{ steps.deps.outputs.deps }}
     steps:
       # Both read the changed files from the GitHub API; no checkout needed.
       # Anything besides Markdown, docs/, license texts and raster images. icon.svg files are not excluded: the
@@ -70,6 +75,34 @@ jobs:
               - 'wikipedia/**'
               - 'shared/**'
               - '.github/workflows/ci.yml'
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: deps
+        with:
+          filters: |
+            deps:
+              - '**/package.json'
+              - '**/package-lock.json'
+              - 'quality-baseline.json'
+              - 'scripts/audit-dependencies.mjs'
+
+  # Dependencies: only a change to them (or to the accepted exceptions) can add an advisory to a pull request.
+  # The weekly run, merge queue, main and manual runs always audit.
+  audit:
+    name: npm audit (high and above)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Production dependencies of every lockfile; reviewed exceptions are listed in quality-baseline.json.
+      - name: Audit
+        run: node scripts/audit-dependencies.mjs
 
   test:
     name: npm test
@@ -155,7 +188,7 @@ jobs:
   # instead of them. scripts/test/ci-workflow.test.mjs keeps `needs` in step with the jobs above.
   ci-ok:
     name: ci-ok
-    needs: [changes, test, wasm]
+    needs: [changes, audit, test, wasm]
     # Also when a needed job failed or was skipped, so the check always reports.
     if: ${{ always() }}
     runs-on: ubuntu-latest

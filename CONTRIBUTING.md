@@ -411,6 +411,16 @@ to update the READMEs and the table.
 3. `npm test`: shared tests, every plugin's tests, the sync and status checks and the reserved-parameter check.
    Integration tests that need ffmpeg, tesseract, a browser, sshd or a database skip cleanly in CI.
 
+The quality gate (`npm run check:quality`, also part of `npm run check`) holds every plugin to the same bar: a valid
+manifest (SemVer `version`, a real `min_graphrt_version`, never `1.0.0` or a pre-release as a placeholder, every
+capability with a title, description and schema), a test for every capability (its kind or short name appears in
+the plugin's tests, or the plugin runs `describeRestPluginContract`), exact npm versions, no `eval` or
+`shell: true`, and no credential-looking text in any file (fake keys must say `example`, `fake`, `dummy` or
+`test-`). Violations that predate the gate are in `quality-baseline.json` with a reason; a new violation fails CI and
+so does an entry that no longer applies, so fix the plugin and delete its line. The `npm audit (high and above)` job
+(`npm run audit`) fails on a high or critical advisory in production dependencies; it runs when a `package.json`
+or lockfile changes, and weekly.
+
 Run `npm run check && npm test` locally first. A red CI run blocks review.
 
 CI runs on Linux. A plugin that works with local files, fonts or child processes should also be tested on

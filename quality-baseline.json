@@ -1,0 +1,16 @@
+{
+  "manifest": {},
+  "capability-tests": {
+    "image-matting": "no test mentions: image-matting.remove_background",
+    "sql-lint": "no test mentions: sql-lint.check, sql-lint.compare"
+  },
+  "dependency-pinning": {
+    "google-maps-scraper": "dependencies.playwright is `^1.49.0`, not an exact version",
+    "web-browser": "dependencies.playwright is `^1.49.0`, not an exact version",
+    "whatsapp-web": "dependencies.playwright is `^1.49.0`, not an exact version"
+  },
+  "dangerous-code": {},
+  "npm-audit": {
+    "three-render": "gl (headless-gl) pulls node-gyp, tar and glob at install time only; fix needs the gl 6.0.2 major bump. Owned by Lane 3 (three-render)."
+  }
+}
