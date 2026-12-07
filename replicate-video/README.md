@@ -42,6 +42,7 @@ No `npm install` needed: the plugin has no dependencies.
 |---|---|---|
 | `REPLICATE_API_TOKEN` | yes | API token (starts with `r8_`) |
 | `REPLICATE_OUTPUT_DIR` | no | Absolute directory for output files. Unset: nothing is saved and `saved_files` is `[]`; the output URLs are still returned |
+| `REPLICATE_EXTRA_DOWNLOAD_HOSTS` | no | Comma-separated extra hosts (exact names) output files may be downloaded from, besides `replicate.delivery` and its subdomains |
 
 **Getting a token:** sign in at [replicate.com](https://replicate.com/), add a payment method, and create a token at
 [replicate.com/account/api-tokens](https://replicate.com/account/api-tokens).
@@ -92,13 +93,16 @@ the model's input schema (`latest_version.openapi_schema.components.schemas.Inpu
 - Webhooks are node only (`*_with_webhook`): a webhook sends the prediction, with its input and output URLs, to any
   host, so `run_model` and `run_version` do not accept one.
 - `api_request` is GET-only for agents.
-- Output files are downloaded with the public-https checks (https only, public hosts on every redirect, size cap)
-  and never receive the API token.
+- Output files are downloaded only from `replicate.delivery` (and its subdomains) plus `REPLICATE_EXTRA_DOWNLOAD_HOSTS`,
+  because a model controls its output. A URL on another host is listed in `saved_files` with an error and not fetched.
+  Downloads use the public-https checks (https only, public hosts on every redirect, size cap) and never receive the
+  API token.
 
 ## Errors
 | Situation | Kind |
 |---|---|
 | Missing or invalid token | `auth_error` (401) |
+| No credit or billing required | `permission_denied` (402) |
 | Model or prediction not found | `not_found` (404) |
 | Invalid input for the model | `invalid_input` (422, with Replicate's `detail`) |
 | Rate limited | `rate_limited` (429) |

@@ -2,6 +2,7 @@
   "name": "runway",
   "version": "0.1.0",
   "description": "Runway API: image/text/video to video, video upscale and text to image as polled tasks (paid per credit), task status and credits",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -659,7 +660,10 @@
         "required": [
           "prompt_image"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "text_to_video",
@@ -723,7 +727,10 @@
         "required": [
           "prompt_text"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "video_to_video",
@@ -784,7 +791,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "video_upscale",
@@ -831,7 +841,10 @@
         "required": [
           "video_uri"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "text_to_image",
@@ -884,7 +897,10 @@
         "required": [
           "prompt_text"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_task",
@@ -900,7 +916,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_organization",
@@ -909,7 +928,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_usage",
@@ -927,7 +949,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -962,7 +987,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

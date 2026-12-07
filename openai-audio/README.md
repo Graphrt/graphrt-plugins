@@ -103,7 +103,8 @@ The example lists your models. It is free.
 ## Errors
 - Errors are read from `{"error": {"message", "code"}}`.
 - **`auth_error`:** `invalid_api_key` (and any 401).
-- **`rate_limited`:** `insufficient_quota` and `rate_limit_exceeded`.
+- **`rate_limited`:** `rate_limit_exceeded` (retried with backoff for the free model list).
+- **`permission_denied`:** `insufficient_quota` (billing; waiting does not help, so it is not retried).
 - **`not_found`:** `model_not_found`.
 - **Missing output directory:** `create_speech` without `OPENAI_AUDIO_OUTPUT_DIR` fails with `invalid_input`.
 - **Upload directory:** a local file outside `OPENAI_AUDIO_UPLOAD_DIR` fails with `invalid_input`.

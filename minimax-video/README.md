@@ -49,6 +49,9 @@ No `npm install` needed: the plugin has no dependencies.
 **Getting a key:** sign in at [platform.minimax.io](https://platform.minimax.io/), add balance, and create an API key
 under *API Keys*. China accounts use [platform.minimaxi.com](https://platform.minimaxi.com/) and `MINIMAX_REGION=china`.
 
+## Credentials and scopes
+The key is read only from `MINIMAX_API_KEY`; it is never an operation argument and is redacted from errors and logs. MiniMax API keys have no scopes: a key can use every endpoint of the account and spends its balance. Use a dedicated key with a spending limit where the provider offers one.
+
 ## Pricing (billing warning)
 Every generation is billed to your balance. From MiniMax's [pricing page](https://platform.minimax.io/docs/pricing/overview)
 at the time of writing:
@@ -95,7 +98,7 @@ Hailuo (V1) is two steps:
 - Timeouts and failures after create name the task id and are never retried (a retry pays for a second video).
 
 ## Agent policy
-- Generation operations are paid but available to agents as tools (see Pricing).
+- Generation operations are paid but available to agents as tools (see Pricing). They are marked with the `pay` effect, so graphrt 1.0+ asks a person before an agent calls them unless the workflow lists the tool in `auto_approve`.
 - `delete_task` is node only.
 - Callbacks are node only (`*_with_callback`): MiniMax would push task results to any URL, so the tool operations
   do not accept `callback_url`.

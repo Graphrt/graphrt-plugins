@@ -42,6 +42,9 @@ No `npm install` needed: the plugin has no dependencies.
 create an API key. The key is shown once. Every request sends `X-Runway-Version: 2024-11-06`, the API version this
 plugin was built against.
 
+## Credentials and scopes
+The key is read only from `RUNWAY_API_KEY`; it is never an operation argument and is redacted from errors and logs. Runway API keys have no scopes: a key can use every endpoint of its organization and spends that organization's prepaid credits. Use a dedicated key with a spending limit where the provider offers one.
+
 ## Pricing (billing warning)
 Every generation call spends credits; one credit costs $0.01 (prepaid). From Runway's
 [pricing page](https://docs.dev.runwayml.com/guides/pricing/) at the time of writing:
@@ -95,7 +98,7 @@ and must be left out for models that do not accept it, such as `h3_max`. For `vi
 `api_request` from a workflow node.
 
 ## Agent policy
-- Generation operations are paid but available to agents as tools (see Pricing).
+- Generation operations are paid but available to agents as tools (see Pricing). They are marked with the `pay` effect, so graphrt 1.0+ asks a person before an agent calls them unless the workflow lists the tool in `auto_approve`.
 - `cancel_task` is node only, because it also deletes finished tasks and their output.
 - `api_request` is GET-only for agents.
 

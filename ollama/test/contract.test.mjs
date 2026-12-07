@@ -117,3 +117,25 @@ test("think accepts a boolean, \"true\"/\"false\" from templates, or a level", a
   const run = createOperationRunner(pluginDefinition, {}, { fetchImpl: createRecordingFetch([]) });
   await assert.rejects(run("generate", { model: "m", prompt: "p", think: "extreme" }, { source: "tool" }), (error) => error.kind === "invalid_input");
 });
+
+test("a 5xx on a free generation is retried once, then surfaces; a model that is not installed is not retried", async () => {
+  const recovering = createRecordingFetch([{ status: 503, headers: { "retry-after": "0" }, body: { error: "loading" } }, { body: { response: "ok", done: true } }]);
+  const runRecovering = createOperationRunner(pluginDefinition, {}, { fetchImpl: recovering });
+  const result = await runRecovering("generate", { model: "llama3.2", prompt: "hi" }, { source: "tool" });
+  assert.equal(result.data.response, "ok");
+  assert.equal(recovering.calls.length, 2);
+  const failing = createRecordingFetch([{ status: 500, headers: { "retry-after": "0" }, body: { error: "out of memory" } }, { status: 500, headers: { "retry-after": "0" }, body: { error: "out of memory" } }, { body: {} }]);
+  const runFailing = createOperationRunner(pluginDefinition, {}, { fetchImpl: failing });
+  await assert.rejects(runFailing("chat", { model: "llama3.2", messages }, { source: "tool" }), /out of memory/);
+  assert.equal(failing.calls.length, 2, "at most one retry so two 600 s attempts fit in the host timeout");
+  const missing = createRecordingFetch([{ status: 404, body: { error: "model 'x' not found" } }, { body: {} }]);
+  await assert.rejects(createOperationRunner(pluginDefinition, {}, { fetchImpl: missing })("embed", { model: "x", input: ["a"] }, { source: "tool" }));
+  assert.equal(missing.calls.length, 1);
+});
+
+test("an OLLAMA_URL with a path prefix is kept in request URLs", async () => {
+  const recordingFetch = createRecordingFetch([{ body: { version: "0.0.0" } }]);
+  const run = createOperationRunner(pluginDefinition, { OLLAMA_URL: "https://ollama.internal.example/proxy/" }, { fetchImpl: recordingFetch });
+  await run("get_version", {}, { source: "tool" });
+  assert.equal(recordingFetch.calls[0].url, "https://ollama.internal.example/proxy/api/version");
+});

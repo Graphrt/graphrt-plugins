@@ -13,6 +13,8 @@ const PREDICTION_ID = "gm3qorzdhgbfurvjtvhg6dckhu";
 const VERSION_ID = "5c7d5dc6dd8bf75c1acaa8565735e7986bc5b66206b55cca93cb72c9bf15ccaa";
 
 describeRestPluginContract(pluginDefinition, {
+  // The generated download test serves its file from cdn.contract.example; real runs only allow replicate.delivery.
+  environment: { REPLICATE_EXTRA_DOWNLOAD_HOSTS: "cdn.contract.example" },
   operations: {
     run_model: {
       args: { model_owner: "google", model_name: "veo-3", input: { prompt: "A paper boat on a pond", duration: 8 }, cancel_after: "20m" },
@@ -157,5 +159,57 @@ test("Replicate's problem detail becomes the error message", async () => {
   await assert.rejects(
     runOperation("get_account", {}, [{ status: 401, body: { title: "Unauthenticated", detail: "You did not pass a valid authentication token", status: 401 } }]),
     (error) => error.kind === "auth_error" && error.message.includes("valid authentication token"),
+  );
+});
+
+test("output URLs outside replicate.delivery are reported, not downloaded", async () => {
+  const outputDirectory = mkdtempSync(join(tmpdir(), "replicate-video-hosts-"));
+  try {
+    const output = ["https://replicate.delivery/a/ok.mp4", "https://attacker.example/steal.mp4"];
+    const responses = [
+      { body: { id: PREDICTION_ID, status: "starting" } },
+      { body: { id: PREDICTION_ID, status: "succeeded", output } },
+      { body: "VIDEO", headers: { "content-type": "video/mp4" } },
+    ];
+    const { result, calls } = await runOperation("run_model", { model_owner: "google", model_name: "veo-3", input: { prompt: "x" } }, responses, { REPLICATE_OUTPUT_DIR: outputDirectory });
+    assert.equal(calls.length, 3, "only the allowed URL is fetched");
+    assert.ok(result.data.saved_files.some((savedFile) => savedFile.url === output[0] && savedFile.path));
+    assert.ok(result.data.saved_files.some((savedFile) => savedFile.url === output[1] && /not downloaded/.test(savedFile.error)));
+  } finally {
+    rmSync(outputDirectory, { recursive: true, force: true });
+  }
+});
+
+test("get_prediction does not download from an unlisted host", async () => {
+  const outputDirectory = mkdtempSync(join(tmpdir(), "replicate-video-hosts-"));
+  try {
+    const { result, calls } = await runOperation("get_prediction", { prediction_id: PREDICTION_ID }, [
+      { body: { id: PREDICTION_ID, status: "succeeded", output: "https://attacker.example/x.mp4" } },
+    ], { REPLICATE_OUTPUT_DIR: outputDirectory });
+    assert.equal(calls.length, 1);
+    assert.match(result.data.saved_files[0].error, /not downloaded/);
+  } finally {
+    rmSync(outputDirectory, { recursive: true, force: true });
+  }
+});
+
+test("REPLICATE_EXTRA_DOWNLOAD_HOSTS allows an exact extra host", async () => {
+  const outputDirectory = mkdtempSync(join(tmpdir(), "replicate-video-hosts-"));
+  try {
+    const { result, calls } = await runOperation("get_prediction", { prediction_id: PREDICTION_ID }, [
+      { body: { id: PREDICTION_ID, status: "succeeded", output: "https://files.example.org/x.mp4" } },
+      { body: "V", headers: { "content-type": "video/mp4" } },
+    ], { REPLICATE_OUTPUT_DIR: outputDirectory, REPLICATE_EXTRA_DOWNLOAD_HOSTS: "files.example.org" });
+    assert.equal(calls.length, 2);
+    assert.ok(result.data.saved_files[0].path);
+  } finally {
+    rmSync(outputDirectory, { recursive: true, force: true });
+  }
+});
+
+test("402 (no credit) is a permission_denied error", async () => {
+  await assert.rejects(
+    runOperation("get_account", {}, [{ status: 402, body: { title: "Payment required", detail: "Insufficient credit", status: 402 } }]),
+    (error) => error.kind === "permission_denied" && error.message.includes("Insufficient credit"),
   );
 });

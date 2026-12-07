@@ -83,3 +83,18 @@ test("caption_id without video works, and the result never claims a video it did
   const { runOperation: neither } = createRunner([]);
   await assert.rejects(neither("get_transcript", {}, AS_TOOL), { kind: "invalid_input" });
 });
+
+test("get_transcript: a caption download over YOUTUBE_TRANSCRIPT_MAX_CAPTION_BYTES is refused", async () => {
+  const environment = { YOUTUBE_ACCESS_TOKEN: "yt-test-token", YOUTUBE_TRANSCRIPT_MAX_CAPTION_BYTES: "65536" };
+  const oversizedFile = `WEBVTT\n\n${"a".repeat(70000)}`;
+  const runOperation = createOperationRunner(pluginDefinition, environment, { fetchImpl: createRecordingFetch([{ body: oversizedFile }]) });
+  await assert.rejects(runOperation("get_transcript", { video: "dQw4w9WgXcQ", caption_id: "std-en" }, { source: "tool" }), { kind: "api_error", message: /larger than 65536/ });
+});
+
+test("get_transcript: bad language codes and a missing video are refused before any request", async () => {
+  const fetchImpl = createRecordingFetch([]);
+  const runOperation = createOperationRunner(pluginDefinition, { YOUTUBE_ACCESS_TOKEN: "yt-test-token" }, { fetchImpl });
+  await assert.rejects(runOperation("get_transcript", { video: "dQw4w9WgXcQ", caption_id: "std-en", translate_to: "en/../x" }, { source: "tool" }), { kind: "invalid_input" });
+  await assert.rejects(runOperation("get_transcript", { language: "en" }, { source: "tool" }), { kind: "invalid_input", message: /video/ });
+  assert.equal(fetchImpl.calls.length, 0);
+});

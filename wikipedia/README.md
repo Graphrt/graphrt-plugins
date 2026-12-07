@@ -59,6 +59,10 @@ the [Wikimedia User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_pol
 ([API etiquette](https://www.mediawiki.org/wiki/API:Etiquette)); heavy users get 429s. Text is CC BY-SA 4.0:
 credit Wikipedia and link the article when you republish it.
 
+### Credentials, scopes and pricing
+None. Wikipedia's read APIs are free and need no account, token or scope; there is nothing to bill. The only limit is
+Wikimedia's fair-use rate limiting (429 or `ratelimited`), see Terms above.
+
 ## Quick Start
 ```bash
 graphrt run wikipedia/example.yaml --plugins .

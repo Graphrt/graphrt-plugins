@@ -45,6 +45,14 @@ No `npm install` needed: the plugin has no dependencies.
 
 A node can override the key with `access_token` (from a secret; needs `--trust-plugin mistral`). Agent tools never can.
 
+## Credentials
+Create the key at [console.mistral.ai/api-keys](https://console.mistral.ai/api-keys) and put it in `MISTRAL_API_KEY`
+only; it is never an operation argument and is redacted from errors and logs.
+
+## Scopes
+Mistral API keys have no scopes: a key can use every endpoint its workspace plan allows. Use a key of a dedicated
+workspace with a spending limit for agents.
+
 ## Pricing
 Chat, FIM and embeddings are billed per token, OCR per page, and batch jobs at about half price; see
 [mistral.ai/pricing](https://mistral.ai/pricing#api-pricing). An agent with these tools can spend money on a paid

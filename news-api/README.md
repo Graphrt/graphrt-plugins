@@ -40,6 +40,14 @@ No `npm install` needed: the plugin has no dependencies.
 A node can override the key with `access_token` (from a secret; needs `--trust-plugin news-api`). Agent tools never
 can.
 
+## Credentials
+1. Register at [newsapi.org/register](https://newsapi.org/register); the API key is shown on your account page.
+2. Set it as `NEWSAPI_API_KEY` in the graphrt environment. Never put it in a workflow file or a URL.
+
+## Scopes
+NewsAPI keys have no scopes: one key can call every endpoint. The plan decides what it may see (article delay, how
+far back to search, requests per day). This plugin only sends GET requests.
+
 ## Pricing
 - **Developer (free):** 100 requests a day, articles delayed 24 hours, search up to a month back, development and
   testing only (not staging or production).
@@ -84,7 +92,7 @@ the free plan's 100 daily requests quickly; NewsAPI then answers `rateLimited`.
 ```bash
 npm test          # from the repo root
 ```
-`test/contract.test.mjs` runs the generated contract suite plus header and error-code cases. Verified live with an
+`test/contract.test.mjs` runs the generated contract suite plus header and error-code cases (no network). Verified live with an
 invalid key (clean `auth_error`, `apiKeyInvalid`).
 
 ## License

@@ -39,6 +39,14 @@ Ollama has no authentication of its own: anyone who can reach the server can use
 behind an authenticating proxy (then set `OLLAMA_API_KEY`). A node can pass the token as `access_token` instead
 (needs `--trust-plugin ollama`); agent tools never can.
 
+## Credentials
+None for a local server. Behind an authenticating reverse proxy, put the proxy's bearer token in `OLLAMA_API_KEY`;
+it is redacted from errors and logs and never an operation argument.
+
+## Scopes
+Ollama has no scopes or accounts: whoever can reach the server can use every endpoint. Agents only get the read and
+generation tools; model management is node only.
+
 ## Pricing
 Free: everything runs on your hardware. Large models need a lot of RAM/VRAM and can be slow on CPU.
 
@@ -71,7 +79,7 @@ The example lists the installed models.
 ## Agent policy
 - **Node only:** `pull_model` (downloads gigabytes), `copy_model` (can overwrite a model), `delete_model`.
 - **Retries:** generate, chat, embed and the model reads run on your own hardware at no cost, so they are agent tools
-  and are retried after 5xx and network errors.
+  and are retried once after a 5xx or network error (two 600 s attempts fit in the 30 minute host timeout).
 - `api_request` is GET-only for agents, so an agent cannot reach `/api/create`, `/api/push` or other writes.
 
 ## Errors

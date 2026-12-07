@@ -40,6 +40,14 @@ graphrt plugin install ./stability-ai
 
 A node may pass `access_token` to use another key; agent tools never can.
 
+## Credentials
+Create a key at <https://platform.stability.ai/dashboard/api-keys> and export it as `STABILITY_API_KEY`. It is sent only as
+a bearer header and is redacted from errors and logs.
+
+## Scopes
+Stability keys have no scopes: a key can use every endpoint of the account, so use a key from an account whose credit
+balance you are willing to spend.
+
 ## Pricing
 Credits per successful result (failed results are free), from <https://docs.stability.ai/pricing>, November 2026:
 
@@ -68,6 +76,8 @@ Account reads and `get_result` are free. Rate limit: 150 requests per 10 seconds
 - Synchronous operations return `{path, bytes, content_type}` of the saved image.
 - `upscale_creative` returns `{job_id, status, result, saved_files}`: `status` is the `finish_reason`, `saved_files`
   holds the image. With `wait: false` it returns the id at once; fetch it later with `get_result` (kept 24 hours).
+- `upscale_creative` waits up to 150 s for the job; if it is still running the call fails with a timeout and the credits may
+  already be spent, so fetch the id with `get_result` (or check `get_balance`) before retrying.
 - `finish_reason` `CONTENT_FILTERED` means the output was blurred by moderation (still charged as a result).
 - Upload inputs are an https URL (public hosts only) or an absolute path inside `STABILITY_AI_UPLOAD_DIR` (symlinks
   cannot leave it; max 25 MB).

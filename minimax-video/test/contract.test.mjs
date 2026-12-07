@@ -186,3 +186,20 @@ test("MINIMAX_REGION=china uses api.minimaxi.com and other values are refused", 
   await assert.rejects(runOperation("get_task", { task_id: TASK_ID }, [], { MINIMAX_REGION: "mars" }), (error) => error.kind === "invalid_input");
   assert.ok(buildManifest(pluginDefinition).permissions.env.includes("MINIMAX_REGION"));
 });
+
+test("paid generation tools carry the pay effect; delete_task and callback variants are no tools", () => {
+  const toolsByName = new Map(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool]));
+  assert.deepEqual(toolsByName.get("generate_video")?.effects, ["pay"]);
+  assert.deepEqual(toolsByName.get("generate_hailuo_video")?.effects, ["pay"]);
+  assert.deepEqual(toolsByName.get("list_tasks")?.effects, ["read"]);
+  for (const name of ["delete_task", "generate_video_with_callback", "generate_hailuo_video_with_callback"]) {
+    assert.equal(toolsByName.has(name), false, name);
+  }
+});
+
+test("a 5xx on a create call is not retried, because the task may exist and be billed", async () => {
+  const recordingFetch = createRecordingFetch([{ status: 503, body: { type: "error", error: { message: "unavailable" } } }, { body: { task_id: TASK_ID } }]);
+  const run = createOperationRunner(pluginDefinition, { MINIMAX_API_KEY: "mm-test" }, { fetchImpl: recordingFetch });
+  await assert.rejects(run("generate_video", { content: TEXT_CONTENT, ratio: "16:9", wait: false }, { source: "node" }));
+  assert.equal(recordingFetch.calls.length, 1);
+});

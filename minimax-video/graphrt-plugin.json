@@ -2,6 +2,7 @@
   "name": "minimax-video",
   "version": "0.1.0",
   "description": "MiniMax video: H3 text/image/reference to video (V2) and Hailuo 2.3 (V1) as polled tasks with downloads, task status and file retrieval",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -702,7 +703,10 @@
         "required": [
           "content"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_task",
@@ -718,7 +722,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tasks",
@@ -753,7 +760,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_hailuo_video",
@@ -811,7 +821,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_hailuo_task",
@@ -827,7 +840,10 @@
         "required": [
           "task_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "retrieve_file",
@@ -843,7 +859,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -878,7 +897,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

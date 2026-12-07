@@ -7,11 +7,17 @@
  * `succeeded` (or `failed`/`canceled`/`aborted`) and saves the output file URLs into $REPLICATE_OUTPUT_DIR.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { describeTimeBudgets } from "./lib/shared/rest-spec-helpers.mjs";
+import { parseHostList, withRestrictedDownloads } from "./lib/restricted-downloads.mjs";
 
 // Video models often run 1–10 minutes, longer under load; outputs can be hundreds of MB.
 const HOST_TIMEOUT_MS = 900000;
 const MAX_FILE_BYTES = 1024 * 1024 * 1024;
 const OUTPUT_DIR_ENV = "REPLICATE_OUTPUT_DIR";
+const EXTRA_HOSTS_ENV = "REPLICATE_EXTRA_DOWNLOAD_HOSTS";
+// "Output files are served by replicate.delivery and its subdomains" (replicate.com/docs/topics/predictions/output-files).
+const DELIVERY_HOST_SUFFIXES = ["replicate.delivery"];
+const LIMITS = { timeout_ms: HOST_TIMEOUT_MS };
 
 const predictionJob = {
   idPath: "id",
@@ -168,16 +174,36 @@ const getAccount = {
   path: "/account",
 };
 
-export const pluginDefinition = defineRestPlugin({
+const operationSpecs = [runModel, runVersion, withWebhook(runModel), withWebhook(runVersion), getPrediction, cancelPrediction, listPredictions, getModel, listModelVersions, getCollection, searchModels, getAccount];
+const restDefinition = defineRestPlugin({
   name: "replicate-video",
   version: "0.1.0",
   description: "Replicate predictions for video models (Veo, Kling, Hailuo, Wan, ...): run and wait with downloads, prediction status, model discovery",
   apiName: "Replicate HTTP API",
   baseUrl: "https://api.replicate.com/v1",
-  limits: { timeout_ms: HOST_TIMEOUT_MS },
+  limits: LIMITS,
   auth: { type: "bearer", env: "REPLICATE_API_TOKEN" },
-  // Errors are problem+json: {"title", "detail", "status"}.
-  errors: { messagePath: ["detail", "title"] },
+  extraEnv: [EXTRA_HOSTS_ENV],
+  // Errors are problem+json: {"title", "detail", "status"}; 402 is missing credit or billing.
+  errors: { messagePath: ["detail", "title"], kindByStatus: { 402: "permission_denied" } },
   apiRequest: { examplePath: "/account" },
-  operations: [runModel, runVersion, withWebhook(runModel), withWebhook(runVersion), getPrediction, cancelPrediction, listPredictions, getModel, listModelVersions, getCollection, searchModels, getAccount],
+  operations: operationSpecs,
 });
+
+// Model outputs are arbitrary, so only replicate.delivery (and REPLICATE_EXTRA_DOWNLOAD_HOSTS) is downloaded from.
+const downloadBudgetMs = describeTimeBudgets(LIMITS).jobBudgetCapMs;
+const resolveAllowedHosts = (environment) => ({ hostSuffixes: DELIVERY_HOST_SUFFIXES, extraHosts: parseHostList(environment?.[EXTRA_HOSTS_ENV]) });
+
+const downloadSaveToByName = new Map(operationSpecs.filter((spec) => spec.download?.saveTo).map((spec) => [spec.name, spec.download.saveTo]));
+
+/** Wraps an operation that saves downloads so it only downloads from allowed hosts. */
+function restrictDownloads(operation) {
+  const saveTo = downloadSaveToByName.get(operation.name);
+  if (!saveTo) return operation;
+  return withRestrictedDownloads(operation, { saveTo, budgetMs: downloadBudgetMs, resolveAllowedHosts });
+}
+
+export const pluginDefinition = {
+  ...restDefinition,
+  operations: restDefinition.operations.map(restrictDownloads),
+};

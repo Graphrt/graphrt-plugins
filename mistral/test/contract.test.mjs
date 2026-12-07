@@ -129,3 +129,26 @@ test("create_batch_job needs MISTRAL_TOOL_ALLOW_BATCH=1 as an agent tool", async
   await assert.rejects(run("create_batch_job", { endpoint: "/v1/chat/completions" }, { source: "tool" }), (error) => error.kind === "permission_denied" && /MISTRAL_TOOL_ALLOW_BATCH/.test(error.message));
   assert.equal(calls.length, 0);
 });
+
+test("429 is retried for a paid call (nothing ran) and the key never appears in errors", async () => {
+  const { run, calls } = createRunner([{ status: 429, headers: { "retry-after": "0" }, body: { message: "Rate limit exceeded" } }, { body: { data: [{ embedding: [0.1] }] } }]);
+  const result = await run("create_embeddings", { input: ["a"] }, { source: "tool" });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.data.data, [{ embedding: [0.1] }]);
+  const leaking = createRunner([{ status: 401, body: { message: "bad key mistral-test-0001" } }]);
+  await assert.rejects(leaking.run("list_models", {}, { source: "tool" }), (error) => error.kind === "auth_error" && !error.message.includes("mistral-test-0001"));
+});
+
+test("upload_file refuses a local path without MISTRAL_UPLOAD_DIR and sends nothing", async () => {
+  const { run, calls } = createRunner([]);
+  await assert.rejects(run("upload_file", { file: "/etc/passwd", purpose: "batch" }, { source: "tool" }), (error) => error.kind === "invalid_input" || error.kind === "permission_denied");
+  assert.equal(calls.length, 0);
+});
+
+test("invalid purpose, empty input arrays and out-of-range temperature are rejected before any request", async () => {
+  const { run, calls } = createRunner([]);
+  await assert.rejects(run("upload_file", { file: "https://files.contract.example/a.jsonl", purpose: "other" }, { source: "node" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("create_chat_completion", { model: "m", messages, temperature: 5 }, { source: "node" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("create_embeddings", { model: "mistral-embed" }, { source: "node" }), (error) => error.kind === "invalid_input");
+  assert.equal(calls.length, 0);
+});
