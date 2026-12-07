@@ -1,0 +1,595 @@
+{
+  "name": "finance-calc",
+  "version": "1.0.0",
+  "description": "Business money maths, offline: loan installments (annuity, flat, declining), price and margin, break-even, NPV/IRR/payback, cash runway and growth rate",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": []
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 8
+  },
+  "nodes": [
+    {
+      "kind": "finance-calc.loan_schedule",
+      "title": "Loan installments",
+      "description": "Monthly installment, total interest and the full repayment schedule of a loan (annuity, flat or declining principal); also shows the real yearly cost of a flat-rate loan",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "principal": {
+            "type": "number",
+            "description": "Loan amount, e.g. 50000000"
+          },
+          "annual_rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Interest per year in percent, e.g. 12"
+          },
+          "term_months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600,
+            "description": "Number of monthly installments, e.g. 36"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "annuity",
+              "flat",
+              "declining_principal"
+            ],
+            "default": "annuity",
+            "description": "annuity: equal installments, interest on the remaining balance (typical bank loan or KPR). flat: interest on the full amount every month (typical motorbike or consumer credit). declining_principal: equal principal, falling installments"
+          },
+          "include_schedule": {
+            "type": "boolean",
+            "default": true,
+            "description": "Return every month; set false for the summary only"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "principal",
+          "annual_rate_percent",
+          "term_months"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "finance-calc.price_margin",
+      "title": "Price, margin and markup",
+      "description": "From the cost and one of selling price, margin % or markup %, work out the other two and the profit per unit (margin is on the price, markup is on the cost)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost per unit (what it costs you)"
+          },
+          "price": {
+            "type": "number",
+            "description": "Selling price; give this to find the margin and markup"
+          },
+          "margin_percent": {
+            "type": "number",
+            "description": "Wanted profit as % of the selling price; give this to find the price"
+          },
+          "markup_percent": {
+            "type": "number",
+            "description": "Wanted profit as % of the cost; give this to find the price"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "finance-calc.break_even",
+      "title": "Break-even point",
+      "description": "How many units you must sell to cover fixed costs (or to reach a profit target), and the revenue that needs",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fixed_costs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Costs per period that do not depend on volume: rent, salaries, subscriptions"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Selling price per unit"
+          },
+          "variable_cost_per_unit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost that grows with each unit: materials, packaging, fees"
+          },
+          "target_profit": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Profit you want on top of covering costs (0 for plain break-even)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "fixed_costs",
+          "price_per_unit",
+          "variable_cost_per_unit"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "finance-calc.evaluate_investment",
+      "title": "Is this investment worth it? (NPV, IRR, payback)",
+      "description": "Net present value, internal rate of return and payback time of a list of cash flows, the first being the money put in (negative)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cash_flows": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 1200,
+            "description": "Cash flow per period starting at period 0, e.g. [-100000000, 30000000, 40000000, 50000000]"
+          },
+          "discount_rate_percent": {
+            "type": "number",
+            "default": 10,
+            "description": "Your required return per period in percent"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cash_flows"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "finance-calc.cash_runway",
+      "title": "Cash runway",
+      "description": "How many months the cash on hand lasts at the current monthly expenses and revenue, with a healthy, watch or critical rating",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "cash": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cash and bank balance now"
+          },
+          "monthly_expenses": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Total expenses per month"
+          },
+          "monthly_revenue": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Cash coming in per month"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cash",
+          "monthly_expenses"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "finance-calc.compound_growth",
+      "title": "Growth rate or future value",
+      "description": "Future value of an amount growing at a fixed rate, or the compound annual growth rate (CAGR) between a start and an end value",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_value": {
+            "type": "number",
+            "description": "Starting value"
+          },
+          "end_value": {
+            "type": "number",
+            "description": "End value; give this to find the growth rate per period"
+          },
+          "rate_percent": {
+            "type": "number",
+            "description": "Growth per period in percent; give this to find the end value"
+          },
+          "periods": {
+            "type": "number",
+            "description": "Number of periods (years, months, ...)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "start_value",
+          "periods"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "loan_schedule",
+      "description": "Monthly installment, total interest and the full repayment schedule of a loan (annuity, flat or declining principal); also shows the real yearly cost of a flat-rate loan",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "principal": {
+            "type": "number",
+            "description": "Loan amount, e.g. 50000000"
+          },
+          "annual_rate_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Interest per year in percent, e.g. 12"
+          },
+          "term_months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600,
+            "description": "Number of monthly installments, e.g. 36"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "annuity",
+              "flat",
+              "declining_principal"
+            ],
+            "default": "annuity",
+            "description": "annuity: equal installments, interest on the remaining balance (typical bank loan or KPR). flat: interest on the full amount every month (typical motorbike or consumer credit). declining_principal: equal principal, falling installments"
+          },
+          "include_schedule": {
+            "type": "boolean",
+            "default": true,
+            "description": "Return every month; set false for the summary only"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "principal",
+          "annual_rate_percent",
+          "term_months"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "price_margin",
+      "description": "From the cost and one of selling price, margin % or markup %, work out the other two and the profit per unit (margin is on the price, markup is on the cost)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost per unit (what it costs you)"
+          },
+          "price": {
+            "type": "number",
+            "description": "Selling price; give this to find the margin and markup"
+          },
+          "margin_percent": {
+            "type": "number",
+            "description": "Wanted profit as % of the selling price; give this to find the price"
+          },
+          "markup_percent": {
+            "type": "number",
+            "description": "Wanted profit as % of the cost; give this to find the price"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "break_even",
+      "description": "How many units you must sell to cover fixed costs (or to reach a profit target), and the revenue that needs",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fixed_costs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Costs per period that do not depend on volume: rent, salaries, subscriptions"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Selling price per unit"
+          },
+          "variable_cost_per_unit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost that grows with each unit: materials, packaging, fees"
+          },
+          "target_profit": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Profit you want on top of covering costs (0 for plain break-even)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "fixed_costs",
+          "price_per_unit",
+          "variable_cost_per_unit"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "evaluate_investment",
+      "description": "Net present value, internal rate of return and payback time of a list of cash flows, the first being the money put in (negative)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cash_flows": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 1200,
+            "description": "Cash flow per period starting at period 0, e.g. [-100000000, 30000000, 40000000, 50000000]"
+          },
+          "discount_rate_percent": {
+            "type": "number",
+            "default": 10,
+            "description": "Your required return per period in percent"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cash_flows"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "cash_runway",
+      "description": "How many months the cash on hand lasts at the current monthly expenses and revenue, with a healthy, watch or critical rating",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cash": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cash and bank balance now"
+          },
+          "monthly_expenses": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Total expenses per month"
+          },
+          "monthly_revenue": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "Cash coming in per month"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "cash",
+          "monthly_expenses"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "compound_growth",
+      "description": "Future value of an amount growing at a fixed rate, or the compound annual growth rate (CAGR) between a start and an end value",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_value": {
+            "type": "number",
+            "description": "Starting value"
+          },
+          "end_value": {
+            "type": "number",
+            "description": "End value; give this to find the growth rate per period"
+          },
+          "rate_percent": {
+            "type": "number",
+            "description": "Growth per period in percent; give this to find the end value"
+          },
+          "periods": {
+            "type": "number",
+            "description": "Number of periods (years, months, ...)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "default": 0,
+            "description": "Decimal places in results: 0 for Rupiah, 2 for most other currencies"
+          }
+        },
+        "required": [
+          "start_value",
+          "periods"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

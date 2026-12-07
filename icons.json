@@ -209,6 +209,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "finance-calc": {
+    "source": "lucide",
+    "slug": "calculator",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "firestore": {
     "source": "simple-icons",
     "slug": "firebase",

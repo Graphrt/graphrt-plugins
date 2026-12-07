@@ -1,0 +1,16 @@
+# Installments for a 50 million loan, plus the price needed for a 30% margin. Offline, no account needed.
+#   graphrt run finance-calc/example.yaml --plugins .
+version: "1"
+name: finance-calc-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: loan, type: finance-calc.loan_schedule, principal: 50000000, annual_rate_percent: 12, term_months: 36, include_schedule: false }
+    - { id: price, type: finance-calc.price_margin, cost: 70000, margin_percent: 30 }
+    - id: answer
+      type: answer
+      answer: "Installment {{#loan.data.payment_first#}} per month, total interest {{#loan.data.total_interest#}}. Sell at {{#price.data.price#}} for a 30% margin."
+  edges:
+    - { source: start, target: loan }
+    - { source: loan, target: price }
+    - { source: price, target: answer }
