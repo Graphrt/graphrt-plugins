@@ -7,6 +7,7 @@
  */
 import { createDynamoClient } from "./lib/client.mjs";
 import { CREDENTIAL_VARIABLES, resolveCredentials, SETTING_VARIABLES } from "./lib/settings.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { itemOperations } from "./operations/items.mjs";
 import { assertToolTableAllowed } from "./operations/request-parts.mjs";
 import { tableOperations } from "./operations/tables.mjs";
@@ -31,7 +32,13 @@ export function createPluginDefinition(dependencies = {}) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+// Reads only look; put_item and update_item change data the table keeps (delete_item is node only, so no tool).
+const TOOL_EFFECTS = {
+  read: ["list_tables", "describe_table", "get_item", "query", "scan", "batch_get_items"],
+  write: ["put_item", "update_item"],
+};
+
+export const pluginDefinition = withToolEffects(createPluginDefinition(), TOOL_EFFECTS);
 
 // Agent tool calls are checked against DYNAMODB_ALLOWED_TABLES before any request is built.
 function withTableAllowlist(operation) {

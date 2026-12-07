@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeRestPluginContract } from "../lib/shared/rest-plugin-testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
@@ -90,4 +91,11 @@ describeRestPluginContract(pluginDefinition, {
       request: { method: "POST", url: `${CLUSTER}/_bulk`, query: { refresh: "true" }, text: '{"index":{"_index":"docs","_id":"1"}}\n{"title":"A"}\n' },
     },
   },
+});
+
+test("every agent tool declares its effect: reads are read, document writers are write, none send or pay", () => {
+  const effectsByName = new Map(pluginDefinition.operations.filter((operation) => !operation.nodeOnly).map((operation) => [operation.name, operation.effects]));
+  for (const name of ["index_document", "create_document", "update_document"]) assert.deepEqual(effectsByName.get(name), ["write"], name);
+  for (const name of ["search", "count", "esql_query", "get_document", "multi_get", "list_indices", "api_request"]) assert.deepEqual(effectsByName.get(name), ["read"], name);
+  for (const [name, effects] of effectsByName) assert.ok(effects && !effects.includes("send") && !effects.includes("pay"), name);
 });

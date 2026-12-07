@@ -211,3 +211,18 @@ test("bad input is refused before any request", async () => {
   const missingCredentials = await runDynamo("list_tables", {}, { environment: {} });
   assert.equal(missingCredentials.error.kind, "auth_error");
 });
+
+test("tool effects: reads are read, put/update are write, delete_item is no tool", async () => {
+  const { pluginDefinition } = await import("../definition.mjs");
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  assert.deepEqual(effectsByName.put_item, ["write"]);
+  assert.deepEqual(effectsByName.update_item, ["write"]);
+  for (const name of ["list_tables", "describe_table", "get_item", "query", "scan", "batch_get_items"]) assert.deepEqual(effectsByName[name], ["read"], name);
+  assert.equal(effectsByName.delete_item, undefined);
+});
+
+test("a failed condition says nothing was changed", async () => {
+  const { error } = await runDynamo("put_item", { table: "orders", item: { pk: "a" }, condition_expression: "attribute_not_exists(pk)" }, { responses: [dynamoError(400, "ConditionalCheckFailedException", "The conditional request failed")] });
+  assert.equal(error.kind, "invalid_input");
+  assert.match(error.message, /nothing was changed/);
+});

@@ -31,7 +31,7 @@ export function assertToolMayUseBase({ environment, source }, baseId) {
 
 /**
  * Checks every base id in an `api_request` path (e.g. `/appX/Table` or `/meta/bases/appX/tables`) for a tool call.
- * Segments are percent-decoded first, and `.`/`..` segments are refused so a path cannot hop to another base.
+ * Segments are percent-decoded first, and `.`/`..` segments, encoded slashes and backslashes are refused so a path cannot hop to another base.
  *
  * @param context - `{environment, source}` of the operation run (object)
  * @param requestPath - Path relative to the API base, may include a query string (string)
@@ -45,6 +45,10 @@ export function assertToolMayUsePath(context, requestPath) {
   segments.filter((segment) => BASE_ID_SEGMENT_PATTERN.test(segment)).forEach((baseId) => assertToolMayUseBase(context, baseId));
   if (segments.some((segment) => segment === "." || segment === "..")) {
     throw new PluginError("`path` must not contain . or .. segments", { kind: "invalid_input" });
+  }
+  // An encoded slash (%2F) is one segment for us, but a proxy in front of Airtable may treat it as a separator.
+  if (segments.some((segment) => /[/\\]/.test(segment))) {
+    throw new PluginError("`path` must not contain encoded slashes (%2F) or backslashes", { kind: "invalid_input" });
   }
 }
 

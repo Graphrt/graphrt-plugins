@@ -88,6 +88,7 @@ Limit-like parameters of `get_records` are named `record_limit` / `record_offset
 - **Node only:** `delete_records` (a `where` filter can delete many records), `delete_collection`.
 - **`api_request`** is GET-only for agents and reaches only the configured database's collection list, count,
   collections and their count/indexing status (plus `CHROMA_TOOL_API_EXTRA_PATHS`).
+- Before sending, the plugin checks adds/upserts/updates (one id, one numeric embedding and one document/metadata/URI per id, no repeated ids) and `query_records` (numeric query embeddings), and refuses `delete_records` without `ids`, `where` or `where_document`, so an empty call can never wipe a collection.
 - Tool results are truncated to 100,000 characters; nodes get everything.
 
 ## Errors

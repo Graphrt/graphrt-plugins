@@ -60,6 +60,9 @@ export async function createTables(connection, tables, allowedDirectories) {
     const spec = typeof rawSpec === "string" ? { path: rawSpec } : rawSpec;
     if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw invalidInput(`\`tables.${name}\` must be a file path or an object with \`path\` or \`rows\``);
     if ((spec.path === undefined) === (spec.rows === undefined)) throw invalidInput(`\`tables.${name}\` needs exactly one of \`path\` and \`rows\``);
+    for (const key of ["header", "optional"]) {
+      if (spec[key] !== undefined && typeof spec[key] !== "boolean") throw invalidInput(`\`tables.${name}.${key}\` must be true or false, got ${JSON.stringify(spec[key])}`);
+    }
     const columns = { hash: listOfNames(spec.hash_columns, `tables.${name}.hash_columns`), drop: listOfNames(spec.drop_columns, `tables.${name}.drop_columns`) };
     if (spec.path !== undefined) {
       const path = await resolveOptionalPath(connection, spec, allowedDirectories, name);

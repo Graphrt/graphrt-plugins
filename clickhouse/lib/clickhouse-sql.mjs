@@ -59,7 +59,12 @@ export function buildParameterQuery(parameters) {
   const queryEntries = {};
   for (const [name, value] of Object.entries(parameters ?? {})) {
     if (!PARAMETER_NAME.test(name)) throw invalid(`Query parameter name ${JSON.stringify(name)} must be an identifier (letters, digits, _)`);
-    queryEntries[`param_${name}`] = formatParameterValue(value);
+    try {
+      queryEntries[`param_${name}`] = formatParameterValue(value);
+    } catch (valueError) {
+      if (valueError instanceof PluginError) throw invalid(`Query parameter ${JSON.stringify(name)}: ${valueError.message}`);
+      throw valueError;
+    }
   }
   return queryEntries;
 }

@@ -45,7 +45,8 @@ export function parseDynamoError(status, body) {
   const errorType = typeof body?.__type === "string" ? body.__type.slice(body.__type.lastIndexOf("#") + 1) : undefined;
   const detail = body?.message ?? body?.Message;
   if (!errorType) return {};
-  const message = detail ? `${errorType}: ${detail}` : errorType;
+  const baseMessage = detail ? `${errorType}: ${detail}` : errorType;
+  const message = errorType === "ConditionalCheckFailedException" ? `${baseMessage} (the item did not meet the condition_expression, so nothing was changed)` : baseMessage;
   return { message, kind: KIND_BY_ERROR_CODE[errorType] ?? (status >= 500 ? "api_error" : undefined) };
 }
 

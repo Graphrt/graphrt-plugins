@@ -83,6 +83,11 @@ const queryOperation = {
       names.add(query.name);
       queries.push({ name: query.name, sql: await sqlTextOf(query, `queries[${index}]`, allowedDirectories), where });
     }
+    for (const [paramName, value] of Object.entries(args.params ?? {})) {
+      if (value !== null && !["string", "number", "boolean"].includes(typeof value)) {
+        throw invalidInput(`\`params.${paramName}\` must be a text, a number, true/false or null, not ${Array.isArray(value) ? "a list" : typeof value}`);
+      }
+    }
     const hasFinal = args.sql !== undefined || args.file !== undefined;
     if (!hasFinal && queries.length === 0) throw invalidInput("Give `sql` (or `file`), or `queries`");
     const final = hasFinal ? { sql: await sqlTextOf(args, "", allowedDirectories), where: "the query" } : null;

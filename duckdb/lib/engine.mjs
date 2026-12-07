@@ -28,13 +28,19 @@ const SETUP_STATEMENT_TYPES = new Set([StatementType.CREATE, StatementType.CREAT
  */
 export async function runQueryRequest(request, { settings, allowedDirectories, signal, timeoutMs }) {
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "graphrt-duckdb-"));
-  const instance = await DuckDBInstance.create(":memory:", {
-    threads: String(settings.threads),
-    memory_limit: `${settings.maxMemoryMb}MB`,
-    temp_directory: temporaryDirectory,
-    autoinstall_known_extensions: "false",
-    autoload_known_extensions: "false",
-  });
+  let instance;
+  try {
+    instance = await DuckDBInstance.create(":memory:", {
+      threads: String(settings.threads),
+      memory_limit: `${settings.maxMemoryMb}MB`,
+      temp_directory: temporaryDirectory,
+      autoinstall_known_extensions: "false",
+      autoload_known_extensions: "false",
+    });
+  } catch (caughtError) {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+    throw caughtError;
+  }
   const connection = await instance.connect();
   const stop = { reason: null };
   const interrupt = (reason) => {

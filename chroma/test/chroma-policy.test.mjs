@@ -63,3 +63,55 @@ test("tool api_request stays on collection metadata of the configured database",
   const { calls } = await run("api_request", { path: "/collections/c1/indexing_status" });
   assert.equal(calls[0].url, `${LOCAL_DB}/collections/c1/indexing_status`);
 });
+
+const WRITES = { CHROMA_TOOL_ALLOW_WRITES: "1" };
+
+test("add/upsert/update check ids and embeddings before any request is sent", async () => {
+  const bad = [
+    [{ collection_id: "c1", ids: [], embeddings: [] }, /at least one record id/],
+    [{ collection_id: "c1", ids: ["a", "a"], embeddings: [[0.1], [0.2]] }, /repeat/],
+    [{ collection_id: "c1", ids: ["a", ""], embeddings: [[0.1], [0.2]] }, /empty id/],
+    [{ collection_id: "c1", ids: ["a", "b"], embeddings: [[0.1]] }, /1 entries but `ids` has 2/],
+    [{ collection_id: "c1", ids: ["a"], embeddings: [["x"]] }, /list of numbers/],
+    [{ collection_id: "c1", ids: ["a"], embeddings: [[]] }, /list of numbers/],
+    [{ collection_id: "c1", ids: ["a"], embeddings: [[0.1]], documents: ["x", "y"] }, /`documents` has 2/],
+  ];
+  for (const [args, message] of bad) {
+    const { calls } = await run("upsert_records", args, { environment: WRITES }).then(
+      () => assert.fail("expected invalid_input"),
+      (error) => {
+        assert.equal(error.kind, "invalid_input");
+        assert.match(error.message, message);
+        return { calls: [] };
+      },
+    );
+    assert.equal(calls.length, 0);
+  }
+  await assert.rejects(run("add_records", { collection_id: "c1", ids: ["a"] }, { environment: WRITES }), (error) => error.kind === "invalid_input");
+  const updateWithoutEmbeddings = await run("update_records", { collection_id: "c1", ids: ["a"], metadatas: [{ k: "v" }] }, { environment: WRITES });
+  assert.equal(updateWithoutEmbeddings.calls.length, 1);
+});
+
+test("embeddings given as JSON text (from a template) are accepted and checked", async () => {
+  const ok = await run("add_records", { collection_id: "c1", ids: '["a"]', embeddings: "[[0.1, 0.2]]" }, { environment: WRITES });
+  assert.deepEqual(ok.calls[0].json, { ids: ["a"], embeddings: [[0.1, 0.2]] });
+  await assert.rejects(run("add_records", { collection_id: "c1", ids: '["a"]', embeddings: '[["x"]]' }, { environment: WRITES }), (error) => error.kind === "invalid_input");
+});
+
+test("query_records needs at least one numeric query embedding", async () => {
+  for (const query_embeddings of [[], [[]], [["a"]]]) {
+    await assert.rejects(run("query_records", { collection_id: "c1", query_embeddings }), (error) => error.kind === "invalid_input");
+  }
+  const ok = await run("query_records", { collection_id: "c1", query_embeddings: [[0.1, 0.2]] });
+  assert.equal(ok.calls.length, 1);
+});
+
+test("delete_records refuses an empty call instead of deleting everything", async () => {
+  for (const args of [{ collection_id: "c1" }, { collection_id: "c1", ids: [] }, { collection_id: "c1", where: {} }, { collection_id: "c1", where: "{}" }]) {
+    await assert.rejects(run("delete_records", args, { source: "node" }), (error) => error.kind === "invalid_input" && error.message.includes("will not delete a whole collection"));
+  }
+  const byIds = await run("delete_records", { collection_id: "c1", ids: ["a"] }, { source: "node" });
+  assert.equal(byIds.calls.length, 1);
+  const byFilter = await run("delete_records", { collection_id: "c1", where: { source: "x" } }, { source: "node" });
+  assert.equal(byFilter.calls.length, 1);
+});

@@ -140,6 +140,13 @@ test("a job insert retried after an unknown outcome treats 409 Already Exists as
   assert.equal(output.data.rows.length, 2);
 });
 
+test("a 409 after a lost insert response still reads results from the job's location", async () => {
+  const duplicate = { status: 409, body: { error: { code: 409, status: "ALREADY_EXISTS", message: "Already Exists: Job my-project:asia-southeast1.graphrt_x" } } };
+  const { error, calls } = await runBigQuery("query", { sql: "SELECT 1" }, { responses: [duplicate, QUERY_RESPONSE] });
+  assert.equal(error, undefined, error?.message);
+  assert.equal(calls[1].query.location, "asia-southeast1");
+});
+
 test("params given as JSON text (templates) and positional arrays both work", async () => {
   const fromText = await runBigQuery("query", { sql: "SELECT @a", params: '{"a": 1}' }, { responses: [INSERTED, QUERY_RESPONSE] });
   assert.equal(fromText.calls[0].json.configuration.query.parameterMode, "NAMED");

@@ -2,6 +2,7 @@
   "name": "elasticsearch",
   "version": "0.1.0",
   "description": "Elasticsearch: search, count and ES|QL, get and multi-get documents, index metadata; index/update need an opt-in for agents, deletes and bulk are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -876,7 +877,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_cluster_health",
@@ -895,7 +899,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_indices",
@@ -938,7 +945,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_mapping",
@@ -955,7 +965,10 @@
         "required": [
           "index"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -1037,7 +1050,10 @@
         "required": [
           "index"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "count",
@@ -1062,7 +1078,10 @@
         "required": [
           "index"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "esql_query",
@@ -1092,7 +1111,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_document",
@@ -1126,7 +1148,10 @@
           "index",
           "doc_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "multi_get",
@@ -1159,7 +1184,10 @@
           "index",
           "ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "index_document",
@@ -1200,7 +1228,10 @@
           "doc_id",
           "document"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_document",
@@ -1235,7 +1266,10 @@
           "index",
           "document"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_document",
@@ -1286,7 +1320,10 @@
           "doc_id",
           "doc"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1321,7 +1358,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

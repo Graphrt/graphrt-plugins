@@ -14,6 +14,7 @@
  * api_request as a tool only reaches an allowlist of read paths (no _security, _nodes, _snapshot, ...).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { API_KEY_ENV, authorizeElasticsearch, PASSWORD_ENV, resolveClusterUrl, restrictToolIndexNames, URL_ENV, USERNAME_ENV } from "./lib/elasticsearch-extras.mjs";
 import { ESQL_OPT_IN_ENV, restrictToolApiRequestIndices, restrictToolEsql } from "./lib/tool-index-policy.mjs";
@@ -312,4 +313,11 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
   reason: "agent tools may only read cluster health, _cat lists, mappings, settings, documents and searches of non-system indices; use a workflow node",
 });
 
-export const pluginDefinition = restrictToolEsql(restrictToolApiRequestIndices(restrictToolIndexNames(guardedDefinition)));
+const restrictedDefinition = restrictToolEsql(restrictToolApiRequestIndices(restrictToolIndexNames(guardedDefinition)));
+
+// What each tool does besides answering (manifest `effects`). Nothing here sends to people or moves money; the three
+// document writers change data the cluster keeps and are opt-in for agents. api_request is GET-only for tools.
+export const pluginDefinition = withToolEffects(restrictedDefinition, {
+  read: ["get_cluster_info", "get_cluster_health", "list_indices", "get_mapping", "search", "count", "esql_query", "get_document", "multi_get", "api_request"],
+  write: ["index_document", "create_document", "update_document"],
+});

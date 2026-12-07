@@ -93,7 +93,8 @@ Array parameters are lists (`{tags:Array(String)}` with `tags: [a, b]`). Large i
 - **Result size for agents:** tools may set `max_result_bytes` up to 10 MB (10485760, the default); nodes up to
   100 MB.
 - **`insert_rows` needs `CLICKHOUSE_TOOL_ALLOW_WRITES=1`** for tools. The SQL is generated (quoted names, rows as
-  JSONEachRow data), and it runs with `allow_ddl=0`.
+  JSONEachRow data), and it runs with `allow_ddl=0`. A body over 32 MB is refused before sending (insert in
+  smaller batches); at most 10,000 rows per call.
 - **`execute` is node only.** Arbitrary non-readonly SQL could drop tables or use `INSERT INTO FUNCTION url(...)` to
   send data anywhere, so it is never an agent tool, opt-in or not. DDL and `DROP` therefore stay node only.
 - **No `api_request`:** a GET with a `query` parameter would run any SQL at readonly=2, which allows `SET` and table
