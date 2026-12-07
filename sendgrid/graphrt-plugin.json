@@ -1,7 +1,7 @@
 {
   "name": "sendgrid",
-  "version": "0.2.0",
-  "description": "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and an optional recipient allowlist), templates, stats and suppression lists",
+  "version": "0.3.0",
+  "description": "Twilio SendGrid: send email (simple fields or dynamic templates; agent sends need an opt-in and a recipient allowlist), templates, stats and suppression lists",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",

@@ -22,3 +22,7 @@ Supabase was not checked: the only credential in the secrets folder is a client 
 
 ## Release notes (behaviour changes from the audit batches)
 notion-api and todoist `add_comment`, zoom `create_meeting` and `update_meeting`, salesforce and zoho-crm record writes now need an opt-in env when called by an agent (nodes unchanged). shell-exec: agent `stdin` needs `allowStdin: true`, and the node `env` denylist is wider. onedrive, microsoft-graph, microsoft-teams and sentry limit what an agent `api_request` can read.
+
+## Behaviour change: email sends by agents need an approved recipient list (resend 0.3.0, sendgrid 0.3.0)
+Before, `RESEND_TOOL_ALLOW_SEND=1` or `SENDGRID_TOOL_ALLOW_SEND=1` alone let an agent email any address. Now an agent send is refused unless `RESEND_TOOL_RECIPIENT_ALLOWLIST` / `SENDGRID_TOOL_RECIPIENT_ALLOWLIST` is set to the allowed addresses or `@domain`s, or to `*` to allow any recipient on purpose (same env name and refusal as gmail-api; `*` is the convention the folder allowlists already use). The refusal says, in plain words, who to ask and what to set: "Agents cannot send email yet: no recipients are approved. Ask your admin to set ... to the addresses or domains agents may email (for example ada@example.com, @example.com), or to * to allow any recipient. A workflow step can still send email." Workflow nodes are unchanged; plain-ASCII address checks stay on even with `*`.
+brevo (Lane 2) has the same optional allowlist today and the same policy file; it should get the same change so the three copies stay identical.

@@ -36,7 +36,7 @@ No `npm install` needed: the plugin has no dependencies.
 |---|---|---|
 | `RESEND_API_KEY` | yes | API key (`re_...`) |
 | `RESEND_TOOL_ALLOW_SEND` | no | `1` lets agent tools call `send_email` and `reschedule_email` |
-| `RESEND_TOOL_RECIPIENT_ALLOWLIST` | no | Comma-separated addresses or `@domain`s agent tools may send to (to, cc and bcc) |
+| `RESEND_TOOL_RECIPIENT_ALLOWLIST` | for agent sends | Comma-separated addresses or `@domain`s agent tools may send to (to, cc, bcc and reply_to); `*` allows any recipient. Unset: agent sends are refused |
 
 A node can pass `access_token` (an API key used as-is; needs `--trust-plugin resend`).
 
@@ -80,10 +80,12 @@ Recipient addresses must be plain (`ada@example.com`); only `from` may carry a d
 - Reads (emails, domains) are tools. **`get_email` as a tool omits `html` and `text`**: sent emails often hold
   password-reset links, one-time codes and login links. Recipients, subject and delivery status stay visible.
   Workflow nodes get the full email.
-- `send_email` and `reschedule_email` are tools only with `RESEND_TOOL_ALLOW_SEND=1`. With
-  `RESEND_TOOL_RECIPIENT_ALLOWLIST` set, tool `send_email` calls may only address listed recipients (to, cc, bcc and
-  reply_to); nodes are not limited by it. **Without the allowlist, the opt-in lets agents send to any address.**
-  Tool sends also refuse non-ASCII addresses, so look-alike characters cannot match an allowed entry.
+- `send_email` and `reschedule_email` are tools only with `RESEND_TOOL_ALLOW_SEND=1`. Tool `send_email` calls also
+  need `RESEND_TOOL_RECIPIENT_ALLOWLIST` and may only address listed recipients (to, cc, bcc and reply_to).
+  **With the allowlist unset, agent sends are refused** ("Agents cannot send email yet: no recipients are
+  approved"); set it to `*` to allow any recipient on purpose. Nodes are not limited by it. Tool sends also refuse
+  non-ASCII addresses, even with `*`, so look-alike characters cannot match an allowed entry. (Behaviour change:
+  before, an unset allowlist let agents send to any address.)
 - `send_batch_emails` (bulk, recipients not checked) and `cancel_email` are node only.
 - `api_request` as a tool is GET-only and limited to paths under `/domains`, `/audiences`, `/contacts`,
   `/broadcasts`, `/templates`, `/topics` and `/segments`. Other GET endpoints list API keys and webhooks with their
