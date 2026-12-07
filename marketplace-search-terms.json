@@ -557,6 +557,35 @@
     "proses setiap file baru yang masuk ke folder"
    ]
   },
+  "finance-calc": {
+   "id": [
+    "cicilan",
+    "kredit",
+    "simulasi pinjaman",
+    "margin",
+    "markup",
+    "harga jual",
+    "titik impas",
+    "bep",
+    "arus kas",
+    "runway kas",
+    "npv irr",
+    "bunga flat"
+   ],
+   "en": [
+    "loan calculator",
+    "amortization",
+    "break even",
+    "profit margin",
+    "cash runway",
+    "net present value",
+    "cagr"
+   ],
+   "examples": [
+    "hitung cicilan pinjaman 50 juta 36 bulan bunga 12 persen",
+    "berapa harga jual supaya margin 30 persen"
+   ]
+  },
   "firestore": {
    "id": [
     "database firebase",

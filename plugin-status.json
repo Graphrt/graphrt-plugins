@@ -179,6 +179,11 @@
     "reason": "Local only; detected a real new file live (PR #48).",
     "tos_risk": "none"
   },
+  "finance-calc": {
+    "status": "stable",
+    "reason": "Local only and deterministic; every formula is checked against hand-computed values and the example ran live on 2026-12-07.",
+    "tos_risk": "none"
+  },
   "firestore": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
