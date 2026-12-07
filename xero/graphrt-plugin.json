@@ -1,0 +1,1352 @@
+{
+  "name": "xero",
+  "version": "1.0.0-beta.1",
+  "description": "Xero accounting: invoices and bills, contacts, chart of accounts, payments, bank transactions, items and profit and loss, balance sheet, trial balance and aged receivables reports; creating invoices and contacts needs an opt-in for agents",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "XERO_ACCESS_TOKEN",
+      "XERO_TENANT_ID",
+      "XERO_CLIENT_ID",
+      "XERO_CLIENT_SECRET",
+      "XERO_TOOL_ALLOW_WRITE"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "xero.list_connections",
+      "title": "Which Xero organisations can I use?",
+      "description": "The organisations (tenants) this login is connected to, with their ids for XERO_TENANT_ID",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.get_organisation",
+      "title": "Organisation details",
+      "description": "Name, country, base currency, financial year end and tax settings of the organisation",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_invoices",
+      "title": "List invoices and bills",
+      "description": "Sales invoices (ACCREC) and purchase bills (ACCPAY) with status, amounts due and payments, 100 per page by default",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "description": "DRAFT, SUBMITTED, AUTHORISED, PAID, VOIDED",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contact_ids": {
+            "type": "array",
+            "description": "Only invoices of these contacts",
+            "items": {
+              "type": "string"
+            }
+          },
+          "invoice_numbers": {
+            "type": "array",
+            "description": "Only these invoice numbers, e.g. INV-0001",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ids": {
+            "type": "array",
+            "description": "Only these invoice ids",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search_term": {
+            "type": "string",
+            "description": "Text in the invoice number or reference"
+          },
+          "summary_only": {
+            "type": "boolean",
+            "description": "Smaller answer without line items"
+          },
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.get_invoice",
+      "title": "Get invoice",
+      "description": "One invoice or bill with its line items, taxes and payments",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "InvoiceID (a UUID)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_contacts",
+      "title": "List contacts",
+      "description": "Customers and suppliers with balances and contact details, 100 per page by default",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "description": "Only these contact ids",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search_term": {
+            "type": "string",
+            "description": "Text in the name, email or account number"
+          },
+          "summary_only": {
+            "type": "boolean",
+            "description": "Smaller answer"
+          },
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.get_contact",
+      "title": "Get contact",
+      "description": "One customer or supplier",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "description": "ContactID (a UUID)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_accounts",
+      "title": "Chart of accounts",
+      "description": "The chart of accounts: codes, names, types and tax types",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_payments",
+      "title": "List payments",
+      "description": "Payments applied to invoices and bills, 100 per page by default",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_bank_transactions",
+      "title": "List bank transactions",
+      "description": "Spend and receive money transactions of the bank accounts, 100 per page by default",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.list_items",
+      "title": "List products and services",
+      "description": "Items you buy and sell with prices and stock",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.profit_and_loss",
+      "title": "Profit and loss report",
+      "description": "Income, expenses and net profit for a date range, optionally compared over months, quarters or years",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "from_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "periods": {
+            "type": "integer",
+            "description": "Number of periods to compare (1 to 12)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Size of each compared period",
+            "enum": [
+              "MONTH",
+              "QUARTER",
+              "YEAR"
+            ]
+          },
+          "standard_layout": {
+            "type": "boolean",
+            "description": "Use the standard layout"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.balance_sheet",
+      "title": "Balance sheet report",
+      "description": "Assets, liabilities and equity on a date, optionally compared over months, quarters or years",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD (default today)"
+          },
+          "periods": {
+            "type": "integer",
+            "description": "Number of periods to compare (1 to 12)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Size of each compared period",
+            "enum": [
+              "MONTH",
+              "QUARTER",
+              "YEAR"
+            ]
+          },
+          "standard_layout": {
+            "type": "boolean",
+            "description": "Use the standard layout"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.trial_balance",
+      "title": "Trial balance report",
+      "description": "Debit and credit balance of every account on a date",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD (default today)"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.aged_receivables",
+      "title": "Who owes me, by age",
+      "description": "Unpaid sales invoices of one customer grouped by how overdue they are",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "description": "ContactID of the customer"
+          },
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD"
+          },
+          "from_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.create_invoices",
+      "title": "Create invoices or bills",
+      "description": "Create sales invoices or purchase bills from Xero invoice objects (Type, Contact, LineItems, Date, DueDate, Status ...). Use Status DRAFT to review in Xero first; nothing is emailed (as an agent tool only when XERO_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "description": "Invoices: [{\"Type\": \"ACCREC\", \"Contact\": {\"ContactID\": \"...\"}, \"Date\": \"2026-12-01\", \"DueDate\": \"2026-12-31\", \"LineAmountTypes\": \"Exclusive\", \"Status\": \"DRAFT\", \"LineItems\": [{\"Description\": \"Consulting\", \"Quantity\": 2, \"UnitAmount\": 150, \"AccountCode\": \"200\"}]}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "summarize_errors": {
+            "type": "boolean",
+            "description": "false: valid invoices are saved even when others fail, each with its own errors; true: all or nothing",
+            "default": false
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "invoices"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.create_contacts",
+      "title": "Create contacts",
+      "description": "Create customers or suppliers from Xero contact objects (Name, EmailAddress, Phones, Addresses ...) (as an agent tool only when XERO_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "description": "Contacts: [{\"Name\": \"PT Maju Jaya\", \"EmailAddress\": \"finance@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "contacts"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "xero.api_request",
+      "title": "Xero Accounting API request",
+      "description": "Call any Xero Accounting API endpoint that has no dedicated operation, e.g. path \"/Organisation\". Only the API's own host is allowed.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/Organisation\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_connections",
+      "description": "The organisations (tenants) this login is connected to, with their ids for XERO_TENANT_ID",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_organisation",
+      "description": "Name, country, base currency, financial year end and tax settings of the organisation",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_invoices",
+      "description": "Sales invoices (ACCREC) and purchase bills (ACCPAY) with status, amounts due and payments, 100 per page by default",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "description": "DRAFT, SUBMITTED, AUTHORISED, PAID, VOIDED",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contact_ids": {
+            "type": "array",
+            "description": "Only invoices of these contacts",
+            "items": {
+              "type": "string"
+            }
+          },
+          "invoice_numbers": {
+            "type": "array",
+            "description": "Only these invoice numbers, e.g. INV-0001",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ids": {
+            "type": "array",
+            "description": "Only these invoice ids",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search_term": {
+            "type": "string",
+            "description": "Text in the invoice number or reference"
+          },
+          "summary_only": {
+            "type": "boolean",
+            "description": "Smaller answer without line items"
+          },
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_invoice",
+      "description": "One invoice or bill with its line items, taxes and payments",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "InvoiceID (a UUID)"
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_contacts",
+      "description": "Customers and suppliers with balances and contact details, 100 per page by default",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "description": "Only these contact ids",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search_term": {
+            "type": "string",
+            "description": "Text in the name, email or account number"
+          },
+          "summary_only": {
+            "type": "boolean",
+            "description": "Smaller answer"
+          },
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_contact",
+      "description": "One customer or supplier",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "description": "ContactID (a UUID)"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_accounts",
+      "description": "The chart of accounts: codes, names, types and tax types",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_payments",
+      "description": "Payments applied to invoices and bills, 100 per page by default",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_bank_transactions",
+      "description": "Spend and receive money transactions of the bank accounts, 100 per page by default",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `pageSize`)",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_items",
+      "description": "Items you buy and sell with prices and stock",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "description": "Xero filter, e.g. Status==\"AUTHORISED\" AND Total>1000000 (see Xero \"where\" filter docs)"
+          },
+          "order": {
+            "type": "string",
+            "description": "Sort, e.g. Date DESC"
+          },
+          "modified_since": {
+            "type": "string",
+            "description": "Only records created or changed since this time, e.g. 2026-12-01T00:00:00"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "profit_and_loss",
+      "description": "Income, expenses and net profit for a date range, optionally compared over months, quarters or years",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "from_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "periods": {
+            "type": "integer",
+            "description": "Number of periods to compare (1 to 12)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Size of each compared period",
+            "enum": [
+              "MONTH",
+              "QUARTER",
+              "YEAR"
+            ]
+          },
+          "standard_layout": {
+            "type": "boolean",
+            "description": "Use the standard layout"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "balance_sheet",
+      "description": "Assets, liabilities and equity on a date, optionally compared over months, quarters or years",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD (default today)"
+          },
+          "periods": {
+            "type": "integer",
+            "description": "Number of periods to compare (1 to 12)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Size of each compared period",
+            "enum": [
+              "MONTH",
+              "QUARTER",
+              "YEAR"
+            ]
+          },
+          "standard_layout": {
+            "type": "boolean",
+            "description": "Use the standard layout"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "trial_balance",
+      "description": "Debit and credit balance of every account on a date",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD (default today)"
+          },
+          "payments_only": {
+            "type": "boolean",
+            "description": "Cash basis"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "aged_receivables",
+      "description": "Unpaid sales invoices of one customer grouped by how overdue they are",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "description": "ContactID of the customer"
+          },
+          "date": {
+            "type": "string",
+            "description": "Report date, YYYY-MM-DD"
+          },
+          "from_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "contact_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "create_invoices",
+      "description": "Create sales invoices or purchase bills from Xero invoice objects (Type, Contact, LineItems, Date, DueDate, Status ...). Use Status DRAFT to review in Xero first; nothing is emailed (as an agent tool only when XERO_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "description": "Invoices: [{\"Type\": \"ACCREC\", \"Contact\": {\"ContactID\": \"...\"}, \"Date\": \"2026-12-01\", \"DueDate\": \"2026-12-31\", \"LineAmountTypes\": \"Exclusive\", \"Status\": \"DRAFT\", \"LineItems\": [{\"Description\": \"Consulting\", \"Quantity\": 2, \"UnitAmount\": 150, \"AccountCode\": \"200\"}]}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "summarize_errors": {
+            "type": "boolean",
+            "description": "false: valid invoices are saved even when others fail, each with its own errors; true: all or nothing",
+            "default": false
+          }
+        },
+        "required": [
+          "invoices"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "create_contacts",
+      "description": "Create customers or suppliers from Xero contact objects (Name, EmailAddress, Phones, Addresses ...) (as an agent tool only when XERO_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "description": "Contacts: [{\"Name\": \"PT Maju Jaya\", \"EmailAddress\": \"finance@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "contacts"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "api_request",
+      "description": "Call any Xero Accounting API endpoint that has no dedicated operation, e.g. path \"/Organisation\". Only the API's own host is allowed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/Organisation\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

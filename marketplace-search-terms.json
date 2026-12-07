@@ -1722,6 +1722,28 @@
     "buat kode QR untuk link menu"
    ]
   },
+  "quickbooks": {
+   "id": [
+    "akuntansi quickbooks",
+    "faktur penjualan",
+    "tagihan supplier",
+    "laporan laba rugi",
+    "neraca",
+    "piutang usaha"
+   ],
+   "en": [
+    "quickbooks online",
+    "invoices",
+    "bills",
+    "profit and loss",
+    "balance sheet",
+    "aged receivables"
+   ],
+   "examples": [
+    "ambil laporan laba rugi QuickBooks tahun ini",
+    "cari invoice QuickBooks yang belum lunas"
+   ]
+  },
   "rajaongkir": {
    "id": [
     "ongkos kirim",
@@ -2514,6 +2536,27 @@
    ],
    "examples": [
     "buat invoice pembayaran online untuk pelanggan"
+   ]
+  },
+  "xero": {
+   "id": [
+    "akuntansi xero",
+    "faktur penjualan",
+    "tagihan pemasok",
+    "laporan laba rugi",
+    "neraca",
+    "piutang usaha"
+   ],
+   "en": [
+    "xero accounting",
+    "invoices and bills",
+    "profit and loss",
+    "balance sheet",
+    "aged receivables"
+   ],
+   "examples": [
+    "ambil laporan laba rugi Xero bulan ini",
+    "daftar invoice Xero yang belum dibayar"
    ]
   },
   "youtube-api": {

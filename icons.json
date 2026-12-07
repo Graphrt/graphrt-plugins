@@ -647,6 +647,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "quickbooks": {
+    "source": "simple-icons",
+    "slug": "quickbooks",
+    "version": "16.38.1",
+    "color": "#2CA01C"
+  },
   "rajaongkir": {
     "source": "lucide",
     "slug": "package",
@@ -964,6 +970,12 @@
     "slug": "credit-card",
     "version": "1.78.0",
     "color": "#64748B"
+  },
+  "xero": {
+    "source": "simple-icons",
+    "slug": "xero",
+    "version": "16.38.1",
+    "color": "#13B5EA"
   },
   "youtube-api": {
     "source": "simple-icons",

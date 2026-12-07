@@ -1,0 +1,1121 @@
+{
+  "name": "quickbooks",
+  "version": "1.0.0-beta.1",
+  "description": "QuickBooks Online accounting: company info, query, invoices, customers, suppliers, bills, items, accounts and profit and loss, balance sheet, cash flow, trial balance and aged receivables reports; creating invoices and customers needs an opt-in for agents",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "QUICKBOOKS_REALM_ID",
+      "QUICKBOOKS_ENVIRONMENT",
+      "QUICKBOOKS_ACCESS_TOKEN",
+      "QUICKBOOKS_CLIENT_ID",
+      "QUICKBOOKS_CLIENT_SECRET",
+      "QUICKBOOKS_REFRESH_TOKEN",
+      "QUICKBOOKS_TOOL_ALLOW_WRITE"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "quickbooks.get_company_info",
+      "title": "Company details",
+      "description": "Company name, country, fiscal year start and address",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "description": "The company (realm) id, the same as QUICKBOOKS_REALM_ID"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "company_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.query",
+      "title": "Search records (QuickBooks query)",
+      "description": "Run a read-only QuickBooks query such as: select * from Invoice where Balance > '0' order by TxnDate desc maxresults 50 (page with startposition and maxresults inside the query)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "A SELECT statement in the QuickBooks query language, e.g. select * from Customer where DisplayName like 'PT%'",
+            "minLength": 7
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_invoice",
+      "title": "Get invoice",
+      "description": "One invoice with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Invoice id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_customer",
+      "title": "Get customer",
+      "description": "One customer with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Customer id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_vendor",
+      "title": "Get supplier",
+      "description": "One vendor (supplier) with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Vendor (supplier) id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_bill",
+      "title": "Get bill",
+      "description": "One bill (supplier invoice) with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Bill (supplier invoice) id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_item",
+      "title": "Get product or service",
+      "description": "One product or service with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Product or service id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.get_account",
+      "title": "Get account",
+      "description": "One account of the chart of accounts with all its fields",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Account of the chart of accounts id (the Id field)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.profit_and_loss",
+      "title": "Profit and loss report",
+      "description": "Income, expenses and net income for a date range",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.balance_sheet",
+      "title": "Balance sheet report",
+      "description": "Assets, liabilities and equity as of the end date",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.cash_flow",
+      "title": "Cash flow report",
+      "description": "Cash in and out by activity for a date range",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.trial_balance",
+      "title": "Trial balance report",
+      "description": "Debit and credit balance of every account",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.aged_receivables",
+      "title": "Who owes me, by age",
+      "description": "Unpaid invoices grouped by how overdue they are, per customer",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "report_date": {
+            "type": "string",
+            "description": "As of this date, YYYY-MM-DD"
+          },
+          "aging_period": {
+            "type": "integer",
+            "description": "Days in each age group (default 30)",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "num_periods": {
+            "type": "integer",
+            "description": "How many age groups (default 4)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "customer": {
+            "type": "string",
+            "description": "Only this customer id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.create_invoice",
+      "title": "Create invoice",
+      "description": "Create a sales invoice from a QuickBooks Invoice object (CustomerRef and Line are required); it is saved, not emailed (as an agent tool only when QUICKBOOKS_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "object",
+            "description": "Invoice: {\"CustomerRef\": {\"value\": \"58\"}, \"Line\": [{\"DetailType\": \"SalesItemLineDetail\", \"Amount\": 300, \"SalesItemLineDetail\": {\"ItemRef\": {\"value\": \"1\"}}}]}"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "invoice"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.create_customer",
+      "title": "Create customer",
+      "description": "Create a customer from a QuickBooks Customer object (DisplayName is required) (as an agent tool only when QUICKBOOKS_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "object",
+            "description": "Customer: {\"DisplayName\": \"PT Maju Jaya\", \"PrimaryEmailAddr\": {\"Address\": \"finance@example.com\"}}"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "customer"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "quickbooks.api_request",
+      "title": "QuickBooks Online Accounting API request",
+      "description": "Call any QuickBooks Online Accounting API endpoint that has no dedicated operation, e.g. path \"/companyinfo/<realm id>\". Only the API's own host is allowed.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/companyinfo/<realm id>\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_company_info",
+      "description": "Company name, country, fiscal year start and address",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "description": "The company (realm) id, the same as QUICKBOOKS_REALM_ID"
+          }
+        },
+        "required": [
+          "company_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "query",
+      "description": "Run a read-only QuickBooks query such as: select * from Invoice where Balance > '0' order by TxnDate desc maxresults 50 (page with startposition and maxresults inside the query)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "A SELECT statement in the QuickBooks query language, e.g. select * from Customer where DisplayName like 'PT%'",
+            "minLength": 7
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_invoice",
+      "description": "One invoice with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Invoice id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_customer",
+      "description": "One customer with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Customer id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_vendor",
+      "description": "One vendor (supplier) with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Vendor (supplier) id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_bill",
+      "description": "One bill (supplier invoice) with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Bill (supplier invoice) id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_item",
+      "description": "One product or service with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Product or service id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_account",
+      "description": "One account of the chart of accounts with all its fields",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "description": "Account of the chart of accounts id (the Id field)"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "profit_and_loss",
+      "description": "Income, expenses and net income for a date range",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "balance_sheet",
+      "description": "Assets, liabilities and equity as of the end date",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "cash_flow",
+      "description": "Cash in and out by activity for a date range",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "summarize_column_by": {
+            "type": "string",
+            "description": "Split the columns by this (default Total)",
+            "enum": [
+              "Total",
+              "Month",
+              "Week",
+              "Days",
+              "Quarter",
+              "Year",
+              "Customers",
+              "Vendors",
+              "Classes",
+              "Departments",
+              "Employees",
+              "ProductsAndServices"
+            ]
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "trial_balance",
+      "description": "Debit and credit balance of every account",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "accounting_method": {
+            "type": "string",
+            "description": "Accrual (default) or Cash basis",
+            "enum": [
+              "Accrual",
+              "Cash"
+            ]
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "aged_receivables",
+      "description": "Unpaid invoices grouped by how overdue they are, per customer",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "report_date": {
+            "type": "string",
+            "description": "As of this date, YYYY-MM-DD"
+          },
+          "aging_period": {
+            "type": "integer",
+            "description": "Days in each age group (default 30)",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "num_periods": {
+            "type": "integer",
+            "description": "How many age groups (default 4)",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "customer": {
+            "type": "string",
+            "description": "Only this customer id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "create_invoice",
+      "description": "Create a sales invoice from a QuickBooks Invoice object (CustomerRef and Line are required); it is saved, not emailed (as an agent tool only when QUICKBOOKS_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "object",
+            "description": "Invoice: {\"CustomerRef\": {\"value\": \"58\"}, \"Line\": [{\"DetailType\": \"SalesItemLineDetail\", \"Amount\": 300, \"SalesItemLineDetail\": {\"ItemRef\": {\"value\": \"1\"}}}]}"
+          }
+        },
+        "required": [
+          "invoice"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "create_customer",
+      "description": "Create a customer from a QuickBooks Customer object (DisplayName is required) (as an agent tool only when QUICKBOOKS_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "object",
+            "description": "Customer: {\"DisplayName\": \"PT Maju Jaya\", \"PrimaryEmailAddr\": {\"Address\": \"finance@example.com\"}}"
+          }
+        },
+        "required": [
+          "customer"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "api_request",
+      "description": "Call any QuickBooks Online Accounting API endpoint that has no dedicated operation, e.g. path \"/companyinfo/<realm id>\". Only the API's own host is allowed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/companyinfo/<realm id>\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}
