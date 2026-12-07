@@ -1,0 +1,14 @@
+# List the newest open tickets.
+#   ZENDESK_SUBDOMAIN=... ZENDESK_EMAIL=... ZENDESK_API_TOKEN=... graphrt run zendesk/example.yaml --plugins .
+version: "1"
+name: zendesk-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: open, type: zendesk.search, query: "type:ticket status:open", sort_by: created_at, sort_order: desc }
+    - id: answer
+      type: answer
+      answer: "{{#open.data#}}"
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: answer }

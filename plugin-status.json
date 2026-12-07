@@ -200,6 +200,11 @@
     "reason": "Local only and deterministic; known series (lines, seasons) forecast exactly and the example ran live on 2026-12-07.",
     "tos_risk": "none"
   },
+  "freshdesk": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against fixtures shaped as in the Freshdesk API reference. Not yet run against a real Freshdesk account (needs a free trial account).",
+    "tos_risk": "none"
+  },
   "garment-segment": {
     "status": "beta",
     "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve.",
@@ -863,6 +868,11 @@
     "reason": "Official Data API only (captions.download works only for videos you can edit); checked live only with an invalid token.",
     "tos_risk": "low",
     "tos_notes": "Uses only captions.download (needs edit rights on the video); YouTube's policies forbid scraping transcripts of other videos, which this plugin does not do."
+  },
+  "zendesk": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against fixtures from Zendesk's published OpenAPI description. Not yet run against a real Zendesk account (needs a trial or sandbox account).",
+    "tos_risk": "none"
   },
   "zerobounce": {
     "status": "beta",

@@ -107,3 +107,5 @@ vendor's published API description or reference.
 |--------|--------|------------------------|
 | `xero` | beta | a free Xero Demo Company with a Custom Connection or an access token |
 | `quickbooks` | beta | a free QuickBooks sandbox company with an app and refresh token |
+| `zendesk` | beta | a Zendesk trial or sandbox account with API token access |
+| `freshdesk` | beta | a Freshdesk free trial account with an API key |

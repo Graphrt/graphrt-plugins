@@ -1,0 +1,14 @@
+# List the newest tickets.
+#   FRESHDESK_DOMAIN=... FRESHDESK_API_KEY=... graphrt run freshdesk/example.yaml --plugins .
+version: "1"
+name: freshdesk-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: tickets, type: freshdesk.list_tickets, limit: 10 }
+    - id: answer
+      type: answer
+      answer: "{{#tickets.data#}}"
+  edges:
+    - { source: start, target: tickets }
+    - { source: tickets, target: answer }

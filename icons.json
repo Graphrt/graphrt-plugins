@@ -233,6 +233,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "freshdesk": {
+    "source": "lucide",
+    "slug": "headset",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "garment-segment": {
     "source": "lucide",
     "slug": "shirt",
@@ -988,6 +994,12 @@
     "slug": "youtube",
     "version": "16.38.1",
     "color": "#FF0000"
+  },
+  "zendesk": {
+    "source": "simple-icons",
+    "slug": "zendesk",
+    "version": "16.38.1",
+    "color": "#03363D"
   },
   "zerobounce": {
     "source": "lucide",
