@@ -117,3 +117,21 @@ test("a full-number allowlist entry matches exactly; broad prefixes are refused"
   const broad = await runWablas("send_message", { phone: "+6281234567890", message: "Hi" }, { environment: { WABLAS_TOOL_ALLOW_SEND: "1", WABLAS_TOOL_RECIPIENT_ALLOWLIST: "+62*" } });
   assert.match(broad.error.message, /too broad/);
 });
+
+test("media sends need an https URL without credentials; text and caption lengths are capped", async () => {
+  const badUrls = ["http://example.com/a.png", "ftp://example.com/a.png", "file:///etc/passwd", "https://user:pw@example.com/a.png", "not a url", `https://example.com/${"a".repeat(2100)}`];
+  for (const badUrl of badUrls) {
+    for (const [operationName, field] of [["send_image", "image"], ["send_document", "document"], ["send_video", "video"]]) {
+      const outcome = await runWablas(operationName, { phone: "+6281234567890", [field]: badUrl, caption: "c" }, { source: "node" });
+      assert.equal(outcome.error?.kind, "invalid_input", `${operationName} ${badUrl.slice(0, 30)}`);
+      assert.equal(outcome.calls.length, 0);
+    }
+  }
+  const tooLong = await runWablas("send_message", { phone: "+6281234567890", message: "x".repeat(4097) }, { source: "node" });
+  assert.equal(tooLong.error?.kind, "invalid_input");
+  const longCaption = await runWablas("send_image", { phone: "+6281234567890", image: "https://example.com/a.png", caption: "c".repeat(1025) }, { source: "node" });
+  assert.equal(longCaption.error?.kind, "invalid_input");
+  const good = await runWablas("send_video", { phone: "+6281234567890", video: "https://example.com/a.mp4", caption: "Video" }, { source: "node" });
+  if (good.error) throw good.error;
+  assert.deepEqual(good.calls[0].json, { data: [{ phone: "6281234567890", video: "https://example.com/a.mp4", caption: "Video" }] });
+});

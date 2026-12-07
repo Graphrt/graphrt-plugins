@@ -22,7 +22,7 @@ describeRestPluginContract(pluginDefinition, {
       expect: { data: [{ id: "gid://shopify/Product/1" }] },
     },
     get_product: { args: { product_id: "gid://shopify/Product/1" }, request: graphql("get_product", { id: "gid://shopify/Product/1" }) },
-    list_orders: { args: { query: "financial_status:paid", reverse: false }, request: graphql("list_orders", { query: "financial_status:paid", reverse: false, first: 50 }) },
+    list_orders: { args: { query: "financial_status:paid", reverse: false }, request: graphql("list_orders", { query: "financial_status:paid", reverse: false, first: 10 }) },
     get_order: { args: { order_id: "gid://shopify/Order/1" }, request: graphql("get_order", { id: "gid://shopify/Order/1" }) },
     list_customers: { args: { query: "email:ana@example.com" }, request: graphql("list_customers", { query: "email:ana@example.com", reverse: true, first: 50 }) },
     get_customer: { args: { customer_id: "gid://shopify/Customer/1" }, request: graphql("get_customer", { id: "gid://shopify/Customer/1" }) },

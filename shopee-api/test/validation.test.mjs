@@ -17,6 +17,8 @@ const INVALID_INPUT_CASES = [
   ["get_item_list", { update_time_from: 1763424000000 }, /seconds/],
   ["get_item_list", { update_time_from: WINDOW_START + DAY, update_time_to: WINDOW_START }, /update_time_from/],
   ["get_item_base_info", { item_ids: [] }, /1-50/],
+  ["get_item_base_info", { item_ids: [1.5] }, /integer/],
+  ["get_item_base_info", { item_ids: ["12abc"] }, /integer/],
   ["get_item_base_info", { item_ids: Array.from({ length: 51 }, (_, index) => index + 1) }, /at most 50/],
   ["get_order_detail", { order_sns: ["A", ""] }, /invalid id|empty/],
   ["update_stock", { item_id: 1, stock_list: [] }, /at least one/],

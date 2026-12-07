@@ -53,7 +53,7 @@ export const sendingOperations = [
     run: async ({ client, args, signal }) => {
       const target = resolveChatTarget(args);
       if ((args.caption?.length ?? 0) > MAX_TEXT_LENGTH) throw tooLongText();
-      const attachment = await resolveAttachment(args.file, { allowedDirectories: client.settings.allowedFileDirectories, fetchImpl: client.fetchImpl, signal });
+      const attachment = await resolveAttachment(args.file, { allowedDirectories: client.settings.allowedFileDirectories, fetchImpl: client.fetchImpl, resolveHostAddresses: client.resolveHostAddresses, signal });
       try {
         const sendResult = await client.driver.sendFile({
           target,

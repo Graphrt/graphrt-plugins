@@ -51,6 +51,17 @@ Full operation reference: [OPERATIONS.md](OPERATIONS.md).
   (`https://auth.tiktok-shops.com/api/v2/token/get`). The plugin does not run it.
 - Call `get_authorized_shops` once and set `TIKTOK_SHOP_CIPHER` to your shop's `cipher`.
 
+**Scopes:** shop authorization (`get_authorized_shops`), product (search, read, inventory, price), order, fulfillment,
+return, and customer service (buyer messages). Enable only the scopes for the operations you use in Partner Center.
+
+**Pricing:** the Partner API is free to call. `update_price`, `update_inventory` and `ship_package` change what buyers
+pay and receive (node only); TikTok Shop's own seller fees are unaffected by this plugin.
+
+**Production note:** signing matches TikTok's published worked examples and is unit-tested, but this plugin has never
+been accepted by the live API (status `experimental`). Endpoint versions (`202309`, `202502`, `202507`, `202602`,
+`202606`) are fixed in the code: when TikTok retires one, the call fails with `invalid_input` or `not_found`, and
+`api_request` can reach the newer version meanwhile. Run a read against a test shop before you rely on it.
+
 ## Installation
 ```bash
 graphrt plugin install ./tiktok-shop-api

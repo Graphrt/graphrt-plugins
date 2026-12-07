@@ -83,7 +83,7 @@ async function createPostContainer(containerSettings, args) {
   if (args.media_type === "CAROUSEL") {
     containerForm.children = (await createCarouselChildren(containerSettings, args.carousel_items)).join(",");
   }
-  const [containerId] = await createContainers(containerSettings, [containerForm]);
+  const [containerId] = await createContainers(containerSettings, [containerForm], { nameIdOnFailure: true });
   return containerId;
 }
 
@@ -153,14 +153,22 @@ function createCarouselChildren(containerSettings, carouselItems) {
 
 // Creates every container first, then waits for all of them together against one
 // deadline, so a carousel of videos fits inside the plugin timeout.
-async function createContainers(containerSettings, containerForms) {
+// With nameIdOnFailure, a processing failure or timeout of the post's own container names its id, so the caller can
+// publish it later with `existing_container_id` (carousel children are not reusable on their own, so they skip this).
+async function createContainers(containerSettings, containerForms, { nameIdOnFailure = false } = {}) {
   const { client, signal } = containerSettings;
   const containerIds = [];
   for (const containerForm of containerForms) {
     const container = await client.request({ method: "POST", path: "/me/threads", form: containerForm, signal });
     containerIds.push(container.id);
   }
-  await Promise.all(containerIds.map((containerId) => waitForContainer(containerSettings, containerId)));
+  await Promise.all(
+    containerIds.map((containerId) =>
+      waitForContainer(containerSettings, containerId).catch((waitError) => {
+        throw nameIdOnFailure ? withContainerId(waitError, containerId) : waitError;
+      }),
+    ),
+  );
   return containerIds;
 }
 
@@ -174,4 +182,10 @@ function waitForContainer({ client, environment, signal, deadline }, containerId
     timeoutMs: Math.max(0, deadline - Date.now()),
     signal,
   });
+}
+
+function withContainerId(error, containerId) {
+  if (!(error instanceof PluginError)) return error;
+  const message = `${error.message} (container_id ${containerId}: nothing was published; if Threads finishes processing it, publish it with \`existing_container_id\`)`;
+  return new PluginError(message, { kind: error.kind, retryable: false });
 }

@@ -30,6 +30,9 @@ validates phone numbers (E.164) and holds the agent recipient allowlist.
 Full reference: [OPERATIONS.md](OPERATIONS.md). There is no `api_request`: Wablas runs several writes as GET
 (cancel, resend, blacklist), so a "read-only" GET passthrough would not be read-only.
 
+Media URLs must be https without a user name or password (Wablas downloads them), text is capped at 4096
+characters and captions at 1024; the plugin refuses anything else before the request.
+
 Numbers must be E.164 **with the `+`** (`+6281234567890`); the plugin sends the digits. National numbers
 (`0812...`) are refused, because Wablas accepts numbers "with the country code prefix or not" and would have to
 guess. The v2 endpoints take up to 50 rows per request; the plugin sends exactly one, so every recipient is checked.

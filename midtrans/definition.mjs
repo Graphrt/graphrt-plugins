@@ -16,6 +16,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { checkBodyStatusCodes } from "./lib/body-status-errors.mjs";
 import { addKeyModeHint } from "./lib/key-mode-hint.mjs";
+import { checkSnapAmounts } from "./lib/snap-amount-check.mjs";
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
@@ -166,7 +167,7 @@ const statusCheckedDefinition = checkBodyStatusCodes(restDefinition, {
   deny_transaction: ["200"],
   capture_transaction: ["200"],
 });
-const cappedDefinition = capToolAmounts(statusCheckedDefinition, {
+const cappedDefinition = capToolAmounts(checkSnapAmounts(statusCheckedDefinition), {
   operationNames: ["create_snap_transaction"],
   maxAmountEnv: "MIDTRANS_TOOL_MAX_AMOUNT",
   readCharges: (args) => [{ amount: args.gross_amount }],

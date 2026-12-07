@@ -62,3 +62,35 @@ test("GraphQL throttling and token errors are mapped", async () => {
     (error) => error.kind === "auth_error" && error.message.includes("Invalid API key"),
   );
 });
+
+test("create_product and update_product run as tools once SHOPIFY_TOOL_ALLOW_PRODUCTS=1", async () => {
+  const responses = [{ body: { data: { productCreate: { product: { id: "gid://shopify/Product/9" }, userErrors: [] } } } }];
+  const { result, calls } = await run("create_product", { product_title: "Kopi" }, { environment: { SHOPIFY_TOOL_ALLOW_PRODUCTS: "1" }, responses });
+  assert.equal(result.data.product.id, "gid://shopify/Product/9");
+  assert.equal(calls[0].json.variables.product.status, "DRAFT");
+});
+
+test("cancel_order orderCancelUserErrors become invalid_input and say nothing was changed", async () => {
+  const responses = [{ body: { data: { orderCancel: { job: null, orderCancelUserErrors: [{ field: ["orderId"], message: "Order is already cancelled", code: "INVALID" }] } } } }];
+  await assert.rejects(
+    run("cancel_order", { order_id: "gid://shopify/Order/1", reason: "CUSTOMER", restock: false }, { source: "node", responses }),
+    (error) => error.kind === "invalid_input" && error.message.includes("already cancelled") && error.message.includes("nothing was changed"),
+  );
+});
+
+test("list page sizes stay under Shopify's query cost limit: nested lists get small pages", async () => {
+  const pageSizeLimits = { list_products: 20, list_orders: 20, list_customers: 200, list_locations: 250 };
+  for (const [operationName, maxLimit] of Object.entries(pageSizeLimits)) {
+    const { calls } = await run(operationName, {});
+    const defaultFirst = calls[0].json.variables.first;
+    assert.ok(defaultFirst <= maxLimit, `${operationName} default page ${defaultFirst}`);
+    await assert.rejects(run(operationName, { limit: maxLimit + 1 }), (error) => error.kind === "invalid_input", `${operationName} above ${maxLimit}`);
+    const { calls: maxCalls } = await run(operationName, { limit: maxLimit });
+    assert.equal(maxCalls[0].json.variables.first, maxLimit);
+  }
+});
+
+test("the access token is not leaked in an error", async () => {
+  const responses = [{ status: 401, body: { errors: "[API] Invalid API key or access token shpat_fake" } }];
+  await assert.rejects(run("get_shop", {}, { responses }), (error) => error.kind === "auth_error" && !error.message.includes("shpat_fake"));
+});

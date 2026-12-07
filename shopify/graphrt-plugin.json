@@ -75,8 +75,8 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
-            "default": 50
+            "maximum": 20,
+            "default": 10
           },
           "access_token": {
             "type": "string",
@@ -136,7 +136,7 @@
     {
       "kind": "shopify.list_orders",
       "title": "List orders",
-      "description": "List orders, newest first (orders older than 60 days need the read_all_orders scope)",
+      "description": "List orders, newest first, with their first 10 line items (get_order returns up to 50); orders older than 60 days need the read_all_orders scope",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -158,8 +158,8 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
-            "default": 50
+            "maximum": 20,
+            "default": 10
           },
           "access_token": {
             "type": "string",
@@ -241,7 +241,7 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
+            "maximum": 200,
             "default": 50
           },
           "access_token": {
@@ -774,8 +774,8 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
-            "default": 50
+            "maximum": 20,
+            "default": 10
           }
         },
         "required": []
@@ -800,7 +800,7 @@
     },
     {
       "name": "list_orders",
-      "description": "List orders, newest first (orders older than 60 days need the read_all_orders scope)",
+      "description": "List orders, newest first, with their first 10 line items (get_order returns up to 50); orders older than 60 days need the read_all_orders scope",
       "parameters": {
         "type": "object",
         "properties": {
@@ -821,8 +821,8 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
-            "default": 50
+            "maximum": 20,
+            "default": 10
           }
         },
         "required": []
@@ -868,7 +868,7 @@
             "type": "integer",
             "description": "Maximum items per page (sent as `variables.first`)",
             "minimum": 1,
-            "maximum": 250,
+            "maximum": 200,
             "default": 50
           }
         },

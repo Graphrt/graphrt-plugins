@@ -86,6 +86,10 @@ The example finds the district Coblong in Kota Bandung and lists its villages.
   code: "{{#place.data.regions.0.code#}}"
 ```
 
+### Credentials, scopes and pricing
+
+None: no API key, no scopes, free (the dataset is MIT-licensed and fetched from GitHub's raw file host, which has its own rate limits; the disk cache avoids repeat downloads).
+
 ## Agent policy
 All operations are reads of public data and are agent tools. Nothing writes, sends or costs money. The plugin needs
 no secrets and reads no files except its own optional cache directory.

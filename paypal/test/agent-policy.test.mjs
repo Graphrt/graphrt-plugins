@@ -68,3 +68,19 @@ test("api_request as a tool only reaches allowlisted read paths", async () => {
   const { calls } = await run("api_request", { path: "/v1/reporting/balances" }, { responses: [{ body: {} }] });
   assert.equal(calls.length, 2);
 });
+
+test("agent invoices need PAYPAL_TOOL_ALLOW_INVOICES and are sent once: no PayPal-Request-Id, so no retry", async () => {
+  const item = { name: "Kopi", quantity: "1", unit_amount: { currency_code: "USD", value: "9.00" } };
+  const environment = { PAYPAL_TOOL_MAX_AMOUNT: "50", PAYPAL_TOOL_ALLOWED_CURRENCIES: "USD" };
+  await assert.rejects(run("create_invoice", { currency_code: "USD", items: [item] }, { environment }), isDenied("PAYPAL_TOOL_ALLOW_INVOICES"));
+  const { calls } = await run("create_invoice", { currency_code: "USD", items: [item] }, { environment: { ...environment, PAYPAL_TOOL_ALLOW_INVOICES: "1" } });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].headers["paypal-request-id"], undefined);
+});
+
+test("payments carry PayPal-Request-Id for nodes, and effects mark orders and invoices as pay", async () => {
+  const { calls } = await run("refund_capture", { capture_id: "CAP1" }, { source: "node" });
+  assert.equal(calls[1].headers["paypal-request-id"]?.length, 36);
+  const effectsByName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["create_order", "create_invoice"]) assert.ok(effectsByName.get(name)?.includes("pay"), name);
+});

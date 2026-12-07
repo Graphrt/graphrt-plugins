@@ -45,8 +45,10 @@ const publishVideoOperation = {
     const platforms = args.platforms?.length ? [...new Set(args.platforms)] : [...SOCIAL_PLATFORMS];
     const resolved = await client.fileAccess.resolveInputFile(args.video, { parameterName: "video", extensions: ["mp4"] });
     const video = { path: resolved.path, fileName: resolved.path.split(/[\\/]/).pop(), sizeBytes: resolved.sizeBytes };
+    const title = args.video_title.trim();
+    if (!title) throw invalidInput("`video_title` must not be blank");
     const post = {
-      title: args.video_title.trim(),
+      title,
       caption: (args.caption ?? "").trim(),
       hashtags: readHashtags(args.hashtags),
       visibility,

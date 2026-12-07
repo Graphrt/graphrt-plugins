@@ -19,9 +19,9 @@ const PAGE_INFO = "pageInfo { hasNextPage endCursor }";
 const MONEY = "shopMoney { amount currencyCode }";
 const PRODUCT_FIELDS = `id title handle status vendor productType tags totalInventory createdAt updatedAt
   variants(first: 20) { nodes { id title sku price inventoryQuantity inventoryItem { id } } }`;
-const ORDER_FIELDS = `id name email createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus note tags
+const orderFields = (lineItemCount) => `id name email createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus note tags
   totalPriceSet { ${MONEY} } currentTotalPriceSet { ${MONEY} } totalRefundedSet { ${MONEY} }
-  customer { id displayName } lineItems(first: 50) { nodes { id title sku quantity currentQuantity originalUnitPriceSet { ${MONEY} } } }`;
+  customer { id displayName } lineItems(first: ${lineItemCount}) { nodes { id title sku quantity currentQuantity originalUnitPriceSet { ${MONEY} } } }`;
 const CUSTOMER_FIELDS = `id displayName firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber }
   numberOfOrders amountSpent { amount currencyCode } tags createdAt updatedAt`;
 
@@ -38,15 +38,17 @@ export function resolveShopOrigin(environment) {
   return `https://${shopDomain}`;
 }
 
-function connectionPages(connectionPath) {
+// Shopify rejects a query whose requested cost is over 1000 points (MAX_COST_EXCEEDED), and the cost counts first x the
+// nested connection sizes, so lists that embed variants or line items get a smaller page size than flat lists.
+function connectionPages(connectionPath, { defaultLimit = 50, maxLimit = 250 } = {}) {
   return {
     dataPath: `data.${connectionPath}.nodes`,
     cursorPath: `data.${connectionPath}.pageInfo.endCursor`,
     hasMorePath: `data.${connectionPath}.pageInfo.hasNextPage`,
     cursorParam: "variables.after",
     limitParam: "variables.first",
-    defaultLimit: 50,
-    maxLimit: 250,
+    defaultLimit,
+    maxLimit,
   };
 }
 
@@ -73,7 +75,7 @@ const readOperations = [
     query: `query Products($first: Int!, $after: String, $query: String, $reverse: Boolean) {
   products(first: $first, after: $after, query: $query, reverse: $reverse, sortKey: CREATED_AT) { nodes { ${PRODUCT_FIELDS} } ${PAGE_INFO} } }`,
     params: { query: searchQuery, reverse },
-    response: connectionPages("products"),
+    response: connectionPages("products", { defaultLimit: 10, maxLimit: 20 }),
   }),
   graphqlQuery({
     name: "get_product",
@@ -86,17 +88,17 @@ const readOperations = [
   graphqlQuery({
     name: "list_orders",
     title: "List orders",
-    description: "List orders, newest first (orders older than 60 days need the read_all_orders scope)",
+    description: "List orders, newest first, with their first 10 line items (get_order returns up to 50); orders older than 60 days need the read_all_orders scope",
     query: `query Orders($first: Int!, $after: String, $query: String, $reverse: Boolean) {
-  orders(first: $first, after: $after, query: $query, reverse: $reverse, sortKey: CREATED_AT) { nodes { ${ORDER_FIELDS} } ${PAGE_INFO} } }`,
+  orders(first: $first, after: $after, query: $query, reverse: $reverse, sortKey: CREATED_AT) { nodes { ${orderFields(10)} } ${PAGE_INFO} } }`,
     params: { query: variable("query", { type: "string", description: "e.g. financial_status:paid fulfillment_status:unfulfilled created_at:>2026-11-01" }), reverse },
-    response: connectionPages("orders"),
+    response: connectionPages("orders", { defaultLimit: 10, maxLimit: 20 }),
   }),
   graphqlQuery({
     name: "get_order",
     title: "Get order",
     description: "Retrieve an order with its line items",
-    query: `query Order($id: ID!) { order(id: $id) { ${ORDER_FIELDS} shippingAddress { name address1 city province country zip } } }`,
+    query: `query Order($id: ID!) { order(id: $id) { ${orderFields(50)} shippingAddress { name address1 city province country zip } } }`,
     params: { order_id: gid("id", "Order") },
     response: { dataPath: "data.order" },
   }),
@@ -107,7 +109,7 @@ const readOperations = [
     query: `query Customers($first: Int!, $after: String, $query: String, $reverse: Boolean) {
   customers(first: $first, after: $after, query: $query, reverse: $reverse, sortKey: CREATED_AT) { nodes { ${CUSTOMER_FIELDS} } ${PAGE_INFO} } }`,
     params: { query: variable("query", { type: "string", description: "e.g. email:ana@example.com or country:Indonesia" }), reverse },
-    response: connectionPages("customers"),
+    response: connectionPages("customers", { maxLimit: 200 }),
   }),
   graphqlQuery({
     name: "get_customer",

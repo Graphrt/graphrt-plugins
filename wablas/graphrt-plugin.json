@@ -132,10 +132,12 @@
           "message": {
             "type": "string",
             "minLength": 1,
-            "description": "Message text"
+            "maxLength": 4096,
+            "description": "Message text (up to 4096 characters)"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           },
           "access_token": {
@@ -179,10 +181,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Caption (up to 1024 characters)"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           },
           "access_token": {
@@ -226,10 +230,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Document name / caption"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           },
           "access_token": {
@@ -273,10 +279,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Caption"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           },
           "access_token": {
@@ -447,10 +455,12 @@
           "message": {
             "type": "string",
             "minLength": 1,
-            "description": "Message text"
+            "maxLength": 4096,
+            "description": "Message text (up to 4096 characters)"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           }
         },
@@ -479,10 +489,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Caption (up to 1024 characters)"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           }
         },
@@ -511,10 +523,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Document name / caption"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           }
         },
@@ -543,10 +557,12 @@
           },
           "caption": {
             "type": "string",
+            "maxLength": 1024,
             "description": "Caption"
           },
           "ref_id": {
             "type": "string",
+            "maxLength": 100,
             "description": "Your reference, to find the message in reports"
           }
         },

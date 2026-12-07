@@ -45,10 +45,24 @@ No `npm install` needed: the plugin has no dependencies.
 | `PAYPAL_TOOL_ALLOWED_RETURN_HOSTS` | no | Comma-separated hosts agent orders may use in `return_url` / `cancel_url` (any https host when unset) |
 | `PAYPAL_TOOL_API_EXTRA_PATHS` | no | More GET paths agents may reach with `api_request`, comma-separated, `*` = one segment |
 
+## Credentials
 **Getting credentials:** developer.paypal.com → Apps & Credentials → Create App (Sandbox or Live tab) → copy the
 client id and secret. The app needs the features you use enabled (Invoicing, Payouts, Transaction Search for
 `list_transactions` and balances). Payouts must be enabled on the live account by PayPal.
 
+**Sandbox vs live:** the plugin uses the sandbox host and sandbox credentials unless `PAYPAL_ENV=live`; an invalid value is refused rather than guessed. Sandbox and live use different client ids and secrets, so a sandbox credential with `PAYPAL_ENV=live` fails with `auth_error`. Set `PAYPAL_ENV=live` only in deployments that should move real money.
+
+## Scopes
+| Operations | App feature needed |
+|---|---|
+| Orders, captures, authorizations, refunds | Accept payments (default) |
+| `list_invoices`, `get_invoice`, `create_invoice`, `send_invoice` | Invoicing |
+| `create_payout`, `get_payout_batch` | Payouts (approval by PayPal on live) |
+| `get_balances`, `list_transactions` | Transaction Search (live data can lag up to 3 hours) |
+
+A feature the app lacks is a 403 `permission_denied`.
+
+## Pricing
 **Pricing:** API calls are free; PayPal charges its fees on received payments and on payouts.
 
 ## Quick Start

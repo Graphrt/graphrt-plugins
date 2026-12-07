@@ -84,3 +84,21 @@ test("api_request strips client_secret for tools", async () => {
   const { result } = await run("api_request", { path: "/v1/invoices/in_1" }, { responses: [{ body: { id: "in_1", payment_intent: { client_secret: "s" } } }] });
   assert.equal(JSON.stringify(result.data).includes("client_secret"), false);
 });
+
+test("agent writes need STRIPE_TOOL_ALLOW_WRITE and every create sends a fresh Idempotency-Key", async () => {
+  await assert.rejects(run("create_customer", { email: "ana@example.com" }), isDenied("STRIPE_TOOL_ALLOW_WRITE"));
+  await assert.rejects(run("create_invoice", { customer: "cus_1" }), isDenied("STRIPE_TOOL_ALLOW_WRITE"));
+  const first = await run("create_customer", { email: "ana@example.com" }, { environment: { STRIPE_TOOL_ALLOW_WRITE: "1" } });
+  const second = await run("create_customer", { email: "ana@example.com" }, { environment: { STRIPE_TOOL_ALLOW_WRITE: "1" } });
+  const firstKey = first.calls[0].headers["idempotency-key"];
+  assert.equal(typeof firstKey, "string");
+  assert.notEqual(firstKey, second.calls[0].headers["idempotency-key"]);
+});
+
+test("agent tools that pay or write carry the right effects; money movement is node only", () => {
+  const effectsByName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["create_payment_intent", "create_payment_link", "create_invoice"]) assert.ok(effectsByName.get(name)?.includes("pay"), name);
+  for (const name of ["confirm_payment_intent", "capture_payment_intent", "cancel_payment_intent", "pay_invoice", "create_refund", "cancel_subscription", "send_invoice", "finalize_invoice"]) {
+    assert.equal(pluginDefinition.operations.find((operation) => operation.name === name).nodeOnly, true, name);
+  }
+});

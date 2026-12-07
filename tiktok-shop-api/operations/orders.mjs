@@ -4,7 +4,7 @@
  * workflow. The searches are POST-only reads, sent with `idempotent: true` so transient failures are retried.
  */
 import { pathSegment } from "../lib/shared/path.mjs";
-import { toPageTokenPage } from "../lib/client.mjs";
+import { rejectInput, toPageTokenPage } from "../lib/client.mjs";
 import { optionalUnixSeconds, requireNumericId, requireNumericIds, requireOrderedRange } from "../lib/validation.mjs";
 
 const ORDER_STATUSES = ["UNPAID", "ON_HOLD", "AWAITING_SHIPMENT", "PARTIALLY_SHIPPING", "AWAITING_COLLECTION", "IN_TRANSIT", "DELIVERED", "COMPLETED", "CANCELLED"];
@@ -101,6 +101,7 @@ export const orderOperations = [
     },
     run: async ({ client, args, signal }) => {
       const path = `/fulfillment/202309/packages/${pathSegment(requireNumericId("package_id", args.package_id))}/ship`;
+      checkShipmentChoice(args);
       const json = { handover_method: args.handover_method, pickup_slot: args.pickup_slot, self_shipment: args.self_shipment };
       const body = await client.shop.request({ method: "POST", path, json, signal });
       return { data: body?.data ?? {} };
@@ -146,4 +147,22 @@ function readTimeFilters(args) {
 
 function optionalNumericIds(argumentName, ids) {
   return ids === undefined || ids.length === 0 ? undefined : requireNumericIds(argumentName, ids, MAX_RETURN_FILTER_IDS);
+}
+
+/**
+ * Checks the shipping choice before a package is shipped: seller shipping (`self_shipment`) needs a tracking number and
+ * a shipping provider and cannot be combined with TikTok Shipping's pickup options.
+ *
+ * @param args - ship_package arguments (object)
+ * @throws PluginError kind `invalid_input` - On a mixed or incomplete choice
+ */
+export function checkShipmentChoice(args) {
+  if (args.self_shipment === undefined) return;
+  if (args.handover_method !== undefined || args.pickup_slot !== undefined) {
+    rejectInput("`self_shipment` (seller shipping) cannot be combined with `handover_method` or `pickup_slot` (TikTok Shipping)");
+  }
+  for (const field of ["tracking_number", "shipping_provider_id"]) {
+    const value = args.self_shipment?.[field];
+    if (typeof value !== "string" || value.trim() === "") rejectInput(`\`self_shipment.${field}\` must be a non-empty string`);
+  }
 }
