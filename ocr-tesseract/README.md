@@ -81,6 +81,14 @@ Common `psm` values: 3 automatic (default), 4 one column, 6 one uniform block, 7
 - **Agents vs nodes:** both operations are tools. `save_output` only adds new files with generated names to the
   output directory (setting `OCR_TESSERACT_OUTPUT_DIR` is the opt-in), created exclusively, never overwriting.
 
+## Credentials, scopes and pricing
+- **Credentials:** none. There is no token, no account and no network access (`localOnly`, `noCredentials`).
+- **Scopes:** none; access is limited to the directories named in `OCR_TESSERACT_INPUT_DIRS` (read) and `OCR_TESSERACT_OUTPUT_DIR` (new files).
+- **Pricing:** free; everything runs on this machine.
+
+## Agent policy
+Both operations are available to agents. `ocr` only reads allowlisted files; with `save_output` it adds new, generated-name files to `OCR_TESSERACT_OUTPUT_DIR` and never overwrites. Nothing is deleted, sent or paid, so no opt-in env is needed.
+
 ## Errors
 | Kind | When |
 |------|------|

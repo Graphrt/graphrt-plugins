@@ -201,3 +201,11 @@ test("a sequence over THREE_RENDER_MAX_OUTPUT_BYTES is invalid_input and removed
     await assert.rejects(runOperation("render_scene", { scene: SCENE, format: "png_sequence" }, AS_TOOL), { kind: "invalid_input", message: /over the 10240-byte limit/ });
     assert.deepEqual(await readdir(outputDirectory), []);
   }));
+
+test("a PNG sequence with too many frames is refused before anything is rendered or written", () =>
+  withFakes({}, async ({ runOperation, outputDirectory, runner }) => {
+    await assert.rejects(runOperation("render_scene", { scene: { ...SCENE, duration: 30, fps: 60 }, format: "png_sequence" }, AS_TOOL), { kind: "invalid_input", message: /at most 900 frames/ });
+    await assert.rejects(runOperation("render_scene", { scene: { ...SCENE, duration: 20, fps: 30, width: 4096, height: 4096 }, format: "png_sequence" }, AS_TOOL), { kind: "invalid_input", message: /too much to disk/ });
+    assert.equal(runner.jobs.length, 0);
+    assert.deepEqual(await readdir(outputDirectory), []);
+  }));

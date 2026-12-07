@@ -6,12 +6,20 @@ import { buildNameHint, OUTPUT_NAME_PARAMETER } from "../lib/file-access.mjs";
 import { invalidInput } from "../lib/errors.mjs";
 import { assertRasterFormat } from "../lib/raster-format.mjs";
 import { normalizeHexColor } from "../lib/colors.mjs";
+import { readImageDimensions } from "../lib/image-dimensions.mjs";
 
 const INPUT_PARAMETER = { type: "string", description: "PDF file inside PDF_TOOLS_INPUT_DIRS (or PDF_TOOLS_OUTPUT_DIR); absolute, ~/..., or relative to the first input directory" };
 const PASSWORD_PARAMETER = { type: "string", format: "password", description: "Only for a PDF that asks for a password when you open it, or to lift the restrictions its publisher set: that password. It is used to open the file and is not saved or shown anywhere. Most protected PDFs open without one; leave this empty for them" };
 const PAGES_PARAMETER = { type: "string", description: "Pages such as \"1-3,5,8-\" (1-based; default: all pages)" };
 const MAX_MERGE_INPUTS = 50;
 const MAX_IMAGES = 200;
+// pdf-lib inflates a PNG fully into memory (width x height x channels); the header says how big that gets.
+const MAX_PNG_PIXELS = 40_000_000;
+
+function assertPngWithinPixels(bytes, label) {
+  const { width, height } = readImageDimensions(bytes, "png");
+  if (width * height > MAX_PNG_PIXELS) throw invalidInput(`${label} is ${width}x${height} pixels, over the ${MAX_PNG_PIXELS}-pixel limit for PNG images; use a smaller image or a jpeg`);
+}
 
 const infoOperation = {
   name: "info",
@@ -182,7 +190,12 @@ const imagesToPdfOperation = {
   run: async ({ client, args, signal }) => {
     if (args.images.length === 0) throw invalidInput("`images` needs at least one image");
     const files = await client.readInputs(args.images, (rawPath, index) => client.fileAccess.readInputFile(rawPath, { parameterName: `images[${index}]` }));
-    const images = files.map(({ bytes }, index) => ({ bytes, format: assertRasterFormat(bytes, ["jpeg", "png"], `\`images[${index}]\``) }));
+    const images = files.map(({ bytes }, index) => {
+      const label = `\`images[${index}]\``;
+      const format = assertRasterFormat(bytes, ["jpeg", "png"], label);
+      if (format === "png") assertPngWithinPixels(bytes, label);
+      return { bytes, format };
+    });
     const { data, outputs } = await client.runTask("images_to_pdf", { images, pageSize: args.page_size, margin: args.margin }, signal);
     const [outputFile] = await client.saveOutputs(outputs, [buildNameHint(args.output_name ?? "images")]);
     return { data: { ...outputFile, ...data } };

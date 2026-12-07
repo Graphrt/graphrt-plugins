@@ -32,6 +32,21 @@ graphrt plugin install ./macos-notifications
 
 Local only: the plugin asks graphrt for no network access and no secrets.
 
+## Credentials
+None. The plugin asks graphrt for no network access and no secrets (`localOnly`, `noCredentials`).
+
+## Scopes
+No API scopes. macOS itself decides whether a notification from `osascript` is shown (notification permission,
+Focus modes).
+
+## Pricing
+Free. No network calls and no paid service.
+
+## Agent policy
+`notify` is open to agents but rate limited (`MACOS_NOTIFICATIONS_TOOL_RATE_LIMIT`, default 6 a minute, 1 to 120);
+workflow nodes are not limited. It posts local text only and reads nothing, so it has no `toolPolicy` opt-in and is
+not `nodeOnly`. There is no `api_request`.
+
 ## Quick Start
 ```bash
 graphrt run macos-notifications/example.yaml --plugins .

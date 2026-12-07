@@ -58,8 +58,11 @@ using the network.
 - `argPattern`: any argument after the prefix must match this regular expression **whole** (it is anchored as
   `^(?:pattern)$`). Without it, no extra arguments are allowed at all.
 - `maxExtraArgs`: most arguments after the prefix (default 16 with a pattern, 0 without, at most 64).
-- A call is allowed when any rule matches. Agents can never set `env`, and may not run a program whose real file
-  or directory the plugin's user can write (it could be swapped); nodes may.
+- `allowStdin`: an agent's `stdin` is refused unless the rule sets this to `true` (default `false`), because input is
+  data the program interprets.
+- A call is allowed when any rule matches. Agents can never set `env`, and may not run a program whose real file,
+  or any directory above it or above the symlink that names it, the plugin's user can write (it could be swapped);
+  nodes may.
 - A malformed value fails only agent calls (`invalid_input` or `setup_required`), never workflow nodes.
 
 **Never give agents** (no rule makes these safe): shells (`sh`, `bash`, `zsh`), interpreters (`python`, `node`,
@@ -68,6 +71,21 @@ using the network.
 arbitrary files or read secrets. `git` in particular runs code from the repository's own config (for example
 `core.fsmonitor`, `core.sshCommand` and hooks), so even `git status` with a fixed prefix can execute whatever the
 repository says. Prefer small, purpose-built scripts with fixed behaviour.
+
+## Credentials and scopes
+None. The plugin holds no secrets and asks graphrt for no network access. Any credential a program needs must be
+passed by a workflow node in `env` (use a name containing `TOKEN`, `SECRET`, `PASSWORD` or `API_KEY` so it is
+redacted from output) or live in the program's own configuration under `HOME`.
+
+## Pricing
+Free. Cost is whatever the programs you allowlist use (CPU, network, paid services they call).
+
+## Agent policy
+`run_command` is a workflow-node operation first. Agents are refused unless `SHELL_EXEC_TOOL_RULES` allows the exact
+executable, argument prefix and (pattern-checked) extra arguments, and then only for programs the user cannot
+replace; agents never set `env`, and `stdin` only when the rule says `allowStdin`. Write rules as narrowly as the
+workflow allows, put options in `argsPrefix`, and make `argPattern` reject anything starting with `-`. Treat every
+agent-supplied argument as hostile.
 
 ## Quick Start
 ```bash
@@ -101,9 +119,10 @@ The timeout parameter is `command_timeout_ms` because graphrt keeps `timeout_ms`
   it is given; the directory limits where it starts, not what it touches.
 - **Clean environment:** the child gets only `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, `HOME`, `LANG` and the node's
   `env`. `HOME` is your real home directory, so programs read your dotfiles and configuration there. The plugin's
-  own variables (and any secret in them) are never inherited. A node's `env` may not set loader or interpreter
-  start-up variables (`LD_*`, `DYLD_*`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `BASH_ENV`, `GIT_CONFIG_*`,
-  `GIT_SSH_COMMAND` and similar), which would make any program run other code.
+  own variables (and any secret in them) are never inherited. A node's `env` may not set `PATH` or `HOME`, nor loader, interpreter,
+  shell or helper-program variables (`LD_*`, `DYLD_*`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `BASH_ENV`,
+  `SHELLOPTS`, `PS4`, `GIT_CONFIG_*`, `GIT_SSH_COMMAND`, `GIT_PAGER`, `EDITOR`, `PAGER`, `LESSOPEN`, `XDG_CONFIG_HOME`
+  and similar, in any letter case), which would make any program run other code.
 - **Redaction:** values of variables whose names look secret (`TOKEN`, `SECRET`, `PASSWORD`, `PASSPHRASE`,
   `API_KEY`, `PRIVATE_KEY`, `CREDENTIAL`, `AUTH`), from the plugin's environment and the node's `env`, are replaced
   with `[redacted]` in stdout, stderr and the echoed arguments. Other values are not redacted, and a program can

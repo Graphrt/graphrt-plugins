@@ -38,6 +38,33 @@ Install **Upwork** from the Plugins page, then open Connections > MCP servers an
 ## Configuration
 No settings. The sign-in happens in your browser; the tokens are kept in the OS keychain.
 
+## Credentials
+Your own Upwork account, signed in with OAuth in the browser from Connections > MCP servers. The plugin holds no
+API key or secret and the manifest asks for network access only (`permissions.secrets` is not requested). graphrt
+keeps the tokens in the OS keychain and revokes them when you remove the plugin.
+
+## Scopes
+Upwork decides what the sign-in grants, and tools are role scoped: a client account can post jobs, search
+freelancers, review proposals and invite; a freelancer or agency account can search jobs, write proposals and answer
+offers. Messaging works for every role. Review the consent screen Upwork shows when you sign in.
+
+## Pricing
+The plugin is free. Upwork's own rules apply to your account: Connects are spent when a proposal is submitted
+(the proposal preview shows the cost), and Upwork limits how often searches and writes may run (see
+https://www.upwork.com/ai/mcp).
+
+## Agent policy
+There is no node code and no `api_request`. The manifest sets approval `ask` for every tool except `find_*`,
+`get_*`, `list_*` and `search_*`, so every write (proposals, messages, job posts, invitations) needs your approval.
+Writes go through Upwork's preview and `confirm_preview`. Offers, accepting offers and payments are never completed
+by the server: it returns a `finalize_url` that you open on upwork.com. You can allow a single tool in Connections >
+MCP servers > Approvals.
+
+## Errors
+The server's own errors are shown as returned (`isError`, `status`, `error_code`, `trace_id`). A sign-in that has
+expired or was revoked needs **Sign in to upwork** again; `retry_after_seconds` means Upwork is rate limiting you, so
+wait before retrying.
+
 ## License and attribution
 The guide and the templates are adapted from the [Upwork Agent Plugin](https://github.com/upwork/upwork-agent-plugin)
 (Apache-2.0, Copyright Upwork Inc.): see [`NOTICE`](NOTICE), [`LICENSE`](LICENSE) and the unmodified copies in

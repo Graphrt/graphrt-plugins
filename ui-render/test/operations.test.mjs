@@ -94,3 +94,12 @@ test("manifest: local only, five nodes and tools", () => {
   assert.deepEqual(manifest.tools.map((tool) => tool.name), ["show_adaptive_card", "show_chart", "show_table", "show_stats", "show_diagram"]);
   assert.deepEqual(manifest.nodes.map((node) => node.kind), ["ui-render.show_adaptive_card", "ui-render.show_chart", "ui-render.show_table", "ui-render.show_stats", "ui-render.show_diagram"]);
 });
+
+test("show_adaptive_card and show_table refuse absurdly deep nesting with a plain error, not a stack overflow", async () => {
+  let deepElement = { type: "TextBlock", text: "x" };
+  for (let level = 0; level < 20000; level += 1) deepElement = { type: "Container", items: [deepElement] };
+  await assert.rejects(runOperation("show_adaptive_card", { card: { type: "AdaptiveCard", version: "1.5", body: [deepElement] } }, asNode), { kind: "invalid_input", message: /nested too deeply/ });
+  let deepValue = [];
+  for (let level = 0; level < 50000; level += 1) deepValue = [deepValue];
+  await assert.rejects(runOperation("show_table", { rows: [{ a: deepValue }] }, asNode), { kind: "invalid_input" });
+});

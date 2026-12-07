@@ -58,7 +58,9 @@ test("the render arguments make H.264 + AAC 1080x1920 at 30 fps from the gradien
   assert.deepEqual(args.slice(-2), ["-n", "file:/out/x.mp4"]);
   assert.equal(args.includes("-stream_loop"), false);
   const withMusic = buildRenderArguments({ visual: niche.visual, seconds: 18, seed: 7, voicePath: "/tmp/v.wav", assPath: "/tmp/m.ass", musicPath: "/music/a.mp3", outputPath: "/out/x.mp4", platform: "linux" });
-  assert.deepEqual(withMusic.slice(withMusic.indexOf("-stream_loop"), withMusic.indexOf("-stream_loop") + 4), ["-stream_loop", "-1", "-i", "file:/music/a.mp3"]);
+  assert.deepEqual(withMusic.slice(withMusic.indexOf("-stream_loop"), withMusic.indexOf("-stream_loop") + 4), ["-stream_loop", "-1", "-protocol_whitelist", "file"]);
+  assert.ok(withMusic.includes("-format_whitelist"), "music is read with a demuxer allowlist");
+  assert.equal(withMusic[withMusic.indexOf("file:/music/a.mp3") - 1], "-i");
   assert.match(withMusic[withMusic.indexOf("-filter_complex") + 1], /\[2:a\]aresample=48000,volume=0\.12,afade=t=out:st=16\.50:d=1\.5\[music\];\[voice\]\[music\]amix=inputs=2:duration=first:normalize=0\[a\]$/);
   assert.equal(buildBackgroundSource({ ...niche.visual, background: "spiral" }, 15, 1).includes("type=spiral"), true);
 });

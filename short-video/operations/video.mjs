@@ -56,7 +56,7 @@ const renderVideoOperation = {
     for (const [index, overlay] of wanted.entries()) {
       const file = await client.fileAccess.resolveInputFile(overlay.clip, { parameterName: `overlays[${index}].clip`, extensions: OVERLAY_EXTENSIONS });
       if (file.path.toLowerCase().endsWith(".json") && basename(file.path) !== SEQUENCE_FILE_NAME) throw invalidInput(`overlays[${index}].clip: only a .mov, a .webm or a PNG sequence's ${SEQUENCE_FILE_NAME} is an overlay clip`);
-      const sequence = basename(file.path) === SEQUENCE_FILE_NAME ? await readSequence(file.path) : null;
+      const sequence = basename(file.path) === SEQUENCE_FILE_NAME ? await readSequence(file.path, { maxTotalBytes: client.settings.files.maxInputBytes }) : null;
       overlays.push({ ...overlay, path: file.path, sequence, clipName: sequence ? basename(dirname(file.path)) : basename(file.path) });
     }
     const result = await produceVideo(client, { niche, script, musicPath: music?.path ?? null, overlays, preview: args.preview === true, signal });

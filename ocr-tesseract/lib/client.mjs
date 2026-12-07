@@ -130,6 +130,6 @@ export function describeFailure(displayName, { exitCode, signalCode, stderr }, s
   const detail = redactPaths(firstLines).slice(0, 300) || (signalCode ? `stopped by ${signalCode}` : `exit code ${exitCode}`);
   const fullText = String(stderr ?? "");
   if (/Library not loaded|error while loading shared libraries|image not found|Failed loading language|Error opening data file/i.test(fullText)) return setupRequired(`${displayName} cannot run: ${detail}. ${setupHint}`);
-  if (/Wrong page range|Couldn't open file|Syntax Error|Error in pixReadStream|Unsupported image type|Image file .* cannot be read/i.test(fullText)) return invalidInput(`${displayName} could not read the input: ${detail}`);
+  if (/Wrong page range|Incorrect password|Command Line Error|Couldn't open file|Syntax Error|Error in pixReadStream|Unsupported image type|Image file .* cannot be read/i.test(fullText)) return invalidInput(`${displayName} could not read the input: ${detail}`);
   return operationFailed(`${displayName} failed: ${detail}`);
 }

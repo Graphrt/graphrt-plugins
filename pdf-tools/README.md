@@ -118,7 +118,7 @@ Paths may be absolute, `~/...`, or relative to the first input directory. An out
   plugin. Between two polls a very fast allocation can overshoot the budget briefly. pdfjs runs with `isEvalSupported: false`, no font
   loading and no XFA; its console output goes to the child's ignored stdout, never the protocol.
 - **Caps:** input/output bytes, total input bytes per call, pages per document (`PDF_TOOLS_MAX_PAGES`), 50 merge inputs, 200 split outputs,
-  200 images, `max_chars` of text.
+  200 images, 40 million pixels per PNG in `images_to_pdf` (checked from the header before decoding), `max_chars` of text.
 - **Outputs:** always new files with generated names, created exclusively (`wx`), never overwriting anything. A
   `split` that fails partway removes the parts it already wrote and names them in the error.
 - **Hard links:** inputs with more than one hard link are refused, since a hard link inside an allowed directory
@@ -129,6 +129,14 @@ Paths may be absolute, `~/...`, or relative to the first input directory. An out
   ([Protected PDFs](#protected-pdfs)).
 - **Agents vs nodes:** all operations are available as tools; they only read allowlisted files and add new files to
   the output directory (setting `PDF_TOOLS_OUTPUT_DIR` is the opt-in for writing).
+
+## Credentials, scopes and pricing
+- **Credentials:** none. There is no token, no account and no network access (`localOnly`, `noCredentials`).
+- **Scopes:** none; access is limited to the directories named in `PDF_TOOLS_INPUT_DIRS` (read) and `PDF_TOOLS_OUTPUT_DIR` (new files).
+- **Pricing:** free; everything runs on this machine.
+
+## Agent policy
+All eight operations are available to agents. They read allowlisted files and add new, generated-name PDFs to `PDF_TOOLS_OUTPUT_DIR` (never overwriting, nothing deleted, sent or paid), so no opt-in env is needed.
 
 ## Errors
 | Kind | When |

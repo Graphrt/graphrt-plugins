@@ -17,6 +17,9 @@ import { startVirtualDisplay } from "./virtual-display.mjs";
 const WORKER_PATH = fileURLToPath(new URL("./render-worker.mjs", import.meta.url));
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 const MAX_WORKER_STDOUT_BYTES = 65536;
+/** A PNG sequence is written frame by frame before its size can be checked, so it is capped up front (1080x1920 for 30 s at 30 fps fits). */
+export const MAX_SEQUENCE_FRAMES = 900;
+const MAX_SEQUENCE_PIXELS = 2_000_000_000;
 export const WORKER_SETUP_HINT = "In the plugin folder run `npm ci` (from a checkout) or `npm run setup` (from an installed plugin: it downloads the prebuilt binary of the `gl` package), and install Xvfb and ffmpeg.";
 export const LINUX_ONLY_MESSAGE = "three-render renders on Linux only for now (it needs Xvfb and a Linux build of the `gl` addon); list_templates works everywhere, but render_scene and render_preview do not. Use a Linux machine or a container.";
 
@@ -31,6 +34,8 @@ export function assertFormatFits(resolved, format) {
   const encoder = FORMATS[format];
   if (resolved.background === "transparent" && !encoder.alpha) throw invalidInput(`a transparent background needs a format with alpha (webm, mov or png), not ${format}`);
   if (encoder.evenSize && (resolved.width % 2 !== 0 || resolved.height % 2 !== 0)) throw invalidInput(`${format} needs an even width and height, got ${resolved.width}x${resolved.height}`);
+  if (encoder.sequence && resolved.frames > MAX_SEQUENCE_FRAMES) throw invalidInput(`a PNG sequence holds at most ${MAX_SEQUENCE_FRAMES} frames, this scene has ${resolved.frames}; lower the duration or the fps`);
+  if (encoder.sequence && resolved.frames * resolved.width * resolved.height > MAX_SEQUENCE_PIXELS) throw invalidInput(`a PNG sequence of ${resolved.frames} frames at ${resolved.width}x${resolved.height} would write too much to disk; lower the size, the duration or the fps`);
 }
 
 /**
@@ -48,10 +53,11 @@ export async function renderToFile(client, { scene, format, times, supersample, 
   const isSequence = Boolean(FORMATS[format].sequence);
   const staging = await client.fileAccess.createStagingOutput({ nameHint, extension: FORMATS[format].extension });
   const framesDirectory = join(dirname(staging.stagingPath), "frames");
-  if (isSequence) await mkdir(framesDirectory, { mode: 0o700 });
-  const jobDirectory = await mkdtemp(join(tmpdir(), "graphrt-three-render-"));
+  let jobDirectory = null;
   let display = null;
   try {
+    if (isSequence) await mkdir(framesDirectory, { mode: 0o700 });
+    jobDirectory = await mkdtemp(join(tmpdir(), "graphrt-three-render-"));
     if (client.settings.displayMode === "virtual") display = await client.startDisplay({ xvfbCommand: client.settings.xvfbCommand });
     const jobPath = join(jobDirectory, "job.json");
     const job = {
@@ -78,7 +84,7 @@ export async function renderToFile(client, { scene, format, times, supersample, 
     throw renderError;
   } finally {
     await display?.stop();
-    await rm(jobDirectory, { recursive: true, force: true });
+    if (jobDirectory) await rm(jobDirectory, { recursive: true, force: true });
   }
 }
 
