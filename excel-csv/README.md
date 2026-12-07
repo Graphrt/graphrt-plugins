@@ -158,7 +158,12 @@ set, and older releases refuse the manifest field.
 ## Changelog
 All notable changes to this plugin. Versions match the `excel-csv-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### [1.0.0] - Unreleased
+### [1.0.1] - Unreleased
+
+#### Security
+- `unzipper` is pinned to 0.12.5 (npm override on exceljs's dependency): 0.12.3 and older have a Zip Slip advisory (GHSA-2756-j7rr-9464, high). The plugin only reads workbooks in memory and never extracts archives to disk, so it was not reachable, but the dependency is now clean for `npm audit`.
+
+### [1.0.0] - 2026-12-07
 
 #### Changed
 - First production release (stable). Audited (CSV injection, zip bombs, path allowlist, row and cell caps); tool effects declared.
