@@ -15,6 +15,7 @@ import { fillTableMarks, fillTextBody, setCellText } from "./placeholders.mjs";
 import { formatLike } from "./number-format.mjs";
 import { createScope, isTruthy, lookup, parseReference, render, toText } from "./values.mjs";
 import { DEFAULT_QC_PREFIX } from "./template-map.mjs";
+import { excerpt, staleKind } from "./stale-text.mjs";
 import {
   bodyText, childElements, cloneAfter, fillSection, firstChild, labelPattern, NS, paragraphsOf, paragraphText,
   removeElement, setBodyText, setParagraphText, setTextAfterLabel,
@@ -25,21 +26,23 @@ const OVERFLOW_MIN_EXTRA_CHARS = 80;
 const UNDERFILL_RATIO = 0.6;
 const MAX_TABLE_CHANGES = 500;
 const EMU_PER_POINT = 12700;
+const MAX_UNCHANGED_FLAGS = 40;
 
 /**
  * Fills a deck.
  *
- * @param input - `{bytes, map, values}`: the template (Buffer), a checked template map or null, the values (object)
+ * @param input - `{bytes, map, values, reportUnchanged}`: the template (Buffer), a checked template map or null, the values (object), whether to flag the texts left as the template has them that name its period or figures (boolean)
  * @returns `{bytes, slides, flags, tableCells, tableCellsChanged, tableChanges}` (object)
  */
-export function fillDeck({ bytes, map, values }) {
-  const filler = new DeckFiller(new PptxPackage(bytes), map ?? { qcPrefix: DEFAULT_QC_PREFIX, slides: [] }, values ?? {});
+export function fillDeck({ bytes, map, values, reportUnchanged }) {
+  const filler = new DeckFiller(new PptxPackage(bytes), map ?? { qcPrefix: DEFAULT_QC_PREFIX, slides: [] }, values ?? {}, Boolean(reportUnchanged));
   return filler.run();
 }
 
 class DeckFiller {
-  constructor(deck, map, values) {
+  constructor(deck, map, values, reportUnchanged = false) {
     this.deck = deck;
+    this.reportUnchanged = reportUnchanged;
     this.map = map;
     this.root = createScope(values, null, "");
     this.scopes = [this.root];
@@ -53,16 +56,55 @@ class DeckFiller {
   }
 
   run() {
+    const before = this.reportUnchanged ? this.snapshotTexts() : null;
     for (const slide of this.deck.slides()) this.templateTables.set(slide.partName, this.tablesOf(slide));
     for (const rules of ruleUnits(this.map.slides)) this.applyRules(rules);
     for (const slide of this.deck.slides()) this.fillMarks(slide, this.slideScopes.get(slide.partName) ?? this.root);
     this.checkLengths();
     this.flagUnplaced();
+    if (before) this.flagUnchanged(before);
     const slides = this.deck.slides();
     const numberOf = new Map(slides.map((slide, index) => [slide.partName, index + 1]));
     const flags = this.flags.map(({ slide, ...flag }) => ({ ...flag, slide: slide ? numberOf.get(slide) ?? 0 : 0 }));
     const { cells, changes, total } = this.compareTables(slides, numberOf);
     return { bytes: this.deck.toBuffer(), slides: slides.length, flags, tableCells: cells, tableCellsChanged: total, tableChanges: changes };
+  }
+
+  // ---------------------------------------------------------------- unchanged texts
+
+  // The paragraphs of every box and the cells of every table of the template, by element.
+  snapshotTexts() {
+    const texts = new Map();
+    for (const slide of this.deck.slides()) {
+      for (const shape of listShapes(slide.document)) {
+        if (shape.textBody) for (const paragraph of paragraphsOf(shape.textBody)) texts.set(paragraph, paragraphText(paragraph));
+        if (shape.table) for (const row of tableRows(shape.table)) for (const cell of rowCells(row)) texts.set(cell, cellText(cell));
+      }
+    }
+    return texts;
+  }
+
+  // A text still the template's (same element, same text) that names a month, a year or figures is
+  // last month's: flagged, at most MAX_UNCHANGED_FLAGS of them and then one line with the rest.
+  flagUnchanged(before) {
+    let found = 0;
+    for (const slide of this.deck.slides()) {
+      const current = [];
+      for (const shape of listShapes(slide.document)) {
+        if (shape.textBody) for (const paragraph of paragraphsOf(shape.textBody)) current.push([paragraph, paragraphText(paragraph), shape.name]);
+        if (shape.table) for (const row of tableRows(shape.table)) for (const cell of rowCells(row)) current.push([cell, cellText(cell), shape.name]);
+      }
+      for (const [element, text, where] of current) {
+        if (before.get(element) !== text) continue;
+        const kind = staleKind(text);
+        if (!kind) continue;
+        found += 1;
+        if (found <= MAX_UNCHANGED_FLAGS) {
+          this.flag("unchanged_text", "warn", slide, `"${excerpt(text)}" in "${where}" is still the template's text and names ${kind === "period" ? "a month or a year" : "figures"} of the month it was made for.`);
+        }
+      }
+    }
+    if (found > MAX_UNCHANGED_FLAGS) this.flag("unchanged_text", "warn", null, `${found - MAX_UNCHANGED_FLAGS} more texts are still the template's and name a month, a year or figures.`);
   }
 
   flag(code, severity, slide, message) {
