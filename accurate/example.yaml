@@ -1,0 +1,14 @@
+# List the unpaid sales invoices.
+#   ACCURATE_ACCESS_TOKEN=... ACCURATE_DATABASE_ID=... ACCURATE_HOST=... graphrt run accurate/example.yaml --plugins .
+version: "1"
+name: accurate-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: unpaid, type: accurate.list_sales_invoices, outstanding: true, limit: 20 }
+    - id: answer
+      type: answer
+      answer: "{{#unpaid.data#}}"
+  edges:
+    - { source: start, target: unpaid }
+    - { source: unpaid, target: answer }

@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-accurate",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "description": "graphrt plugin: ACCURATE Online invoices, customers, vendors, items, accounts and payments",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

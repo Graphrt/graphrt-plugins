@@ -1,0 +1,1660 @@
+{
+  "name": "accurate",
+  "version": "1.0.0-beta.1",
+  "description": "ACCURATE Online accounting (Indonesia): sales and purchase invoices, orders, customer payments, customers, suppliers, items and chart of accounts; saving customers and sales invoices needs an opt-in for agents",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "ACCURATE_HOST",
+      "ACCURATE_DATABASE_ID",
+      "ACCURATE_ACCESS_TOKEN",
+      "ACCURATE_CLIENT_ID",
+      "ACCURATE_CLIENT_SECRET",
+      "ACCURATE_REFRESH_TOKEN",
+      "ACCURATE_TOOL_ALLOW_WRITE"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "accurate.list_databases",
+      "title": "Which ACCURATE databases can I use?",
+      "description": "The databases (companies) this login can open, with their ids for ACCURATE_DATABASE_ID",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.open_database",
+      "title": "Open a database (shows its server)",
+      "description": "Open a database and show the server (host) to use as ACCURATE_HOST; the response also holds a session code, so only workflows may call it",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "database_id": {
+            "type": "integer",
+            "description": "Database id from list_databases"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "database_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_sales_invoices",
+      "title": "List sales invoices",
+      "description": "Sales invoices with customer, dates and amounts; filter unpaid or overdue ones, by date or by text",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "outstanding": {
+            "type": "boolean",
+            "description": "true: only invoices that are not fully paid (piutang)"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "true: only invoices past their due date"
+          },
+          "customer_id": {
+            "type": "integer",
+            "description": "Only this customer (id)"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Invoice date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Invoice date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Invoice date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_sales_invoice",
+      "title": "Get sales invoice",
+      "description": "One sales invoice with its lines, taxes and payments",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_sales_orders",
+      "title": "List sales orders",
+      "description": "Sales orders, filtered by date or text",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Order date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Order date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Order date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_sales_order",
+      "title": "Get sales order",
+      "description": "One sales order with its lines",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_sales_receipts",
+      "title": "List customer payments",
+      "description": "Payments received from customers (sales receipts), filtered by date or text",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Payment date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Payment date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Payment date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_purchase_invoices",
+      "title": "List purchase invoices",
+      "description": "Bills from suppliers; filter unpaid ones, by date or by text",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "outstanding": {
+            "type": "boolean",
+            "description": "true: only bills that are not fully paid (utang)"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Bill date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Bill date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Bill date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_purchase_invoice",
+      "title": "Get purchase invoice",
+      "description": "One supplier bill with its lines",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_customers",
+      "title": "List customers",
+      "description": "Customers with number, name and contact details",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "true: only inactive customers, false: only active"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_customer",
+      "title": "Get customer",
+      "description": "One customer with addresses, terms and balance",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_vendors",
+      "title": "List suppliers",
+      "description": "Suppliers with number, name and contact details",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "true: only inactive suppliers, false: only active"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_vendor",
+      "title": "Get supplier",
+      "description": "One supplier with addresses and terms",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_items",
+      "title": "List products and services",
+      "description": "Items with number, name, type, unit and prices",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.get_item",
+      "title": "Get product or service",
+      "description": "One item with prices and stock details",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.list_accounts",
+      "title": "Chart of accounts",
+      "description": "The chart of accounts: number, name and type",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "account_type": {
+            "type": "string",
+            "description": "Only this account type, e.g. ASSET, LIABILITY (see the account list)"
+          },
+          "leaf_only": {
+            "type": "boolean",
+            "description": "true: hide parent accounts"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.create_customer",
+      "title": "Create customer",
+      "description": "Save a new customer (name, contact details, terms) (as an agent tool only when ACCURATE_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Customer name",
+            "minLength": 1
+          },
+          "customer_no": {
+            "type": "string",
+            "description": "Customer number (automatic when left out)"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address"
+          },
+          "mobile_phone": {
+            "type": "string",
+            "description": "Mobile phone"
+          },
+          "bill_street": {
+            "type": "string",
+            "description": "Billing address"
+          },
+          "npwp_no": {
+            "type": "string",
+            "description": "NPWP number"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.create_sales_invoice",
+      "title": "Create sales invoice",
+      "description": "Save a sales invoice for a customer with item lines; it posts to the books (as an agent tool only when ACCURATE_TOOL_ALLOW_WRITE=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "customer_no": {
+            "type": "string",
+            "description": "Customer number (from list_customers)",
+            "minLength": 1
+          },
+          "trans_date": {
+            "type": "string",
+            "description": "Invoice date, DD/MM/YYYY (today when left out)"
+          },
+          "detail_items": {
+            "type": "array",
+            "description": "Lines: [{\"itemNo\": \"100027\", \"quantity\": 2, \"unitPrice\": 150000}]",
+            "maxItems": 200,
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": "string",
+            "description": "Note on the invoice"
+          },
+          "po_number": {
+            "type": "string",
+            "description": "Customer's purchase order number"
+          },
+          "number": {
+            "type": "string",
+            "description": "Invoice number (automatic when left out)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "customer_no",
+          "detail_items"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "accurate.api_request",
+      "title": "ACCURATE Online API request",
+      "description": "Call any ACCURATE Online API endpoint that has no dedicated operation, e.g. path \"/api/customer/list.do\". Only the API's own host is allowed.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/api/customer/list.do\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_databases",
+      "description": "The databases (companies) this login can open, with their ids for ACCURATE_DATABASE_ID",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_sales_invoices",
+      "description": "Sales invoices with customer, dates and amounts; filter unpaid or overdue ones, by date or by text",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "outstanding": {
+            "type": "boolean",
+            "description": "true: only invoices that are not fully paid (piutang)"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "true: only invoices past their due date"
+          },
+          "customer_id": {
+            "type": "integer",
+            "description": "Only this customer (id)"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Invoice date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Invoice date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Invoice date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_sales_invoice",
+      "description": "One sales invoice with its lines, taxes and payments",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_sales_orders",
+      "description": "Sales orders, filtered by date or text",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Order date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Order date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Order date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_sales_order",
+      "description": "One sales order with its lines",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_sales_receipts",
+      "description": "Payments received from customers (sales receipts), filtered by date or text",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Payment date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Payment date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Payment date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_purchase_invoices",
+      "description": "Bills from suppliers; filter unpaid ones, by date or by text",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "outstanding": {
+            "type": "boolean",
+            "description": "true: only bills that are not fully paid (utang)"
+          },
+          "transDate_op": {
+            "type": "string",
+            "description": "How to compare the Bill date: BETWEEN (give both dates), EQUAL, GREATER_EQUAL_THAN ... (give the first date)",
+            "enum": [
+              "BETWEEN",
+              "EQUAL",
+              "NOT_EQUAL",
+              "GREATER_EQUAL_THAN",
+              "GREATER_THAN",
+              "LESS_EQUAL_THAN",
+              "LESS_THAN"
+            ]
+          },
+          "transDate_from": {
+            "type": "string",
+            "description": "Bill date, DD/MM/YYYY (the start with BETWEEN)"
+          },
+          "transDate_to": {
+            "type": "string",
+            "description": "Bill date end, DD/MM/YYYY (with BETWEEN only)"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_purchase_invoice",
+      "description": "One supplier bill with its lines",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_customers",
+      "description": "Customers with number, name and contact details",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "true: only inactive customers, false: only active"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_customer",
+      "description": "One customer with addresses, terms and balance",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_vendors",
+      "description": "Suppliers with number, name and contact details",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "true: only inactive suppliers, false: only active"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_vendor",
+      "description": "One supplier with addresses and terms",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_items",
+      "description": "Items with number, name, type, unit and prices",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search text, e.g. a number or a name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_item",
+      "description": "One item with prices and stock details",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "description": "Record id (the id field of the list)"
+          },
+          "number": {
+            "type": "string",
+            "description": "Record number, e.g. the invoice number, instead of the id"
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_accounts",
+      "description": "The chart of accounts: number, name and type",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Fields to return, comma separated, e.g. id,number,transDate,totalAmount (see get_* for the field names)"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort, e.g. transDate|desc;number|asc"
+          },
+          "account_type": {
+            "type": "string",
+            "description": "Only this account type, e.g. ASSET, LIABILITY (see the account list)"
+          },
+          "leaf_only": {
+            "type": "boolean",
+            "description": "true: hide parent accounts"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `sp.pageSize`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "create_customer",
+      "description": "Save a new customer (name, contact details, terms) (as an agent tool only when ACCURATE_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Customer name",
+            "minLength": 1
+          },
+          "customer_no": {
+            "type": "string",
+            "description": "Customer number (automatic when left out)"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address"
+          },
+          "mobile_phone": {
+            "type": "string",
+            "description": "Mobile phone"
+          },
+          "bill_street": {
+            "type": "string",
+            "description": "Billing address"
+          },
+          "npwp_no": {
+            "type": "string",
+            "description": "NPWP number"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "create_sales_invoice",
+      "description": "Save a sales invoice for a customer with item lines; it posts to the books (as an agent tool only when ACCURATE_TOOL_ALLOW_WRITE=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_no": {
+            "type": "string",
+            "description": "Customer number (from list_customers)",
+            "minLength": 1
+          },
+          "trans_date": {
+            "type": "string",
+            "description": "Invoice date, DD/MM/YYYY (today when left out)"
+          },
+          "detail_items": {
+            "type": "array",
+            "description": "Lines: [{\"itemNo\": \"100027\", \"quantity\": 2, \"unitPrice\": 150000}]",
+            "maxItems": 200,
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": "string",
+            "description": "Note on the invoice"
+          },
+          "po_number": {
+            "type": "string",
+            "description": "Customer's purchase order number"
+          },
+          "number": {
+            "type": "string",
+            "description": "Invoice number (automatic when left out)"
+          }
+        },
+        "required": [
+          "customer_no",
+          "detail_items"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "api_request",
+      "description": "Call any ACCURATE Online API endpoint that has no dedicated operation, e.g. path \"/api/customer/list.do\". Only the API's own host is allowed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the API base, starting with \"/\", e.g. \"/api/customer/list.do\""
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters"
+          },
+          "body": {
+            "type": "object",
+            "description": "JSON body for POST/PUT/PATCH"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}
