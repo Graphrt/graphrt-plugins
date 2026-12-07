@@ -67,3 +67,21 @@ test("inputs from workflow templates: strings and JSON text are accepted; junk i
   await assert.rejects(call({ values: [1, 2, 3], periods_ahead: 500 }), { kind: "invalid_input" });
   await assert.rejects(call({}), { kind: "invalid_input" });
 });
+
+test("two full seasons are enough for auto to try the seasonal method", async () => {
+  const season = [100, 140, 90, 160, 110, 150];
+  const values = [...season, ...season.map((value) => value + 12)];
+  const result = await call({ values, season_length: 6, periods_ahead: 6 });
+  assert.equal(result.method, "seasonal_trend");
+  assert.notEqual(result.backtest, null);
+});
+
+test("clamping, perfect fits and ignored seasons are reported, not hidden", async () => {
+  const falling = await call({ values: [50, 40, 30, 20, 10, 5], periods_ahead: 3, method: "linear_trend" });
+  assert.ok(falling.warnings.some((warning) => /shown as 0/.test(warning)));
+  const perfect = await call({ values: [10, 20, 30, 40, 50, 60, 70, 80], method: "linear_trend" });
+  assert.ok(perfect.warnings.some((warning) => /no width/.test(warning)));
+  const ignored = await call({ values: Array.from({ length: 30 }, (_, index) => index), method: "linear_trend", season_length: 7 });
+  assert.ok(ignored.warnings.some((warning) => /season_length was not used/.test(warning)));
+  await assert.rejects(call({ values: [1e300, 2e300, 3e300] }), { message: /too large/ });
+});

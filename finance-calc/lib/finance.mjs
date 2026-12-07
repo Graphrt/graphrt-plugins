@@ -2,7 +2,7 @@
  * Pure money maths. No I/O. Amounts are plain numbers in one currency; results are rounded to `decimals`
  * (0 for Rupiah, 2 for most other currencies).
  */
-import { invalidInput } from "./errors.mjs";
+import { assertFiniteResult, invalidInput } from "./errors.mjs";
 
 export const MAX_SCHEDULE_ROWS = 600;
 const MAX_CASH_FLOWS = 1200;
@@ -43,13 +43,13 @@ export function buildLoanSchedule({ principal, annualRatePercent, termMonths, me
     let principalPart;
     if (method === "flat") {
       interest = roundMoney(principal * monthlyRate, decimals);
-      principalPart = isLast ? balance : roundMoney(principal / termMonths, decimals);
+      principalPart = isLast ? balance : Math.min(balance, roundMoney(principal / termMonths, decimals));
     } else if (method === "declining_principal") {
       interest = roundMoney(balance * monthlyRate, decimals);
-      principalPart = isLast ? balance : roundMoney(principal / termMonths, decimals);
+      principalPart = isLast ? balance : Math.min(balance, roundMoney(principal / termMonths, decimals));
     } else {
       interest = roundMoney(balance * monthlyRate, decimals);
-      principalPart = isLast ? balance : roundMoney(roundMoney(annuityPayment, decimals) - interest, decimals);
+      principalPart = isLast ? balance : Math.min(balance, roundMoney(roundMoney(annuityPayment, decimals) - interest, decimals));
     }
     balance = roundMoney(balance - principalPart, decimals);
     rows.push({ month, payment: roundMoney(principalPart + interest, decimals), principal: principalPart, interest, balance });
@@ -63,7 +63,7 @@ export function buildLoanSchedule({ principal, annualRatePercent, termMonths, me
     total_interest: totalInterest,
   };
   const monthlyIrr = findIrr([-principal, ...rows.map((row) => row.payment)]);
-  return { ...summary, effective_annual_rate_percent: monthlyIrr === null ? null : roundMoney(((1 + monthlyIrr) ** 12 - 1) * 100, 2), schedule: rows };
+  return assertFiniteResult({ ...summary, effective_annual_rate_percent: monthlyIrr === null ? null : roundMoney(((1 + monthlyIrr) ** 12 - 1) * 100, 2), schedule: rows });
 }
 
 /**
@@ -85,13 +85,13 @@ export function computeMargin({ cost, price, marginPercent, markupPercent, decim
   }
   if (sellingPrice <= 0) throw invalidInput("The selling price must be more than 0");
   const profit = sellingPrice - cost;
-  return {
+  return assertFiniteResult({
     cost: roundMoney(cost, decimals),
     price: roundMoney(sellingPrice, decimals),
     profit: roundMoney(profit, decimals),
     margin_percent: roundMoney((profit / sellingPrice) * 100, 2),
     markup_percent: cost === 0 ? null : roundMoney((profit / cost) * 100, 2),
-  };
+  });
 }
 
 /**
@@ -106,13 +106,13 @@ export function computeBreakEven({ fixedCosts, pricePerUnit, variableCostPerUnit
   if (contribution <= 0) throw invalidInput("Each unit sells for no more than it costs to make, so the business can never break even; raise the price or cut `variable_cost_per_unit`");
   const units = (fixedCosts + targetProfit) / contribution;
   const unitsRoundedUp = Math.ceil(Number(units.toPrecision(12)));
-  return {
+  return assertFiniteResult({
     contribution_per_unit: roundMoney(contribution, decimals),
     contribution_margin_percent: roundMoney((contribution / pricePerUnit) * 100, 2),
     units: roundMoney(units, 2),
     units_rounded_up: unitsRoundedUp,
     revenue: roundMoney(unitsRoundedUp * pricePerUnit, decimals),
-  };
+  });
 }
 
 function presentValue(rate, flows) {
@@ -127,22 +127,27 @@ function presentValue(rate, flows) {
  */
 export function findIrr(flows) {
   if (!flows.some((flow) => flow > 0) || !flows.some((flow) => flow < 0)) return null;
-  let low = -0.99;
-  let high = 10000;
-  let lowValue = presentValue(low, flows);
-  const highValue = presentValue(high, flows);
-  if (!Number.isFinite(lowValue) || lowValue * highValue > 0) return null;
-  for (let step = 0; step < 300; step += 1) {
-    const middle = (low + high) / 2;
-    const middleValue = presentValue(middle, flows);
-    if (middleValue * lowValue > 0) {
-      low = middle;
-      lowValue = middleValue;
-    } else {
-      high = middle;
+  const highBound = 10000;
+  const highValue = presentValue(highBound, flows);
+  // The lower end must give a finite value: at -99% a long list of flows overflows, so step towards -100% only as needed.
+  for (const start of [-0.5, -0.9, -0.99]) {
+    let low = start;
+    let high = highBound;
+    let lowValue = presentValue(low, flows);
+    if (!Number.isFinite(lowValue) || lowValue * highValue > 0) continue;
+    for (let step = 0; step < 300; step += 1) {
+      const middle = (low + high) / 2;
+      const middleValue = presentValue(middle, flows);
+      if (middleValue * lowValue > 0) {
+        low = middle;
+        lowValue = middleValue;
+      } else {
+        high = middle;
+      }
     }
+    return (low + high) / 2;
   }
-  return (low + high) / 2;
+  return null;
 }
 
 /**
@@ -157,24 +162,36 @@ export function evaluateCashFlows({ cashFlows, discountRatePercent, decimals }) 
   cashFlows.forEach((flow, index) => requireFinite(`cash_flows[${index}]`, flow));
   if (discountRatePercent <= -100) throw invalidInput("`discount_rate_percent` must be above -100");
   const rate = discountRatePercent / 100;
-  const irr = findIrr(cashFlows);
+  const signs = cashFlows.filter((flow) => flow !== 0).map((flow) => Math.sign(flow));
+  const signChanges = signs.filter((sign, index) => index > 0 && sign !== signs[index - 1]).length;
+  const notes = [];
+  let irr = null;
+  if (signChanges === 1) irr = findIrr(cashFlows);
+  else if (signChanges > 1) notes.push("IRR left out: the cash flows change between money in and money out more than once, so there is no single rate");
+  else notes.push("IRR left out: it needs both money out and money in");
+  // Payback: the first period where the running total reaches 0 from below, and only if it stays there.
   let cumulative = 0;
   let payback = null;
+  let wasBelow = false;
   for (let period = 0; period < cashFlows.length; period += 1) {
     const before = cumulative;
     cumulative += cashFlows[period];
-    if (payback === null && cumulative >= 0 && period > 0 && cashFlows[period] > 0) {
-      payback = roundMoney(period - 1 + -before / cashFlows[period], 2);
-    }
+    if (before < 0) wasBelow = true;
+    if (cumulative < 0) payback = null;
+    else if (payback === null && before < 0 && cumulative >= 0) payback = roundMoney(period - 1 + -before / cashFlows[period], 2);
   }
-  return {
+  if (!wasBelow && cashFlows[0] >= 0) notes.push("Payback left out: there is no investment (the first cash flow is not negative)");
+  else if (payback === null) notes.push("Payback left out: the money put in is not earned back within these periods");
+  return assertFiniteResult({
     npv: roundMoney(presentValue(rate, cashFlows), decimals),
+    discount_rate_percent: discountRatePercent,
     irr_percent: irr === null ? null : roundMoney(irr * 100, 2),
     payback_periods: payback,
     periods: cashFlows.length - 1,
     total_inflow: roundMoney(cashFlows.filter((flow) => flow > 0).reduce((sum, flow) => sum + flow, 0), decimals),
     total_outflow: roundMoney(cashFlows.filter((flow) => flow < 0).reduce((sum, flow) => sum + flow, 0), decimals),
-  };
+    ...(notes.length ? { notes } : {}),
+  });
 }
 
 /**
@@ -191,7 +208,7 @@ export function computeRunway({ cash, monthlyExpenses, monthlyRevenue, decimals 
   }
   const months = cash / netBurn;
   const status = months < 3 ? "critical" : months < 6 ? "watch" : "healthy";
-  return { net_burn_per_month: roundMoney(netBurn, decimals), runway_months: roundMoney(months, 1), status };
+  return assertFiniteResult({ net_burn_per_month: roundMoney(netBurn, decimals), runway_months: roundMoney(months, 1), status });
 }
 
 /**
@@ -205,8 +222,8 @@ export function computeGrowth({ startValue, endValue, ratePercent, periods, deci
   if ((endValue === undefined) === (ratePercent === undefined)) throw invalidInput("Give either `end_value` (to find the growth rate) or `rate_percent` (to find the end value)");
   if (ratePercent !== undefined) {
     if (ratePercent <= -100) throw invalidInput("`rate_percent` must be above -100");
-    return { start_value: startValue, end_value: roundMoney(startValue * (1 + ratePercent / 100) ** periods, decimals), rate_percent: ratePercent, periods };
+    return assertFiniteResult({ start_value: startValue, end_value: roundMoney(startValue * (1 + ratePercent / 100) ** periods, decimals), rate_percent: ratePercent, periods });
   }
   if (startValue <= 0 || endValue <= 0) throw invalidInput("Growth rate needs `start_value` and `end_value` above 0");
-  return { start_value: startValue, end_value: endValue, rate_percent: roundMoney(((endValue / startValue) ** (1 / periods) - 1) * 100, 2), periods };
+  return assertFiniteResult({ start_value: startValue, end_value: endValue, rate_percent: roundMoney(((endValue / startValue) ** (1 / periods) - 1) * 100, 2), periods });
 }

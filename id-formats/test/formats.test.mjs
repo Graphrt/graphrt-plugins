@@ -35,6 +35,8 @@ test("terbilang: the cases that trip people up", async () => {
 test("terbilang refuses what it cannot write", async () => {
   await assert.rejects(call("terbilang", { amount: "12abc" }), { kind: "invalid_input" });
   await assert.rejects(call("terbilang", { amount: "1.234" }), { kind: "invalid_input" });
+  await assert.rejects(call("terbilang", { amount: "1e-7" }), { kind: "invalid_input", message: /exponents/ });
+  await assert.rejects(call("terbilang", { amount: "1E3" }), { kind: "invalid_input" });
   await assert.rejects(call("terbilang", { amount: "1000000000000000" }), { message: /too large/ });
 });
 
@@ -91,4 +93,22 @@ test("NIK: reads area, birth date and gender; women have 40 added to the day; im
   assert.equal(results[3].valid, false);
   assert.match(results[3].reason, /16 digits/);
   assert.equal(results[4].valid, false);
+});
+
+test("format_amount refuses a locale it does not know instead of silently using another", async () => {
+  await assert.rejects(call("format_amount", { amount: 1, locale: "zz" }), { kind: "invalid_input", message: /not available/ });
+});
+
+test("identity checks: future birth date, letters, all zeros, empty phone, and every result says which input it is about", async () => {
+  const tomorrow = new Date(Date.now() + 2 * 86_400_000);
+  const futureNik = `320101${String(tomorrow.getUTCDate()).padStart(2, "0")}${String(tomorrow.getUTCMonth() + 1).padStart(2, "0")}${String(tomorrow.getUTCFullYear() % 100).padStart(2, "0")}0001`;
+  const nik = (await call("read_nik", { nik_list: ["3201013112990001", "32010101010100O1", futureNik] })).results;
+  assert.equal(nik[0].valid, true);
+  assert.equal(nik[1].valid, false);
+  assert.match(nik[1].reason, /letter/);
+  assert.equal(nik[1].input, "32010101010100O1");
+  assert.equal(nik[2].valid, false);
+  assert.match(nik[2].reason, /future/);
+  assert.match((await call("check_npwp", { npwp: "000000000000000" })).results[0].reason, /zeros/);
+  assert.match((await call("normalize_phone", { phone_list: ["", "0812345678"] })).results[0].reason, /empty/);
 });

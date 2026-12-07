@@ -24,7 +24,7 @@ const compare = {
 const target = {
   name: "target_status",
   title: "Are we on target? (green, amber, red)",
-  description: "Actual against target as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
+  description: "Actual against target (0 or more) as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
   parameters: {
     type: "object",
     properties: {
@@ -64,12 +64,12 @@ const anomalies = {
     type: "object",
     properties: {
       values: { type: "array", items: { type: "number" }, maxItems: 20000, description: "Numbers in time order, at least 4" },
-      method: { type: "string", enum: ["iqr", "zscore"], default: "iqr", description: "iqr: robust to outliers (default). zscore: distance from the average in standard deviations" },
-      threshold: { type: "number", minimum: 0.5, maximum: 10, default: 1.5, description: "How far out counts as unusual: 1.5 for iqr, about 3 for zscore" },
+      method: { type: "string", enum: ["iqr", "zscore"], default: "iqr", description: "iqr: robust to outliers (default). zscore: distance from the average of the other numbers in standard deviations" },
+      threshold: { type: "number", minimum: 0.5, maximum: 10, description: "How far out counts as unusual. Default 1.5 for iqr and 3 for zscore" },
     },
     required: ["values"],
   },
-  run: async ({ args }) => ({ data: findAnomalies({ values: args.values, method: args.method, threshold: args.threshold }) }),
+  run: async ({ args }) => ({ data: findAnomalies({ values: args.values, method: args.method, threshold: args.threshold ?? (args.method === "zscore" ? 3 : 1.5) }) }),
 };
 
 const abc = {

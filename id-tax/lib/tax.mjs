@@ -5,7 +5,7 @@
  * used so a person can check it. The rate can always be overridden. These are calculators, not tax advice, and they
  * never file or send anything.
  */
-import { invalidInput } from "./errors.mjs";
+import { assertFiniteResult, invalidInput } from "./errors.mjs";
 
 /** PPN rate for goods and services other than luxury goods: 12% on a tax base of 11/12 of the price = 11% effective (UU HPP, PMK 131/2024). */
 export const DEFAULT_PPN_PERCENT = 11;
@@ -25,6 +25,25 @@ export function roundRupiah(value) {
   return Math.sign(value) * Math.round(Number(Math.abs(value).toPrecision(15)));
 }
 
+const LINE_KEYS = ["description", "quantity", "unit_price", "discount_percent", "ppn"];
+
+/** Reads a number that may arrive as text from a workflow template ("2", "1500000"). */
+function readNumber(value, label) {
+  const number = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  if (typeof number !== "number" || !Number.isFinite(number)) throw invalidInput(`\`${label}\` must be a number`);
+  return number;
+}
+
+/** Reads true/false that may arrive as text ("false", "0") and refuses anything else. */
+function readBoolean(value, fallback, label) {
+  if (value === undefined || value === null || value === "") return fallback;
+  if (typeof value === "boolean") return value;
+  const text = String(value).trim().toLowerCase();
+  if (["true", "1", "yes", "ya"].includes(text)) return true;
+  if (["false", "0", "no", "tidak"].includes(text)) return false;
+  throw invalidInput(`\`${label}\` must be true or false`);
+}
+
 function requirePercent(name, value) {
   if (!Number.isFinite(value) || value < 0 || value > 100) throw invalidInput(`\`${name}\` must be a percentage between 0 and 100`);
 }
@@ -41,7 +60,7 @@ export function calculatePpn({ amount, amountIncludesTax, ratePercent }) {
   const taxBase = amountIncludesTax ? amount / (1 + ratePercent / 100) : amount;
   const roundedBase = roundRupiah(taxBase);
   const ppn = amountIncludesTax ? roundRupiah(amount) - roundedBase : roundRupiah(taxBase * (ratePercent / 100));
-  return { tax_base: roundedBase, ppn, total: roundedBase + ppn, rate_percent: ratePercent };
+  return assertFiniteResult({ tax_base: roundedBase, ppn, total: roundedBase + ppn, rate_percent: ratePercent });
 }
 
 /**
@@ -60,17 +79,18 @@ export function calculateWithholding({ kind, gross, hasNpwp, ratePercent }) {
   }
   const baseRate = ratePercent ?? rule.percent;
   requirePercent("rate_percent", baseRate);
-  const surcharge = rule?.surchargeWithoutNpwp && !hasNpwp;
+  // A rate you type is used as given; only the built-in PPh 23 rates are doubled for a recipient without NPWP.
+  const surcharge = ratePercent === undefined && rule?.surchargeWithoutNpwp && !hasNpwp;
   const rate = surcharge ? baseRate * 2 : baseRate;
   const tax = roundRupiah(gross * (rate / 100));
-  return {
+  return assertFiniteResult({
     kind,
-    basis: rule?.basis ?? "Rate given by you",
+    basis: ratePercent !== undefined ? "Rate given by you" : rule.basis,
     rate_percent: rate,
     tax,
     net_paid_to_recipient: roundRupiah(gross) - tax,
     ...(surcharge ? { note: "The rate is doubled because the recipient has no NPWP" } : {}),
-  };
+  });
 }
 
 /**
@@ -87,13 +107,13 @@ export function calculateUmkmFinalTax({ monthTurnover, turnoverBeforeThisMonth, 
   const taxableBefore = Math.max(0, turnoverBeforeThisMonth - exempt);
   const taxableAfter = Math.max(0, turnoverBeforeThisMonth + monthTurnover - exempt);
   const taxable = taxableAfter - taxableBefore;
-  return {
+  return assertFiniteResult({
     taxable_turnover: roundRupiah(taxable),
     tax: roundRupiah(taxable * (ratePercent / 100)),
     exempt_turnover_left: Math.max(0, exempt - (turnoverBeforeThisMonth + monthTurnover)),
     rate_percent: ratePercent,
     is_individual: isIndividual,
-  };
+  });
 }
 
 /**
@@ -113,18 +133,24 @@ export function calculateInvoice({ lines, ppnPercent, pricesIncludePpn, withhold
   const computedLines = lines.map((line, index) => {
     const label = `lines[${index}]`;
     if (typeof line !== "object" || line === null) throw invalidInput(`\`${label}\` must be an object with quantity and unit_price`);
-    const { description = "", quantity, unit_price: unitPrice, discount_percent: discountPercent = 0, ppn = true } = line;
-    if (!Number.isFinite(quantity) || quantity <= 0) throw invalidInput(`\`${label}.quantity\` must be a number above 0`);
-    if (!Number.isFinite(unitPrice) || unitPrice < 0) throw invalidInput(`\`${label}.unit_price\` must be a number, 0 or more`);
+    const unknownKeys = Object.keys(line).filter((key) => !LINE_KEYS.includes(key));
+    if (unknownKeys.length > 0) throw invalidInput(`\`${label}\` has unknown field ${unknownKeys.map((key) => `\`${key}\``).join(", ")}; use ${LINE_KEYS.join(", ")}`);
+    const { description = "" } = line;
+    const quantity = readNumber(line.quantity, `${label}.quantity`);
+    const unitPrice = readNumber(line.unit_price, `${label}.unit_price`);
+    const discountPercent = line.discount_percent === undefined ? 0 : readNumber(line.discount_percent, `${label}.discount_percent`);
+    const ppn = readBoolean(line.ppn, true, `${label}.ppn`);
+    if (quantity <= 0) throw invalidInput(`\`${label}.quantity\` must be a number above 0`);
+    if (unitPrice < 0) throw invalidInput(`\`${label}.unit_price\` must be 0 or more`);
     requirePercent(`${label}.discount_percent`, discountPercent);
     const gross = roundRupiah(quantity * unitPrice);
     const discount = roundRupiah(gross * (discountPercent / 100));
     const net = gross - discount;
     subtotal += gross;
     discountTotal += discount;
-    if (ppn === false) exemptBase += net;
+    if (!ppn) exemptBase += net;
     else taxableBase += net;
-    return { description, quantity, unit_price: unitPrice, discount_percent: discountPercent, line_total: net, ppn_applies: ppn !== false };
+    return { description, quantity, unit_price: unitPrice, discount_percent: discountPercent, line_total: net, ppn_applies: ppn };
   });
   const base = pricesIncludePpn ? roundRupiah(taxableBase / (1 + ppnPercent / 100)) : taxableBase;
   const ppn = pricesIncludePpn ? taxableBase - base : roundRupiah(base * (ppnPercent / 100));
@@ -133,7 +159,7 @@ export function calculateInvoice({ lines, ppnPercent, pricesIncludePpn, withhold
   const withholding = withholdingKind
     ? calculateWithholding({ kind: withholdingKind, gross: base + exemptBase, hasNpwp: withholdingHasNpwp, ratePercent: undefined })
     : null;
-  return {
+  return assertFiniteResult({
     lines: computedLines,
     subtotal,
     discount_total: discountTotal,
@@ -143,5 +169,5 @@ export function calculateInvoice({ lines, ppnPercent, pricesIncludePpn, withhold
     total,
     withholding,
     amount_to_pay: total - (withholding?.tax ?? 0),
-  };
+  });
 }

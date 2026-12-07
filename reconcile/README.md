@@ -17,11 +17,12 @@ plugin); it pairs what belongs together and lists what is left over on each side
 - **`find_duplicates`:** the same amount and description entered twice within a few days.
 
 Rows: `{id, date, amount, description or reference}`. Dates are `2026-12-01` or Indonesian `01/12/2026`; amounts are
-numbers or text like `"1,500,000"`. Up to 5000 rows per side per call (split by month beyond that).
+numbers or text such as `"1500000.50"`, `"1,500,000.50"`, `"1.500.000,50"` or `"Rp 1.500.000"` (a lone `1.500` or `1,500` is refused as ambiguous). A record without `reference` uses its `id` as the reference. Up to 5000 rows per side per call (split by month beyond that).
 
 Full reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## Limits to know
+- Order of work: first rows whose reference is in the bank description (best amount and date first), then the rest by closest amount and date, row by row. A reference counts only as a whole token (`INV-1` does not match `INV-12`).
 - One bank row to one record. A single payment that settles several invoices (or the reverse) shows up as unmatched;
   sort those by hand.
 - Matching is only as good as the dates and references in your data; always review "possible" matches.

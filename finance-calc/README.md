@@ -57,8 +57,7 @@ is no `api_request`, no file access and no callback URL.
 - Results are rounded half away from zero to `decimals`. A bank's own table may differ by a few Rupiah if it rounds
   differently or uses actual-day interest; this plugin uses 30/360 monthly periods.
 - Margin and markup are different: 30% margin means profit is 30% of the price (a 42.86% markup on the cost).
-- IRR is found by bisection per period; it is `null` when the cash flows never change sign or no rate zeroes the
-  value. A monthly IRR is not an annual rate; multiply out or compound it yourself (`loan_schedule` does it for loans).
+- IRR is found by bisection per period; it is left out (with a note) when the cash flows change between money out and money in more than once, or never. Payback is left out (with a note) when there is no investment or it is not earned back. A monthly IRR is not an annual rate; multiply out or compound it yourself (`loan_schedule` does it for loans).
 - It is a calculator, not financial advice.
 
 ## Errors

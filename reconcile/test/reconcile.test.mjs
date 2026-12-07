@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildManifest, createOperationRunner } from "../lib/shared/operations.mjs";
 import { pluginDefinition } from "../definition.mjs";
-import { parseDay } from "../lib/reconcile.mjs";
+import { parseAmount, parseDay } from "../lib/reconcile.mjs";
 
 const run = createOperationRunner(pluginDefinition, {});
 const call = async (name, args, source = "tool") => (await run(name, args, { source })).data;
@@ -78,4 +78,47 @@ test("duplicates: same amount and text close in time; far apart or different tex
   assert.deepEqual(result.groups, [{ ids: ["1", "2"], amount: 250000, dates: ["2026-12-01", "2026-12-02"] }]);
   assert.equal(result.duplicate_rows, 1);
   assert.equal((await call("find_duplicates", { rows, date_window_days: 30 })).groups[0].ids.length, 3);
+});
+
+test("amounts: Indonesian and English writings agree; ambiguous or empty ones are refused", () => {
+  for (const [text, expected] of [["1500000", 1500000], ["1.500.000,50", 1500000.5], ["1,500,000.50", 1500000.5], ["Rp 1.500.000", 1500000], ["-2,000,000", -2000000], ["(250,000.00)", -250000], ["1500000,50", 1500000.5], ["12.5", 12.5]]) {
+    assert.equal(parseAmount(text, "x"), expected, text);
+  }
+  for (const bad of ["", "  ", "abc", "1.500", "1,500", "12,3,4x"]) assert.throws(() => parseAmount(bad, "amount"), { kind: "invalid_input" }, bad);
+});
+
+test("a short reference does not match a longer one (INV-1 is not INV-10)", async () => {
+  const result = await call("match_transactions", {
+    bank: [{ id: "B", date: "2026-12-01", amount: 100, description: "TRF INV-12 PT MAJU" }],
+    records: [{ id: "INV-1", date: "2026-12-01", amount: 100, reference: "INV-1" }, { id: "INV-12", date: "2026-12-01", amount: 100, reference: "INV-12" }],
+  });
+  assert.equal(result.matches[0].record_id, "INV-12");
+  assert.equal(result.matches[0].confidence, "confirmed");
+  assert.equal(result.unmatched_records[0].id, "INV-1");
+  const blank = await call("match_transactions", { bank: [{ date: "2026-12-01", amount: 5, description: "anything" }], records: [{ id: " ", date: "2026-12-01", amount: 5, reference: " " }] });
+  assert.equal(blank.matches[0].confidence, "likely");
+});
+
+test("a reference match beats a closer amount; the reason does not claim 'same amount' when it differs", async () => {
+  const result = await call("match_transactions", {
+    bank: [{ id: "B", date: "2026-12-01", amount: 1497500, description: "TRF INV-42" }],
+    records: [{ id: "INV-42", date: "2026-12-01", amount: 1500000, reference: "INV-42" }, { id: "INV-99", date: "2026-12-01", amount: 1497500, reference: "INV-99" }],
+    amount_tolerance: 2500,
+  });
+  assert.equal(result.matches[0].record_id, "INV-42");
+  assert.match(result.matches[0].reason, /differs by 2500/);
+});
+
+test("duplicates: a month of daily purchases is not one duplicate group", async () => {
+  const rows = Array.from({ length: 30 }, (_, index) => ({ id: `r${index}`, date: `2026-11-${String(index + 1).padStart(2, "0")}`, amount: 25000, description: "QRIS KOPI" }));
+  const result = await call("find_duplicates", { rows, date_window_days: 3 });
+  assert.ok(result.groups.every((group) => group.ids.length <= 4));
+});
+
+test("thousands of look-alike rows are matched quickly with a bounded memory use", async () => {
+  const rows = (prefix) => Array.from({ length: 3000 }, (_, index) => ({ id: `${prefix}${index}`, date: "2026-12-01", amount: 1000 }));
+  const started = Date.now();
+  const result = await call("match_transactions", { bank: rows("b"), records: rows("r") });
+  assert.equal(result.summary.matched, 3000);
+  assert.ok(Date.now() - started < 8000);
 });

@@ -1,5 +1,5 @@
 /** Time series forecasting for business numbers (sales, visits, orders). Pure functions, no I/O. */
-import { invalidInput } from "./errors.mjs";
+import { assertFiniteResult, invalidInput } from "./errors.mjs";
 
 export const MAX_POINTS = 5000;
 export const MAX_HORIZON = 120;
@@ -115,14 +115,16 @@ export function forecastSeries({ values, horizon, method, seasonLength, decimals
   });
   if (horizon < 1 || horizon > MAX_HORIZON) throw invalidInput(`\`periods_ahead\` must be between 1 and ${MAX_HORIZON}`);
   const warnings = [];
+  if (values.some((value) => Math.abs(value) > 1e15)) throw invalidInput("`values` are too large to forecast; use smaller units (for example millions)");
   const seasonAvailable = seasonLength !== undefined && seasonLength >= 2 && values.length >= 2 * seasonLength;
   if (seasonLength !== undefined && !seasonAvailable) warnings.push(`Seasonality ignored: it needs at least two full seasons (${2 * seasonLength} points), you gave ${values.length}`);
+  if (seasonLength !== undefined && method !== "auto" && method !== "seasonal_trend") warnings.push(`season_length was not used because method is ${method}; use method auto or seasonal_trend to include the seasonal pattern`);
   if (values.length < 6) warnings.push("Very little history (under 6 points): treat the forecast as a rough guide");
   if (method === "seasonal_trend" && !seasonAvailable) throw invalidInput("`seasonal_trend` needs `season_length` (2 or more, e.g. 12 for monthly data) and at least two full seasons of values");
   const candidates = method === "auto" ? METHODS.filter((name) => name !== "seasonal_trend" || seasonAvailable) : [method];
   const scored = candidates.map((name) => {
     const forecaster = forecasterFor(name, seasonLength);
-    return { name, forecaster, result: backtest(values, forecaster, Math.max(3, seasonAvailable ? 2 * seasonLength : 3)) };
+    return { name, forecaster, result: backtest(values, forecaster, seasonAvailable ? seasonLength + 2 : 3) };
   });
   const comparable = scored.filter((entry) => entry.result !== null);
   const chosen = comparable.length > 0 ? comparable.reduce((best, entry) => (entry.result.mae < best.result.mae ? entry : best)) : scored[0];
@@ -130,7 +132,9 @@ export function forecastSeries({ values, horizon, method, seasonLength, decimals
   const spread = chosen.result ? Math.sqrt(mean(chosen.result.errors.map((error) => error ** 2))) : null;
   if (chosen.result === null) warnings.push("Too little history to test the forecast on past data, so no accuracy or range is given");
   const clamp = (value) => (nonNegative ? Math.max(0, value) : value);
-  return {
+  if (nonNegative && predictions.some((prediction) => prediction < 0)) warnings.push("Some predictions were below zero and are shown as 0 (non_negative is on); if your numbers can be negative, set non_negative to false");
+  if (spread === 0) warnings.push("The method matched the past exactly, so the range has no width; real results can still differ");
+  return assertFiniteResult({
     method: chosen.name,
     forecast: predictions.map((prediction, step) => ({
       period: step + 1,
@@ -141,5 +145,5 @@ export function forecastSeries({ values, horizon, method, seasonLength, decimals
     methods_compared: comparable.length > 1 ? comparable.map((entry) => ({ method: entry.name, mean_absolute_error: round(entry.result.mae, decimals + 2) })) : undefined,
     history_points: values.length,
     warnings,
-  };
+  });
 }

@@ -82,3 +82,20 @@ test("invoice: prices that include PPN split exactly; bad lines are explained", 
   await assert.rejects(call("invoice_totals", { lines: ["x"] }), { kind: "invalid_input" });
   await assert.rejects(call("invoice_totals", { lines: [{ quantity: 1, unit_price: 5, discount_percent: 120 }] }), { message: /discount_percent/ });
 });
+
+test("invoice lines: text values from templates work, typos are refused instead of ignored", async () => {
+  const exempt = await call("invoice_totals", { lines: [{ quantity: "2", unit_price: "500000", discount_percent: "10", ppn: "false" }] });
+  assert.equal(exempt.ppn, 0);
+  assert.equal(exempt.total, 900000);
+  await assert.rejects(call("invoice_totals", { lines: [{ quantity: 1, unit_price: 5, discount: 10 }] }), { message: /unknown field `discount`/ });
+  await assert.rejects(call("invoice_totals", { lines: [{ quantity: 1, unit_price: 5, ppn: "maybe" }] }), { message: /true or false/ });
+  await assert.rejects(call("invoice_totals", { lines: [{ quantity: 1e200, unit_price: 1e200 }] }), { message: /too large/ });
+});
+
+test("withholding: a rate you type is used as given, never doubled or above 100%", async () => {
+  const typed = await call("calculate_withholding", { kind: "pph23_services", gross: 1000000, has_npwp: false, rate_percent: 60 });
+  assert.equal(typed.rate_percent, 60);
+  assert.equal(typed.net_paid_to_recipient, 400000);
+  assert.equal(typed.basis, "Rate given by you");
+  await assert.rejects(call("calculate_withholding", { kind: "custom", gross: 1, rate_percent: 120 }), { kind: "invalid_input" });
+});

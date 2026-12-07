@@ -20,7 +20,7 @@ Full reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## What is built in, and what is not
 Every result shows the `rate_percent` it used (and the `basis` for withholding) so you can check it, and each rate can
-be overridden. Rules built in:
+be overridden (a rate you type is used exactly as given; the no-NPWP doubling applies only to the built-in PPh 23 rates). Invoice lines accept only `description`, `quantity`, `unit_price`, `discount_percent` and `ppn`; a misspelled field is refused rather than ignored. Rules built in:
 - **PPN:** 11% effective for non-luxury goods and services (12% applied to a tax base of 11/12 of the price, since
   1 January 2025); 12% for luxury goods.
 - **PPh 23:** 2% on services, 15% on dividends (when not exempt), interest, royalties and prizes; +100% without NPWP.

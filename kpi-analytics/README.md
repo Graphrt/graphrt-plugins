@@ -14,10 +14,10 @@ that fetches the numbers.
 | `compare_periods` | This period against another: change, percentage, up/down and better/worse (for costs, lower is better). |
 | `target_status` | Actual against target with a green, amber or red light (default green at 100%, amber at 80%), and with `elapsed_percent` whether you are ahead of pace and where you will end up. |
 | `summarize_series` | Total, average, median, lowest, highest, spread and the percentage change between periods. |
-| `find_anomalies` | Numbers that stand out (a sudden drop in sales, a spike in refunds), by the IQR rule (default) or z-score. |
+| `find_anomalies` | Numbers that stand out (a sudden drop in sales, a spike in refunds), by the IQR rule (default, threshold 1.5) or z-score (threshold 3; each number is compared with the average of all the others, so one huge outlier cannot hide itself). |
 | `abc_analysis` | Ranks items by value into A (the few making about 80% of the total), B (next 15%) and C (the long tail); the item that crosses a threshold stays in the higher class. |
 
-Full reference: [OPERATIONS.md](OPERATIONS.md).
+`target_status` takes amounts of 0 or more. Full reference: [OPERATIONS.md](OPERATIONS.md).
 
 ## Installation
 ```bash

@@ -38,6 +38,8 @@ test("target_status: traffic light, pace and projection", async () => {
 test("target_status for costs: lower is better", async () => {
   assert.equal((await call("target_status", { actual: 90, target: 100, higher_is_better: false })).status, "green");
   assert.equal((await call("target_status", { actual: 200, target: 100, higher_is_better: false })).status, "red");
+  assert.equal((await call("target_status", { actual: 50, target: 100, higher_is_better: false, elapsed_percent: 25 })).pace.projected_at_period_end, 200);
+  await assert.rejects(call("target_status", { actual: -5, target: 10, higher_is_better: false }), { message: /0 or more/ });
   assert.equal((await call("target_status", { actual: 0, target: 100, higher_is_better: false })).status, "green");
   await assert.rejects(call("target_status", { actual: 1, target: 0 }), { message: /cannot be 0/ });
   await assert.rejects(call("target_status", { actual: 1, target: 1, green_at_percent: 70, amber_at_percent: 90 }), { kind: "invalid_input" });
@@ -76,4 +78,20 @@ test("abc_analysis: classes by cumulative share", async () => {
   await assert.rejects(call("abc_analysis", { items: [{ name: "x", value: -1 }] }), { message: /items\[0\]/ });
   await assert.rejects(call("abc_analysis", { items: [{ name: "x", value: 0 }] }), { message: /nothing to rank/ });
   await assert.rejects(call("abc_analysis", { items: [{ name: "x", value: 1 }], a_percent: 90, b_percent: 80 }), { kind: "invalid_input" });
+});
+
+test("zscore finds one huge outlier in a small series, and uses its own default threshold", async () => {
+  const result = await call("find_anomalies", { values: [100, 100, 100, 100, 100, 100, 100, 100, 100, 10000], method: "zscore" });
+  assert.deepEqual(result.anomalies, [{ index: 9, value: 10000, direction: "high" }]);
+  assert.equal(result.threshold, 3);
+  assert.equal((await call("find_anomalies", { values: [100, 102, 98, 101, 99, 100, 103, 97] , method: "zscore" })).count, 0);
+});
+
+test("summaries say when a change cannot be a percentage; empty or text values are refused", async () => {
+  const one = await call("summarize_series", { values: [5] });
+  assert.equal(one.first_to_last_change_percent, null);
+  const zero = await call("summarize_series", { values: [0, 5, 10] });
+  assert.match(zero.note, /earlier period was 0/);
+  await assert.rejects(call("abc_analysis", { items: [{ name: "a", value: "" }] }), { kind: "invalid_input" });
+  await assert.rejects(call("summarize_series", { values: [1e308, 1e308] }), { message: /too large/ });
 });

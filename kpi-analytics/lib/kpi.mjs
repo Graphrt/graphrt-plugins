@@ -1,5 +1,5 @@
 /** KPI maths for business reports. Pure functions, no I/O. */
-import { invalidInput } from "./errors.mjs";
+import { assertFiniteResult, invalidInput } from "./errors.mjs";
 
 export const MAX_ITEMS = 20000;
 const round = (value, decimals) => (value === null ? null : Number(value.toFixed(decimals)));
@@ -26,6 +26,7 @@ function percentChange(previous, current) {
  */
 export function comparePeriods({ current, previous, higherIsBetter, decimals }) {
   const change = current - previous;
+  assertFiniteResult(change);
   const percent = percentChange(previous, current);
   const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
   const verdict = direction === "flat" ? "unchanged" : (direction === "up") === higherIsBetter ? "better" : "worse";
@@ -40,6 +41,7 @@ export function comparePeriods({ current, previous, higherIsBetter, decimals }) 
  */
 export function targetStatus({ actual, target, higherIsBetter, greenAtPercent, amberAtPercent, elapsedPercent, decimals }) {
   if (target === 0) throw invalidInput("`target` cannot be 0: there is nothing to measure against");
+  if (target < 0 || actual < 0) throw invalidInput("`actual` and `target` must be 0 or more; for a loss or a negative balance compare the difference with `compare_periods`");
   if (amberAtPercent > greenAtPercent) throw invalidInput("`amber_at_percent` cannot be above `green_at_percent`");
   const attainment = higherIsBetter ? (actual / target) * 100 : (target / actual) * 100;
   const score = actual === 0 && !higherIsBetter ? Infinity : attainment;
@@ -48,7 +50,7 @@ export function targetStatus({ actual, target, higherIsBetter, greenAtPercent, a
   if (elapsedPercent !== undefined) {
     if (elapsedPercent <= 0 || elapsedPercent > 100) throw invalidInput("`elapsed_percent` must be above 0 and at most 100");
     const expected = (target * elapsedPercent) / 100;
-    result.pace = { expected_by_now: round(expected, decimals), ahead_of_pace: round(higherIsBetter ? actual - expected : expected - actual, decimals), projected_at_period_end: higherIsBetter ? round((actual * 100) / elapsedPercent, decimals) : undefined };
+    result.pace = { expected_by_now: round(expected, decimals), ahead_of_pace: round(higherIsBetter ? actual - expected : expected - actual, decimals), projected_at_period_end: round((actual * 100) / elapsedPercent, decimals) };
   }
   return result;
 }
@@ -66,7 +68,7 @@ export function summarizeSeries({ values, decimals }) {
   const middle = Math.floor(sorted.length / 2);
   const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   const variance = values.length > 1 ? sum(values.map((value) => (value - mean) ** 2)) / (values.length - 1) : 0;
-  return {
+  return assertFiniteResult({
     count: values.length,
     sum: round(sum(values), decimals),
     mean: round(mean, decimals),
@@ -74,9 +76,10 @@ export function summarizeSeries({ values, decimals }) {
     min: sorted[0],
     max: sorted[sorted.length - 1],
     stdev: round(Math.sqrt(variance), decimals),
-    first_to_last_change_percent: round(percentChange(values[0], values[values.length - 1]), 1),
+    first_to_last_change_percent: values.length > 1 ? round(percentChange(values[0], values[values.length - 1]), 1) : null,
     period_changes_percent: values.slice(1).map((value, index) => round(percentChange(values[index], value), 1)),
-  };
+    ...(values.slice(0, -1).includes(0) ? { note: "A change shows null where the earlier period was 0, because a percentage of 0 is undefined" } : {}),
+  });
 }
 
 function quantile(sorted, fraction) {
@@ -94,25 +97,29 @@ function quantile(sorted, fraction) {
  */
 export function findAnomalies({ values, method, threshold }) {
   checkNumbers("values", values, 4);
-  let low;
-  let high;
+  const anomalies = [];
+  let bounds = null;
   if (method === "iqr") {
     const sorted = [...values].sort((left, right) => left - right);
     const [first, third] = [quantile(sorted, 0.25), quantile(sorted, 0.75)];
-    low = first - threshold * (third - first);
-    high = third + threshold * (third - first);
+    const low = first - threshold * (third - first);
+    const high = third + threshold * (third - first);
+    bounds = { low: round(low, 4), high: round(high, 4) };
+    values.forEach((value, index) => {
+      if (value < low) anomalies.push({ index, value, direction: "low" });
+      else if (value > high) anomalies.push({ index, value, direction: "high" });
+    });
   } else {
-    const mean = sum(values) / values.length;
-    const deviation = Math.sqrt(sum(values.map((value) => (value - mean) ** 2)) / (values.length - 1));
-    low = mean - threshold * deviation;
-    high = mean + threshold * deviation;
+    // Each number is compared with the average and spread of all the OTHERS, so one big outlier cannot hide itself.
+    values.forEach((value, index) => {
+      const others = values.filter((_, otherIndex) => otherIndex !== index);
+      const mean = sum(others) / others.length;
+      const deviation = Math.sqrt(sum(others.map((other) => (other - mean) ** 2)) / (others.length - 1));
+      const distance = Math.abs(value - mean);
+      if (deviation === 0 ? distance > 0 : distance / deviation > threshold) anomalies.push({ index, value, direction: value > mean ? "high" : "low" });
+    });
   }
-  const anomalies = [];
-  values.forEach((value, index) => {
-    if (value < low) anomalies.push({ index, value, direction: "low" });
-    else if (value > high) anomalies.push({ index, value, direction: "high" });
-  });
-  return { method, threshold, bounds: { low: round(low, 4), high: round(high, 4) }, count: anomalies.length, anomalies };
+  return assertFiniteResult({ method, threshold, ...(bounds ? { bounds } : {}), count: anomalies.length, anomalies });
 }
 
 /**
@@ -126,7 +133,7 @@ export function abcAnalysis({ items, aPercent, bPercent, decimals }) {
   if (items.length > MAX_ITEMS) throw invalidInput(`\`items\` can have at most ${MAX_ITEMS} items`);
   if (aPercent >= bPercent) throw invalidInput("`a_percent` must be below `b_percent`");
   const cleaned = items.map((item, index) => {
-    const value = typeof item?.value === "string" ? Number(item.value) : item?.value;
+    const value = typeof item?.value === "string" && item.value.trim() !== "" ? Number(item.value) : item?.value;
     if (typeof item !== "object" || item === null || !Number.isFinite(value) || value < 0) throw invalidInput(`\`items[${index}]\` needs a \`name\` and a \`value\` of 0 or more`);
     return { name: String(item.name ?? `item ${index + 1}`), value };
   });

@@ -120,3 +120,32 @@ test("growth: future value and CAGR agree", async () => {
 test("no operation is node only and unknown operations are refused", async () => {
   await assert.rejects(run("nope", {}, { source: "tool" }), { kind: "invalid_input" });
 });
+
+test("long loans still show their real yearly cost (IRR must not overflow)", async () => {
+  const result = await call("loan_schedule", { principal: 500000000, annual_rate_percent: 9, term_months: 240, method: "flat", include_schedule: false });
+  assert.ok(result.effective_annual_rate_percent > 13 && result.effective_annual_rate_percent < 14.5);
+  const long = await call("evaluate_investment", { cash_flows: [-1000, ...Array.from({ length: 200 }, () => 15)] });
+  assert.ok(Math.abs(long.irr_percent - 1.3) < 0.3, String(long.irr_percent));
+});
+
+test("small principal over a long term never goes negative", async () => {
+  const result = await call("loan_schedule", { principal: 1000, annual_rate_percent: 0, term_months: 600 });
+  assert.ok(result.schedule.every((row) => row.balance >= 0 && row.payment >= 0));
+  assert.equal(result.schedule[599].balance, 0);
+});
+
+test("investment: payback and IRR are left out, with a reason, when they do not make sense", async () => {
+  const noInvestment = await call("evaluate_investment", { cash_flows: [100, 50] });
+  assert.equal(noInvestment.payback_periods, null);
+  assert.ok(noInvestment.notes.some((note) => /no investment/.test(note)));
+  const twoTurns = await call("evaluate_investment", { cash_flows: [-100, 150, -200, 10] });
+  assert.equal(twoTurns.irr_percent, null);
+  assert.equal(twoTurns.payback_periods, null);
+  assert.ok(twoTurns.notes.some((note) => /more than once/.test(note)));
+  assert.equal((await call("evaluate_investment", { cash_flows: [-1000, 500, 600] })).discount_rate_percent, 10);
+});
+
+test("results too large to hold are refused, not returned as null", async () => {
+  await assert.rejects(call("compound_growth", { start_value: 1e300, rate_percent: 1000, periods: 100 }), { kind: "invalid_input", message: /too large/ });
+  await assert.rejects(call("loan_schedule", { principal: 1e308, annual_rate_percent: 12, term_months: 12 }), { kind: "invalid_input" });
+});

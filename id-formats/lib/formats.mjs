@@ -43,8 +43,8 @@ export function wholeNumberToWords(value) {
  */
 export function terbilang({ amount, currencyWord }) {
   const raw = String(amount).trim();
-  const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(raw.includes("e") ? Number(raw).toFixed(2) : raw);
-  if (!match) throw invalidInput("`amount` must be a plain number with at most 2 decimals, e.g. 1250000 or 1250000.50");
+  const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(raw);
+  if (!match) throw invalidInput("`amount` must be a plain number with at most 2 decimals, without thousand separators or exponents, e.g. 1250000 or 1250000.50");
   const whole = BigInt(match[2]);
   if (whole > MAX_TERBILANG) throw invalidInput("`amount` is too large to write out (limit: just under 1 quadrillion)");
   let words = wholeNumberToWords(whole);
@@ -62,6 +62,7 @@ export function terbilang({ amount, currencyWord }) {
  */
 export function formatAmount({ amount, currency, locale, decimals }) {
   let formatter;
+  if (Intl.NumberFormat.supportedLocalesOf([locale]).length === 0) throw invalidInput(`\`locale\` \`${locale}\` is not available; use a language tag such as id-ID or en-US`);
   try {
     formatter = new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   } catch {
@@ -78,6 +79,7 @@ export function formatAmount({ amount, currency, locale, decimals }) {
  */
 export function normalizePhone(input) {
   const original = String(input);
+  if (original.trim() === "") return { input: original, e164: null, valid: false, type: "unknown", reason: "The phone number is empty" };
   let digitsOnly = original.replace(/[\s().-]/g, "");
   if (digitsOnly.startsWith("00")) digitsOnly = `+${digitsOnly.slice(2)}`;
   if (!/^\+?\d+$/.test(digitsOnly)) return { input: original, e164: null, valid: false, type: "unknown", reason: "Contains characters that are not digits, spaces, dashes or brackets" };
@@ -109,6 +111,7 @@ export function checkNpwp(input) {
   const original = String(input);
   const digits = original.replace(/[\s.\-]/g, "");
   if (!/^\d+$/.test(digits)) return { input: original, valid: false, format: "unknown", reason: "An NPWP has digits only (dots, dashes and spaces are fine)" };
+  if (/^0+$/.test(digits)) return { input: original, valid: false, format: "unknown", reason: "An NPWP of only zeros is not a real number" };
   if (digits.length === 15) {
     const formatted = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}.${digits.slice(8, 9)}-${digits.slice(9, 12)}.${digits.slice(12)}`;
     return { input: original, valid: true, format: "npwp_15", formatted, as_16_digits: `0${digits}` };
@@ -126,7 +129,8 @@ export function checkNpwp(input) {
 export function parseNik(input) {
   const original = String(input);
   const digits = original.replace(/[\s.\-]/g, "");
-  if (!/^\d{16}$/.test(digits)) return { valid: false, reason: `A NIK has exactly 16 digits, this has ${digits.replace(/\D/g, "").length}` };
+  if (!/^\d+$/.test(digits)) return { input: original, valid: false, reason: "A NIK has digits only (spaces, dots and dashes are fine); check for a letter such as O instead of 0" };
+  if (digits.length !== 16) return { input: original, valid: false, reason: `A NIK has exactly 16 digits, this has ${digits.length}` };
   const rawDay = Number(digits.slice(6, 8));
   const female = rawDay > 40;
   const day = female ? rawDay - 40 : rawDay;
@@ -138,6 +142,7 @@ export function parseNik(input) {
   const dateOk = month >= 1 && month <= 12 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   const areaOk = Number(digits.slice(0, 2)) > 0 && Number(digits.slice(2, 4)) > 0 && Number(digits.slice(4, 6)) > 0;
   const base = {
+    input: original,
     province_code: digits.slice(0, 2),
     regency_code: digits.slice(0, 4),
     district_code: digits.slice(0, 6),
@@ -145,6 +150,7 @@ export function parseNik(input) {
     sequence: digits.slice(12),
   };
   if (!dateOk) return { valid: false, ...base, reason: "The birth date inside this NIK does not exist" };
+  if (date.getTime() > Date.now()) return { valid: false, ...base, reason: "The birth date inside this NIK is in the future" };
   if (!areaOk) return { valid: false, ...base, reason: "The area code inside this NIK is not valid" };
   return { valid: true, ...base, birth_date: date.toISOString().slice(0, 10), note: "The two-digit year is read as 19xx or 20xx so the date is not in the future; the check is on shape only and does not prove the NIK is issued" };
 }

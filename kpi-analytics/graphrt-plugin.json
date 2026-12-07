@@ -69,7 +69,7 @@
     {
       "kind": "kpi-analytics.target_status",
       "title": "Are we on target? (green, amber, red)",
-      "description": "Actual against target as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
+      "description": "Actual against target (0 or more) as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -195,14 +195,13 @@
               "zscore"
             ],
             "default": "iqr",
-            "description": "iqr: robust to outliers (default). zscore: distance from the average in standard deviations"
+            "description": "iqr: robust to outliers (default). zscore: distance from the average of the other numbers in standard deviations"
           },
           "threshold": {
             "type": "number",
             "minimum": 0.5,
             "maximum": 10,
-            "default": 1.5,
-            "description": "How far out counts as unusual: 1.5 for iqr, about 3 for zscore"
+            "description": "How far out counts as unusual. Default 1.5 for iqr and 3 for zscore"
           }
         },
         "required": [
@@ -317,7 +316,7 @@
     },
     {
       "name": "target_status",
-      "description": "Actual against target as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
+      "description": "Actual against target (0 or more) as a percentage with a green, amber or red light, and optionally whether you are ahead of pace part-way through the period",
       "parameters": {
         "type": "object",
         "properties": {
@@ -420,14 +419,13 @@
               "zscore"
             ],
             "default": "iqr",
-            "description": "iqr: robust to outliers (default). zscore: distance from the average in standard deviations"
+            "description": "iqr: robust to outliers (default). zscore: distance from the average of the other numbers in standard deviations"
           },
           "threshold": {
             "type": "number",
             "minimum": 0.5,
             "maximum": 10,
-            "default": 1.5,
-            "description": "How far out counts as unusual: 1.5 for iqr, about 3 for zscore"
+            "description": "How far out counts as unusual. Default 1.5 for iqr and 3 for zscore"
           }
         },
         "required": [
