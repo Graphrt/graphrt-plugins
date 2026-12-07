@@ -97,3 +97,13 @@ Batch 1 (this lane, in order, one open PR at a time): `finance-calc`, `id-tax`, 
 `kpi-analytics`, `reconcile`. All are `localOnly` (no network, no secrets), hand-written, version `1.0.0`, status
 `stable`, with table-driven tests against hand-checked numbers. Generic: nothing client-specific, currency and
 locale are parameters.
+
+## 7. Connectors (beta), in the order of the plan
+The owner decided the business-app connectors are built now as **beta** (`1.0.0-beta.N`, status `beta`). Each README
+ends with "To become stable": the test account someone must run it against once. Tests use fixtures from the
+vendor's published API description or reference.
+
+| Plugin | Status | Needed to reach stable |
+|--------|--------|------------------------|
+| `xero` | beta | a free Xero Demo Company with a Custom Connection or an access token |
+| `quickbooks` | beta | a free QuickBooks sandbox company with an app and refresh token |

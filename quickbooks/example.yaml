@@ -1,0 +1,14 @@
+# Find the invoices that are not paid yet.
+#   QUICKBOOKS_REALM_ID=... QUICKBOOKS_ACCESS_TOKEN=... graphrt run quickbooks/example.yaml --plugins .
+version: "1"
+name: quickbooks-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: unpaid, type: quickbooks.query, query: "select * from Invoice where Balance > '0' maxresults 10" }
+    - id: answer
+      type: answer
+      answer: "{{#unpaid.data#}}"
+  edges:
+    - { source: start, target: unpaid }
+    - { source: unpaid, target: answer }

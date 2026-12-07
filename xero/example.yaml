@@ -1,0 +1,14 @@
+# List the first invoices of your Xero organisation.
+#   XERO_TENANT_ID=... XERO_ACCESS_TOKEN=... graphrt run xero/example.yaml --plugins .
+version: "1"
+name: xero-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: invoices, type: xero.list_invoices, statuses: [AUTHORISED], limit: 10 }
+    - id: answer
+      type: answer
+      answer: "{{#invoices.data#}}"
+  edges:
+    - { source: start, target: invoices }
+    - { source: invoices, target: answer }

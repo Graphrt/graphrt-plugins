@@ -559,6 +559,11 @@
     "reason": "Local only; the example wrote a PNG that decoded back to its URL (PR #40).",
     "tos_risk": "none"
   },
+  "quickbooks": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against fixtures from Intuit's API reference. Not yet run against a real QuickBooks company (needs a sandbox company).",
+    "tos_risk": "none"
+  },
   "rajaongkir": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
@@ -840,6 +845,11 @@
   "xendit": {
     "status": "beta",
     "reason": "Official API; checked live only with an invalid key, and get_payout's api-version header is unverified.",
+    "tos_risk": "none"
+  },
+  "xero": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against fixtures from Xero's published OpenAPI description. Not yet run against a real Xero organisation (needs a Xero Demo Company).",
     "tos_risk": "none"
   },
   "youtube-api": {
