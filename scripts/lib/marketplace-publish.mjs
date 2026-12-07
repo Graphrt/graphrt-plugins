@@ -16,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
+import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, acceptedPublicKeyPaths, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
 import { applyMarketplaceState, namesMovedByState } from "./marketplace-state.mjs";
 import {
   HEAD_FILE_NAME, HEAD_SCHEMA, RELEASE_STATEMENT_SCHEMA, channelForVersion, marketplaceBaseUrl, parseSignedDocument, refreshHead,
@@ -50,7 +50,7 @@ export function renderEnvelope(field, documentBytes, signatureText) {
  *
  * @param envelopeBytes - The stored object (Buffer|string)
  * @param field - `head` or `statement` (string)
- * @param options - `{workDirectory, publicKeyPath, minisignBinary}`
+ * @param options - `{workDirectory, publicKeyPath, minisignBinary}` (`publicKeyPath` may be a list: acceptedPublicKeyPaths)
  * @returns `{document, bytes, signatureText}` (object)
  * @throws Error - When the envelope is malformed or does not verify
  */
@@ -254,7 +254,7 @@ function uploadStaged(store, staged, currentEtag) {
  * @returns `{seq, statements, uploaded}` (object)
  */
 export function publishMarketplace({ store, indexV2, catalogDirectory, workDirectory, prereleasePlugins = [], state = { plugins: {}, skills: {} }, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), baseUrl = marketplaceBaseUrl(environment), log = console.error }) {
-  const verifyOptions = { workDirectory: join(workDirectory, "verify"), publicKeyPath, minisignBinary };
+  const verifyOptions = { workDirectory: join(workDirectory, "verify"), publicKeyPath: acceptedPublicKeyPaths(publicKeyPath), minisignBinary };
   const current = readCurrentHead(store, verifyOptions);
   const previousStatements = readPreviousStatements(store, current?.head ?? null, { plugins: [...(indexV2.plugins ?? []), ...prereleasePlugins], skills: indexV2.skills ?? [] }, verifyOptions);
   log(`marketplace: current head ${current ? `seq ${current.head.seq}` : "none"} in ${store.description}; ${previousStatements.length} statements carried over`);
@@ -280,7 +280,7 @@ export function publishMarketplace({ store, indexV2, catalogDirectory, workDirec
  * @returns `{seq, uploaded}`, or `{seq: null}` when no head is published (object)
  */
 export function refreshMarketplaceHead({ store, workDirectory, state = { plugins: {}, skills: {} }, dryRun = false, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", generatedAt = new Date(), log = console.error }) {
-  const current = readCurrentHead(store, { workDirectory: join(workDirectory, "verify"), publicKeyPath, minisignBinary });
+  const current = readCurrentHead(store, { workDirectory: join(workDirectory, "verify"), publicKeyPath: acceptedPublicKeyPaths(publicKeyPath), minisignBinary });
   if (!current) {
     log(`marketplace: no head in ${store.description}; nothing to re-sign`);
     return { seq: null, uploaded: false };
