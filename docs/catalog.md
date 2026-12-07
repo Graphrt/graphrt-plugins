@@ -275,6 +275,9 @@ A native plugin has `"min_graphrt_version": "0.10.0"` (set in its `definition.mj
 first release that picks the tarball of its platform from the catalog's `platforms` (see
 [Native plugins](#native-plugins)).
 
+Every other value is the oldest Graphrt release that really runs the plugin (a plain `x.y.z`). The quality gate
+(`npm run check:quality`) refuses `1.0.0` or newer, a pre-release suffix and `0.0.x` as placeholders.
+
 The catalog holds one version per plugin, so a host cannot fall back to an older release. **A version that needs
 a Graphrt nobody can install yet is therefore not published:** `scripts/publish-plugins.mjs` reads the newest
 Graphrt/graphrt release and holds back every plugin whose `min_graphrt_version` is newer (a notice in the run,

@@ -136,7 +136,7 @@ jobs:
       # not installed for docs): only the registry, skill and marketplace-state checks, which need none, run here.
       - name: Check the registries (docs-only change)
         if: env.DOCS_ONLY == 'true'
-        run: node scripts/check-skills.mjs && node scripts/check-marketplace-state.mjs && node scripts/check-community-plugins.mjs
+        run: node scripts/check-skills.mjs && node scripts/check-marketplace-state.mjs && node scripts/check-docs-links.mjs && node scripts/check-community-plugins.mjs
 
       # Shared tests, every plugin's tests, the sync check and the reserved-parameter check.
       # Integration tests that need ffmpeg, tesseract, a browser, sshd or a database skip cleanly here.
