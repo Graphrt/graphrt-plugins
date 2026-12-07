@@ -67,7 +67,7 @@ const listLanguages = {
 
 const baseDefinition = defineRestPlugin({
   name: "google-translate",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Cloud Translation (Basic, v2) with an API key: translate text, detect language, list languages",
   apiName: "Cloud Translation API (v2)",
   baseUrl: "https://translation.googleapis.com",

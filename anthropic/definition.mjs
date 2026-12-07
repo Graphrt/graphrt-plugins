@@ -178,7 +178,7 @@ const deleteFile = {
 
 const restDefinition = defineRestPlugin({
   name: "anthropic",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Anthropic Claude API: messages (non-streaming), token counting, models, files and message batches",
   apiName: "Claude API",
   baseUrl: "https://api.anthropic.com",

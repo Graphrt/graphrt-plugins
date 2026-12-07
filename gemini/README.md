@@ -1,6 +1,6 @@
 # gemini
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; read operations (list_models, count_tokens, get_model) checked live with a real key on 2026-12-08; generation and embeddings are covered by fixtures only. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [Gemini API](https://ai.google.dev/api)
@@ -108,6 +108,11 @@ covers the hand-written resumable upload. Verified live with an invalid key (cle
 
 ## Changelog
 All notable changes to this plugin. Versions match the `gemini-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0] - Unreleased
+
+#### Changed
+- First production release (stable). Audited, and read operations verified live with a real account on 2026-12-08 (list_models, count_tokens and get_model against the Gemini API). Write and paid operations are covered by fixtures only.
 
 ### [0.1.0] - 2026-11-19
 

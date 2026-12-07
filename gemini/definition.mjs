@@ -148,7 +148,7 @@ const deleteFile = {
 
 const restDefinition = defineRestPlugin({
   name: "gemini",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "Google Gemini API: generateContent (non-streaming), countTokens, embeddings, models and files",
   apiName: "Gemini API",
   baseUrl: "https://generativelanguage.googleapis.com/v1beta",

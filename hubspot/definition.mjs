@@ -220,7 +220,7 @@ const schemaOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "hubspot",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "HubSpot CRM (API 2026-09): contacts, companies, deals, tickets and other objects (list, get, search, create, update), associations, notes, properties, pipelines, owners; archiving is node only",
   apiName: "HubSpot API",
   baseUrl: "https://api.hubapi.com",

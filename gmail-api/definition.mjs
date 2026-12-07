@@ -124,7 +124,7 @@ const draftOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "gmail-api",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and a recipient allowlist)",
   apiName: "Gmail API",
   baseUrl: "https://gmail.googleapis.com/gmail/v1/users/me",

@@ -1,6 +1,6 @@
 {
   "name": "bigquery",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Google BigQuery: datasets, tables and schemas, parameterised GoogleSQL queries with a bytes-billed cap, dry runs and paged results; agent tools run SELECT only",
   "license": "Apache-2.0",
   "runtime": "process",

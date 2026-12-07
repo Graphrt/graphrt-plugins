@@ -205,7 +205,7 @@ const deleteVoice = {
 
 const restDefinition = defineRestPlugin({
   name: "elevenlabs",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "ElevenLabs: text to speech and sound effects saved as audio files, speech to text, voices, models, history and usage",
   apiName: "ElevenLabs API",
   baseUrl: "https://api.elevenlabs.io",

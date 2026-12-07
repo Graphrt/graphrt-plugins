@@ -154,7 +154,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "calendly",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Calendly: current user, event types and open times, scheduled events and invitees, availability and busy times, single-use links and bookings (agent opt-in), cancel (node only)",
   apiName: "Calendly API",
   baseUrl: "https://api.calendly.com",

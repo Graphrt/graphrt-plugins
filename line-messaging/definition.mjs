@@ -137,7 +137,7 @@ const sendOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "line-messaging",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "LINE Messaging API: push and reply messages, multicast and broadcast (node only), profiles, followers, groups and quota; agent pushes need an opt-in and a recipient id allowlist",
   apiName: "LINE Messaging API",
   baseUrl: "https://api.line.me",

@@ -152,7 +152,7 @@ const urlInspectionOperation = {
 const basePluginDefinition = withGoogleCredentials(
   defineRestPlugin({
     name: "google-search-console",
-    version: "0.1.0",
+    version: "1.0.0-beta.1",
     description: "Google Search Console: search analytics (clicks, impressions, CTR, position), URL inspection, sites and sitemaps; agent writes need an opt-in, removals are node only (OAuth or service account)",
     apiName: "Google Search Console API",
     baseUrl: "https://searchconsole.googleapis.com",

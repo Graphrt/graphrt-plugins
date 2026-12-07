@@ -162,7 +162,7 @@ const listProjectRequests = {
 
 const restDefinition = defineRestPlugin({
   name: "deepgram",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Deepgram: pre-recorded transcription by URL or file, Aura text to speech saved as audio files, text intelligence, models and project usage",
   apiName: "Deepgram API",
   baseUrl: "https://api.deepgram.com",

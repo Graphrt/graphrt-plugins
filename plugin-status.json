@@ -77,8 +77,8 @@
     "tos_risk": "none"
   },
   "cloudflare": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; verify_token, list_zones and list_dns_records checked live with a real read token on 2026-12-08; DNS writes are covered by fixtures only.",
     "tos_risk": "none"
   },
   "coingecko": {
@@ -211,8 +211,8 @@
     "tos_risk": "none"
   },
   "gemini": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; read operations (list_models, count_tokens, get_model) checked live with a real key on 2026-12-08; generation and embeddings are covered by fixtures only.",
     "tos_risk": "none"
   },
   "github": {

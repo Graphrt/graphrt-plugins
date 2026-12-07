@@ -229,7 +229,7 @@ const projectOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "jira",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Jira Cloud REST API v3: JQL search, issues (create, update, assign, transition), comments, projects and issue types",
   apiName: "Jira Cloud REST API v3",
   baseUrl: resolveJiraApiUrl,

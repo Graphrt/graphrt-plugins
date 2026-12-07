@@ -129,7 +129,7 @@ const estimateCost = {
 
 const restDefinition = defineRestPlugin({
   name: "fal-ai",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "fal.ai: run any fal model through the queue (waits for the result, saves media files), check, fetch or cancel requests, search models and prices (paid per run)",
   apiName: "fal Queue API",
   baseUrl: "https://queue.fal.run",

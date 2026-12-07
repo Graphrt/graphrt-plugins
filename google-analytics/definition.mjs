@@ -100,7 +100,7 @@ const adminOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-analytics",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Analytics 4: run reports, realtime, pivot and batch reports, metadata and compatibility checks, and list accounts, properties and data streams (read-only; OAuth or service account)",
   apiName: "Google Analytics Data API",
   baseUrl: "https://analyticsdata.googleapis.com/v1beta",

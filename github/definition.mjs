@@ -469,7 +469,7 @@ const notificationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "github",
-  version: "0.3.1",
+  version: "1.0.0-beta.1",
   description: "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications; a trigger that starts workflows on a new release",
   apiName: "GitHub REST API",
   baseUrl: "https://api.github.com",

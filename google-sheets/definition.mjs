@@ -17,7 +17,7 @@ const OVERWRITING_OPERATIONS = new Set(["update_range", "clear_range"]);
 
 const basePluginDefinition = {
   name: "google-sheets",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Sheets via the official Sheets API v4: spreadsheets, ranges, appends and header-based records",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },
   tokenEnv: "GOOGLE_ACCESS_TOKEN",

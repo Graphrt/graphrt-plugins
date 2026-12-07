@@ -12,7 +12,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const basePluginDefinition = {
   name: "google-calendar",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Google Calendar via the official Calendar API v3: calendars, free/busy, free-slot search and events with Google Meet",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },
   tokenEnv: "GOOGLE_ACCESS_TOKEN",

@@ -208,7 +208,7 @@ const computeRouteMatrix = {
 
 const restDefinition = defineRestPlugin({
   name: "google-maps-platform",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Maps Platform (billed per call): Places API (New) search, details, autocomplete and photos; Geocoding v4; Routes routes and matrices",
   apiName: "Google Maps Platform",
   extraEnv: [MATRIX_LIMIT_ENV, EXPENSIVE_FIELDS_ENV],

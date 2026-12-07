@@ -203,7 +203,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "asana",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Asana: workspaces, projects, sections, tasks (list, search, create, update, complete, subtasks) and comments with a personal access token; deletes node only",
   apiName: "Asana API",
   baseUrl: "https://app.asana.com/api/1.0",

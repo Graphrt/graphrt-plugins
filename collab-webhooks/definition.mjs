@@ -156,7 +156,7 @@ function pick(value, keys) {
 
 const basePluginDefinition = {
   name: "collab-webhooks",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Posts the events of a Graphrt collaboration workspace (a project changed, a version saved, someone joined) to a webhook such as Slack or Teams, signed with HMAC-SHA256",
   tokenEnv: URL_VARIABLE,
   extraEnv: [SECRET_VARIABLE],

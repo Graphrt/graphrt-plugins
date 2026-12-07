@@ -101,5 +101,16 @@ Contract suite for every operation, plus site URL validation, Basic auth, `nextP
 the ADF conversion. Live check: the example with invalid credentials gives
 `auth_error: API error 401: Client must be authenticated to access this resource.`
 
+## Changelog
+All notable changes to this plugin. Versions match the `jira-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
+
+#### To reach stable
+A maintainer must run this plugin's read operations (for example `get_myself`, `search_issues`, `get_issue`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+
 ## License
 Apache-2.0

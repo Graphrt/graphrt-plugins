@@ -224,7 +224,7 @@ const workerOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "cloudflare",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "Cloudflare API v4: accounts, zones, DNS records (list, create, update; delete node only), cache purge (node only) and Workers",
   apiName: "Cloudflare API",
   baseUrl: "https://api.cloudflare.com/client/v4",

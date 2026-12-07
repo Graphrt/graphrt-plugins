@@ -121,7 +121,7 @@ const rawMutateOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-ads",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Ads API: accessible customers, GAQL search and searchStream, campaign/keyword/search-term reports; agent pause/enable and capped budget changes after opt-in, other mutates node only (OAuth or service account)",
   apiName: "Google Ads API",
   extraEnv: [...GOOGLE_ADS_AUTH_ENV, "GOOGLE_ADS_TOOL_CUSTOMER_IDS", "GOOGLE_ADS_TOOL_MAX_DAILY_BUDGET_MICROS", "GOOGLE_ADS_TOOL_ALLOW_LEADS", "GOOGLE_ADS_TOOL_API_EXTRA_PATHS"],

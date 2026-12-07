@@ -227,7 +227,7 @@ const recordWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "chroma",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Chroma (HTTP API v2, local or Chroma Cloud): collections, get, query and search records; adds and upserts opt-in for agents, deletes node only",
   apiName: "Chroma API (database-scoped)",
   baseUrl: resolveChromaDatabaseUrl,

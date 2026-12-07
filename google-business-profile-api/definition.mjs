@@ -43,7 +43,7 @@ const AGENT_POLICY = {
 
 const basePluginDefinition = {
   name: "google-business-profile-api",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Google Business Profile accounts, locations, reviews, posts and performance metrics via the official Business Profile APIs",
   toolUserToken: { credentialEnv: GOOGLE_AUTH_ENV },
   tokenEnv: "GOOGLE_ACCESS_TOKEN",

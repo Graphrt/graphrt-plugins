@@ -26,7 +26,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...connectionOperations, ...sendingOperations, ...readingOperations, ...organizingOperations];
   return {
     name: "email",
-    version: "0.2.0",
+    version: "1.0.0-beta.1",
     description: "Send email over SMTP and read, flag and move messages over IMAP (Gmail, Outlook or any provider) with an app password",
     tokenEnv: "EMAIL_PASSWORD",
     extraEnv: [

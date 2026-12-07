@@ -278,7 +278,7 @@ const TOOL_API_PATHS = [
 
 const restDefinition = defineRestPlugin({
   name: "elasticsearch",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description:
     "Elasticsearch: search, count and ES|QL, get and multi-get documents, index metadata; index/update need an opt-in for agents, deletes and bulk are node only",
   apiName: "Elasticsearch REST API",

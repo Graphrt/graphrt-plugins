@@ -254,7 +254,7 @@ const referenceOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "bps",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "BPS (Statistics Indonesia) Web API: domains, subjects, variables and dynamic data, static tables, indicators, press releases, publications, search, glossary, KBLI and export/import",
   apiName: "BPS Web API",
   baseUrl: "https://webapi.bps.go.id",

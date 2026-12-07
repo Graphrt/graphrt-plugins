@@ -118,7 +118,7 @@ const deleteInteraction = {
 
 const restDefinition = defineRestPlugin({
   name: "google-imagen",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google image generation via the Gemini API (Nano Banana models; Imagen is shut down): generate and edit images, saved to a local folder (paid per image)",
   apiName: "Gemini API",
   baseUrl: "https://generativelanguage.googleapis.com",

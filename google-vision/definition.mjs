@@ -56,7 +56,7 @@ const annotateFiles = {
 
 const restDefinition = defineRestPlugin({
   name: "google-vision",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Cloud Vision with an API key: OCR, labels, faces, safe search, logos, landmarks and objects in images",
   apiName: "Cloud Vision API",
   baseUrl: "https://vision.googleapis.com",

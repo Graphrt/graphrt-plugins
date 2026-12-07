@@ -146,7 +146,7 @@ const writeOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "google-drive",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Google Drive: list and search files, export and download to a directory, upload, folders, copy, rename/move, sharing (node only) and shared drives (OAuth or service account)",
   apiName: "Google Drive API",
   baseUrl: "https://www.googleapis.com/drive/v3",
