@@ -10,6 +10,7 @@
  * `get_operation` is declarative (docs/declarative-plugins.md). `generate_video` is hand-written in
  * lib/generate-video.mjs (see its header for why) and polls through `get_operation`.
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { describeTimeBudgets } from "./lib/shared/rest-spec-helpers.mjs";
 import { createGenerateVideoOperation, DEFAULT_VEO_MODEL } from "./lib/generate-video.mjs";
@@ -86,4 +87,8 @@ const generateVideo = createGenerateVideoOperation({
   jobBudgetCapMs: describeTimeBudgets(restDefinition.limits).jobBudgetCapMs,
 });
 
-export const pluginDefinition = { ...restDefinition, operations: [generateVideo, ...restDefinition.operations] };
+// Veo bills per second of video for every sample, so generate_video is `pay`: hosts make an agent ask a person first.
+export const pluginDefinition = withToolEffects(
+  { ...restDefinition, operations: [generateVideo, ...restDefinition.operations] },
+  { pay: ["generate_video"], read: ["get_operation", "api_request"] },
+);

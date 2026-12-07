@@ -4,6 +4,7 @@
  * MIME by hand, and check the recipients of tool sends against the allowlist (lib/recipient-policy.mjs).
  */
 import { buildMimeMessage, encodeRawMessage } from "./mime-message.mjs";
+import { PluginError } from "./shared/graphrt-plugin.mjs";
 import { assertRecipientsAllowed } from "./recipient-policy.mjs";
 
 export const SEND_OPT_IN_ENV = "GMAIL_TOOL_ALLOW_SEND";
@@ -34,8 +35,10 @@ export function wrapSendMessage(operation) {
     ...operation,
     parameters: { type: "object", properties: COMPOSE_FIELDS, required: ["to", "subject"] },
     run: (context) => {
-      const { mime, recipients } = buildMimeMessage(context.args);
-      assertRecipientsAllowed(context, recipients, RECIPIENT_ALLOWLIST_ENV);
+      const { mime, recipients, replyTo } = buildMimeMessage(context.args);
+      if (recipients.length === 0) throw new PluginError("Give at least one address in `to`, `cc` or `bcc`", { kind: "invalid_input" });
+      // Reply-To is checked too: replies to the message would otherwise go to an address outside the allowlist.
+      assertRecipientsAllowed(context, [...recipients, ...replyTo], RECIPIENT_ALLOWLIST_ENV);
       return operation.run({ ...context, args: { raw: encodeRawMessage(mime), thread_id: context.args.thread_id } });
     },
   };

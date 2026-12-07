@@ -2,6 +2,7 @@
   "name": "google-maps-platform",
   "version": "0.1.0",
   "description": "Google Maps Platform (billed per call): Places API (New) search, details, autocomplete and photos; Geocoding v4; Routes routes and matrices",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -219,7 +220,8 @@
         "properties": {
           "place_id": {
             "type": "string",
-            "description": "Place id from search_text, search_nearby or autocomplete"
+            "description": "Place id from search_text, search_nearby or autocomplete",
+            "minLength": 1
           },
           "language_code": {
             "type": "string",
@@ -736,7 +738,11 @@
         "required": [
           "text_query"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "search_nearby",
@@ -812,7 +818,11 @@
           "longitude",
           "radius_meters"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "get_place",
@@ -822,7 +832,8 @@
         "properties": {
           "place_id": {
             "type": "string",
-            "description": "Place id from search_text, search_nearby or autocomplete"
+            "description": "Place id from search_text, search_nearby or autocomplete",
+            "minLength": 1
           },
           "language_code": {
             "type": "string",
@@ -846,7 +857,11 @@
         "required": [
           "place_id"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "autocomplete_places",
@@ -903,7 +918,11 @@
         "required": [
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "get_place_photo",
@@ -932,7 +951,11 @@
         "required": [
           "photo_name"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "geocode_address",
@@ -957,7 +980,11 @@
         "required": [
           "address"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "reverse_geocode",
@@ -990,7 +1017,11 @@
           "latitude",
           "longitude"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "compute_routes",
@@ -1070,7 +1101,11 @@
           "origin",
           "destination"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     },
     {
       "name": "compute_route_matrix",
@@ -1138,7 +1173,11 @@
           "origins",
           "destinations"
         ]
-      }
+      },
+      "effects": [
+        "read",
+        "pay"
+      ]
     }
   ]
 }

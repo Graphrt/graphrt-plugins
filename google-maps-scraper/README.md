@@ -17,10 +17,11 @@ Free: no API key or paid service.
 - `google-maps-scraper.search` node: query → `results`, `phones`, `count`
 - `google-maps-scraper/search_places` tool for `tool` and `agent` nodes
 - Scrolls the result list up to `max_results` (1–100); handles searches that open a single place
-- Per-place progress events, cancellation, clear errors (`invalid_input`, `blocked`, `setup_required`)
+- Per-place progress events, cancellation, clear errors (`invalid_input`, `blocked`, `timeout`, `setup_required`)
+- Safety limits: the browser only visits Google domains, one search at a time, searches at least 5 s apart, and a 10 minute pause after Google shows a CAPTCHA
 
 ## Prerequisites
-- Node.js >= 18
+- Node.js >= 20 (Playwright 1.65.1 needs it)
 - graphrt with plugin support
 - About 150 MB of disk for Chromium
 
@@ -53,10 +54,10 @@ Then use `{{#search.phones#}}`, `{{#search.results#}}` or `{{#search.count#}}`.
 ## Configuration
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `query` | string | (required) | What to search for, e.g. `kopi Bandung` |
+| `query` | string | (required) | What to search for, e.g. `kopi Bandung` (up to 200 characters) |
 | `max_results` | integer | `20` | Maximum places to return (1–100) |
 | `language` | string | `id` | Google Maps interface language (`id`, `en`, `pt-BR`, …) |
-| `headless` | boolean | `true` | Set `false` to watch the browser |
+| `headless` | boolean | `true` | Set `false` to watch the browser (`"true"`/`"false"` as text also work) |
 
 Outputs:
 - `results`: `array[object]` of `{name, phone, address, website, website_label, rating, maps_url}`. Fields are `null` when missing.
@@ -64,10 +65,14 @@ Outputs:
   A search Google Maps finds nothing for returns an empty list (logged to stderr) instead of failing.
 - `phones`: `array[string]` of unique phone numbers, digits only with an optional leading `+`.
 - `count`: integer.
+- `skipped`: integer, places Maps listed but whose details could not be read (they are left out, not guessed).
+- `warnings`: `array[string]`, short notes about what was skipped; empty when nothing was.
 
-Timing: about 1–1.5 s per place. Node timeout is 5 minutes and at most 2 searches run at once.
-Cancelling a run closes the browser immediately. Tool calls (`google-maps-scraper/search_places`) cannot be cancelled by the
-host, so they stop themselves after 290 s with `cancelled`.
+A search whose page never loads fails with `timeout` instead of returning an empty list; only a real "no results" page returns `count: 0`.
+
+Timing: about 1.5–2 s per place (a 0.7 s pause between places is built in). Node timeout is 5 minutes and one search runs at a time; a second search waits until 5 s after the previous one started.
+Cancelling a run closes the browser immediately. Both the node and the tool (`google-maps-scraper/search_places`) stop themselves after 290 s with `cancelled`, so a browser never outlives the host's timeout.
+The tool is classified `read` (public data only, nothing is sent or written), so on graphrt 0.7.0 or newer the manifest declares `min_graphrt_version` 0.7.0.
 `max_results` may be a number or a whole-number string (e.g. from `{{#start.n#}}`).
 
 Live view: when the host sets `GRAPHRT_LIVE_VIEW_DIR` (an absolute folder; the graphrt desktop app does), the page's
@@ -78,16 +83,17 @@ host can show it live, and deleted when the search ends. Frames stay on the mach
 | Kind | When |
 |------|------|
 | `invalid_input` | Bad config |
-| `blocked` | Google served its `/sorry/` page or a CAPTCHA form (retryable after ~10 min) |
+| `blocked` | Google served its `/sorry/` page or a CAPTCHA form (retryable after ~10 min). New searches are refused for 10 minutes after this, to avoid a longer block |
+| `timeout` | The results page did not load within 30 s (slow network or Maps changed); retryable |
 | `setup_required` | Chromium is not installed: run `npx playwright install chromium` |
 | `browser_error` | Browser failed to start for another reason |
 | `cancelled` | The run was cancelled |
 
 ## Development
 ```bash
-npm test   # unit tests for the pure parsing helpers (no browser)
+npm test   # unit tests for the pure helpers (parsing, validation, URL guard, rate guard); no browser, no network
 ```
-Code layout: `lib/parse.mjs` (pure helpers), `lib/scraper.mjs` (Playwright), `plugin.mjs` (protocol wiring),
+Code layout: `lib/parse.mjs` (pure helpers), `lib/rate-guard.mjs` (pacing, CAPTCHA cooldown), `lib/scraper.mjs` (Playwright), `plugin.mjs` (protocol wiring),
 `graphrt-plugin.mjs` (vendored graphrt JS SDK).
 
 ## Changelog
@@ -95,6 +101,17 @@ All notable changes to this plugin. Versions match the `google-maps-scraper-v<ve
 
 ### [Unreleased]
 Manifest version 0.2.2, not released yet.
+
+#### Changed
+- Playwright is pinned to 1.65.1 (was `^1.49.0`); Node 20 or newer is required, as Playwright needs it.
+- One search at a time (was 2), searches start at least 5 s apart, 0.7 s pause between places, and searches are refused for 10 minutes after a CAPTCHA.
+- A page that never loads is a retryable `timeout` error, not an empty result. The node now stops itself after 290 s like the tool.
+- `headless` accepts `"true"`/`"false"` text, `null` means default, `query` is limited to 200 characters and control characters are removed.
+
+#### Added
+- Outputs `skipped` and `warnings` say when places were left out.
+- The browser only follows Google domains; place links pointing elsewhere are ignored and other navigations are aborted.
+- The tool declares the `read` effect (`min_graphrt_version` 0.7.0).
 
 #### Fixed
 - Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be placed is skipped and written at the next interval (#116).

@@ -62,3 +62,29 @@ test("translate_text and detect_language are never retried after a 5xx (characte
     assert.equal(calls.length, 1, operationName);
   }
 });
+
+test("translate_text and detect_language are classified as paid tools (effects pay), list_languages as read", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  assert.deepEqual(effectsByName.translate_text, ["pay"]);
+  assert.deepEqual(effectsByName.detect_language, ["pay"]);
+  assert.deepEqual(effectsByName.list_languages, ["read"]);
+});
+
+test("input checks refuse empty, oversized or badly coded calls before any request", async () => {
+  const { run, calls } = createRunner([]);
+  const refused = (operationName, args) => assert.rejects(run(operationName, args, { source: "tool" }), (error) => error.kind === "invalid_input");
+  await refused("translate_text", { text: [], target: "en" });
+  await refused("translate_text", { text: ["a", "  "], target: "en" });
+  await refused("translate_text", { text: ["a".repeat(30001)], target: "en" });
+  await refused("translate_text", { text: ["a"], target: "english please" });
+  await refused("translate_text", { text: ["a"], target: "en", source: "x" });
+  await refused("detect_language", { text: [] });
+  await refused("detect_language", { text: ["a".repeat(15000), "b".repeat(15001)] });
+  assert.equal(calls.length, 0);
+});
+
+test("exactly 30000 characters in total is still accepted", async () => {
+  const { run, calls } = createRunner([{ body: { data: { translations: [{ translatedText: "ok" }] } } }]);
+  await run("translate_text", { text: ["a".repeat(30000)], target: "zh-CN" }, { source: "tool" });
+  assert.equal(calls.length, 1);
+});

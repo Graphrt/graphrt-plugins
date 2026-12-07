@@ -156,3 +156,22 @@ test("customer ids", () => {
   assert.equal(normalizeCustomerId(1234567890), CUSTOMER);
   assert.equal(normalizeCustomerId("../x"), "../x");
 });
+
+test("tool effects: reads are read, anything that changes status or budget is write and pay, raw mutates have none", () => {
+  const byName = new Map(pluginDefinition.operations.map((operation) => [operation.name, operation]));
+  for (const name of ["list_accessible_customers", "search", "search_stream", "get_campaign_performance", "get_keyword_performance", "get_search_terms", "api_request"]) {
+    assert.deepEqual(byName.get(name).effects, ["read"], name);
+  }
+  for (const name of ["set_campaign_status", "set_ad_group_status", "set_campaign_budget_amount"]) {
+    assert.deepEqual([...byName.get(name).effects].sort(), ["pay", "write"], name);
+  }
+  for (const operation of pluginDefinition.operations.filter((candidate) => candidate.nodeOnly)) assert.equal(operation.effects, undefined, operation.name);
+  assert.equal(pluginDefinition.minGraphrtVersion, "0.7.0");
+});
+
+test("budget amounts given as text are accepted, and still need the cap for tools", async () => {
+  const environment = { ...writesOn, GOOGLE_ADS_TOOL_MAX_DAILY_BUDGET_MICROS: "50000000" };
+  const { calls } = await run("set_campaign_budget_amount", { customer_id: CUSTOMER, budget_id: "55", amount_micros: "20000000" }, { environment, responses: [{ body: { results: [] } }] });
+  assert.equal(calls[0].json.operations[0].update.amountMicros, "20000000");
+  await assert.rejects(run("set_campaign_budget_amount", { customer_id: CUSTOMER, budget_id: "55", amount_micros: "60000000" }, { environment }), isKind("permission_denied"));
+});

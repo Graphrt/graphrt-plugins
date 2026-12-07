@@ -220,3 +220,49 @@ test("validation: rows, ranges and sheet names", async () => {
     await assert.rejects(runWithResponses(operationName, args, []), isInvalidInput, `${operationName} ${JSON.stringify(args)}`);
   }
 });
+
+const NO_OVERWRITE_ENVIRONMENT = { GOOGLE_ACCESS_TOKEN: "google-token" };
+const OVERWRITE_ARGS = [
+  ["update_range", { spreadsheet_id: ID, sheet: "Orders", range: "B2", rows: [["paid"]] }],
+  ["clear_range", { spreadsheet_id: ID, sheet: "Orders", range: "A2:Z" }],
+];
+
+for (const [operationName, args] of OVERWRITE_ARGS) {
+  test(`${operationName} as an agent tool is refused without GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE=1 and sends nothing`, async () => {
+    const attempt = runWithResponses(operationName, args, [{ body: {} }], NO_OVERWRITE_ENVIRONMENT, "tool");
+    await assert.rejects(attempt, (error) => error.kind === "permission_denied" && error.message.includes("GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE"));
+  });
+
+  test(`${operationName} as a workflow node needs no opt-in`, async () => {
+    const { calls } = await runWithResponses(operationName, args, [{ body: {} }], NO_OVERWRITE_ENVIRONMENT, "node");
+    assert.equal(calls.length, 1);
+  });
+}
+
+test("manifest effects: reads are read, every sheet write is write, nothing sends or pays", async () => {
+  const { pluginDefinition } = await import("../definition.mjs");
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  assert.deepEqual(effectsByName.read_range, ["read"]);
+  assert.deepEqual(effectsByName.upsert_row, ["write"]);
+  assert.deepEqual(effectsByName.clear_range, ["write"]);
+  assert.equal(pluginDefinition.minGraphrtVersion, "0.7.0");
+});
+
+test("read_range as a tool cuts a huge range to whole rows and says so; a node gets everything", async () => {
+  const bigValues = Array.from({ length: 3000 }, (_, rowIndex) => [`r${rowIndex}`, "b", "c"]);
+  const responses = () => [{ body: { range: "Orders!A1:C3000", majorDimension: "ROWS", values: bigValues } }];
+  const args = { spreadsheet_id: ID, sheet: "Orders" };
+  const asTool = (await runWithResponses("read_range", args, responses(), undefined, "tool")).output;
+  assert.equal(asTool.data.truncated, true);
+  assert.match(asTool.data.truncated_note, /smaller range/);
+  assert.ok(asTool.data.values.length < 3000);
+  const asNode = (await runWithResponses("read_range", args, responses(), undefined, "node")).output;
+  assert.equal(asNode.data.values.length, 3000);
+  assert.equal(asNode.data.truncated, undefined);
+});
+
+test("read_range as a tool leaves a small range untouched", async () => {
+  const { output } = await runWithResponses("read_range", { spreadsheet_id: ID, sheet: "Orders" }, [{ body: { range: "Orders!A1:B2", values: [["a", "b"], ["c", "d"]] } }]);
+  assert.deepEqual(output.data.values, [["a", "b"], ["c", "d"]]);
+  assert.equal(output.data.truncated, undefined);
+});

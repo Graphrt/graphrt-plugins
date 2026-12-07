@@ -1,7 +1,7 @@
 {
   "name": "gmail-api",
   "version": "0.2.0",
-  "description": "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and an optional recipient allowlist)",
+  "description": "Gmail API: search and read messages and threads, labels, drafts, attachments, and send mail (agent sends need an opt-in and a recipient allowlist)",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -203,7 +203,7 @@
     {
       "kind": "gmail-api.send_message",
       "title": "Send email",
-      "description": "Send an email from the signed-in account (as an agent tool only when GMAIL_TOOL_ALLOW_SEND=1)",
+      "description": "Send an email from the signed-in account (as an agent tool only to recipients in GMAIL_TOOL_RECIPIENT_ALLOWLIST) (as an agent tool only when GMAIL_TOOL_ALLOW_SEND=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -1002,7 +1002,7 @@
     },
     {
       "name": "send_message",
-      "description": "Send an email from the signed-in account (as an agent tool only when GMAIL_TOOL_ALLOW_SEND=1)",
+      "description": "Send an email from the signed-in account (as an agent tool only to recipients in GMAIL_TOOL_RECIPIENT_ALLOWLIST) (as an agent tool only when GMAIL_TOOL_ALLOW_SEND=1)",
       "parameters": {
         "type": "object",
         "properties": {

@@ -179,3 +179,34 @@ test("get_operation has a long per-request timeout for inline video responses", 
   const getOperation = pluginDefinition.restSpec.operations.find((operation) => operation.name === "get_operation");
   assert.equal(getOperation.timeoutMs, 300000);
 });
+
+test("generate_video is classified as a paid tool and get_operation as a read", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.generate_video, ["pay"]);
+  assert.deepEqual(effectsByTool.get_operation, ["read"]);
+  assert.deepEqual(effectsByTool.api_request, ["read"]);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+});
+
+test("only Veo models are accepted, so a typo cannot bill another model", async () => {
+  for (const model of ["gemini-2.5-pro", "veo-3.1-generate-001/../x", "veo 3"]) {
+    const { error, calls } = await runOperation("generate_video", { prompt: "x", model }, []);
+    assert.equal(error?.kind, "invalid_input", model);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("input frames and videos must be gs:// URIs and a blank prompt is refused before billing", async () => {
+  for (const args of [{ image_gcs_uri: "https://x/y.png", image_mime_type: "image/png" }, { last_frame_gcs_uri: "/tmp/a.png", image_mime_type: "image/png" }, { video_gcs_uri: "http://x/v.mp4" }, { prompt: "   " }]) {
+    const { error, calls } = await runOperation("generate_video", { prompt: "x", ...args }, []);
+    assert.equal(error?.kind, "invalid_input", JSON.stringify(args));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("numbers and booleans given as strings are accepted", async () => {
+  const { calls } = await runOperation("generate_video", { prompt: "x", duration_seconds: "6", generate_audio: "false", sample_count: "1", wait: "false" }, [{ body: { name: OPERATION_NAME } }]);
+  assert.equal(calls[0].json.parameters.durationSeconds, 6);
+  assert.equal(calls[0].json.parameters.generateAudio, false);
+});

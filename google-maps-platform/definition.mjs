@@ -16,6 +16,8 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { EXPENSIVE_FIELDS_ENV, limitToolFieldMasks } from "./lib/field-mask-policy.mjs";
 import { limitToolMatrixElements, MATRIX_LIMIT_ENV } from "./lib/matrix-limit.mjs";
 import { requirePhotoName } from "./lib/photo-name.mjs";
+import { requireUsableInputs } from "./lib/input-checks.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const PLACES_URL = "https://places.googleapis.com/v1";
 const GEOCODING_URL = "https://geocode.googleapis.com/v4";
@@ -91,7 +93,7 @@ const getPlace = {
   description: "Details of one place by id; ask for rating, phone, website or opening hours through field_mask",
   path: "/places/{place_id}",
   params: {
-    place_id: { in: "path", type: "string", required: true, description: "Place id from search_text, search_nearby or autocomplete" },
+    place_id: { in: "path", type: "string", required: true, minLength: 1, description: "Place id from search_text, search_nearby or autocomplete" },
     language_code: { in: "query", type: "string", wireName: "languageCode", description: "Language, e.g. en, id" },
     region_code: { in: "query", type: "string", wireName: "regionCode", description: "Region code, e.g. ID" },
     session_token: { in: "query", type: "string", wireName: "sessionToken", description: "Autocomplete session token, to bill the session as one" },
@@ -235,7 +237,13 @@ const restDefinition = defineRestPlugin({
 
 export { restDefinition };
 const fieldMaskPolicy = { searchOperations: ["search_text", "search_nearby"], detailOperations: ["get_place"] };
-export const pluginDefinition = requirePhotoName(
-  limitToolFieldMasks(limitToolMatrixElements(restDefinition, "compute_route_matrix"), fieldMaskPolicy),
+const checkedDefinition = requirePhotoName(
+  requireUsableInputs(limitToolFieldMasks(limitToolMatrixElements(restDefinition, "compute_route_matrix"), fieldMaskPolicy)),
   "get_place_photo",
 );
+// Every operation reads map data (nothing is kept in the Google account) and is billed per call, so an agent
+// asks a person first on graphrt 1.0+ unless the workflow lists the tool in `auto_approve`.
+export const pluginDefinition = withToolEffects(checkedDefinition, {
+  read: ["search_text", "search_nearby", "get_place", "autocomplete_places", "get_place_photo", "geocode_address", "reverse_geocode", "compute_routes", "compute_route_matrix"],
+  pay: ["search_text", "search_nearby", "get_place", "autocomplete_places", "get_place_photo", "geocode_address", "reverse_geocode", "compute_routes", "compute_route_matrix"],
+});

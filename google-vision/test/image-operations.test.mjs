@@ -167,3 +167,18 @@ test("annotate_files takes exactly one file request", async () => {
   assert.equal(error?.kind, "invalid_input");
   assert.equal(allCalls.length, 0);
 });
+
+test("every tool is classified as a paid call (pay) and the plugin needs graphrt 0.7.0+", () => {
+  const manifest = buildManifest(pluginDefinition);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+  assert.equal(manifest.tools.length, 7);
+  for (const tool of manifest.tools) assert.deepEqual(tool.effects, ["pay"], tool.name);
+});
+
+test("a base64 image that is not base64 or is too large is refused before any API call", async () => {
+  const notBase64 = await runVision("detect_labels", { image_base64: "not base64 !!" }, []);
+  assert.equal(notBase64.error.kind, "invalid_input");
+  const tooBig = await runVision("detect_labels", { image_base64: "A".repeat(10 * 1024 * 1024) }, []);
+  assert.equal(tooBig.error.kind, "invalid_input");
+  assert.equal(notBase64.allCalls.length + tooBig.allCalls.length, 0);
+});

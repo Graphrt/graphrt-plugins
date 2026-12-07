@@ -91,6 +91,8 @@ Set `site_url` in [`example.yaml`](example.yaml) to one of your properties.
   POSTs that only read, declared `idempotent`, so they are retried after timeouts and 5xx.
 - `submit_sitemap` and `add_site` are tools only with `GOOGLE_SEARCH_CONSOLE_TOOL_ALLOW_WRITES=1`.
 - `delete_site` and `delete_sitemap` are node only.
+- Tool effects (manifest, needs graphrt 0.7.0+): all reads are `read`; `add_site` and `submit_sitemap` are `write`. Nothing sends
+  messages or moves money, so no `send`/`pay`.
 - `api_request` is GET-only for agents. Search Console has no secret-bearing GET endpoints, so no further path
   allowlist is needed.
 

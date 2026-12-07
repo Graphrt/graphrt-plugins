@@ -3,6 +3,7 @@
  */
 import { buildA1Range } from "../lib/a1-notation.mjs";
 import { rejectInput, spreadsheetPath, valuesPath, withIdempotentRetry, withWriteOutcomeHint } from "../lib/client.mjs";
+import { capValueRangesForTool, MAX_TOOL_CELLS } from "../lib/tool-policy.mjs";
 import { SPREADSHEET_ID_PROPERTY } from "./spreadsheets.mjs";
 
 const MAX_ROWS_PER_WRITE = 10000;
@@ -64,6 +65,11 @@ function buildReadQuery(args) {
     valueRenderOption: args.value_render_option,
     dateTimeRenderOption: args.date_time_render_option,
   };
+}
+
+function describeTruncation(isTruncated) {
+  if (!isTruncated) return {};
+  return { truncated: true, truncated_note: `Only the first rows are shown (about ${MAX_TOOL_CELLS} cells); read a smaller range to see the rest` };
 }
 
 function toValueRange(valueRange) {
@@ -140,9 +146,12 @@ export const valueOperations = [
       properties: { ...RANGE_PARAMETERS, major_dimension: MAJOR_DIMENSION_PROPERTY, ...VALUE_RENDER_PROPERTIES },
       required: ["spreadsheet_id"],
     },
-    run: async ({ client, args, signal }) => {
+    run: async ({ client, args, signal, source }) => {
       const a1Range = buildA1Range(args);
-      return { data: toValueRange(await client.request({ path: valuesPath(args.spreadsheet_id, a1Range), query: buildReadQuery(args), signal })) };
+      const valueRange = toValueRange(await client.request({ path: valuesPath(args.spreadsheet_id, a1Range), query: buildReadQuery(args), signal }));
+      if (source !== "tool") return { data: valueRange };
+      const { valueRanges, truncated } = capValueRangesForTool([valueRange]);
+      return { data: { ...valueRanges[0], ...describeTruncation(truncated) } };
     },
   },
   {
@@ -160,12 +169,15 @@ export const valueOperations = [
       },
       required: ["spreadsheet_id", "ranges"],
     },
-    run: async ({ client, args, signal }) => {
+    run: async ({ client, args, signal, source }) => {
       if (args.ranges.length === 0) rejectInput("`ranges` must contain at least one range");
       const a1Ranges = args.ranges.map((range) => buildA1Range({ sheet: args.sheet, range }));
       const path = appendRepeatedQuery(`${spreadsheetPath(args.spreadsheet_id)}/values:batchGet`, "ranges", a1Ranges);
       const batchResponse = await client.request({ path, query: buildReadQuery(args), signal });
-      return { data: { value_ranges: (batchResponse?.valueRanges ?? []).map(toValueRange) } };
+      const valueRanges = (batchResponse?.valueRanges ?? []).map(toValueRange);
+      if (source !== "tool") return { data: { value_ranges: valueRanges } };
+      const capped = capValueRangesForTool(valueRanges);
+      return { data: { value_ranges: capped.valueRanges, ...describeTruncation(capped.truncated) } };
     },
   },
   {

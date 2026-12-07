@@ -73,7 +73,7 @@ The example labels a public sample photo (one unit).
 - Agent tool results are cut to 50 items and 100,000 characters; nodes always get everything.
 
 ## Agent policy
-All operations are agent tools; Vision stores nothing. **Retries:** every call is billed per image and feature, so
+All operations are agent tools; Vision stores nothing. Every tool carries the effect `pay` (billed per image and feature), so graphrt 0.7.0+ makes an agent ask a person before each call unless the workflow lists the tool in `auto_approve`; the plugin needs graphrt 0.7.0 or newer. **Retries:** every call is billed per image and feature, so
 none is retried after a 5xx, timeout or network error (Google may already have billed it); the error says "outcome
 unknown" and to check usage. 429 is retried: nothing ran. For agents, `annotate_images` refuses an http(s)
 `imageUri` (Google would fetch a URL the agent picked); the one-image operations download https images themselves

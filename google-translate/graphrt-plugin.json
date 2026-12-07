@@ -2,6 +2,7 @@
   "name": "google-translate",
   "version": "0.1.0",
   "description": "Google Cloud Translation (Basic, v2) with an API key: translate text, detect language, list languages",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -30,7 +31,7 @@
         "properties": {
           "text": {
             "type": "array",
-            "description": "Texts (at most 128 per call, 30k characters recommended)",
+            "description": "Texts (at most 128 per call and 30000 characters in total, none empty)",
             "maxItems": 128,
             "items": {
               "type": "string"
@@ -94,7 +95,7 @@
         "properties": {
           "text": {
             "type": "array",
-            "description": "Texts (at most 128 per call, 30k characters recommended)",
+            "description": "Texts (at most 128 per call and 30000 characters in total, none empty)",
             "maxItems": 128,
             "items": {
               "type": "string"
@@ -226,7 +227,7 @@
         "properties": {
           "text": {
             "type": "array",
-            "description": "Texts (at most 128 per call, 30k characters recommended)",
+            "description": "Texts (at most 128 per call and 30000 characters in total, none empty)",
             "maxItems": 128,
             "items": {
               "type": "string"
@@ -262,7 +263,10 @@
           "text",
           "target"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "detect_language",
@@ -272,7 +276,7 @@
         "properties": {
           "text": {
             "type": "array",
-            "description": "Texts (at most 128 per call, 30k characters recommended)",
+            "description": "Texts (at most 128 per call and 30000 characters in total, none empty)",
             "maxItems": 128,
             "items": {
               "type": "string"
@@ -282,7 +286,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "list_languages",
@@ -305,7 +312,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -340,7 +350,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

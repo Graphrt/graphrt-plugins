@@ -93,7 +93,7 @@ the other models.
 ## Agent policy
 All operations except `delete_interaction` (node only) are agent tools. Generation is a paid write, allowed by
 default as the catalog policy says, with the prices above; it is never retried automatically. Tool results are
-truncated to 20,000 characters; nodes get the full result. `api_request` is GET-only for agents.
+truncated to 20,000 characters; the three billed tools (`generate_image`, `edit_image`, `create_interaction`) are classified with the `write` and `pay` effects, so graphrt 1.0 hosts ask a person before an agent calls them unless the workflow lists them in `auto_approve` (the plugin then needs graphrt 0.7.0 or newer); nodes get the full result. `api_request` is GET-only for agents.
 
 ## Errors
 | Kind | When |

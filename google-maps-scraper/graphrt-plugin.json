@@ -1,7 +1,7 @@
 {
   "name": "google-maps-scraper",
   "version": "0.2.2",
-  "description": "Search Google Maps with a headless browser and extract business phone numbers (free, no API key)",
+  "description": "Search Google Maps with a headless browser and extract business phone numbers (free, no API key). Unofficial scraping: slow, rate limited, may be blocked by Google",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -13,13 +13,13 @@
   },
   "limits": {
     "timeout_ms": 300000,
-    "max_concurrency": 2
+    "max_concurrency": 1
   },
   "nodes": [
     {
       "kind": "google-maps-scraper.search",
       "title": "Google Maps search",
-      "description": "Searches Google Maps and returns places with their phone numbers",
+      "description": "Searches Google Maps and returns places with their phone numbers, addresses and websites. Unofficial and slow (about 1-2 seconds per place); Google may block it",
       "category": "integration",
       "icon": "map",
       "config_schema": {
@@ -27,7 +27,8 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "What to search on Google Maps (templates allowed)"
+            "description": "What to search on Google Maps, e.g. \"bengkel motor Bandung\" (templates allowed, up to 200 characters)",
+            "maxLength": 200
           },
           "max_results": {
             "type": "integer",
@@ -66,6 +67,16 @@
           "name": "count",
           "type": "integer",
           "description": "Number of places returned"
+        },
+        {
+          "name": "skipped",
+          "type": "integer",
+          "description": "Places found but left out because their details could not be read"
+        },
+        {
+          "name": "warnings",
+          "type": "array[string]",
+          "description": "Short notes about anything left out; empty when nothing was skipped"
         }
       ]
     }
@@ -73,13 +84,14 @@
   "tools": [
     {
       "name": "search_places",
-      "description": "Search Google Maps and return matching places with phone, address, website and rating",
+      "description": "Search Google Maps and return matching places with phone, address, website and rating. Slow (about 1-2 seconds per place), rate limited and may be blocked by Google; keep max_results small",
       "parameters": {
         "type": "object",
         "properties": {
           "query": {
             "type": "string",
-            "description": "What to search on Google Maps (templates allowed)"
+            "description": "What to search on Google Maps, e.g. \"bengkel motor Bandung\" (templates allowed, up to 200 characters)",
+            "maxLength": 200
           },
           "max_results": {
             "type": "integer",
@@ -102,7 +114,11 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
-  ]
+  ],
+  "min_graphrt_version": "0.7.0"
 }

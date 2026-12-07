@@ -139,3 +139,41 @@ test("GA errors map by error.status (quota exhaustion is rate_limited)", () => {
   ];
   for (const [status, kind, body] of cases) assert.equal(parseDeclared(status, body).kind, kind, body.error.message);
 });
+
+test("an empty metrics list or an empty batch is refused before any request, and string numbers are coerced", async () => {
+  for (const [operationName, args] of [["run_report", { property_id: PROPERTY, metrics: [] }], ["run_realtime_report", { property_id: PROPERTY, metrics: [] }], ["batch_run_reports", { property_id: PROPERTY, requests: [] }]]) {
+    const { error, calls } = await runAnalytics(operationName, args);
+    assert.equal(error?.kind, "invalid_input", operationName);
+    assert.match(error.message, /at least one/);
+    assert.equal(calls.length, 0);
+  }
+  const { error, calls } = await runAnalytics("run_report", { property_id: 123456789, metrics: ["sessions"], limit: "10", offset: "5", keep_empty_rows: "true" });
+  if (error) throw error;
+  assert.equal(calls[0].url, `${DATA_API}/properties/${PROPERTY}:runReport`);
+  assert.deepEqual(calls[0].json, { metrics: [{ name: "sessions" }], limit: 10, offset: 5, keepEmptyRows: true });
+});
+
+test("report parameters of the wrong type, a bad page size and a missing filter are refused before any request", async () => {
+  for (const [operationName, args] of [
+    ["run_report", { property_id: PROPERTY, metrics: "sessions" }],
+    ["run_report", { property_id: PROPERTY, metrics: ["sessions"], limit: 0 }],
+    ["run_report", { property_id: PROPERTY, metrics: ["sessions"], date_ranges: "7daysAgo" }],
+    ["list_account_summaries", { limit: 500 }],
+    ["list_properties", { filter: "" }],
+    ["get_property", { property_id: "G-ABC123" }],
+  ]) {
+    const { error, calls } = await runAnalytics(operationName, args);
+    assert.equal(error?.kind, "invalid_input", `${operationName} ${JSON.stringify(args)}`);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("a very large report is cut for agents with an explicit truncated marker", async () => {
+  const rows = Array.from({ length: 4000 }, (_, index) => ({ dimensionValues: [{ value: `page-${index}` }], metricValues: [{ value: "1" }] }));
+  const { output, error } = await runAnalytics("run_report", { property_id: PROPERTY, metrics: ["sessions"] }, { responses: [{ body: { rows, rowCount: 4000 } }] });
+  if (error) throw error;
+  assert.equal(output.data.truncated, true);
+  assert.ok(output.data.total_chars > 100000);
+  const nodeRun = await runAnalytics("run_report", { property_id: PROPERTY, metrics: ["sessions"] }, { source: "node", responses: [{ body: { rows, rowCount: 4000 } }] });
+  assert.equal(nodeRun.output.data.rows.length, 4000, "nodes get the full result");
+});

@@ -24,7 +24,7 @@ const ENCODED_WORD_MAX_BYTES = 42;
  * Builds the MIME message text.
  *
  * @param fields - `{to, cc, bcc, reply_to, subject, text, html, in_reply_to, references}` (object)
- * @returns `{mime, recipients}`: the message and every to/cc/bcc address (object)
+ * @returns `{mime, recipients, replyTo}`: the message, every to/cc/bcc address and the Reply-To addresses (object)
  * @throws PluginError kind `invalid_input` - Bad address, subject, Message-ID, or no body
  *
  * @example
@@ -44,7 +44,7 @@ export function buildMimeMessage(fields) {
     ...messageIdHeader("References", fields.references ?? fields.in_reply_to),
     "MIME-Version: 1.0",
   ];
-  return { mime: [...headers, ...buildBody(fields.text, fields.html)].join("\r\n"), recipients: [...to, ...cc, ...bcc] };
+  return { mime: [...headers, ...buildBody(fields.text, fields.html)].join("\r\n"), recipients: [...to, ...cc, ...bcc], replyTo };
 }
 
 /**

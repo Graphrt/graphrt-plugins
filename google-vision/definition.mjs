@@ -11,6 +11,7 @@
  * fetches an http(s) URL an agent picked.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createImageOperations, guardImageUris, PAID_CHECK_HINT } from "./lib/image-operations.mjs";
 
 const annotateImages = {
@@ -78,8 +79,13 @@ const restDefinition = defineRestPlugin({
   operations: [annotateImages, annotateFiles],
 });
 
-export const pluginDefinition = {
+const baseDefinition = {
   ...restDefinition,
   extraEnv: [...restDefinition.extraEnv, "GOOGLE_VISION_UPLOAD_DIR"],
   operations: [...createImageOperations(), ...restDefinition.operations.map((operation) => (operation.name === "annotate_images" ? guardImageUris(operation) : operation))],
 };
+
+// Every operation is billed per image and feature, so an agent must ask a person first (graphrt 0.7.0+).
+export const pluginDefinition = withToolEffects(baseDefinition, {
+  pay: ["detect_text", "detect_labels", "detect_faces", "detect_safe_search", "analyze_image", "annotate_images", "annotate_files"],
+});

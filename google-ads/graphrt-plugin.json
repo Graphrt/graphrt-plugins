@@ -2,6 +2,7 @@
   "name": "google-ads",
   "version": "0.1.0",
   "description": "Google Ads API: accessible customers, GAQL search and searchStream, campaign/keyword/search-term reports; agent pause/enable and capped budget changes after opt-in, other mutates node only (OAuth or service account)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1005,7 +1006,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -1032,7 +1036,10 @@
           "customer_id",
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_stream",
@@ -1055,7 +1062,10 @@
           "customer_id",
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "set_campaign_status",
@@ -1088,7 +1098,11 @@
           "campaign_id",
           "status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_ad_group_status",
@@ -1121,7 +1135,11 @@
           "ad_group_id",
           "status"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "set_campaign_budget_amount",
@@ -1152,7 +1170,11 @@
           "budget_id",
           "amount_micros"
         ]
-      }
+      },
+      "effects": [
+        "write",
+        "pay"
+      ]
     },
     {
       "name": "api_request",
@@ -1187,7 +1209,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_campaign_performance",
@@ -1269,7 +1294,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_keyword_performance",
@@ -1350,7 +1378,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_search_terms",
@@ -1431,7 +1462,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

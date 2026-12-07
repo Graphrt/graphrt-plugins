@@ -12,6 +12,7 @@
  * as tools; removing a site or a sitemap is node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createGoogleAuth, createGoogleErrors, GOOGLE_AUTH_ENV, withGoogleCredentials } from "./lib/google-rest-auth.mjs";
 
 export const WRITE_OPT_IN_ENV = "GOOGLE_SEARCH_CONSOLE_TOOL_ALLOW_WRITES";
@@ -148,7 +149,7 @@ const urlInspectionOperation = {
   response: { dataPath: "inspectionResult" },
 };
 
-export const pluginDefinition = withGoogleCredentials(
+const basePluginDefinition = withGoogleCredentials(
   defineRestPlugin({
     name: "google-search-console",
     version: "0.1.0",
@@ -164,3 +165,10 @@ export const pluginDefinition = withGoogleCredentials(
     operations: [...siteOperations, searchAnalyticsOperation, ...sitemapOperations, urlInspectionOperation],
   }),
 );
+
+// What each tool does besides answering (manifest `effects`): reads only read; adding a site and submitting a
+// sitemap change data Search Console keeps (nothing reaches people or moves money, so no send/pay).
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["list_sites", "get_site", "query_search_analytics", "list_sitemaps", "get_sitemap", "inspect_url", "api_request"],
+  write: ["add_site", "submit_sitemap"],
+});

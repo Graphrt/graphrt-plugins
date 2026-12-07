@@ -40,17 +40,23 @@ function parseDay(dayText, argumentName) {
   return day;
 }
 
+function compareDates(firstDate, secondDate) {
+  return firstDate.year - secondDate.year || firstDate.month - secondDate.month || firstDate.day - secondDate.day;
+}
+
 function buildSpecialHours(specialHours) {
   if (specialHours.length === 0) rejectInput("`special_hours` must contain at least one period");
   const specialHourPeriods = specialHours.map((period, periodIndex) => {
     const argumentPrefix = `special_hours[${periodIndex}]`;
     if (!period || typeof period !== "object") rejectInput(`\`${argumentPrefix}\` must be an object {date, closed?, open_time?, close_time?, end_date?}`);
     const startDate = parseDate(period.date, `${argumentPrefix}.date`);
-    if (period.closed === true) return { startDate, closed: true };
+    const endDate = period.end_date === undefined ? undefined : parseDate(period.end_date, `${argumentPrefix}.end_date`);
+    if (endDate && compareDates(startDate, endDate) > 0) rejectInput(`\`${argumentPrefix}.end_date\` must not be before \`date\``);
+    if (period.closed === true) return { startDate, endDate, closed: true };
     if (period.open_time === undefined || period.close_time === undefined) rejectInput(`\`${argumentPrefix}\` needs open_time and close_time unless closed is true`);
     return {
       startDate,
-      endDate: period.end_date === undefined ? undefined : parseDate(period.end_date, `${argumentPrefix}.end_date`),
+      endDate,
       openTime: parseTimeOfDay(period.open_time, `${argumentPrefix}.open_time`),
       closeTime: parseTimeOfDay(period.close_time, `${argumentPrefix}.close_time`),
     };

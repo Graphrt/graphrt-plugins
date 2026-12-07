@@ -7,7 +7,7 @@ import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { clearCachedAccessTokens } from "../lib/google-auth.mjs";
 import { pluginDefinition } from "../definition.mjs";
 
-export const TEST_ENVIRONMENT = { GOOGLE_ACCESS_TOKEN: "google-token" };
+export const TEST_ENVIRONMENT = { GOOGLE_ACCESS_TOKEN: "google-token", GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE: "1" };
 
 export const REFRESH_ENVIRONMENT = {
   GOOGLE_REFRESH_TOKEN: "refresh-secret-value",

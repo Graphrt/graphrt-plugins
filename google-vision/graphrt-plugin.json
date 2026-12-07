@@ -2,6 +2,7 @@
   "name": "google-vision",
   "version": "0.1.0",
   "description": "Google Cloud Vision with an API key: OCR, labels, faces, safe search, logos, landmarks and objects in images",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -384,7 +385,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "detect_labels",
@@ -408,7 +412,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "detect_faces",
@@ -437,7 +444,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "detect_safe_search",
@@ -455,7 +465,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "analyze_image",
@@ -511,7 +524,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "annotate_images",
@@ -531,7 +547,10 @@
         "required": [
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "annotate_files",
@@ -551,7 +570,10 @@
         "required": [
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     }
   ]
 }

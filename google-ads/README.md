@@ -133,6 +133,7 @@ Set `customer_id` in the example to one of your accounts.
   average daily budget on a given day (while keeping the month within 30.4x the daily budget). A shared budget
   is counted once per campaign.
 - **Node only:** every raw mutate (`mutate_*`, `mutate`): creates, removes and any other change.
+- **Tool effects** (graphrt 0.7.0 and later): the reports, `search`, `search_stream`, `list_accessible_customers` and `api_request` are `read`. `set_campaign_status`, `set_ad_group_status` and `set_campaign_budget_amount` are `write` and `pay` (enabling or raising a budget makes the account spend money), so graphrt 1.0 asks a person before an agent calls them unless the workflow lists them in `auto_approve`.
 - **Mutates are `unsafe`:** never retried after a 5xx or network failure; the error says the outcome is unknown and
   what to search to check. Use `validate_only` first where you can.
 - `api_request` is GET-only for agents and limited to `/customers:listAccessibleCustomers` and

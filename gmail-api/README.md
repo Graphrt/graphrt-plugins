@@ -40,7 +40,7 @@ graphrt plugin install ./gmail-api
 | `GOOGLE_ACCESS_TOKEN` | A ready access token (used only when no refresh trio or key file is set; expires after an hour) |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Path to a service account key file; Gmail mailboxes generally need domain-wide delegation, which this plugin does not do (no `sub`), so prefer OAuth |
 | `GMAIL_TOOL_ALLOW_SEND` | `1` lets agent tools send mail |
-| `GMAIL_TOOL_RECIPIENT_ALLOWLIST` | Comma-separated addresses or `@domain`s agent tools may send to |
+| `GMAIL_TOOL_RECIPIENT_ALLOWLIST` | Comma-separated addresses or `@domain`s agent tools may send to (required for tool sends: unset refuses them) |
 | `GMAIL_ATTACHMENT_DIR` | Absolute directory where `get_attachment` saves files |
 
 Credential order: a node's `access_token` (needs `--trust-plugin gmail-api`), then the refresh trio, then the
@@ -95,8 +95,10 @@ GOOGLE_REFRESH_TOKEN=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... graphrt r
 
 ## Agent policy
 - Reads, `modify_message`/`modify_thread`, `create_label`, `create_draft` (not sent) and `get_attachment` are tools.
-- `send_message` is a tool only with `GMAIL_TOOL_ALLOW_SEND=1`. With `GMAIL_TOOL_RECIPIENT_ALLOWLIST` set, every
-  to/cc/bcc address of a tool send must match it. Nodes are not limited by the allowlist.
+- `send_message` is a tool only with `GMAIL_TOOL_ALLOW_SEND=1` **and** `GMAIL_TOOL_RECIPIENT_ALLOWLIST` set: every
+  to/cc/bcc/reply_to address of a tool send must match it, and with the allowlist unset tool sends are refused (an
+  agent that reads the mailbox must not be able to mail its content to any address). Nodes are not limited by the
+  allowlist. The tool is classified `send` (hosts ask a person first).
 - `send_draft` (recipients not checked) and `trash_message` are node only.
 
 ## Per-user tokens (multi-user agents)

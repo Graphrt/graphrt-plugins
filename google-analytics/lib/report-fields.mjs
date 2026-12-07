@@ -73,6 +73,9 @@ export function wrapReportOperation(operation) {
     parameters: relaxNamedFieldSchemas(operation.parameters),
     run: (context) => {
       const args = { ...context.args };
+      if (operation.parameters.required?.includes("metrics") && Array.isArray(args.metrics) && args.metrics.length === 0) {
+        throw new PluginError("`metrics` needs at least one metric, e.g. [\"activeUsers\"] (use get_metadata to see the names)", { kind: "invalid_input" });
+      }
       for (const fieldName of NAMED_FIELDS) {
         if (args[fieldName] !== undefined) args[fieldName] = normalizeNamedFields(args[fieldName], fieldName);
       }
@@ -91,6 +94,9 @@ export function wrapBatchReportOperation(operation) {
   return {
     ...operation,
     run: (context) => {
+      if (Array.isArray(context.args.requests) && context.args.requests.length === 0) {
+        throw new PluginError("`requests` needs at least one report request", { kind: "invalid_input" });
+      }
       const requests = context.args.requests?.map((request, index) => normalizeReportRequest(request, `requests[${index}]`));
       return operation.run({ ...context, args: { ...context.args, requests } });
     },

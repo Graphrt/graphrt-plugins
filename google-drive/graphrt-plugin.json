@@ -2,6 +2,7 @@
   "name": "google-drive",
   "version": "0.1.0",
   "description": "Google Drive: list and search files, export and download to a directory, upload, folders, copy, rename/move, sharing (node only) and shared drives (OAuth or service account)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -870,7 +871,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_files",
@@ -922,7 +926,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_files",
@@ -994,7 +1001,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_file",
@@ -1015,7 +1025,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "export_file",
@@ -1036,7 +1049,10 @@
           "file_id",
           "mime_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "download_file",
@@ -1052,7 +1068,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_permissions",
@@ -1073,7 +1092,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_drives",
@@ -1098,7 +1120,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_folder",
@@ -1127,7 +1152,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "copy_file",
@@ -1159,7 +1187,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_file",
@@ -1197,7 +1228,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upload_file",
@@ -1237,7 +1271,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1272,7 +1309,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

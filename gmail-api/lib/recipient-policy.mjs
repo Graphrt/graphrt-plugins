@@ -2,8 +2,9 @@
  * Recipient checks for mail sends: address validation for every caller, and an optional allowlist for agent tools.
  *
  * The allowlist env holds comma-separated entries: full addresses (`ada@example.com`) or domains (`@example.com`),
- * compared case-insensitively. When it is set, a tool call may only address recipients that match an entry. When it
- * is unset, tool sends are limited only by the operation's opt-in env. Workflow nodes are never limited by it.
+ * compared case-insensitively. A tool call may only address recipients that match an entry; when the allowlist is
+ * unset, tool sends are refused (an agent that reads a mailbox must not be able to mail its content to anyone).
+ * Workflow nodes are never limited by it.
  */
 import { PluginError } from "./shared/graphrt-plugin.mjs";
 
@@ -60,18 +61,21 @@ export function isRecipientAllowed(address, allowlistEntries) {
 }
 
 /**
- * Refuses a tool call that addresses a recipient outside the allowlist (nodes and unset allowlists pass).
+ * Refuses a tool call that addresses a recipient outside the allowlist, or any tool call while the allowlist is
+ * unset (nodes always pass).
  *
  * @param context - Operation context `{source, environment}` (object)
  * @param addresses - Every recipient of the send (string[])
  * @param allowlistEnv - Env var holding the allowlist (string)
  * @returns Nothing
- * @throws PluginError kind `permission_denied` - A recipient is not allowed
+ * @throws PluginError kind `permission_denied` - Allowlist unset, or a recipient is not allowed
  */
 export function assertRecipientsAllowed({ source, environment }, addresses, allowlistEnv) {
   if (source !== "tool") return;
   const allowlistEntries = parseRecipientAllowlist(environment?.[allowlistEnv]);
-  if (allowlistEntries.length === 0) return;
+  if (allowlistEntries.length === 0) {
+    throw new PluginError(`Agent tools may only send to recipients listed in ${allowlistEnv}, which is not set; set it or use a workflow node`, { kind: "permission_denied" });
+  }
   const refused = addresses.filter((address) => !isRecipientAllowed(address, allowlistEntries));
   if (refused.length === 0) return;
   throw new PluginError(`Agent tools may only send to recipients in ${allowlistEnv}; not allowed: ${refused.join(", ")}`, { kind: "permission_denied" });
