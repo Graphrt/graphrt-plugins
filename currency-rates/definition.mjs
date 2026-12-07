@@ -8,7 +8,6 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
-import { assertConvertAmount, assertCurrencyCode, assertCurrencyCodes, assertDateOrder, assertIsoDate, withInputCheck } from "./lib/input-guards.mjs";
 
 const RESULT_DECIMALS = 6;
 const currencyParam = (location, description) => ({ in: location, type: "string", minLength: 3, description });
@@ -127,10 +126,6 @@ const convertParameters = {
 export function createConvertOperation(pairRateOperation) {
   const run = async (context) => {
     const { amount, from, to, date } = context.args;
-    assertConvertAmount(amount);
-    assertCurrencyCode("from", from);
-    assertCurrencyCode("to", to);
-    assertIsoDate("date", date);
     const pairArgs = { base: from, quote: to, ...(date ? { date } : {}) };
     const { data: pairRate } = await pairRateOperation.run({ ...context, args: pairArgs });
     return { data: describeConversion(amount, pairRate), next_cursor: null };
@@ -152,21 +147,6 @@ function describeConversion(amount, pairRate) {
   return { amount, from: String(pairRate.base).toUpperCase(), to: String(pairRate.quote).toUpperCase(), date: pairRate.date, rate: pairRate.rate, result };
 }
 
-const INPUT_CHECKS = {
-  get_latest_rates: (args) => { assertCurrencyCode("base", args.base); assertCurrencyCodes("quotes", args.quotes); },
-  get_historical_rates: (args) => { assertIsoDate("date", args.date); assertCurrencyCode("base", args.base); assertCurrencyCodes("quotes", args.quotes); },
-  get_rate_time_series: (args) => {
-    assertIsoDate("from", args.from);
-    assertIsoDate("to", args.to);
-    assertDateOrder(args.from, args.to);
-    assertCurrencyCode("base", args.base);
-    assertCurrencyCodes("quotes", args.quotes);
-  },
-  get_pair_rate: (args) => { assertCurrencyCode("base", args.base); assertCurrencyCode("quote", args.quote); assertIsoDate("date", args.date); },
-  get_currency: (args) => assertCurrencyCode("code", args.code),
-};
+const pairRateOperation = restDefinition.operations.find((operation) => operation.name === "get_pair_rate");
 
-const guardedOperations = restDefinition.operations.map((operation) => (INPUT_CHECKS[operation.name] ? withInputCheck(operation, INPUT_CHECKS[operation.name]) : operation));
-const guardedPairRate = guardedOperations.find((operation) => operation.name === "get_pair_rate");
-
-export const pluginDefinition = { ...restDefinition, operations: [...guardedOperations, createConvertOperation(guardedPairRate)] };
+export const pluginDefinition = { ...restDefinition, operations: [...restDefinition.operations, createConvertOperation(pairRateOperation)] };
