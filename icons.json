@@ -833,6 +833,12 @@
     "version": "16.38.1",
     "color": "#3FCF8E"
   },
+  "talenta": {
+    "source": "lucide",
+    "slug": "users",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "telegram-bot": {
     "source": "simple-icons",
     "slug": "telegram",

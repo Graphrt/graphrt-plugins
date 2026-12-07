@@ -110,3 +110,4 @@ vendor's published API description or reference.
 | `zendesk` | beta | a Zendesk trial or sandbox account with API token access |
 | `freshdesk` | beta | a Freshdesk free trial account with an API key |
 | `accurate` | beta | an ACCURATE Online trial database with a developer app and OAuth tokens |
+| `talenta` | beta | a Talenta sandbox company with a sandbox Mekari Developer application |

@@ -1,0 +1,1013 @@
+{
+  "name": "talenta",
+  "version": "1.0.0-beta.1",
+  "description": "Mekari Talenta HR (read only): employees, branches, attendance, leave, overtime, timesheets and the turnover report; payroll and salary data are not offered, and the employee list needs an opt-in for agents",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "TALENTA_CLIENT_SECRET",
+      "TALENTA_CLIENT_ID",
+      "TALENTA_ENVIRONMENT",
+      "TALENTA_TOOL_ALLOW_PERSONAL_DATA"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 60000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "talenta.get_company_info",
+      "title": "Company details",
+      "description": "Name, address, phone and email of the company",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "company_id": {
+            "type": "integer",
+            "description": "Company id of your Talenta account"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "company_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_branches",
+      "title": "List branches",
+      "description": "The branches of the company, sorted by id, 10 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "branch_name": {
+            "type": "string",
+            "description": "Part of the branch name (not case sensitive)"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_employees",
+      "title": "List employees",
+      "description": "Employee master data (name, employee id, branch, organization, job position, status, join and resign dates; also contact and identity details), 10 per page (up to 100) (as an agent tool only when TALENTA_TOOL_ALLOW_PERSONAL_DATA=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "type": "string",
+            "description": "Only these employees (Talenta user ids): comma separated ids, e.g. 81214,81215"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "job_position": {
+            "type": "string",
+            "description": "Only these job positions: comma separated ids, e.g. 81214,81215"
+          },
+          "email": {
+            "type": "string",
+            "description": "Only the employee with this email"
+          },
+          "join_start_date": {
+            "type": "string",
+            "description": "Joined on or after, YYYY-MM-DD"
+          },
+          "join_end_date": {
+            "type": "string",
+            "description": "Joined on or before, YYYY-MM-DD"
+          },
+          "modified_start_date": {
+            "type": "string",
+            "description": "Changed on or after, YYYY-MM-DD"
+          },
+          "modified_end_date": {
+            "type": "string",
+            "description": "Changed on or before, YYYY-MM-DD"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.attendance_summary",
+      "title": "Attendance of one day",
+      "description": "Who was scheduled and who clocked in and out on a date, with shift, schedule, late and overtime details, 10 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "id_employee",
+              "full_name",
+              "shift",
+              "clock_in",
+              "clock_out",
+              "work_start",
+              "work_end"
+            ]
+          },
+          "order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_attendance_activities",
+      "title": "Clock in, clock out and break activity",
+      "description": "Every clock in, clock out and break start or end in a date range (at most the dates you give), with employee, branch and shift, 10 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, YYYY-MM-DD"
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "request_status": {
+            "type": "string",
+            "description": "Comma separated: Pending, Approved, Rejected"
+          },
+          "resignation_status": {
+            "type": "string",
+            "description": "1 active employees, 2 resigned employees, or 1,2"
+          },
+          "branch_ids": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization_ids": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "job_position_ids": {
+            "type": "string",
+            "description": "Only these job positions: comma separated ids, e.g. 81214,81215"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_time_off_requests",
+      "title": "Leave requests",
+      "description": "Leave (cuti) requests in a date range with policy, dates, reason and approval state",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, YYYY-MM-DD"
+          },
+          "status": {
+            "type": "string",
+            "description": "Only this status",
+            "enum": [
+              "approved",
+              "pending",
+              "cancelled",
+              "rejected"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "Only this employee (Talenta user id)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_overtime_requests",
+      "title": "Overtime requests",
+      "description": "Overtime requests in a date range (at most one year) with employee, date, duration, compensation type and status, 10 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, at most one year after the first, YYYY-MM-DD"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "full_name",
+              "requested_date",
+              "overtime_date",
+              "compensation_type",
+              "overtime_duration",
+              "request_status"
+            ]
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "request_status": {
+            "type": "string",
+            "description": "Comma separated: Pending, Approved, Rejected, Canceled"
+          },
+          "employee_search": {
+            "type": "string",
+            "description": "Employee name or id"
+          },
+          "branch_ids": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization_ids": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.list_timesheets",
+      "title": "Timesheets",
+      "description": "Timesheet entries (task, activity, duration, date, assignee) for a period, 10 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Timesheet start date from, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Timesheet start date to, YYYY-MM-DD"
+          },
+          "start_updated_date": {
+            "type": "string",
+            "description": "Changed on or after, YYYY-MM-DD"
+          },
+          "end_updated_date": {
+            "type": "string",
+            "description": "Changed on or before, YYYY-MM-DD"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "talenta.turnover_report",
+      "title": "Employee turnover report",
+      "description": "Headcount, joiners and leavers for a year or a month, with the list of employees who resigned",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Report year, e.g. 2026",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "month": {
+            "type": "integer",
+            "description": "Report month; leave out for the whole year",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "cutoff": {
+            "type": "string",
+            "description": "Required with month: which cutoff period defines the month",
+            "enum": [
+              "attendance",
+              "payroll"
+            ]
+          },
+          "branch_id": {
+            "type": "integer",
+            "description": "Only this branch (0 is the head office)"
+          },
+          "organization_id": {
+            "type": "integer",
+            "description": "Only this organization"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "year"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_company_info",
+      "description": "Name, address, phone and email of the company",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_id": {
+            "type": "integer",
+            "description": "Company id of your Talenta account"
+          }
+        },
+        "required": [
+          "company_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_branches",
+      "description": "The branches of the company, sorted by id, 10 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "branch_name": {
+            "type": "string",
+            "description": "Part of the branch name (not case sensitive)"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_employees",
+      "description": "Employee master data (name, employee id, branch, organization, job position, status, join and resign dates; also contact and identity details), 10 per page (up to 100) (as an agent tool only when TALENTA_TOOL_ALLOW_PERSONAL_DATA=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "type": "string",
+            "description": "Only these employees (Talenta user ids): comma separated ids, e.g. 81214,81215"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "job_position": {
+            "type": "string",
+            "description": "Only these job positions: comma separated ids, e.g. 81214,81215"
+          },
+          "email": {
+            "type": "string",
+            "description": "Only the employee with this email"
+          },
+          "join_start_date": {
+            "type": "string",
+            "description": "Joined on or after, YYYY-MM-DD"
+          },
+          "join_end_date": {
+            "type": "string",
+            "description": "Joined on or before, YYYY-MM-DD"
+          },
+          "modified_start_date": {
+            "type": "string",
+            "description": "Changed on or after, YYYY-MM-DD"
+          },
+          "modified_end_date": {
+            "type": "string",
+            "description": "Changed on or before, YYYY-MM-DD"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "attendance_summary",
+      "description": "Who was scheduled and who clocked in and out on a date, with shift, schedule, late and overtime details, 10 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "id_employee",
+              "full_name",
+              "shift",
+              "clock_in",
+              "clock_out",
+              "work_start",
+              "work_end"
+            ]
+          },
+          "order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_attendance_activities",
+      "description": "Every clock in, clock out and break start or end in a date range (at most the dates you give), with employee, branch and shift, 10 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, YYYY-MM-DD"
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "request_status": {
+            "type": "string",
+            "description": "Comma separated: Pending, Approved, Rejected"
+          },
+          "resignation_status": {
+            "type": "string",
+            "description": "1 active employees, 2 resigned employees, or 1,2"
+          },
+          "branch_ids": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization_ids": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "job_position_ids": {
+            "type": "string",
+            "description": "Only these job positions: comma separated ids, e.g. 81214,81215"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_time_off_requests",
+      "description": "Leave (cuti) requests in a date range with policy, dates, reason and approval state",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, YYYY-MM-DD"
+          },
+          "status": {
+            "type": "string",
+            "description": "Only this status",
+            "enum": [
+              "approved",
+              "pending",
+              "cancelled",
+              "rejected"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "Only this employee (Talenta user id)"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_overtime_requests",
+      "description": "Overtime requests in a date range (at most one year) with employee, date, duration, compensation type and status, 10 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day, at most one year after the first, YYYY-MM-DD"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "full_name",
+              "requested_date",
+              "overtime_date",
+              "compensation_type",
+              "overtime_duration",
+              "request_status"
+            ]
+          },
+          "sort_order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "request_status": {
+            "type": "string",
+            "description": "Comma separated: Pending, Approved, Rejected, Canceled"
+          },
+          "employee_search": {
+            "type": "string",
+            "description": "Employee name or id"
+          },
+          "branch_ids": {
+            "type": "string",
+            "description": "Only these branches: comma separated ids, e.g. 81214,81215"
+          },
+          "organization_ids": {
+            "type": "string",
+            "description": "Only these organizations: comma separated ids, e.g. 81214,81215"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_timesheets",
+      "description": "Timesheet entries (task, activity, duration, date, assignee) for a period, 10 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Timesheet start date from, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Timesheet start date to, YYYY-MM-DD"
+          },
+          "start_updated_date": {
+            "type": "string",
+            "description": "Changed on or after, YYYY-MM-DD"
+          },
+          "end_updated_date": {
+            "type": "string",
+            "description": "Changed on or before, YYYY-MM-DD"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `limit`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "turnover_report",
+      "description": "Headcount, joiners and leavers for a year or a month, with the list of employees who resigned",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Report year, e.g. 2026",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "month": {
+            "type": "integer",
+            "description": "Report month; leave out for the whole year",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "cutoff": {
+            "type": "string",
+            "description": "Required with month: which cutoff period defines the month",
+            "enum": [
+              "attendance",
+              "payroll"
+            ]
+          },
+          "branch_id": {
+            "type": "integer",
+            "description": "Only this branch (0 is the head office)"
+          },
+          "organization_id": {
+            "type": "integer",
+            "description": "Only this organization"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `per_page`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        },
+        "required": [
+          "year"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    }
+  ]
+}

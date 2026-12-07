@@ -2215,6 +2215,31 @@
     "tambah baris ke tabel Supabase"
    ]
   },
+  "talenta": {
+   "id": [
+    "hris",
+    "absensi karyawan",
+    "cuti karyawan",
+    "lembur",
+    "data karyawan",
+    "turnover karyawan",
+    "talenta",
+    "timesheet"
+   ],
+   "en": [
+    "hr system indonesia",
+    "attendance",
+    "leave requests",
+    "overtime",
+    "employee list",
+    "turnover report"
+   ],
+   "examples": [
+    "siapa saja yang cuti bulan ini di Talenta",
+    "tampilkan absensi hari ini",
+    "laporan turnover karyawan 2026"
+   ]
+  },
   "telegram-bot": {
    "id": [
     "bot telegram",

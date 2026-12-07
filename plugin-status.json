@@ -719,6 +719,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",
     "tos_risk": "none"
   },
+  "talenta": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against the example responses of Talenta's published Postman documentation. Not yet run against a real Talenta company (needs a sandbox company with a Mekari Developer application).",
+    "tos_risk": "none"
+  },
   "telegram-bot": {
     "status": "beta",
     "reason": "Official Bot API; checked live only with an invalid token (401); no message sent live.",
