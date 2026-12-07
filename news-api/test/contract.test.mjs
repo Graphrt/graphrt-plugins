@@ -65,3 +65,21 @@ test("the next page cursor follows page numbers", async () => {
   const result = await run("search_articles", { query: "rupiah", limit: 2 }, { source: "tool" });
   assert.ok(result.next_cursor);
 });
+
+test("missing and incompatible parameters are invalid_input with the API's message", async () => {
+  const cases = [
+    [400, "parametersMissing", "Required parameters are missing."],
+    [400, "parametersIncompatible", "You cannot mix sources with country or category."],
+    [400, "sourceDoesNotExist", "This source does not exist."],
+  ];
+  for (const [status, code, message] of cases) {
+    const { promise } = await runHeadlines({ status, body: { status: "error", code, message } });
+    const expectedKind = code === "sourceDoesNotExist" ? "not_found" : "invalid_input";
+    await assert.rejects(promise, (error) => error.kind === expectedKind && error.message.includes(message), code);
+  }
+});
+
+test("the API key is redacted from error messages", async () => {
+  const { promise } = await runHeadlines({ status: 401, body: { status: "error", code: "apiKeyInvalid", message: "Your API key news-key-0001 is invalid." } });
+  await assert.rejects(promise, (error) => error.kind === "auth_error" && !error.message.includes("news-key-0001"));
+});

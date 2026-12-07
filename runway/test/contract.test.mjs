@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createOperationRunner } from "../lib/shared/operations.mjs";
+import { buildManifest, createOperationRunner } from "../lib/shared/operations.mjs";
 import { describeRestPluginContract } from "../lib/shared/rest-plugin-testing.mjs";
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { pluginDefinition } from "../definition.mjs";
@@ -140,4 +140,20 @@ test("Runway's {error} body becomes the error message", async () => {
 test("cancel_task is not offered to agents", async () => {
   const run = createOperationRunner(pluginDefinition, { RUNWAY_API_KEY: "key_test" }, { fetchImpl: createRecordingFetch([]) });
   await assert.rejects(run("cancel_task", { task_id: TASK_ID }, { source: "tool" }), (error) => error.kind === "invalid_input");
+});
+
+test("paid generation tools carry the pay effect and cancel_task is no tool", () => {
+  const toolsByName = new Map(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool]));
+  for (const name of ["image_to_video", "text_to_video", "video_to_video", "video_upscale", "text_to_image"]) {
+    assert.deepEqual(toolsByName.get(name)?.effects, ["pay"], name);
+  }
+  assert.deepEqual(toolsByName.get("get_task")?.effects, ["read"]);
+  assert.equal(toolsByName.has("cancel_task"), false);
+});
+
+test("a 5xx on a create call is not retried, because the task may exist and be billed", async () => {
+  const recordingFetch = createRecordingFetch([{ status: 503, body: { error: "unavailable" } }, { body: { id: TASK_ID } }]);
+  const run = createOperationRunner(pluginDefinition, { RUNWAY_API_KEY: "key_test" }, { fetchImpl: recordingFetch });
+  await assert.rejects(run("text_to_video", { prompt_text: "x", ratio: "1280:720", duration: 5, wait: false }, { source: "node" }));
+  assert.equal(recordingFetch.calls.length, 1);
 });

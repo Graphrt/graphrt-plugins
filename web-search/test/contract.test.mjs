@@ -162,3 +162,22 @@ test("manifest: two tools, key and provider from env", () => {
   assert.deepEqual(manifest.tools.map((tool) => tool.name), ["search", "search_news"]);
   assert.deepEqual(manifest.permissions.env, ["WEB_SEARCH_API_KEY", "WEB_SEARCH_PROVIDER"]);
 });
+
+test("the key is redacted from provider error messages", async () => {
+  const echoed = { status: 401, body: { detail: { error: `Unauthorized: key ${KEY} is invalid.` } } };
+  await assert.rejects(runSearch("tavily", "search", { query: "q" }, [echoed]), (error) => error.kind === "auth_error" && !error.message.includes(KEY));
+});
+
+test("max_results above the cap and an empty query are rejected before any request", async () => {
+  for (const args of [{ query: "q", max_results: 21 }, { query: "" }]) {
+    const recordingFetch = createRecordingFetch([]);
+    const run = createOperationRunner(pluginDefinition, { WEB_SEARCH_PROVIDER: "brave", WEB_SEARCH_API_KEY: KEY }, { fetchImpl: recordingFetch });
+    await assert.rejects(run("search", args, { source: "tool" }), (error) => error.kind === "invalid_input");
+    assert.equal(recordingFetch.calls.length, 0);
+  }
+});
+
+test("brave: search_news clamps max_results to the shared cap of 20", async () => {
+  const { calls } = await runSearch("brave", "search_news", { query: "q", max_results: 20 }, [{ body: { results: [] } }]);
+  assert.equal(new URL(calls[0].url).searchParams.get("count"), "20");
+});

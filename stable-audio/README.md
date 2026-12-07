@@ -53,6 +53,9 @@ No dependencies.
 **Getting a key:** sign in at platform.stability.ai, open **Account → API Keys**, and buy credits under
 **Billing**.
 
+**Scopes:** the key has no scopes. It can use every operation, so keep it in a secret store and only on the
+machine that runs graphrt.
+
 ## Pricing
 Generations are paid in credits; 1 credit = $0.01. Failed generations are not charged. Figures are from
 Stability's API reference, November 2026:

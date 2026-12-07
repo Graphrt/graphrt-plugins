@@ -13,6 +13,7 @@
     "secrets": true,
     "env": [
       "REPLICATE_API_TOKEN",
+      "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
       "REPLICATE_OUTPUT_DIR"
     ]
   },

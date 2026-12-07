@@ -8,6 +8,7 @@
  * a download URL and saves the file.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // H3 2K clips of up to 15 s can take several minutes.
 const HOST_TIMEOUT_MS = 900000;
@@ -170,7 +171,7 @@ const retrieveFile = {
   download: { saveTo: { urlPaths: ["file.download_url"], envDir: OUTPUT_DIR_ENV, maxBytes: MAX_FILE_BYTES, maxFiles: 1 } },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definition = defineRestPlugin({
   name: "minimax-video",
   version: "0.1.0",
   description: "MiniMax video: H3 text/image/reference to video (V2) and Hailuo 2.3 (V1) as polled tasks with downloads, task status and file retrieval",
@@ -191,4 +192,11 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/v2/query/video_generation" },
   operations: [generateVideo, withCallback(generateVideo), getTask, listTasks, deleteTask, generateHailuoVideo, withCallback(generateHailuoVideo), getHailuoTask, retrieveFile],
+});
+
+// Generations are billed to the account balance, so an agent must ask a person first (graphrt 1.0+). The
+// *_with_callback variants and delete_task are node only.
+export const pluginDefinition = withToolEffects(definition, {
+  read: ["get_task", "list_tasks", "get_hailuo_task", "retrieve_file", "api_request"],
+  pay: ["generate_video", "generate_hailuo_video"],
 });

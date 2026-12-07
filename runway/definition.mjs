@@ -9,6 +9,7 @@
  * task id at once so a later run can call `get_task`.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // Generation tasks usually finish in 1–5 minutes; 4K and long clips can take longer.
 const HOST_TIMEOUT_MS = 900000;
@@ -189,7 +190,7 @@ const queryUsage = {
   },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definition = defineRestPlugin({
   name: "runway",
   version: "0.1.0",
   description: "Runway API: image/text/video to video, video upscale and text to image as polled tasks (paid per credit), task status and credits",
@@ -202,4 +203,10 @@ export const pluginDefinition = defineRestPlugin({
   errors: { messagePath: ["error", "message"] },
   apiRequest: { examplePath: "/v1/organization" },
   operations: [imageToVideo, textToVideo, videoToVideo, videoUpscale, textToImage, getTask, cancelTask, getOrganization, queryUsage],
+});
+
+// Generations spend prepaid credits, so an agent must ask a person first (graphrt 1.0+); cancel_task is node only.
+export const pluginDefinition = withToolEffects(definition, {
+  read: ["get_task", "get_organization", "query_usage", "api_request"],
+  pay: ["image_to_video", "text_to_video", "video_to_video", "video_upscale", "text_to_image"],
 });

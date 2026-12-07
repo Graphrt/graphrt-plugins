@@ -45,7 +45,13 @@ The release catalog lists the build in the plugin's `runtimes`. Differences and 
 [wasm/README.md](../wasm/README.md#picking-a-runtime).
 
 ## Configuration
-None. The plugin reads no environment variables and asks for no secrets.
+| Env var | Required | Purpose |
+|---|---|---|
+| none | - | The plugin reads no environment variables and asks for no secrets. |
+
+**Credentials and scopes:** none. The free API has no key and no scopes.
+
+**Pricing:** free for non-commercial use (see Terms below). Every call counts toward the fair-use limit.
 
 **Terms:** the free API is for non-commercial use, with a fair-use limit of about 10,000 calls a day (and 5,000 an
 hour, 600 a minute). Commercial use needs an Open-Meteo API plan, which this plugin does not support yet. Data is
@@ -83,6 +89,12 @@ The example finds Jakarta and prints its current weather and a 3-day daily summa
 
 ## Agent policy
 All operations are reads and are available to agents as tools. `api_request` is GET-only for agents.
+
+## Errors
+- **Error bodies:** Open-Meteo answers bad requests with `{"error": true, "reason": "..."}` (HTTP 400). The reason
+  is passed on as an `invalid_input` error, e.g. an unknown variable or a latitude out of range.
+- **Rate limit:** over the fair-use limit the API answers 429, which becomes `rate_limited`. Wait and run again.
+- **Retries:** all operations are reads, so network errors and 5xx are retried with backoff.
 
 ## Testing
 ```bash

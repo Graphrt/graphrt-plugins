@@ -158,6 +158,8 @@ const restDefinition = defineRestPlugin({
   auth: { type: "custom", authorize: authorizeOptionalBearer },
   // Pulls of large models need a long host timeout.
   limits: { timeout_ms: 1800000 },
+  // One retry at most: two 600 s generation attempts still fit inside the 30 minute host timeout (three would not).
+  maxRetries: 1,
   errors: { messagePath: "error" },
   apiRequest: { examplePath: "/api/tags" },
   operations: [generate, chat, embed, listModels, showModel, listRunningModels, getVersion, pullModel, copyModel, deleteModel],

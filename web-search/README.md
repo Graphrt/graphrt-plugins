@@ -58,6 +58,17 @@ The release catalog lists the build in the plugin's `runtimes`. Differences and 
 The provider comes only from the environment, never from a node or tool argument. A node can override the key with
 `access_token` (from a secret; needs `--trust-plugin web-search`); agent tools never can.
 
+## Credentials
+1. Pick one provider and create an account (links under Prerequisites).
+2. Copy its API key and set `WEB_SEARCH_API_KEY`, then set `WEB_SEARCH_PROVIDER` to `tavily`, `brave` or `serpapi`.
+3. Prefer a plan with a hard spending cap: every search is billed.
+
+Changing providers means changing both variables; a key for one provider is not valid for another.
+
+## Scopes
+None of the three providers has key scopes; the plan decides what a key may use (for example Brave `OPTION_NOT_IN_PLAN`
+for features outside the plan). The plugin only runs search queries and never touches account settings.
+
 ## Pricing
 **Every search is billed by the provider** (at the time of writing):
 - **Tavily:** 1 credit per basic search; 1,000 free credits a month, then plans from $30/month or $0.008 per credit

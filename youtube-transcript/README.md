@@ -64,6 +64,23 @@ in step):
 A node may pass `access_token` from a secret (needs `--trust-plugin youtube-transcript`). Tools never take
 credentials as arguments. Tokens and client secrets are redacted from errors.
 
+### Credentials
+Create an OAuth client in a Google Cloud project with the YouTube Data API v3 enabled, authorise the Google account
+that can edit the video, and keep the access or refresh token in graphrt's secret store. An API key is not accepted
+for captions.
+
+### Scopes
+`https://www.googleapis.com/auth/youtube.force-ssl` for `list_caption_tracks` and `get_transcript`. `parse_captions`
+needs no scope and no credentials.
+
+### Pricing
+The API is free but quota-limited: 10,000 units a day by default; `captions.list` costs 50 and `captions.download`
+costs 200. Nothing is billed; when the quota is used up calls fail with `rate_limited` until midnight Pacific Time.
+
+## Agent policy
+All three operations only read, so all are available to agents as tools; none is `nodeOnly`. Tools never take
+credentials as arguments.
+
 ## Quick Start
 ```bash
 export YOUTUBE_REFRESH_TOKEN=... YOUTUBE_CLIENT_ID=... YOUTUBE_CLIENT_SECRET=...

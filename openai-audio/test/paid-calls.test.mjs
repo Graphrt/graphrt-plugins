@@ -72,3 +72,9 @@ test("the key is redacted when OpenAI echoes it in a transcription", async () =>
   const result = await run("create_transcription", { file: AUDIO_URL }, { source: "tool" });
   assert.equal(JSON.stringify(result).includes(FAKE_KEY), false);
 });
+
+test("insufficient_quota is a billing problem: permission_denied and not retried", async () => {
+  const { run, calls } = createScriptedRunner(() => jsonResponse({ error: { message: "You exceeded your current quota", code: "insufficient_quota" } }, 429));
+  await assert.rejects(run("list_models", {}, { source: "tool" }), (error) => error.kind === "permission_denied" && error.retryable === false);
+  assert.equal(apiCalls(calls).length, 1);
+});

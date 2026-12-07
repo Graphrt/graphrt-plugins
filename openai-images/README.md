@@ -43,6 +43,14 @@ graphrt plugin install ./openai-images
 
 A node may pass `access_token` to use another key; agent tools never can.
 
+## Credentials
+Create a key at <https://platform.openai.com/api-keys> and export it as `OPENAI_API_KEY`. It is sent only as a bearer
+header and is redacted from errors and logs.
+
+## Scopes
+Use a restricted or project key with only the **Images** (`/v1/images`) permission, plus **Models** read if you call
+`list_models`. A project key also lets you set a spending limit in the OpenAI dashboard.
+
 ## Pricing
 Billed per token by OpenAI (standard tier, per 1M tokens, November 2026):
 

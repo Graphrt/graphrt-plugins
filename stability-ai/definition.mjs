@@ -138,7 +138,7 @@ const upscaleCreative = {
     output_format: outputFormat(),
   },
   // The results endpoint answers 202 {id, status: "in-progress"} while running and 200 {image, seed, finish_reason}.
-  job: { idPath: "id", poll: { path: "/v2beta/results/{id}" }, statusPath: "finish_reason", doneValues: ["SUCCESS", "CONTENT_FILTERED"], resultPath: "image", intervalMs: 5000, timeoutMs: 300000 },
+  job: { idPath: "id", poll: { path: "/v2beta/results/{id}" }, statusPath: "finish_reason", doneValues: ["SUCCESS", "CONTENT_FILTERED"], resultPath: "image", intervalMs: 5000, timeoutMs: 150000 },
   download: { saveTo: { base64Paths: [""], envDir: OUTPUT_DIR_ENV, maxBytes: MAX_RESULT_BYTES, maxFiles: 1 } },
 };
 

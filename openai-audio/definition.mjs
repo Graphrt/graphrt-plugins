@@ -133,7 +133,7 @@ export const pluginDefinition = defineRestPlugin({
   errors: {
     messagePath: "error.message",
     codePath: "error.code",
-    kindByCode: { invalid_api_key: "auth_error", insufficient_quota: "rate_limited", rate_limit_exceeded: "rate_limited", model_not_found: "not_found" },
+    kindByCode: { invalid_api_key: "auth_error", insufficient_quota: "permission_denied", rate_limit_exceeded: "rate_limited", model_not_found: "not_found" },
   },
   apiRequest: { examplePath: "/models" },
   operations: [createSpeech, createTranscription, createTranslation, listModels],
