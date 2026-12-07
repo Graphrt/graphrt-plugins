@@ -2,6 +2,7 @@
   "name": "postgres",
   "version": "0.1.0",
   "description": "PostgreSQL: parameterised queries in read-only transactions, writes and DDL (nodes, or agents with an opt-in), tables, columns and query plans",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -326,7 +327,10 @@
         "required": [
           "sql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "execute",
@@ -367,7 +371,10 @@
         "required": [
           "sql"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "explain",
@@ -410,7 +417,10 @@
         "required": [
           "sql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tables",
@@ -436,7 +446,10 @@
             "description": "Most tables to return"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_table",
@@ -458,7 +471,10 @@
         "required": [
           "table"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

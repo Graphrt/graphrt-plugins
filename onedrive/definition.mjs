@@ -12,13 +12,15 @@
  * without the bearer token and never returned (lib/download-item.mjs).
  */
 import { DOWNLOAD_DIR_ENV, downloadItemOperation } from "./lib/download-item.mjs";
-import { FOLDER_ALLOWLIST_ENV, guardToolFolder } from "./lib/folder-policy.mjs";
+import { FOLDER_ALLOWLIST_ENV, failOnConflictForTools, guardToolFolder } from "./lib/folder-policy.mjs";
 import { GRAPH_ERRORS } from "./lib/graph-errors.mjs";
 import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
 import { wrapSearchQuery } from "./lib/search-query.mjs";
+import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { stripUrlsForTools } from "./lib/tool-output.mjs";
 
 const UPLOAD_DIR_ENV = "ONEDRIVE_UPLOAD_DIR";
+const API_EXTRA_PATHS_ENV = "ONEDRIVE_TOOL_API_EXTRA_PATHS";
 const ITEM_ID = { in: "path", type: "string", required: true, description: "Item id (from list_children, search or get_item), or root" };
 const PARENT_ID = { in: "path", type: "string", required: true, description: 'Parent folder id, or "root"' };
 const ITEM_SUMMARY_FIELDS = ["id", "name", "size", "file", "folder", "parentReference", "createdDateTime", "lastModifiedDateTime", "lastModifiedBy", "webUrl"];
@@ -173,7 +175,7 @@ const buildSpec = (tokenUrl) => ({
     // The scopes the user consented to for the app (Files.ReadWrite at least), shared with the microsoft-graph plugin.
     scope: "https://graph.microsoft.com/.default offline_access",
   },
-  extraEnv: [TENANT_ENV, FOLDER_ALLOWLIST_ENV, DOWNLOAD_DIR_ENV],
+  extraEnv: [TENANT_ENV, FOLDER_ALLOWLIST_ENV, DOWNLOAD_DIR_ENV, API_EXTRA_PATHS_ENV],
   limits: { timeout_ms: 600000 },
   // Truncation happens after the URLs are stripped (lib/tool-output.mjs).
   toolOutput: false,
@@ -186,12 +188,27 @@ const folderGuarded = new Set(["upload_file", "create_folder", "update_item", "c
 const tenantDefinition = defineTenantAwarePlugin(buildSpec);
 const wrapOperation = (operation) => {
   const searchWrapped = operation.name === "search" ? wrapSearchQuery(operation) : operation;
-  return stripUrlsForTools(folderGuarded.has(operation.name) ? guardToolFolder(searchWrapped) : searchWrapped);
+  const conflictSafe = operation.name === "upload_file" ? failOnConflictForTools(searchWrapped) : searchWrapped;
+  return stripUrlsForTools(folderGuarded.has(operation.name) ? guardToolFolder(conflictSafe) : conflictSafe);
 };
 const declarativeOperations = tenantDefinition.operations.map(wrapOperation);
 const apiRequestIndex = declarativeOperations.findIndex((operation) => operation.name === "api_request");
 
-export const pluginDefinition = {
+const wrappedDefinition = {
   ...tenantDefinition,
   operations: [...declarativeOperations.slice(0, apiRequestIndex), stripUrlsForTools(downloadItemOperation), ...declarativeOperations.slice(apiRequestIndex)],
 };
+
+// GET paths agent tools may reach through api_request: the user's drives and other drives by id. The token behind
+// the plugin may cover more of Graph (mail, calendar, users, via `.default`), which tools must not read through this
+// plugin. File content (`.../content`, thumbnails' `content`) comes through download_item, which keeps the
+// pre-authenticated URL away from the agent and saves to disk.
+const TOOL_API_PATHS = [/^\/me\/drives?(\/.*)?$/, /^\/drives\/[^/]+(\/.*)?$/];
+const TOOL_API_BLOCKED_PATHS = [/(^|\/)content$/];
+
+export const pluginDefinition = guardToolApiRequest(wrappedDefinition, {
+  allowedPaths: TOOL_API_PATHS,
+  blockedPaths: TOOL_API_BLOCKED_PATHS,
+  extraAllowedPathsEnv: API_EXTRA_PATHS_ENV,
+  reason: "agent tools may only read the user's drives (not mail, users or other Graph data), and file content comes through download_item; use a workflow node",
+});

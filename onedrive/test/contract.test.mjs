@@ -6,8 +6,9 @@ const ITEM_SELECT = "id,name,size,file,folder,parentReference,createdDateTime,la
 const page = (items) => ({ body: { value: items, "@odata.nextLink": `${GRAPH}/me/drive/root/children?$skiptoken=abc` } });
 
 describeRestPluginContract(pluginDefinition, {
-  // Tool folder checks are tested in onedrive.test.mjs; here every folder is allowed.
-  environment: { ONEDRIVE_TOOL_FOLDER_ALLOWLIST: "*" },
+  // Tool folder checks are tested in onedrive.test.mjs; here every folder is allowed. The generated suite calls
+  // api_request as a tool on "/anything".
+  environment: { ONEDRIVE_TOOL_FOLDER_ALLOWLIST: "*", ONEDRIVE_TOOL_API_EXTRA_PATHS: "/anything" },
   operations: {
     get_drive: { args: {}, request: { method: "GET", url: `${GRAPH}/me/drive`, query: "absent" }, response: { body: { id: "d1", driveType: "personal" } }, expect: { data: { id: "d1", driveType: "personal" } } },
     list_drives: { args: { limit: 5 }, request: { method: "GET", url: `${GRAPH}/me/drives`, query: { $top: "5" } }, response: { body: { value: [{ id: "d1" }] } }, expect: { data: [{ id: "d1" }] } },

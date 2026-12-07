@@ -73,18 +73,25 @@ export function cancelled(detail = "") {
  *
  * @param error - Thrown value (unknown)
  * @param redact - From createRedactor (function)
+ * @param options - `{isWrite}`: a write whose outcome is unknown is never retryable (object, optional)
  * @returns PluginError (PluginError)
  *
  * @example
  * toPluginError(serverSelectionError, redact); // kind "network_error", retryable
  */
-export function toPluginError(error, redact) {
+export function toPluginError(error, redact, { isWrite = false } = {}) {
   const detail = redact(String(error?.message ?? error)).slice(0, MAX_DETAIL_CHARS);
   if (error instanceof PluginError) {
     return new PluginError(redact(error.message), { kind: error.kind, retryable: error.retryable, retryAfterMs: error.retryAfterMs });
   }
   const { kind, retryable, prefix } = classifyDriverError(error);
   const codeName = typeof error?.codeName === "string" ? ` (${error.codeName})` : "";
+  // Server selection fails before anything is sent, so a retry is safe. Any other network error or a
+  // maxTimeMS expiry may come after the server applied (part of) the write.
+  const isUnknownWriteOutcome = isWrite && retryable && error?.name !== "MongoServerSelectionError";
+  if (isUnknownWriteOutcome) {
+    return new PluginError(`${prefix}${codeName}: ${detail}; the write may or may not have been applied, check before retrying`, { kind, retryable: false });
+  }
   return new PluginError(`${prefix}${codeName}: ${detail}`, { kind, retryable });
 }
 

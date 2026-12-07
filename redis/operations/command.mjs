@@ -32,7 +32,8 @@ export const DENIED_COMMANDS = new Set([
 // SLOWLOG shows other clients' commands and keys, INFO the key counts of every database, LATENCY RESET
 // clears server-wide data.
 const KEYSPACE_COMMANDS = new Set(["scan", "randomkey", "dbsize", "publish", "spublish", "pubsub", "slowlog", "info", "latency"]);
-const COMMAND_NAME = /^[a-z][a-z0-9_.|-]{0,63}$/i;
+// No "|": "config|get" would be a way to spell a denied container command in a form the denylist does not list.
+const COMMAND_NAME = /^[a-z][a-z0-9_.-]{0,63}$/i;
 const MAX_ARGUMENTS = 1000;
 
 /**

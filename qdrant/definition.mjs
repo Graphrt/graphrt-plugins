@@ -9,6 +9,7 @@
  * downloads, telemetry or cluster internals).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { routeInferenceQueries } from "./lib/inference-routing.mjs";
 import { authorizeWithOptionalKey, QDRANT_API_KEY_ENV, QDRANT_URL_ENV, resolveOptionalApiKey, resolveQdrantBaseUrl, withNumericScrollCursor } from "./lib/qdrant-config.mjs";
@@ -335,4 +336,13 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
 
 const routedDefinition = routeInferenceQueries(guardedDefinition, { query_points: "query_points_with_inference", query_points_groups: "query_points_groups_with_inference", upsert_points: "upsert_points_with_inference" });
 
-export const pluginDefinition = { ...withNumericScrollCursor(routedDefinition, ["scroll_points"]), resolveAccessToken: resolveOptionalApiKey };
+const finalDefinition = { ...withNumericScrollCursor(routedDefinition, ["scroll_points"]), resolveAccessToken: resolveOptionalApiKey };
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before send/pay.
+export const pluginDefinition = withToolEffects(finalDefinition, {
+  read: [
+    "list_collections", "get_collection", "collection_exists", "list_aliases", "query_points", "query_points_groups",
+    "scroll_points", "get_points", "get_point", "count_points", "facet_counts", "api_request",
+  ],
+  write: ["create_collection", "upsert_points", "set_payload"],
+});

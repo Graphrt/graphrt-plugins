@@ -44,6 +44,7 @@ graphrt plugin install ./onedrive
 | `ONEDRIVE_DOWNLOAD_DIR` | Absolute directory for `download_item` |
 | `ONEDRIVE_UPLOAD_DIR` | Directory `upload_file` may read local files from (https URLs work without it) |
 | `ONEDRIVE_TOOL_FOLDER_ALLOWLIST` | Comma-separated folder item ids agent tools may put items into besides root (`*` = any folder) |
+| `ONEDRIVE_TOOL_API_EXTRA_PATHS` | Extra GET paths agent tools may reach through `api_request`, comma-separated, `*` matches one segment (default: drives only) |
 
 A workflow node may pass `access_token` instead (needs `--trust-plugin onedrive`).
 
@@ -92,6 +93,11 @@ MICROSOFT_CLIENT_ID=... MICROSOFT_CLIENT_SECRET=... MICROSOFT_REFRESH_TOKEN=... 
   so this keeps agents from copying private files where others can read them. Tool names (`file_name`, `name`)
   may not contain `/`, `\` or `:` (a path would land outside the checked folder), and `copy_item` refuses
   `parent_drive_id` for tools (copies stay in your own drive).
+- `upload_file` as a tool fails when the name already exists, unless the agent passes `conflict_behavior`
+  (`replace` or `rename`); Graph's own default would silently overwrite. Nodes keep Graph's default (replace).
+- `api_request` as a tool is GET only and reaches the user's drives (`/me/drive...`, `/me/drives`, `/drives/<id>...`)
+  but not mail, calendar, users or other Graph data the same token may cover, and not file content (`.../content`;
+  use `download_item`). Add paths with `ONEDRIVE_TOOL_API_EXTRA_PATHS`. Workflow nodes can call anything.
 - `create_sharing_link`, `invite` and `delete_item` are node only.
 - Creates, uploads and copies are never retried after an unknown outcome; the error says how to check.
 
@@ -126,7 +132,7 @@ npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite for every declarative operation; `test/onedrive.test.mjs`
 covers OData quote escaping in `search`, URL stripping for tools, `download_item` (no bearer on the download,
-host check, folders refused) and the folder allowlist. Checked live only with invalid credentials (clean
+host check, folders refused), the folder allowlist, the upload conflict default and the `api_request` path policy. Checked live only with invalid credentials (clean
 `auth_error`); not verified with a real Microsoft account.
 
 ## License

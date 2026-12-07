@@ -49,6 +49,23 @@ There is nothing to `npm install`.
 The plugin is local only: it asks graphrt for no network access and no secrets, and nodes have no `access_token`.
 Choose the file per call with `database`.
 
+## Credentials
+None. SQLite files have no login: access is decided by `SQLITE_ALLOWED_DIRS` and by the file permissions of the
+user running graphrt. The plugin asks graphrt for no secrets.
+
+## Pricing
+Free. Everything runs locally; no paid service is called.
+
+## Agent policy
+- `query`, `explain`, `list_tables` and `describe_table` only read (read-only connection) and are offered to agents
+  without an opt-in.
+- `execute` (writes, DDL, `create_if_missing`) is a tool only when `SQLITE_TOOL_ALLOW_WRITES=1`; workflow nodes can
+  always call it. Nothing is node only, because the opt-in already keeps agents out by default.
+- Agents can never raise `statement_timeout_ms` above `SQLITE_STATEMENT_TIMEOUT_MS`. Keep in mind that graphrt
+  stops a tool call after about 110 s and the manifest's `limits.timeout_ms` is 120 s, so a longer statement
+  timeout only helps a node that also raises its own node timeout.
+- There is no `api_request`: the plugin has no network.
+
 ## Quick Start
 ```bash
 export SQLITE_ALLOWED_DIRS=~/data SQLITE_PATH=~/data/shop.db

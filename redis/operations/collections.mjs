@@ -83,12 +83,17 @@ const hgetall = defineOperation({
     const serverKey = client.keyspace.toServerKey(args.key);
     const fieldCount = toInteger(await sendCommand(context, "hlen", [serverKey]));
     const fieldsByName = await scanHashFields(context, serverKey);
-    const pairs = [...fieldsByName].map(([fieldName, valueBytes]) => [
-      decodeName(Buffer.from(fieldName, "latin1"), args.encoding),
-      capValue(valueBytes, client.settings.maxValueBytes, args.encoding).value,
-    ]);
+    const valueCuts = createValueCutTracker(client.settings.maxValueBytes, args.encoding);
+    const pairs = [...fieldsByName].map(([fieldName, valueBytes]) => [decodeName(Buffer.from(fieldName, "latin1"), args.encoding), valueCuts.decode(valueBytes)]);
     const capped = capItems(pairs, client.settings.maxResultBytes);
-    return { key: args.key, fields: Object.fromEntries(capped.items), count: capped.items.length, total: fieldCount, truncated: capped.truncated || capped.items.length < fieldCount };
+    return {
+      key: args.key,
+      fields: Object.fromEntries(capped.items),
+      count: capped.items.length,
+      total: fieldCount,
+      truncated: capped.truncated || capped.items.length < fieldCount,
+      ...valueCuts.flag,
+    };
   },
 });
 
@@ -123,9 +128,10 @@ const lrange = defineOperation({
     const range = clampRange(args.start, args.stop, length);
     if (range.empty) return { key: args.key, values: [], length, truncated: false, next_start: null };
     const reply = await sendCommand(context, "lrange", [serverKey, range.start, range.stop]);
-    const capped = capItems(reply.map((item) => capValue(item, client.settings.maxValueBytes, args.encoding).value), client.settings.maxResultBytes);
+    const valueCuts = createValueCutTracker(client.settings.maxValueBytes, args.encoding);
+    const capped = capItems(reply.map((item) => valueCuts.decode(item)), client.settings.maxResultBytes);
     const truncated = range.truncated || capped.truncated;
-    return { key: args.key, values: capped.items, start: range.start, length, truncated, next_start: truncated ? range.start + capped.items.length : null };
+    return { key: args.key, values: capped.items, start: range.start, length, truncated, next_start: truncated ? range.start + capped.items.length : null, ...valueCuts.flag };
   },
 });
 
@@ -165,9 +171,10 @@ const smembers = defineOperation({
     const reply = memberCount <= MAX_ITEMS
       ? await sendCommand(context, "smembers", [serverKey])
       : await sendCommand(context, "srandmember", [serverKey, MAX_ITEMS]); // distinct members, at most MAX_ITEMS, whatever the encoding
-    const decoded = reply.slice(0, MAX_ITEMS).map((member) => capValue(member, client.settings.maxValueBytes, args.encoding).value);
+    const valueCuts = createValueCutTracker(client.settings.maxValueBytes, args.encoding);
+    const decoded = reply.slice(0, MAX_ITEMS).map((member) => valueCuts.decode(member));
     const capped = capItems(decoded, client.settings.maxResultBytes);
-    return { key: args.key, members: capped.items, count: capped.items.length, total: memberCount, truncated: capped.truncated || capped.items.length < memberCount };
+    return { key: args.key, members: capped.items, count: capped.items.length, total: memberCount, truncated: capped.truncated || capped.items.length < memberCount, ...valueCuts.flag };
   },
 });
 
@@ -236,10 +243,11 @@ const zrange = defineOperation({
     const { commandArguments, truncatedByRange } = args.by_score ? await buildScoreRange(serverKey, args) : await buildRankRange(context, serverKey);
     if (!commandArguments) return { key: args.key, members: [], count: 0, truncated: false };
     const reply = await sendCommand(context, "zrange", [...commandArguments, ...(args.with_scores ? ["WITHSCORES"] : [])]);
-    const members = decodeRangeReply(reply.slice(0, (args.with_scores ? 2 : 1) * MAX_ITEMS), args, client.settings.maxValueBytes);
+    const valueCuts = createValueCutTracker(client.settings.maxValueBytes, args.encoding);
+    const members = decodeRangeReply(reply.slice(0, (args.with_scores ? 2 : 1) * MAX_ITEMS), args, valueCuts);
     const capped = capItems(members, client.settings.maxResultBytes);
     const moreThanLimit = args.by_score && reply.length > (args.with_scores ? 2 : 1) * MAX_ITEMS;
-    return { key: args.key, members: capped.items, count: capped.items.length, truncated: truncatedByRange || moreThanLimit || capped.truncated };
+    return { key: args.key, members: capped.items, count: capped.items.length, truncated: truncatedByRange || moreThanLimit || capped.truncated, ...valueCuts.flag };
   },
 });
 
@@ -310,16 +318,19 @@ async function buildScoreRange(serverKey, args) {
   return { commandArguments: [serverKey, ...bounds, "BYSCORE", ...reverseFlag, "LIMIT", 0, MAX_ITEMS + 1], truncatedByRange: false };
 }
 
-function decodeRangeReply(reply, args, maxValueBytes) {
-  if (!args.with_scores) return reply.map((member) => capValue(member, maxValueBytes, args.encoding).value);
+function decodeRangeReply(reply, args, valueCuts) {
+  if (!args.with_scores) return reply.map((member) => valueCuts.decode(member));
   const items = [];
   for (let index = 0; index + 1 < reply.length; index += 2) {
-    items.push({ member: capValue(reply[index], maxValueBytes, args.encoding).value, score: parseScore(toText(reply[index + 1])) });
+    items.push({ member: valueCuts.decode(reply[index]), score: parseScore(toText(reply[index + 1])) });
   }
   return items;
 }
 
 function formatScore(score, label) {
+  // Number("") is 0: a blank score from a template must not become a silent zero.
+  if (typeof score === "string" && score.trim() === "") throw invalidInput(`\`${label}\` must be a number`);
+  if (typeof score === "string" && /^[+-]?inf(inity)?$/i.test(score.trim())) return score.trim().startsWith("-") ? "-inf" : "+inf";
   const numericScore = typeof score === "string" ? Number(score) : score;
   if (typeof numericScore !== "number" || Number.isNaN(numericScore)) throw invalidInput(`\`${label}\` must be a number`);
   if (numericScore === Infinity) return "+inf";
@@ -340,11 +351,22 @@ function parseScore(scoreText) {
   return Number(scoreText);
 }
 
-// Values above REDIS_MAX_VALUE_BYTES are cut (replies here cannot be read partially).
-function capValue(bytes, maxValueBytes, encoding) {
-  if (bytes === null || bytes === undefined) return { value: null, truncated: false };
-  const truncated = Buffer.isBuffer(bytes) && bytes.length > maxValueBytes;
-  return { value: decodeValue(truncated ? bytes.subarray(0, maxValueBytes) : bytes, encoding), truncated };
+// Values above REDIS_MAX_VALUE_BYTES are cut (replies here cannot be read partially). The tracker remembers
+// whether any value was cut, so the result can say `values_truncated: true` instead of silently returning a
+// shortened value (`flag` is spread into the result: empty unless something was cut).
+function createValueCutTracker(maxValueBytes, encoding) {
+  let anyCut = false;
+  return {
+    decode(bytes) {
+      if (bytes === null || bytes === undefined) return null;
+      const isCut = Buffer.isBuffer(bytes) && bytes.length > maxValueBytes;
+      if (isCut) anyCut = true;
+      return decodeValue(isCut ? bytes.subarray(0, maxValueBytes) : bytes, encoding);
+    },
+    get flag() {
+      return anyCut ? { values_truncated: true } : {};
+    },
+  };
 }
 
 export const collectionOperations = [hget, hset, hgetall, hdel, lpush, rpush, lrange, llen, sadd, smembers, srem, zadd, zrange, zrem];

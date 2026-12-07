@@ -217,6 +217,39 @@ class ProtocolTest(unittest.TestCase):
         self.assertIn("error", result, result)
         self.assertEqual(result["error"]["data"]["kind"], "sql_check")
 
+    def test_compare_node(self):
+        replies = self.call([
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocol_version": 1}},
+            {"jsonrpc": "2.0", "id": 2, "method": "node.run", "params": {
+                "kind": "sql-lint.compare", "node_id": "compare", "run_id": "r",
+                "config": {"sql": REFERENCE, "reference": REFERENCE}}},
+        ])
+        result = next(r for r in replies if r.get("id") == 2)
+        self.assertIn("result", result, result)
+        self.assertEqual(result["result"]["outputs"]["score"], 1.0)
+
+    def test_bad_options_are_invalid_config(self):
+        for config in ({"sql": "SELECT 1", "max_statements": "0"}, {"sql": "SELECT 1", "on_fail": "boom"},
+                       {"sql": "SELECT 1", "table_case": "loud"}, {"sql": "SELECT 1", "dialect": "nope"}):
+            replies = self.call([
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocol_version": 1}},
+                {"jsonrpc": "2.0", "id": 2, "method": "node.run", "params": {
+                    "kind": "sql-lint.check", "node_id": "check", "run_id": "r", "config": config}},
+            ])
+            result = next(r for r in replies if r.get("id") == 2)
+            self.assertIn("error", result, config)
+            self.assertEqual(result["error"]["data"]["kind"], "invalid_config", config)
+
+    def test_oversized_and_deeply_nested_sql_fail_cleanly(self):
+        with self.assertRaises(lint.LintError) as raised:
+            lint.analyze("SELECT 1 -- " + "x" * lint.MAX_SQL_CHARS)
+        self.assertEqual(raised.exception.kind, "invalid_input")
+        nested = "SELECT " + "(" * 3000 + "1" + ")" * 3000
+        outcome = lint.analyze(nested)
+        self.assertFalse(outcome["passed"])
+        self.assertEqual(outcome["issues"][0]["rule"], "parse_error")
+        self.assertIn("nested too deeply", outcome["issues"][0]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

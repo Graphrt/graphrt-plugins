@@ -34,10 +34,12 @@ export async function loadSsh2Module() {
  * @param client - `{settings, loadSsh2, fileSystem, redact}` (object)
  * @param signal - Caller's signal (AbortSignal, optional)
  * @param work - `async (sftp, connection) => result`; connection has `remoteRoot` (function)
+ * @param options - `{isWrite}`: a write whose connection drops after the session opened has an unknown outcome, so
+ *   its network errors are not retryable (object, optional)
  * @returns work's result (Promise)
  * @throws PluginError kinds `setup_required`, `auth_error`, `network_error`, `timeout`, `cancelled`, `not_found`, ...
  */
-export async function withSftpSession(client, signal, work) {
+export async function withSftpSession(client, signal, work, { isWrite = false } = {}) {
   const connection = readConnectionSettings(client.settings.environment);
   const privateKey = connection.privateKey ?? (connection.privateKeyPath ? await readPrivateKey(client.fileSystem ?? defaultFileSystem, connection.privateKeyPath) : undefined);
   const ssh2 = await client.loadSsh2();
@@ -49,18 +51,27 @@ export async function withSftpSession(client, signal, work) {
     isClosed = true;
     sshClient.end();
   };
+  let isSessionOpen = false;
   const stopper = createStopper(client.settings.operationTimeoutMs, signal, closeConnection);
   try {
     const sftp = await stopper.race(connectAndOpenSftp(sshClient, { connection, privateKey, hostVerifier, connectTimeoutMs: client.settings.connectTimeoutMs }));
+    isSessionOpen = true;
     return await stopper.race(work(sftp, connection));
   } catch (sessionError) {
-    throw mapSftpError(stopper.reason() ?? sessionError, { redact: client.redact, rejectedFingerprint: hostVerifier.rejectedFingerprint() });
+    const mapped = mapSftpError(stopper.reason() ?? sessionError, { redact: client.redact, rejectedFingerprint: hostVerifier.rejectedFingerprint() });
+    throw isWrite && isSessionOpen ? markOutcomeUnknown(mapped) : mapped;
   } finally {
     stopper.dispose();
     sshClient.removeAllListeners("error");
     sshClient.on("error", () => {});
     closeConnection();
   }
+}
+
+// A retry of a write that may have happened (an upload, a delete) could fail confusingly or repeat it: tell the caller to look first.
+function markOutcomeUnknown(mappedError) {
+  if (!mappedError.retryable) return mappedError;
+  return new PluginError(`${mappedError.message}. The connection dropped during a change, so it may or may not have been applied: list the path to check before trying again`, { kind: mappedError.kind, retryable: false });
 }
 
 async function readPrivateKey(fileSystem, privateKeyPath) {

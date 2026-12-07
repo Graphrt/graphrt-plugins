@@ -180,3 +180,47 @@ test("api_request as a tool reaches only an allowlist of read paths (no RBAC, us
   const node = await run("api_request", { method: "GET", path: "/v1/users/db" }, { source: "node", responses: [{ body: [] }] });
   assert.equal(node.calls.length, 1);
 });
+
+test("a 200 without the collection's data is an api_error, not an empty result or a null count", async () => {
+  await assert.rejects(run("search_objects", { collection: "Article", bm25_query: "a" }, { responses: [{ body: { data: null } }] }), (error) => error.kind === "api_error" && error.message.includes("Article"));
+  await assert.rejects(run("count_objects", { collection: "Article" }, { responses: [{ body: { data: { Aggregate: { Article: [] } } } }] }), (error) => error.kind === "api_error");
+  const { result } = await run("search_objects", { collection: "Article", bm25_query: "a" }, { responses: [{ body: { data: { Get: { Article: [] } } } }] });
+  assert.deepEqual(result.data, []);
+});
+
+test("search arguments are validated before any request: empty near_text, unknown limits, missing collection", async () => {
+  for (const args of [{ collection: "Article", near_text: [] }, { collection: "Article", near_vector: [] }, { collection: "Article", limit: 5000 }, { collection: "Article", offset: -1 }, {}]) {
+    const { calls, result } = await run("search_objects", args).then((outcome) => outcome, (error) => ({ result: error, calls: [] }));
+    assert.equal(result.kind, "invalid_input", JSON.stringify(args));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("batch_objects and graphql_query: refused for tools without their opt-in, allowed with it, always for nodes", async () => {
+  const batch = { objects: [{ class: "Article", properties: { title: "A" } }] };
+  await assert.rejects(run("batch_objects", batch), (error) => error.kind === "permission_denied" && error.message.includes("WEAVIATE_TOOL_ALLOW_WRITES"));
+  await assert.rejects(run("batch_objects", batch, { environment: { WEAVIATE_TOOL_ALLOW_RAW_GRAPHQL: "1" } }), (error) => error.kind === "permission_denied");
+  const optedIn = await run("batch_objects", batch, { environment: { WEAVIATE_TOOL_ALLOW_WRITES: "1" }, responses: [{ body: [{ result: { status: "SUCCESS" } }] }] });
+  assert.equal(optedIn.calls[0].url, `${SERVER}/v1/batch/objects`);
+  const node = await run("batch_objects", batch, { source: "node", responses: [{ body: [] }] });
+  assert.equal(node.calls.length, 1);
+  const graphql = await run("graphql_query", { query: "{ Get { Article { title } } }" }, { environment: { WEAVIATE_TOOL_ALLOW_RAW_GRAPHQL: "1" }, responses: [{ body: { data: { Get: { Article: [] } } } }] });
+  assert.equal(graphql.calls[0].url, `${SERVER}/v1/graphql`);
+});
+
+test("graphql_query surfaces GraphQL errors from a 200 answer and is not retried after a 5xx", async () => {
+  const environment = { WEAVIATE_TOOL_ALLOW_RAW_GRAPHQL: "1" };
+  await assert.rejects(run("graphql_query", { query: "{ Get { Nope { x } } }" }, { environment, responses: [{ body: { data: null, errors: [{ message: "Cannot query field Nope" }] } }] }), (error) => error.message.includes("Cannot query field"));
+  const recordingFetch = createRecordingFetch([{ status: 503, body: { error: [{ message: "unavailable" }] } }, { body: {} }]);
+  const runner = createOperationRunner(pluginDefinition, { ...baseEnvironment, ...environment }, { fetchImpl: recordingFetch });
+  await assert.rejects(runner("graphql_query", { query: "{ Get { Article { title } } }" }, { source: "tool" }), (error) => error.retryable === false);
+  assert.equal(recordingFetch.calls.length, 1);
+});
+
+test("rate limits (429) map to rate_limited and list_objects hands back the last id as next_cursor", async () => {
+  await assert.rejects(run("get_meta", {}, { responses: [{ status: 429, headers: { "retry-after": "0" }, body: { error: [{ message: "too many" }] } }, { status: 429, headers: { "retry-after": "0" }, body: { error: [{ message: "too many" }] } }, { status: 429, headers: { "retry-after": "0" }, body: { error: [{ message: "too many" }] } }, { status: 429, headers: { "retry-after": "0" }, body: { error: [{ message: "too many" }] } }] }), (error) => error.kind === "rate_limited");
+  const objects = [{ id: OBJECT_ID }, { id: "46ddd591-2dee-4e7e-a3cc-eb86d30a4303" }];
+  const { result, calls } = await run("list_objects", { collection: "Article", limit: 2 }, { responses: [{ body: { objects } }] });
+  assert.equal(result.next_cursor, "46ddd591-2dee-4e7e-a3cc-eb86d30a4303");
+  assert.equal(new URL(calls[0].url).searchParams.get("limit"), "2");
+});

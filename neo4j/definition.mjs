@@ -13,6 +13,7 @@
  * `run_write_query` (accessMode "Write") needs NEO4J_TOOL_ALLOW_WRITES=1; `delete_node` is node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { ALLOWED_PROCEDURES_ENV, guardToolStatements } from "./lib/cypher-tool-guard.mjs";
 import { DATABASE_ENV, resolveDatabaseUrl, resolveServerUrl, URL_ENV, withRecords } from "./lib/neo4j-extras.mjs";
 
@@ -182,4 +183,10 @@ const restDefinition = defineRestPlugin({
 
 const QUERY_OPERATION_NAMES = [...queryOperations, ...schemaOperations, ...nodeOperations].map((operation) => operation.name);
 
-export const pluginDefinition = withRecords(guardToolStatements(restDefinition, { read: ["run_read_query"], write: ["run_write_query"] }), QUERY_OPERATION_NAMES);
+const guardedDefinition = withRecords(guardToolStatements(restDefinition, { read: ["run_read_query"], write: ["run_write_query"] }), QUERY_OPERATION_NAMES);
+
+// What each tool does besides answering (manifest `effects`). delete_node is node only and has none.
+export const pluginDefinition = withToolEffects(guardedDefinition, {
+  read: ["run_read_query", "list_labels", "list_relationship_types", "list_property_keys", "list_indexes", "list_constraints", "get_schema", "get_node", "get_server_info"],
+  write: ["run_write_query"],
+});

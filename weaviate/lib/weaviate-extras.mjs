@@ -148,6 +148,11 @@ async function postGraphql(context, query, idempotent) {
   });
 }
 
+// A 200 without the expected data (and without GraphQL errors) must not look like "no results" or a null count.
+function unexpectedResponse(operationName, collection) {
+  return new PluginError(`Weaviate answered ${operationName} for ${collection} without the expected result; check the collection name, the tenant and that the GraphQL API is enabled`, { kind: "api_error" });
+}
+
 function shapeForSource(context, data) {
   return context.source === "tool" ? truncateForTool(data, DEFAULT_TOOL_OUTPUT) : data;
 }
@@ -167,7 +172,9 @@ export function createSearchObjectsOperation() {
     run: async (context) => {
       const { query, mode } = buildGetQuery(context.args);
       const body = await postGraphql(context, query, isFreeSearch(mode, context.args));
-      return { data: shapeForSource(context, body?.data?.Get?.[context.args.collection] ?? []), next_cursor: null };
+      const objects = body?.data?.Get?.[context.args.collection];
+      if (!Array.isArray(objects)) throw unexpectedResponse("search_objects", context.args.collection);
+      return { data: shapeForSource(context, objects), next_cursor: null };
     },
   };
 }
@@ -185,7 +192,8 @@ export function createCountObjectsOperation() {
     parameters: countParameters,
     run: async (context) => {
       const body = await postGraphql(context, buildCountQuery(context.args), true);
-      const count = body?.data?.Aggregate?.[context.args.collection]?.[0]?.meta?.count ?? null;
+      const count = body?.data?.Aggregate?.[context.args.collection]?.[0]?.meta?.count;
+      if (!Number.isInteger(count)) throw unexpectedResponse("count_objects", context.args.collection);
       return { data: { count }, next_cursor: null };
     },
   };

@@ -39,7 +39,7 @@ graphrt plugin install .
 The plugin runs `node plugin.mjs` from its own directory, so `node_modules/` must sit next to it. Without it,
 every operation fails with `setup_required`.
 
-## Configuration
+## Environment variables
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `REDIS_URL` | (required) | `redis://[user]:password@host:6379/<db>`, or `rediss://` for TLS. A node's `access_token` (from a secret, with `--trust-plugin redis`) overrides it. The password is redacted from every error. |
@@ -50,8 +50,28 @@ every operation fails with `setup_required`.
 | `REDIS_COMMAND_TIMEOUT_MS` | `10000` | Time limit for each command (100 to 60000) |
 | `REDIS_IDLE_MINUTES` | `5` | Close the pooled connection after this many idle minutes |
 
-The connect timeout is 10 s. The connection does not retry or queue commands: a dropped connection fails the
+Every variable except `REDIS_URL` is optional and is validated before the first command; a bad value fails with
+`invalid_input` that names the variable. The connect timeout is 10 s. The connection does not retry or queue commands: a dropped connection fails the
 commands that were in flight, and the next operation opens a new one.
+
+## Credentials
+1. Create a Redis user for graphrt instead of using `default`: `ACL SETUSER graphrt on >PASSWORD ~shop:* +@read +@write -@dangerous`
+   (adjust the key pattern to your `REDIS_KEY_PREFIX`, and drop `+@write` for a read-only agent).
+2. Put the connection string in `REDIS_URL` (`redis://graphrt:<password>@host:6379/0`, `rediss://` for TLS) and allow
+   the variable in the plugin's `permissions.env`. Use `rediss://` for any server that is not on the same machine:
+   with `redis://` the password crosses the network in clear text.
+3. Per node, a secret passed as `access_token` (with `--trust-plugin redis`) replaces `REDIS_URL`.
+
+## Scopes
+Redis has no scopes; the ACL of the user in the URL decides. Reads need `+@read` (`scan` needs `+scan`, stream
+reads `+xrange`/`+xrevrange`), writes need `+@write`, `publish` needs `+publish`, `xreadgroup` needs `+xreadgroup`
+and `+xack`. The `command` operation needs whatever command you send. A refused command comes back as
+`permission_denied` (NOPERM).
+
+## Pricing
+The plugin is free and calls only your own server, so cost is that server's (a managed Redis is billed by the
+provider, usually by memory and throughput). No operation is a paid API call. Rate limits are the server's:
+the plugin never retries, so a throttled or overloaded server answers with the error as it is.
 
 ## Quick Start
 ```bash
@@ -86,7 +106,10 @@ graphrt run redis/example.yaml --plugins .
     `smembers` returns 1000 arbitrary members (SRANDMEMBER) of a bigger set. `lrange` and `zrange` clamp
     their range to 1000 items. Partial reads say `truncated: true` and give the `total`.
   - Single elements of lists, sets and sorted sets cannot be size-checked before reading, so they count
-    against `REDIS_MAX_RESULT_BYTES` only after they arrive.
+    against `REDIS_MAX_RESULT_BYTES` only after they arrive. An element or hash value above
+    `REDIS_MAX_VALUE_BYTES` is cut and the result says `values_truncated: true` (it is never cut silently).
+  - `mget` stops reading once the bytes it would return pass `REDIS_MAX_RESULT_BYTES`; the keys it did not read are
+    in `omitted_keys`.
 - **Binary key and field names:**
   - Keys that are not UTF-8 are listed by `scan` as `{"base64": "…"}`. Hash field names that are not UTF-8
     appear in `hgetall` as `"base64:<…>"` keys.
@@ -133,6 +156,16 @@ graphrt run redis/example.yaml --plugins .
   command, so a cancelled write says it "may already have been applied". Writes are never retried.
 - **Secrets:** the URL's password (as written and percent-decoded, in the userinfo or a `password=` query
   parameter) and any `user:password@` userinfo or `password=` parameter are redacted from every error. Outputs never include the URL.
+
+## Agent policy
+| Operation | Agent tool | Needs |
+|-----------|------------|-------|
+| `get`, `mget`, `exists`, `ttl`, `hget`, `hgetall`, `lrange`, `llen`, `smembers`, `zrange`, `scan`, `xrange` | yes (read) | nothing |
+| `set`, `del`, `expire`, `incr`, `incrby`, `hset`, `hdel`, `lpush`, `rpush`, `sadd`, `srem`, `zadd`, `zrem`, `publish`, `xadd`, `xgroup_create`, `xack`, `xreadgroup` | only with `REDIS_TOOL_ALLOW_WRITES=1` | the opt-in (nodes are never limited) |
+| `command` | never (node only) | a denylist applies to nodes too |
+
+Without `REDIS_KEY_PREFIX`, an agent that can read can read every key of the database, including sessions or
+tokens stored there. Set a prefix (and an ACL key pattern) for any agent use. This plugin has no `api_request`.
 
 ## Errors
 | Kind | When |

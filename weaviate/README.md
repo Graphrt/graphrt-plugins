@@ -53,6 +53,11 @@ No `npm install` needed: the plugin has no dependencies.
 **Getting an API key:** Weaviate Cloud console → your cluster → API Keys (create a read-only key for agents that only
 search). Self-hosted: `AUTHENTICATION_APIKEY_*` settings or database users with RBAC roles.
 
+**Scopes (permissions):** Weaviate keys carry no OAuth scopes. With RBAC, a key that only searches needs read access
+to the collections and their data; creating, updating and importing objects needs data write access, deleting needs
+data delete access, and `get_nodes_status` needs cluster read access. Without a permission Weaviate answers 403
+(`permission_denied`).
+
 **Pricing:** Weaviate itself does not bill per request (Weaviate Cloud bills by stored vectors/dimensions and plan).
 But `near_text`, `hybrid_query` (without `hybrid_vector`), object creates, updates and imports into collections with a
 vectorizer make Weaviate call your embedding provider (OpenAI, Cohere, ...), which bills per token; generative search
@@ -111,6 +116,9 @@ Filters use Weaviate's `where` shape: `{path, operator, valueText | valueInt | v
 | 429 | `rate_limited` |
 | Bad arguments refused before any request (names, operators, UUIDs, two search modes) | `invalid_input` |
 | Agent tool refused by policy | `permission_denied` |
+
+A 200 answer without the expected result (a search without the collection's objects, a count that is not a number)
+is `api_error` rather than an empty result.
 
 Messages are Weaviate's `error[].message` (REST) or `errors[].message` (GraphQL).
 

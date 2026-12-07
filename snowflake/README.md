@@ -111,7 +111,33 @@ graphrt run snowflake/example.yaml --plugins .
 - **Secrets:** the JWT, OAuth token, key passphrase and PEM text are redacted from errors; key parse errors never
   quote key material. The JWT is only sent to Snowflake hosts and is reused until 5 minutes before it expires.
 
-## Costs
+## Credentials and privileges
+- **Key-pair JWT (default):** the user's RSA key from `SNOWFLAKE_PRIVATE_KEY_PATH` or `SNOWFLAKE_PRIVATE_KEY`, set on the
+  Snowflake user with `RSA_PUBLIC_KEY`. Credentials come only from the environment (and a node's `access_token`);
+  tools never take one.
+- **OAuth:** a node's `access_token` (needs `--trust-plugin snowflake`) replaces the JWT for that node.
+- **Scopes:** there are no OAuth scopes to request. What a call can do is exactly what the Snowflake role it runs with
+  can do, so grant `USAGE` on the warehouse, database and schema, and `SELECT` (plus write privileges only for the
+  workflow user). Agent tools use `SNOWFLAKE_TOOL_ROLE`.
+
+## Agent policy
+| Operation | Agent tool | Notes |
+|-----------|------------|-------|
+| `execute` | read-only statements only | Needs `SNOWFLAKE_TOOL_ROLE`; other statements need `SNOWFLAKE_TOOL_ALLOW_WRITES=1`. Tools cannot choose a role or warehouse. |
+| `get_statement_status`, `get_statement_results`, `cancel_statement` | only for handles an agent tool started in this process | Other handles are for workflow nodes |
+
+## Errors
+| Kind | When |
+|------|------|
+| `invalid_input` | Missing or malformed `SNOWFLAKE_*` settings, bad bindings, a bad cursor or statement handle, a SQL error (HTTP 422) |
+| `auth_error` | No private key, key unreadable or wrong passphrase, JWT or OAuth token rejected (check that the public key is set on the user) |
+| `permission_denied` | The role lacks a privilege, or an agent tool tried a write, a role or warehouse, or someone else's handle |
+| `not_found` | The statement handle is unknown or expired, or the object does not exist |
+| `rate_limited` | HTTP 429; retried with `Retry-After` |
+| `api_error` / `network_error` | Snowflake 5xx or a connection failure; retried only for read-only statements. For other statements the error says `outcome unknown` with the request id and query tag to look up in the query history |
+| `timeout` / `cancelled` | The call was stopped; a running statement is cancelled on abort |
+
+## Pricing
 Statements run on your warehouse and bill credits while it runs (per second, 60 s minimum after resume). The SQL
 API itself has no extra charge. See Snowflake's pricing and resource monitors.
 

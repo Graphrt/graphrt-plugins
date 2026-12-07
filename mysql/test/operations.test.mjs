@@ -212,3 +212,52 @@ test("explain uses a fixed prefix and returns traditional rows", () =>
     assert.equal(log.statements[3].sql, "EXPLAIN SELECT * FROM items WHERE id = ?");
     assert.deepEqual(output.data.plan, [{ id: "1", table: "items" }]);
   }));
+
+test("explain json parses the plan, tree joins the lines, analyze is always a tree", async () => {
+  const jsonPlan = { query_block: { select_id: 1 } };
+  await withRunner({ scenario: { statement: { fields: [["EXPLAIN", 253]], rows: [[JSON.stringify(jsonPlan)]] } } }, async ({ runOperation, log }) => {
+    const output = await runOperation("explain", { sql: "SELECT 1", format: "json" }, AS_TOOL);
+    assert.ok(log.statements.some((entry) => entry.sql === "EXPLAIN FORMAT=JSON SELECT 1"));
+    assert.deepEqual(output.data.plan, jsonPlan);
+    assert.equal(output.data.format, "json");
+  });
+  await withRunner({ scenario: { statement: { fields: [["EXPLAIN", 253]], rows: [["-> Table scan"], ["    -> Filter"]] } } }, async ({ runOperation, log }) => {
+    const output = await runOperation("explain", { sql: "SELECT 1", format: "tree" }, AS_TOOL);
+    assert.ok(log.statements.some((entry) => entry.sql === "EXPLAIN FORMAT=TREE SELECT 1"));
+    assert.equal(output.data.plan, "-> Table scan\n    -> Filter");
+  });
+  await withRunner({ scenario: { statement: { fields: [["EXPLAIN", 253]], rows: [["-> Rows fetched"]] } } }, async ({ runOperation, log }) => {
+    const output = await runOperation("explain", { sql: "SELECT 1", format: "json", analyze: true }, AS_TOOL);
+    assert.ok(log.statements.some((entry) => entry.sql === "EXPLAIN ANALYZE SELECT 1"));
+    assert.ok(log.statements.some((entry) => entry.sql === "START TRANSACTION READ ONLY"), "analyze still runs read-only");
+    assert.equal(output.data.format, "tree");
+    assert.equal(output.data.analyze, true);
+  });
+});
+
+test("describe_table groups index and foreign key rows and reports the primary key", async () => {
+  const statement = (sql) => {
+    if (sql.includes("information_schema.TABLES")) return { fields: [["schema", 253], ["name", 253], ["type", 253], ["engine", 253], ["comment", 253]], rows: [["shop", "items", "table", "InnoDB", ""]] };
+    if (sql.includes("information_schema.COLUMNS")) {
+      return { fields: [["name", 253], ["type", 253], ["nullable", 8], ["default", 253], ["key", 253], ["extra", 253], ["comment", 253]], rows: [["id", "bigint", "0", null, "PRI", "auto_increment", ""], ["owner_id", "bigint", "1", null, "MUL", "", ""]] };
+    }
+    if (sql.includes("information_schema.STATISTICS")) {
+      return { fields: [["name", 253], ["unique", 8], ["column_name", 253], ["position", 8]], rows: [["PRIMARY", "1", "id", "1"], ["by_owner", "0", "owner_id", "1"], ["by_owner", "0", "id", "2"]] };
+    }
+    return { fields: [["name", 253], ["column_name", 253], ["referenced_schema", 253], ["referenced_table", 253], ["referenced_column", 253]], rows: [["fk_owner", "owner_id", "shop", "owners", "id"]] };
+  };
+  await withRunner({ scenario: { statement } }, async ({ runOperation }) => {
+    const output = await runOperation("describe_table", { table: "items" }, AS_TOOL);
+    assert.deepEqual(output.data.primary_key, ["id"]);
+    assert.deepEqual(output.data.columns.map((column) => [column.name, column.nullable]), [["id", false], ["owner_id", true]]);
+    const byOwner = output.data.indexes.find((index) => index.name === "by_owner");
+    assert.deepEqual(byOwner.columns, ["owner_id", "id"]);
+    assert.equal(byOwner.unique, false);
+    assert.deepEqual(output.data.foreign_keys, [{ name: "fk_owner", referenced_schema: "shop", referenced_table: "owners", columns: ["owner_id"], referenced_columns: ["id"] }]);
+  });
+});
+
+test("the manifest timeout covers the default statement timeout plus the kill grace", () => {
+  const manifest = buildManifest(pluginDefinition);
+  assert.ok(manifest.limits.timeout_ms >= 30000 + 5000 + 3000 + 10000);
+});

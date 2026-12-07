@@ -188,3 +188,32 @@ test("sharing links, invitations and deletes are node only", () => {
     assert.equal(pluginDefinition.operations.find((operation) => operation.name === operationName)?.nodeOnly, true, operationName);
   }
 });
+
+test("tool upload_file fails on a name conflict unless the agent asks for replace; nodes keep Graph's default", async () => {
+  const args = { parent_id: "root", file_name: "a.txt", file: "https://files.example/a.txt" };
+  const upload = (source, extra = {}) => runOneDrive("upload_file", { ...args, ...extra }, { source, responses: [{ body: "A" }, { body: { id: "n1" } }] });
+  const toolDefault = await upload("tool");
+  if (toolDefault.error) throw toolDefault.error;
+  assert.match(toolDefault.calls.at(-1).url, /conflictBehavior=fail/);
+  const toolReplace = await upload("tool", { conflict_behavior: "replace" });
+  if (toolReplace.error) throw toolReplace.error;
+  assert.match(toolReplace.calls.at(-1).url, /conflictBehavior=replace/);
+  const node = await upload("node");
+  if (node.error) throw node.error;
+  assert.doesNotMatch(node.calls.at(-1).url, /conflictBehavior/);
+});
+
+test("tool api_request reaches drives only: no mail, users, other Graph data or file content", async () => {
+  for (const path of ["/me/drive", "/me/drive/root/children?$top=5", "/me/drive/items/01AB/thumbnails", "/me/drives", "/drives/b!abc/root/children", "/me/drive/root:/Docs/a.txt:"]) {
+    const allowed = await runOneDrive("api_request", { path }, { responses: [{ body: {} }] });
+    assert.equal(allowed.error, undefined, path);
+    assert.equal(allowed.calls.length, 1, path);
+  }
+  for (const path of ["/me/messages", "/me/calendar/events", "/users/ada@contoso.com/drive", "/me/drive/items/01AB/content", "/me/drive/root:/Docs/a.txt:/content", "/me/drive/items/01AB/versions/1/content", "/me/driveX", "/%6De/messages", "/me/drive/../messages"]) {
+    const refused = await runOneDrive("api_request", { path }, { responses: [{ body: {} }] });
+    assert.ok(["permission_denied", "invalid_input"].includes(refused.error?.kind), `${path} ${refused.error?.kind}`);
+    assert.equal(refused.calls.length, 0, path);
+  }
+  const node = await runOneDrive("api_request", { path: "/me/messages" }, { source: "node", responses: [{ body: { value: [] } }] });
+  assert.equal(node.error, undefined);
+});

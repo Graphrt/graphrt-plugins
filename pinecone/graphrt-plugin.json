@@ -2,6 +2,7 @@
   "name": "pinecone",
   "version": "0.1.0",
   "description": "Pinecone vector database (API 2026-07): indexes, stats, namespaces, query/fetch/list vectors, document search; upserts opt-in for agents, deletes node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1103,7 +1104,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_index",
@@ -1119,7 +1123,10 @@
         "required": [
           "index_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_index_stats",
@@ -1137,7 +1144,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_namespaces",
@@ -1165,7 +1175,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_vectors",
@@ -1219,7 +1232,10 @@
         "required": [
           "top_k"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "fetch_vectors",
@@ -1247,7 +1263,10 @@
         "required": [
           "ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "fetch_vectors_by_metadata",
@@ -1281,7 +1300,10 @@
         "required": [
           "filter"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_vector_ids",
@@ -1313,7 +1335,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upsert_vectors",
@@ -1341,7 +1366,10 @@
         "required": [
           "vectors"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_vectors",
@@ -1387,7 +1415,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_documents",
@@ -1433,7 +1464,10 @@
           "score_by",
           "top_k"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "fetch_documents",
@@ -1482,7 +1516,10 @@
         "required": [
           "namespace"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_documents",
@@ -1516,7 +1553,10 @@
         "required": [
           "namespace"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upsert_documents",
@@ -1545,7 +1585,10 @@
           "namespace",
           "documents"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_documents",
@@ -1588,7 +1631,10 @@
         "required": [
           "namespace"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_records",
@@ -1645,7 +1691,10 @@
           "namespace",
           "top_k"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1680,7 +1729,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

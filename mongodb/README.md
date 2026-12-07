@@ -50,6 +50,26 @@ every operation fails with `setup_required`.
 Connection timeouts are fixed: server selection 10 s, connect 10 s, socket 90 s. The pool holds at most 5
 connections per connection string.
 
+## Credentials and scopes
+- The only credential is the connection string (`MONGODB_URL`, or a node's `access_token`); it is never an
+  operation argument. There are no OAuth scopes: what the plugin may do is what the MongoDB user's roles allow
+  (`read` is enough for every read operation, `readWrite` is needed for the seven write operations and `$merge`).
+- Use a dedicated user per use case, and a read-only one for agents.
+
+## Pricing
+The plugin is free. Costs come from your MongoDB deployment (Atlas tier, data transfer, or your own server);
+every query is bounded by `max_time_ms` and the result caps, but a heavy `aggregate` still uses cluster resources.
+
+## Agent policy
+| Operations | Agent tool calls |
+|------------|------------------|
+| `find`, `find_one`, `count`, `distinct`, `aggregate`, `list_databases`, `list_collections` | Allowed, with the operator allowlist and database allowlist (see [Safety](#safety)) |
+| `insert_one`, `insert_many`, `update_one`, `update_many`, `replace_one`, `delete_one`, `delete_many`, `$merge` | Refused unless `MONGODB_TOOL_ALLOW_WRITES=1`; `update_many` / `delete_many` with a match-everything filter are always refused for tools |
+| `$out` | Always refused for tools |
+
+Writes are never retried: a network loss or `max_time_ms` expiry during a write is reported as not retryable and
+says the write may or may not have been applied, so check the data before running it again.
+
 ## Quick Start
 ```bash
 export MONGODB_URL="mongodb://app:<password>@127.0.0.1:27017/shop"

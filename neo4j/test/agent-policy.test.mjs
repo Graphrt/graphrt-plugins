@@ -257,3 +257,12 @@ test("run_read_query refuses write clauses for tools, since accessMode Read is n
   const writeQuery = await run("run_write_query", { statement: "CREATE (n:X) RETURN n" }, { environment: { NEO4J_TOOL_ALLOW_WRITES: "1" } });
   assert.equal(writeQuery.calls.length, 1);
 });
+
+test("tool effects: only run_write_query writes, every other tool reads, delete_node has none", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = new Map(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.get("run_write_query"), ["write"]);
+  assert.deepEqual(effectsByTool.get("run_read_query"), ["read"]);
+  assert.deepEqual(effectsByTool.get("get_node"), ["read"]);
+  assert.equal(effectsByTool.has("delete_node"), false);
+});

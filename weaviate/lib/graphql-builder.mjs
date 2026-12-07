@@ -96,7 +96,14 @@ function pickSearchMode(args) {
   return modes[0];
 }
 
+function checkNotEmpty(values, label) {
+  if (!Array.isArray(values) || values.length === 0) throw invalid(`${label} must be a non-empty list`);
+  return values;
+}
+
 function buildSearchArgument(mode, args) {
+  if (mode === "near_text" || mode === "near_vector") checkNotEmpty(args[mode], mode);
+  if (args.hybrid_vector !== undefined) checkNotEmpty(args.hybrid_vector, "hybrid_vector");
   const distance = args.distance === undefined ? "" : `, distance: ${toGraphqlLiteral(args.distance)}`;
   const targets = args.target_vectors ? `, targetVectors: ${toGraphqlLiteral(args.target_vectors.map((name) => checkName(name, "target vector")))}` : "";
   const searchProperties = args.search_properties ? `, properties: ${toGraphqlLiteral(args.search_properties.map(checkSearchProperty))}` : "";

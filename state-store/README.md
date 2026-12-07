@@ -79,6 +79,15 @@ then both handle an item, so make the handling idempotent or don't run overlappi
 
 Namespaces match `^[a-z0-9][a-z0-9_.-]{0,63}$`. Each one is `<namespace>.json` in that directory.
 
+## Credentials, pricing and agent policy
+- **Credentials:** none. The plugin is local only: no token, no network. `STATE_STORE_DIR` is the only setting.
+- **Pricing:** free; it only uses local disk (see [Limits](#limits)).
+- **Agent policy:** every operation except `clear_namespace` is available to agents, including the writes
+  (`filter_unseen` with `mark`, `mark_seen`, `forget_seen`, `set`, `delete`, `increment`). They change only local
+  state files and reach no person or third party, so they have no opt-in env. `clear_namespace` deletes all seen ids
+  and keys of a namespace, so it is **node only**. An agent that can call `forget_seen` or `delete` can make a
+  polling workflow handle old items again; give agents a separate `STATE_STORE_DIR` if that matters.
+
 ## Guarantees
 - **Atomic updates.** Every write is a read-modify-write under two locks: an in-process queue per namespace and a lock
   file (`<namespace>.lock`) shared with other processes. The new content is written to a temp file, fsynced and

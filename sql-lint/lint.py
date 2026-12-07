@@ -41,6 +41,7 @@ COMPARISONS = {
 MIRRORED = {">": "<", ">=": "<=", "<": ">", "<=": ">=", "=": "=", "!=": "!="}
 FENCE = re.compile(r"```[ \t]*([A-Za-z0-9_+-]*)[^\n]*\n(.*?)```", re.S)
 MAX_ISSUES = 200
+MAX_SQL_CHARS = 500_000
 
 
 class LintError(Exception):
@@ -74,6 +75,9 @@ def extract_sql(text: str, block: Optional[int] = None) -> str:
     ones); `block` picks one by position (0 = first), otherwise they are joined. Plain text is SQL."""
     if not isinstance(text, str):
         raise LintError("`sql` must be a text", kind="invalid_input")
+    if len(text) > MAX_SQL_CHARS:
+        raise LintError(f"the text is too long to check ({len(text)} characters, at most {MAX_SQL_CHARS})",
+                        kind="invalid_input")
     blocks = [
         body.strip()
         for label, body in FENCE.findall(text)
@@ -116,6 +120,8 @@ def parse(sql: str, dialect: str) -> Tuple[List[exp.Expression], Optional[str]]:
         return [], f"{description}{where}"
     except TokenError as error:
         return [], f"the SQL could not be tokenized: {error}"
+    except RecursionError:
+        return [], "the SQL is nested too deeply to check"
     if not statements:
         return [], "the SQL holds no statement"
     return statements, None

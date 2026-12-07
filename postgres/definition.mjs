@@ -10,6 +10,7 @@
  * The driver (and its pools) is created here, once per process: the runner
  * builds a new client for every call.
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createPostgresClient } from "./lib/client.mjs";
 import { createRedactor, redactError } from "./lib/errors.mjs";
 import { createPostgresDriver } from "./lib/postgres-driver.mjs";
@@ -26,7 +27,7 @@ import { statementOperations } from "./operations/statements.mjs";
 export function createPluginDefinition(dependencies = {}) {
   const driver = createPostgresDriver(dependencies);
   const operations = [...statementOperations, ...schemaOperations];
-  return {
+  const definition = {
     name: "postgres",
     version: "0.1.0",
     description: "PostgreSQL: parameterised queries in read-only transactions, writes and DDL (nodes, or agents with an opt-in), tables, columns and query plans",
@@ -38,6 +39,8 @@ export function createPluginDefinition(dependencies = {}) {
     operations: operations.map(withRedactedErrors),
     closeAllConnections: () => driver.closeAll(),
   };
+  // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before send/pay.
+  return withToolEffects(definition, { read: ["query", "explain", "list_tables", "describe_table"], write: ["execute"] });
 }
 
 // A malformed URL must not be echoed back, so even resolution errors are redacted with what was given.

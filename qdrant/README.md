@@ -47,6 +47,12 @@ optionally `QDRANT__SERVICE__READ_ONLY_API_KEY`) on the server.
 request ([qdrant.tech/pricing](https://qdrant.tech/pricing/)); there is a free 1 GB cluster. Cloud inference
 (queries with `{"text": ..., "model": ...}` inputs) is billed per token for paid models.
 
+## Credentials and scopes
+- **Credentials:** `QDRANT_API_KEY` in the environment (or a node's `access_token`), sent as the `api-key` header. Never an operation argument.
+  Local servers without auth need no key.
+- **Scopes:** Qdrant keys have no OAuth scopes. Cloud keys can be read-only or limited to chosen collections, and self-hosted servers
+  accept a separate read-only key (`QDRANT__SERVICE__READ_ONLY_API_KEY`). Use a read-only key when agents only search.
+
 ## Quick Start
 ```bash
 docker run -p 6333:6333 qdrant/qdrant      # or use your Cloud cluster

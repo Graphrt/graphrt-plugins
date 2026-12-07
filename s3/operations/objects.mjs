@@ -28,7 +28,8 @@ const CONTENT_TYPES_BY_EXTENSION = {
   ".mp4": "video/mp4",
   ".mp3": "audio/mpeg",
 };
-const RANGE_PATTERN = /^bytes=\d*-\d*$/;
+// bytes=first-last, bytes=first- or the suffix form bytes=-count; a bare "bytes=-" is not a range.
+const RANGE_PATTERN = /^bytes=(?:\d+-\d*|-\d+)$/;
 
 function summarizeHead(args, headers) {
   const size = Number(headers.get("content-length"));
@@ -225,7 +226,9 @@ export const objectOperations = [
     nodeOnly: true,
     parameters: { type: "object", properties: { bucket: BUCKET_PROPERTY, key: KEY_PROPERTY, version_id: VERSION_ID_PROPERTY }, required: ["bucket", "key"] },
     run: async ({ client, args, signal }) => {
-      const response = await client.transport.request({ method: "DELETE", bucket: args.bucket, key: args.key, query: { versionId: args.version_id }, signal });
+      // Without a version id a retried DELETE on a versioned bucket would add a second delete marker when the first
+      // attempt did succeed, so it is not retried after an unknown outcome. Deleting one version is repeatable.
+      const response = await client.transport.request({ method: "DELETE", bucket: args.bucket, key: args.key, query: { versionId: args.version_id }, signal, idempotent: args.version_id !== undefined });
       return { data: { deleted: true, bucket: args.bucket, key: args.key, version_id: response.headers.get("x-amz-version-id"), delete_marker: response.headers.get("x-amz-delete-marker") === "true" } };
     },
   },

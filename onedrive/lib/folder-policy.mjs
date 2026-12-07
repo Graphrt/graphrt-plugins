@@ -81,3 +81,21 @@ export function assertToolStaysInOwnDrive({ source }, driveId) {
   if (source !== "tool" || driveId === undefined) return;
   throw new PluginError("Agent tools may not copy into another drive (parent_drive_id); use a workflow node", { kind: "permission_denied" });
 }
+
+/**
+ * Wraps `upload_file` so a tool call that does not choose a name-conflict behavior fails instead of replacing.
+ * Graph's own default for a simple upload is `replace`, which silently overwrites an existing file; an agent that
+ * wants that has to ask for it with `conflict_behavior: "replace"`. Workflow nodes keep Graph's default.
+ *
+ * @param operation - The `upload_file` operation (object)
+ * @returns Operation with a run that sets `conflict_behavior: "fail"` for tools when it is not given (object)
+ */
+export function failOnConflictForTools(operation) {
+  return {
+    ...operation,
+    run: (context) => {
+      if (context.source !== "tool" || context.args.conflict_behavior !== undefined) return operation.run(context);
+      return operation.run({ ...context, args: { ...context.args, conflict_behavior: "fail" } });
+    },
+  };
+}

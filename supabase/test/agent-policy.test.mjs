@@ -84,11 +84,13 @@ test("new keys go only in apikey; legacy JWT keys also as Bearer; SUPABASE_USER_
 });
 
 test("SUPABASE_URL must be an https project origin (http only on localhost)", async () => {
-  for (const badUrl of ["", "http://abc.supabase.co", "https://abc.supabase.co/rest/v1", "https://abc.supabase.co?x=1", "https://a.b.supabase.co"]) {
+  for (const badUrl of ["", "http://abc.supabase.co", "https://abc.supabase.co/rest/v1", "https://abc.supabase.co?x=1", "https://a.b.supabase.co", "http://evil.example.com", "not a url"]) {
     const { error, calls } = await run("list_buckets", {}, { environment: { SUPABASE_URL: badUrl } });
     assert.equal(error?.kind, "invalid_input", badUrl);
     assert.equal(calls.length, 0);
   }
+  const malformed = await run("list_buckets", {}, { environment: { SUPABASE_URL: "not a url" } });
+  assert.match(malformed.error?.message ?? "", /not a valid URL/);
   const local = await run("list_buckets", {}, { environment: { SUPABASE_URL: "http://127.0.0.1:54321" } });
   assert.equal(local.calls[0].url, "http://127.0.0.1:54321/storage/v1/bucket");
   const custom = await run("list_buckets", {}, { environment: { SUPABASE_URL: "https://api.example.com/" } });
