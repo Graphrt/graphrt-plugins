@@ -26,6 +26,32 @@ export async function transformAndSave(client, { args, signal, transform, opened
   return client.saveImage({ pipeline, format, quality: args.quality, nameHint: buildNameHint(args.output_name, image.realPath), signal });
 }
 
+/**
+ * Upper bound of the pixels a resize can produce (a 400x200 image enlarged to 16383x16383 would need ~1 GB).
+ *
+ * @param args - `{target_width, target_height, fit, enlarge}` (object)
+ * @param source - `{width, height}` of the displayed input (object)
+ * @returns Estimated output pixels (number)
+ */
+export function estimateResizePixels({ target_width: targetWidth, target_height: targetHeight, fit }, source) {
+  if (targetWidth !== undefined && targetHeight !== undefined) {
+    if (fit !== "outside") return targetWidth * targetHeight;
+    const scale = Math.max(targetWidth / source.width, targetHeight / source.height);
+    return Math.ceil(source.width * scale) * Math.ceil(source.height * scale);
+  }
+  const scale = targetWidth !== undefined ? targetWidth / source.width : targetHeight / source.height;
+  return Math.ceil(source.width * scale) * Math.ceil(source.height * scale);
+}
+
+// Without `enlarge`, inside/outside never exceed the input (already capped); everything else is checked up front.
+function assertResizeWithinPixelCap(args, source, maxPixels) {
+  if (!args.enlarge && (args.fit === "inside" || args.fit === "outside")) return;
+  const estimatedPixels = estimateResizePixels(args, source);
+  if (estimatedPixels > maxPixels) {
+    throw invalidInput(`The resized image would be about ${estimatedPixels} pixels, over the ${maxPixels}-pixel limit (IMAGE_TOOLS_MAX_INPUT_PIXELS); choose smaller target sizes`);
+  }
+}
+
 const metadataOperation = {
   name: "metadata",
   title: "Read image metadata",
@@ -66,7 +92,10 @@ const resizeOperation = {
   run: async ({ client, args, signal }) => {
     if (args.target_width === undefined && args.target_height === undefined) throw invalidInput("Pass `target_width`, `target_height` or both");
     const background = normalizeHexColor(args.background);
-    const transform = (pipeline) => pipeline.resize({ width: args.target_width, height: args.target_height, fit: args.fit, background, withoutEnlargement: !args.enlarge });
+    const transform = (pipeline, image) => {
+      assertResizeWithinPixelCap(args, image.metadata, client.settings.maxInputPixels);
+      return pipeline.resize({ width: args.target_width, height: args.target_height, fit: args.fit, background, withoutEnlargement: !args.enlarge });
+    };
     return { data: await transformAndSave(client, { args, signal, transform }) };
   },
 };

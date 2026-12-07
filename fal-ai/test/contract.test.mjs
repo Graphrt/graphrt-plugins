@@ -121,3 +121,10 @@ test("manifest has no api_request and declares the key and output directory", ()
   assert.equal(manifest.nodes.some((node) => node.kind === "fal-ai.api_request"), false);
   assert.deepEqual(manifest.permissions.env.sort(), ["FAL_AI_EXTRA_DOWNLOAD_HOSTS", "FAL_AI_OUTPUT_DIR", "FAL_KEY"]);
 });
+
+test("tool effects: run_model is pay, cancel_request is write, the rest read", () => {
+  const effectsByTool = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.run_model, ["pay"]);
+  assert.deepEqual(effectsByTool.cancel_request, ["write"]);
+  for (const name of ["get_request_status", "get_request_result", "search_models", "get_pricing", "estimate_cost"]) assert.deepEqual(effectsByTool[name], ["read"], name);
+});

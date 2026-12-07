@@ -125,3 +125,13 @@ test("generate_content refuses the urlContext tool from agents unless GEMINI_TOO
   await asNode.run("generate_content", { model: "gemini-2.5-flash", contents, tools: [{ urlContext: {} }] }, { source: "node" });
   assert.equal(asNode.calls.length, 1);
 });
+
+test("tools declare effects: paid calls are pay, upload_file is write, reads are read", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  assert.deepEqual(effectsByName.generate_content, ["pay"]);
+  assert.deepEqual(effectsByName.embed_content, ["pay"]);
+  assert.deepEqual(effectsByName.batch_embed_contents, ["pay"]);
+  assert.deepEqual(effectsByName.upload_file, ["write"]);
+  assert.deepEqual(effectsByName.count_tokens, ["read"]);
+  assert.equal(effectsByName.delete_file, undefined);
+});

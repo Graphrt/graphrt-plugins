@@ -2,6 +2,7 @@
   "name": "anthropic",
   "version": "0.1.0",
   "description": "Anthropic Claude API: messages (non-streaming), token counting, models, files and message batches",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -732,7 +733,10 @@
         "required": [
           "messages"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "count_tokens",
@@ -775,7 +779,10 @@
         "required": [
           "messages"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_models",
@@ -795,7 +802,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_model",
@@ -811,7 +821,10 @@
         "required": [
           "model_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_message_batch",
@@ -831,7 +844,10 @@
         "required": [
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_message_batch",
@@ -847,7 +863,10 @@
         "required": [
           "batch_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_message_batches",
@@ -867,7 +886,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upload_file",
@@ -883,7 +905,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_files",
@@ -903,7 +928,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_file",
@@ -919,7 +947,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -954,7 +985,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_message_batch_results",
@@ -994,7 +1028,10 @@
         "required": [
           "batch_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

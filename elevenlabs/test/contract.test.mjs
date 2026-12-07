@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildDescriptors, createOperationRunner } from "../lib/shared/operations.mjs";
@@ -132,4 +132,40 @@ test("speech_to_text sends each keyterm as a repeated multipart field", async ()
   assert.deepEqual(calls[0].formData.getAll("keyterms"), ["graphrt", "Bandung"]);
   assert.equal(calls[0].formData.get("source_url"), "https://example.com/a.mp3");
   assert.equal(calls[0].formData.has("file"), false);
+});
+
+test("speech_to_text uploads a local file inside ELEVENLABS_UPLOAD_DIR and refuses a symlink that escapes it", async () => {
+  const uploadDirectory = mkdtempSync(join(tmpdir(), "elevenlabs-up-"));
+  const outsideDirectory = mkdtempSync(join(tmpdir(), "elevenlabs-outside-"));
+  try {
+    writeFileSync(join(uploadDirectory, "talk.mp3"), "ID3-LOCAL");
+    writeFileSync(join(outsideDirectory, "secret.mp3"), "SECRET");
+    symlinkSync(join(outsideDirectory, "secret.mp3"), join(uploadDirectory, "link.mp3"));
+    const { run, calls } = createRunner({ ELEVENLABS_UPLOAD_DIR: uploadDirectory }, [{ body: { text: "ok" } }]);
+    await run("speech_to_text", { file: join(uploadDirectory, "talk.mp3") }, { source: "tool" });
+    assert.equal(calls.length, 1);
+    await assert.rejects(run("speech_to_text", { file: join(uploadDirectory, "link.mp3") }, { source: "tool" }), (error) => error.kind === "invalid_input");
+    await assert.rejects(run("speech_to_text", { file: join(uploadDirectory, "..", "x.mp3") }, { source: "tool" }), (error) => error.kind === "invalid_input");
+    assert.equal(calls.length, 1);
+  } finally {
+    rmSync(uploadDirectory, { recursive: true, force: true });
+    rmSync(outsideDirectory, { recursive: true, force: true });
+  }
+});
+
+test("text_to_speech rejects a non-integer seed and out-of-range sound effect duration before any request", async () => {
+  const { run, calls } = createRunner({ ELEVENLABS_OUTPUT_DIR: tmpdir() }, []);
+  await assert.rejects(run("text_to_speech", { voice_id: "v1", text: "Hi", seed: "abc" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("text_to_speech", { voice_id: "v1", text: "" }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("generate_sound_effect", { text: "rain", duration_seconds: 99 }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  assert.equal(calls.length, 0);
+});
+
+test("list_history and list_voices return next_cursor when more pages exist", async () => {
+  const { run } = createRunner({}, [
+    { body: { history: [{ history_item_id: "h1" }], has_more: true, last_history_item_id: "h1" } },
+    { body: { voices: [{ voice_id: "v1" }], has_more: true, next_page_token: "tok" } },
+  ]);
+  assert.equal((await run("list_history", { limit: 1 }, { source: "tool" })).next_cursor, "h1");
+  assert.equal((await run("list_voices", { limit: 1 }, { source: "tool" })).next_cursor, "tok");
 });

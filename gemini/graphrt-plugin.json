@@ -2,6 +2,7 @@
   "name": "gemini",
   "version": "0.1.0",
   "description": "Google Gemini API: generateContent (non-streaming), countTokens, embeddings, models and files",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -568,7 +569,10 @@
           "model",
           "contents"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "count_tokens",
@@ -592,7 +596,10 @@
           "model",
           "contents"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "embed_content",
@@ -636,7 +643,10 @@
           "model",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "batch_embed_contents",
@@ -661,7 +671,10 @@
           "model",
           "requests"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "list_models",
@@ -681,7 +694,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_model",
@@ -697,7 +713,10 @@
         "required": [
           "model"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_files",
@@ -717,7 +736,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_file",
@@ -733,7 +755,10 @@
         "required": [
           "file_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -768,7 +793,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upload_file",
@@ -792,7 +820,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

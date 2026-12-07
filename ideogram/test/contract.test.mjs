@@ -125,3 +125,28 @@ test("safety-filtered images (url empty or null) are not downloaded and are repo
     cleanUp();
   }
 });
+
+test("every billed operation is write unsafe (never retried), has a checkHint and the pay effect; reads are read", () => {
+  const paid = ["generate_image", "generate_image_v3", "remix_image", "precise_edit", "inpaint_image", "reframe_image", "upscale_image", "remove_background", "describe_image"];
+  const specs = new Map(pluginDefinition.restSpec.operations.map((operation) => [operation.name, operation]));
+  for (const name of paid) {
+    const spec = specs.get(name);
+    assert.equal(spec.write, "unsafe", name);
+    assert.notEqual(spec.idempotent, true, name);
+    assert.match(spec.checkHint, /get_usage/, name);
+    assert.equal(spec.download === undefined || spec.download.saveTo.maxBytes === 100 * 1024 * 1024, true, name);
+  }
+  const effects = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of paid) assert.deepEqual(effects[name], ["pay"], name);
+  for (const name of ["get_generation", "get_usage"]) assert.deepEqual(effects[name], ["read"], name);
+});
+
+test("a 500 on a billed generation is not retried", async () => {
+  const { run, calls, cleanUp } = createRunner([{ status: 500, body: { error: "boom" } }, { body: { data: [] } }]);
+  try {
+    await assert.rejects(run("generate_image", { prompt: "x" }, { source: "tool" }));
+    assert.equal(calls.length, 1);
+  } finally {
+    cleanUp();
+  }
+});

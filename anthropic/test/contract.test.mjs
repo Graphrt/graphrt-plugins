@@ -128,3 +128,11 @@ test("create_message_batch needs ANTHROPIC_TOOL_ALLOW_BATCH=1 as an agent tool",
   const run = createOperationRunner(pluginDefinition, { ANTHROPIC_API_KEY: "sk-ant-test-0001" }, { fetchImpl: createRecordingFetch([]) });
   await assert.rejects(run("create_message_batch", { requests: [{ custom_id: "a", params: {} }] }, { source: "tool" }), (error) => error.kind === "permission_denied" && /ANTHROPIC_TOOL_ALLOW_BATCH/.test(error.message));
 });
+
+test("paid generation tools carry the pay effect, so a host asks a person first", () => {
+  const effectsByTool = Object.fromEntries(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.create_message, ["pay"]);
+  assert.deepEqual(effectsByTool.create_message_batch, ["pay"]);
+  assert.deepEqual(effectsByTool.upload_file, ["write"]);
+  assert.deepEqual(effectsByTool.count_tokens, ["read"]);
+});

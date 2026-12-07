@@ -171,3 +171,26 @@ test("a 200 response with a non-zero code is an error", async () => {
     (error) => error.kind === "invalid_input" && error.message.includes("start_time is invalid"),
   );
 });
+
+test("billed generation tools are classified pay and the reads read", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const name of ["text_to_video", "image_to_video", "omni_video"]) assert.deepEqual(effectsByName[name], ["pay"], name);
+  for (const name of ["get_tasks", "list_tasks", "get_account_costs", "api_request"]) assert.deepEqual(effectsByName[name], ["read"], name);
+});
+
+test("a create call is sent once: a 5xx on a paid create is not retried", async () => {
+  const recordingFetch = createRecordingFetch([{ status: 503, body: { code: 5000, message: "busy", request_id: "r" } }, { body: okBody({ id: TASK_ID }) }]);
+  const run = createOperationRunner(pluginDefinition, { KLING_API_KEY: "kling-test", GRAPHRT_POLL_INTERVAL_MS: "0" }, { fetchImpl: recordingFetch, resolveHostAddresses: async () => ["93.184.216.34"] });
+  await assert.rejects(run("text_to_video", { model: "kling-4.0", prompt: "x", wait: false }, { source: "node" }));
+  assert.equal(recordingFetch.calls.length, 1);
+});
+
+test("a task that never finishes stops at the job budget with a timeout, not a hang", async () => {
+  await assert.rejects(
+    runOperation("text_to_video", { model: "kling-4.0", prompt: "x" }, [
+      { body: okBody({ id: TASK_ID, status: "submitted" }) },
+      ...Array.from({ length: 200 }, () => ({ body: okBody([{ id: TASK_ID, status: "processing" }]) })),
+    ], { environment: { GRAPHRT_JOB_TIMEOUT_MS: "50", GRAPHRT_POLL_INTERVAL_MS: "10" } }),
+    (error) => /timeout|timed out|still/i.test(error.kind + error.message),
+  );
+});

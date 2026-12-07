@@ -10,6 +10,7 @@
  * `completed` (or `failed`) and saves the presigned output URLs (valid 1 hour) into $LUMA_OUTPUT_DIR.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // 5 s / 720p usually finishes well under two minutes; 10 s / 1080p HDR can take several.
 const HOST_TIMEOUT_MS = 900000;
@@ -186,7 +187,7 @@ const getUsage = {
   },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const restDefinition = defineRestPlugin({
   name: "luma-ai",
   version: "0.1.0",
   description: "Luma AI (Agents API): Ray 3.2 text/image to video, video edit and reframe, uni-1 images as polled jobs with downloads, credits and usage",
@@ -203,4 +204,11 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/credits" },
   operations: [generateVideo, editVideo, reframeVideo, generateImage, getGeneration, deleteGeneration, getDeletion, getCredits, getUsage],
+});
+
+// Generations spend credits, so they are `pay`: a graphrt 1.0 host asks a person before an agent runs them.
+// delete_generation is node only and therefore has no tool effects.
+export const pluginDefinition = withToolEffects(restDefinition, {
+  read: ["get_generation", "get_deletion", "get_credits", "get_usage", "api_request"],
+  pay: ["generate_video", "edit_video", "reframe_video", "generate_image"],
 });

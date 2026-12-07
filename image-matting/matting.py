@@ -257,11 +257,21 @@ def remove_background(data: bytes, options: Options, session_for: Optional[Calla
     Image.MAX_IMAGE_PIXELS = MAX_INPUT_PIXELS
     try:
         image = Image.open(io.BytesIO(data))
+        # Pillow only warns up to twice MAX_IMAGE_PIXELS: refuse over the cap before decoding anything.
+        if image.width * image.height > MAX_INPUT_PIXELS:
+            raise MattingError(
+                f"the image is {image.width} x {image.height} pixels, more than the {MAX_INPUT_PIXELS // 1_000_000} "
+                "megapixels this plugin decodes", kind="invalid_input")
         image.load()
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise MattingError(f"not an image this plugin can read: {error}", kind="invalid_input") from None
     image = ImageOps.exif_transpose(image).convert("RGB")
-    mask = predict_mask(image, model, (session_for or _session)(model))
+    try:
+        mask = predict_mask(image, model, (session_for or _session)(model))
+    except MattingError:
+        raise
+    except Exception as error:  # noqa: BLE001 - onnxruntime raises many types; the node reports one clear error
+        raise MattingError(f"the model `{model.name}` could not process this image: {error}", kind="model_failure") from None
     if options.output == "mask":
         out = mask
     else:

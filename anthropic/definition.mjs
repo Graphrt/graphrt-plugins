@@ -12,6 +12,7 @@
  * API version 2026-10-21: Messages requests may not send temperature, top_p or top_k, so they are not params.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createBatchResultsOperation } from "./lib/batch-results.mjs";
 
 const API_VERSION = "2026-10-21";
@@ -218,4 +219,11 @@ const restDefinition = defineRestPlugin({
   ],
 });
 
-export const pluginDefinition = { ...restDefinition, operations: [...restDefinition.operations, createBatchResultsOperation()] };
+const basePluginDefinition = { ...restDefinition, operations: [...restDefinition.operations, createBatchResultsOperation()] };
+
+// Paid generation is `pay`, so a graphrt 1.0 host asks a person before an agent runs it.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["count_tokens", "list_models", "get_model", "get_message_batch", "list_message_batches", "get_message_batch_results", "list_files", "get_file", "api_request"],
+  write: ["upload_file"],
+  pay: ["create_message", "create_message_batch"],
+});

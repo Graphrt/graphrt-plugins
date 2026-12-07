@@ -8,6 +8,7 @@
  * into $FAL_AI_OUTPUT_DIR because fal's media links expire. Every run is billed to the fal account.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { describeTimeBudgets } from "./lib/shared/rest-spec-helpers.mjs";
 import { parseHostList, withRestrictedDownloads } from "./lib/restricted-downloads.mjs";
 import { createRunModelOperation } from "./lib/run-model.mjs";
@@ -153,4 +154,11 @@ const wrapOperation = (operation) => {
   return operation;
 };
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+const wrappedDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };
+
+// A model run is billed, so it is `pay`: a graphrt 1.0 host asks a person before an agent runs it.
+export const pluginDefinition = withToolEffects(wrappedDefinition, {
+  read: ["get_request_status", "get_request_result", "search_models", "get_pricing", "estimate_cost"],
+  write: ["cancel_request"],
+  pay: ["run_model"],
+});

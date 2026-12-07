@@ -85,6 +85,9 @@ The example lists the available models (free).
   after a 5xx, timeout or network error, because Groq may already have billed them; the error says "outcome unknown"
   and to check usage. 429 is retried: nothing ran. `upload_file` and `create_batch` are never retried after an
   unknown outcome either. Reads are retried.
+- **Tool effects:** chat, transcription, translation, speech and `create_batch` are `pay` (a graphrt 1.0 host asks a person
+  before an agent runs them unless the workflow lists them in `auto_approve`); `upload_file` is `write`; the rest are `read`.
+  This needs graphrt 0.7.0 or newer.
 - `api_request` is GET-only for agents.
 
 ## Errors

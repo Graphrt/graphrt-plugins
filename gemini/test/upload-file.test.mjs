@@ -105,3 +105,17 @@ test("upload_file is an agent tool that requires file", async () => {
   const { error } = await runUpload({}, createUploadFetch());
   assert.equal(error?.kind, "invalid_input");
 });
+
+test("a malformed mime_type or an over-long display_name is refused before any request; blank values use the defaults", async () => {
+  const badMime = createUploadFetch();
+  const mimeResult = await runUpload({ file: localFile, mime_type: "not a type\r\nx: y" }, badMime);
+  assert.equal(mimeResult.error?.kind, "invalid_input");
+  const longName = createUploadFetch();
+  const nameResult = await runUpload({ file: localFile, display_name: "n".repeat(513) }, longName);
+  assert.equal(nameResult.error?.kind, "invalid_input");
+  assert.equal(badMime.calls.length + longName.calls.length, 0);
+  const blank = createUploadFetch();
+  const blankResult = await runUpload({ file: localFile, mime_type: "  ", display_name: "" }, blank);
+  if (blankResult.error) throw blankResult.error;
+  assert.equal(blank.calls[0].headers["x-goog-upload-header-content-type"], "text/plain");
+});

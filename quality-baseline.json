@@ -1,7 +1,6 @@
 {
   "manifest": {},
   "capability-tests": {
-    "image-matting": "no test mentions: image-matting.remove_background",
     "sql-lint": "no test mentions: sql-lint.check, sql-lint.compare"
   },
   "dependency-pinning": {

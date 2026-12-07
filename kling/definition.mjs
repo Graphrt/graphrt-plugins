@@ -8,6 +8,7 @@
  * access key + secret key JWT scheme is only for the legacy API design (`model_name` in the body) and is not used.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // Kling 4.0 clips of up to 30 s at 1080p can take several minutes, more under load.
 const HOST_TIMEOUT_MS = 900000;
@@ -176,7 +177,7 @@ const ACCOUNT_CODES = { 1100: "permission_denied", 1101: "permission_denied", 11
 const REQUEST_CODES = { 1200: "invalid_input", 1201: "invalid_input", 1202: "not_found", 1203: "not_found", 1300: "invalid_input", 1301: "invalid_input" };
 const LIMIT_CODES = { 1302: "rate_limited", 1303: "rate_limited" };
 
-export const pluginDefinition = defineRestPlugin({
+const baseDefinition = defineRestPlugin({
   name: "kling",
   version: "0.1.0",
   description: "Kling AI (official API): text, image and omni video with Kling 4.0/3.0/2.x as polled tasks with downloads, task queries and resource packages",
@@ -194,4 +195,10 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/tasks" },
   operations: [textToVideo, imageToVideo, omniVideo, ...[textToVideo, imageToVideo, omniVideo].map(withCallback), getTasks, listTasks, getAccountCosts],
+});
+
+// Generation is billed per second of video, so it is `pay`: a graphrt 1.0 host asks a person before an agent runs it.
+export const pluginDefinition = withToolEffects(baseDefinition, {
+  read: ["get_tasks", "list_tasks", "get_account_costs", "api_request"],
+  pay: ["text_to_video", "image_to_video", "omni_video"],
 });

@@ -2,6 +2,7 @@
   "name": "fal-ai",
   "version": "0.1.0",
   "description": "fal.ai: run any fal model through the queue (waits for the result, saves media files), check, fetch or cancel requests, search models and prices (paid per run)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -416,7 +417,10 @@
           "model_id",
           "input"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "get_request_status",
@@ -450,7 +454,10 @@
           "app",
           "request_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_request_result",
@@ -476,7 +483,10 @@
           "app",
           "request_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "cancel_request",
@@ -502,7 +512,10 @@
           "app",
           "request_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_models",
@@ -561,7 +574,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_pricing",
@@ -581,7 +597,10 @@
         "required": [
           "endpoint_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "estimate_cost",
@@ -606,7 +625,10 @@
           "estimate_type",
           "endpoints"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

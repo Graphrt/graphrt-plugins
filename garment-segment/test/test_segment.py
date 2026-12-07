@@ -449,6 +449,34 @@ class SegmentTest(unittest.TestCase):
             segment.segment(b"not an image", segment.Options(), StubModels())
         self.assertEqual(caught.exception.kind, "invalid_input")
 
+    def test_an_image_over_the_pixel_limit_is_refused_before_it_is_decoded(self):
+        data = png_bytes()
+        with mock.patch.object(segment, "MAX_INPUT_PIXELS", WIDTH * HEIGHT - 1):
+            with mock.patch("PIL.Image.Image.load", side_effect=AssertionError("decoded")):
+                with self.assertRaises(segment.SegmentError) as caught:
+                    segment.decode_image(data)
+        self.assertEqual(caught.exception.kind, "invalid_input")
+        self.assertIn("megapixels", caught.exception.message)
+
+    def test_a_truncated_image_is_invalid_input(self):
+        with self.assertRaises(segment.SegmentError) as caught:
+            segment.decode_image(png_bytes()[:40])
+        self.assertEqual(caught.exception.kind, "invalid_input")
+
+    def test_the_best_detections_only_are_segmented(self):
+        boxes = [("a person", (0, 0, 100, 200), 0.4)] + [
+            ("a hat", (i * 4, 0, i * 4 + 3, 10), 0.5 + i / 1000) for i in range(segment.MAX_DETECTIONS + 6)]
+        seen = []
+        original = segment.Segmenter.mask
+
+        def spy(self, box):
+            seen.append(box)
+            return original(self, box)
+
+        with mock.patch.object(segment.Segmenter, "mask", spy):
+            segment.segment(png_bytes(), segment.Options(), StubModels(boxes))
+        self.assertLessEqual(len(seen), segment.MAX_DETECTIONS + 1)  # the subject's own mask is one more
+
 
 @unittest.skipUnless(HAS_IMAGING, "numpy and Pillow are not installed")
 class ProtocolTest(unittest.TestCase):
@@ -508,6 +536,59 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(replies["c"]["error"]["data"]["kind"], "invalid_input")
             for rid in "def":
                 self.assertEqual(replies[rid]["error"]["data"]["kind"], "invalid_config", replies[rid])
+
+    def test_bad_values_and_files_are_clear_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "..weird name?.png")
+            with open(source, "wb") as handle:
+                handle.write(png_bytes())
+            by_path = {"$file": True, "name": "../../etc/pass wd.png", "path": source}
+            missing = {"$file": True, "name": "gone.png", "path": os.path.join(directory, "gone.png")}
+            huge = os.path.join(directory, "huge.png")
+            with open(huge, "wb") as handle:
+                handle.truncate(33 * 1024 * 1024)  # a sparse file: only its size matters
+            big = {"$file": True, "name": "big.png", "path": huge}
+            out = os.path.join(directory, "out")
+            os.mkdir(out)
+            replies = self.exchange([
+                {"id": "i", "method": "initialize", "params": {}},
+                self.run_node("a", {"image": by_path, "min_score": True}),
+                self.run_node("b", {"image": missing}),
+                self.run_node("c", {"image": big}),
+                self.run_node("d", {"image": by_path, "padding": "4", "min_score": "0.3"}, output_dir=out),
+                self.run_node("e", {"image": by_path, "min_area": "lots"}),
+            ])
+            self.assertEqual(replies["a"]["error"]["data"]["kind"], "invalid_config", replies["a"])
+            self.assertEqual(replies["b"]["error"]["data"]["kind"], "invalid_input", replies["b"])
+            self.assertEqual(replies["c"]["error"]["data"]["kind"], "invalid_input", replies["c"])
+            self.assertIn("MiB", replies["c"]["error"]["message"])
+            self.assertIn("result", replies["d"], replies["d"])  # numbers as text are accepted
+            names = sorted(os.listdir(out))
+            self.assertEqual(names, ["pass_wd-bottom.png", "pass_wd-top.png"])  # never outside output_dir
+            self.assertEqual(replies["e"]["error"]["data"]["kind"], "invalid_config")
+
+    def test_a_model_failure_has_a_clear_kind(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "a.png")
+            with open(source, "wb") as handle:
+                handle.write(png_bytes())
+            runner = (
+                "import sys, runpy; sys.path.insert(0, sys.argv[1]); import segment, test_segment;"
+                "boom = test_segment.StubModels();"
+                "boom.detector = lambda: (_ for _ in ()).throw(RuntimeError('onnx exploded'));"
+                "segment._models = boom;"
+                "runpy.run_path(sys.argv[2], run_name='__main__')"
+            )
+            messages = [{"id": "i", "method": "initialize", "params": {}},
+                        self.run_node("a", {"image": {"$file": True, "name": "a.png", "path": source}})]
+            stdin = "".join(json.dumps({"jsonrpc": "2.0", **m}) + "\n" for m in messages)
+            process = subprocess.run(
+                [sys.executable, "-c", runner, os.path.dirname(os.path.abspath(__file__)),
+                 os.path.join(PLUGIN_DIR, "plugin.py")],
+                input=stdin, capture_output=True, text=True, timeout=60, cwd=PLUGIN_DIR,
+                env={**os.environ, "PYTHONPATH": PLUGIN_DIR})
+            replies = {r.get("id"): r for r in map(json.loads, filter(str.strip, process.stdout.splitlines()))}
+            self.assertEqual(replies["a"]["error"]["data"]["kind"], "segment_failed", replies["a"])
 
 
 if __name__ == "__main__":

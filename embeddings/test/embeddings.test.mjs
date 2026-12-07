@@ -125,7 +125,7 @@ test("each provider has a per-request batch size (Gemini 100)", () => {
   assert.equal(resolveBatchSize({ EMBEDDINGS_PROVIDER: "voyage" }), 1000);
   assert.equal(resolveBatchSize({}), 1000);
   assert.equal(resolveBatchSize({ EMBEDDINGS_PROVIDER: "custom", EMBEDDINGS_BATCH_SIZE: "16" }), 16);
-  assert.equal(resolveBatchSize({ EMBEDDINGS_BATCH_SIZE: "nope" }), 1000);
+  assert.throws(() => resolveBatchSize({ EMBEDDINGS_BATCH_SIZE: "nope" }));
 });
 
 test("rank_by_similarity splits the texts into provider-sized requests and keeps the order", async () => {
@@ -137,4 +137,35 @@ test("rank_by_similarity splits the texts into provider-sized requests and keeps
   assert.deepEqual(calls.map((call) => call.json.input.length), [100, 51]);
   assert.equal(data.matches[0].document, "doc 120");
   assert.equal(data.matches[0].index, 120);
+});
+
+// --- input validation (before any paid request) -------------------------------------------------------
+
+test("blank texts and a blank query are refused before any request", async () => {
+  const { run, calls } = createRunner({}, []);
+  await assert.rejects(run("embed_texts", { input: ["ok", "  "] }, { source: "tool" }), (error) => error.kind === "invalid_input" && /item 2/.test(error.message));
+  await assert.rejects(run("rank_by_similarity", { query: "  ", documents: ["a"] }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  await assert.rejects(run("rank_by_similarity", { query: "q", documents: ["a", ""] }, { source: "tool" }), (error) => error.kind === "invalid_input" && /documents/.test(error.message));
+  assert.equal(calls.length, 0);
+});
+
+test("a blank model falls back to the default and numbers given as strings are accepted", async () => {
+  const { run, calls } = createRunner({}, [embeddingResponse([[1, 0], [1, 0], [0, 1]])]);
+  const { data } = await run("rank_by_similarity", { query: "q", documents: ["a", "b"], top_k: "1", model: " " }, { source: "tool" });
+  assert.equal(calls[0].json.model, "text-embedding-3-small");
+  assert.equal(data.matches.length, 1);
+});
+
+test("an invalid EMBEDDINGS_BATCH_SIZE is an error, not a silent default", async () => {
+  assert.throws(() => resolveBatchSize({ EMBEDDINGS_BATCH_SIZE: "nope" }), (error) => error.kind === "invalid_input" && /EMBEDDINGS_BATCH_SIZE/.test(error.message));
+  assert.throws(() => resolveBatchSize({ EMBEDDINGS_BATCH_SIZE: "5000" }), (error) => error.kind === "invalid_input");
+  const { run, calls } = createRunner({ EMBEDDINGS_BATCH_SIZE: "0" }, []);
+  await assert.rejects(run("rank_by_similarity", { query: "q", documents: ["a"] }, { source: "tool" }), (error) => error.kind === "invalid_input");
+  assert.equal(calls.length, 0);
+});
+
+test("a failure after the first request says how many billed requests went through", async () => {
+  const { run, calls } = createRunner({ EMBEDDINGS_BATCH_SIZE: "2" }, [embeddingResponse([[1, 0], [1, 0]]), { status: 500, body: {} }]);
+  await assert.rejects(run("rank_by_similarity", { query: "q", documents: ["a", "b", "c"] }, { source: "tool" }), (error) => /after 1 embeddings request/.test(error.message) && error.retryable === false);
+  assert.equal(calls.length, 2);
 });

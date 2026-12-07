@@ -125,3 +125,12 @@ test("create_batch needs GROQ_TOOL_ALLOW_BATCH=1 as an agent tool", async () => 
   await assert.rejects(run("create_batch", { input_file_id: "file_1" }, { source: "tool" }), (error) => error.kind === "permission_denied" && /GROQ_TOOL_ALLOW_BATCH/.test(error.message));
   assert.equal(calls.length, 0);
 });
+
+test("paid operations are classified as pay and the manifest carries effects", () => {
+  const tools = new Map(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool]));
+  for (const name of ["create_chat_completion", "transcribe_audio", "translate_audio", "create_speech", "create_batch"]) {
+    assert.deepEqual(tools.get(name).effects, ["pay"], name);
+  }
+  assert.deepEqual(tools.get("upload_file").effects, ["write"]);
+  assert.deepEqual(tools.get("list_models").effects, ["read"]);
+});

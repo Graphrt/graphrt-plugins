@@ -7,6 +7,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { requireExactlyOne } from "./lib/require-one-of.mjs";
+import { checkHttpUrl, checkSpeechText, withInputChecks } from "./lib/input-guards.mjs";
 
 const OUTPUT_DIR_ENV = "DEEPGRAM_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "DEEPGRAM_UPLOAD_DIR";
@@ -185,4 +186,6 @@ const restDefinition = defineRestPlugin({
   operations: [transcribeUrl, transcribeFile, textToSpeech, analyzeText, listModels, getModel, listProjects, getProjectBalances, listProjectRequests],
 });
 
-export const pluginDefinition = requireExactlyOne(restDefinition, "analyze_text", ["text", "url"]);
+const oneOfChecked = requireExactlyOne(restDefinition, "analyze_text", ["text", "url"]);
+// requireExactlyOne wraps analyze_text first, so its one-of message wins over the URL check.
+export const pluginDefinition = withInputChecks(oneOfChecked, { transcribe_url: checkHttpUrl, analyze_text: checkHttpUrl, text_to_speech: checkSpeechText });
