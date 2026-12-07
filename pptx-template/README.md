@@ -193,6 +193,16 @@ back as flags.
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
 
+### [0.4.0] - Unreleased
+
+#### Added
+- `report_unchanged` on `fill` (default off): every paragraph of a box and every table cell that the fill left as
+  the template has it and that names a month, a year or figures of three digits or more, decimals or percentages
+  comes back as a `warn` flag with the code `unchanged_text` (slide, box, the text), at most 40 and then one line
+  with the number left. A "(c)" or copyright line is not flagged. A deck filled from last month's keeps every
+  text the map does not reach, and those said "September 2026" over October's numbers with no flag. No
+  `min_graphrt_version`: the option is an ordinary config field and an older host passes it through.
+
 ### [0.3.0] - Unreleased
 
 #### Added

@@ -8,7 +8,7 @@ import { readDeck } from "./read-deck.mjs";
 import { operationFailed } from "./errors.mjs";
 
 const DECK_TASKS = {
-  fill: ({ bytes, map, values }) => fillDeck({ bytes: Buffer.from(bytes), map, values }),
+  fill: ({ bytes, map, values, reportUnchanged }) => fillDeck({ bytes: Buffer.from(bytes), map, values, reportUnchanged }),
   read: ({ bytes, map, values }) => readDeck({ bytes: Buffer.from(bytes), map, values }),
 };
 

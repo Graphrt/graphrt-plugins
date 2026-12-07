@@ -62,14 +62,14 @@ export function createDeckClient(environment, dependencies = {}) {
  * Fills a template and saves the deck.
  *
  * @param context - Client context (object)
- * @param request - `{template, map, values, outputName, overwrite, signal}` (object)
+ * @param request - `{template, map, values, outputName, overwrite, reportUnchanged, signal}` (object)
  * @returns `{output, template, slides, flags, tableCells, tableCellsChanged, tableChanges}` (object)
  */
-async function fill(context, { template, map, values, outputName, overwrite, signal }) {
+async function fill(context, { template, map, values, outputName, overwrite, reportUnchanged, signal }) {
   const templateFile = await context.fileAccess.readInputFile(template, { parameterName: "template", extensions: ["pptx"] });
   assertZipWithinLimits(templateFile.bytes, { maxUnzippedBytes: context.settings.maxUnzippedBytes, maxEntries: MAX_ZIP_ENTRIES });
   const templateMap = await readTemplateMap(context, map);
-  const result = await context.runTask("fill", { bytes: templateFile.bytes, map: templateMap, values }, signal);
+  const result = await context.runTask("fill", { bytes: templateFile.bytes, map: templateMap, values, reportUnchanged: Boolean(reportUnchanged) }, signal);
   const bytes = Buffer.from(result.bytes);
   const output = outputName
     ? await writeNamedOutput(context.settings.files, { name: outputName, bytes, overwrite, templatePath: templateFile.path }, context.fileSystem)
