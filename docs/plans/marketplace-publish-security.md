@@ -1,6 +1,6 @@
 # Rencana: scan keamanan otomatis untuk kiriman plugin marketplace
 
-Status: DRAFT untuk disetujui owner. Tahap 1 (riset dan desain). Belum ada kode, deploy, atau perubahan AWS dan setting repo.
+Status: DISETUJUI owner pada 2026-12-07 dengan 4 keputusan final di [bagian 14.1](#141-keputusan-owner-final-2026-12-07). Tahap 1 (riset dan desain). Belum ada kode, deploy, atau perubahan AWS dan setting repo dari dokumen ini. Pekerjaan fase 0 dan L2 dikerjakan di PR terpisah.
 
 Dibuat 2026-12-07. Dibaca bersama [marketplace-service.md](marketplace-service.md) (rencana layanan) dan [../community-plugins.md](../community-plugins.md) (alur plugin komunitas). Semua fakta tentang kode di bawah dicek di Graphrt/graphrt-marketplace (0.4.0), Graphrt/graphrt (main, 803b33d) dan repo ini. Yang tidak bisa saya cek ditandai "belum diverifikasi".
 
@@ -26,11 +26,11 @@ Dibuat 2026-12-07. Dibaca bersama [marketplace-service.md](marketplace-service.m
 
 **Batas jujur.** Analisis statis JavaScript tidak bisa membuktikan kode aman. Scan menangkap serangan murahan, massal dan yang sudah dikenal, bukan penyerang yang gigih. Karena itu jalur otomatis sengaja sempit dan manusia tetap memegang kiriman pertama dan setiap kenaikan izin. Penutup sebenarnya adalah sandbox runtime untuk plugin proses (di luar dokumen ini, lihat keputusan 4).
 
-**Keputusan yang hanya bisa diambil owner** (rekomendasi saya di bagian 14):
-1. Menyetujui perubahan role deploy di akun AWS (ECR, VPC tanpa egress, role scanner) lewat PR landing-page yang diterapkan sekali dengan tangan.
-2. Setting repo graphrt-plugins: CODEOWNERS dan review wajib untuk path scan, release dan workflow, plus izin GitHub App melakukan merge PR auto-publish lewat merge queue.
-3. Kill switch: auto yank dan auto nonaktif di Desktop untuk kelas malware tanpa menunggu manusia.
-4. Sikap terhadap sandbox runtime: terima risiko sisa di fase 1-2 atau jadikan syarat sebelum jalur otomatis dibuka.
+**Keputusan owner, final 2026-12-07** (detail di bagian 14.1):
+1. Perubahan role deploy di akun AWS (ECR, VPC tanpa egress, role scanner) lewat PR landing-page, diterapkan sekali dengan tangan: **disetujui**.
+2. CODEOWNERS dan review wajib untuk path scan, release dan workflow, plus izin GitHub App merge PR auto-publish lewat merge queue: **disetujui**.
+3. Kill switch: auto yank untuk malware, `MAL-*` dan secret `block`, dan Desktop menonaktifkan otomatis plugin terpasang **khusus kelas malware**: **disetujui**.
+4. Sandbox runtime: opsi (a), risiko sisa diterima, sandbox **bukan syarat** jalur otomatis dan risetnya jalan terpisah: **disetujui**.
 
 ## Daftar isi
 
@@ -618,14 +618,16 @@ Jalur otomatis hanya dibuka bila syarat 12.2 butir 4 dan 5 terpenuhi. Hingga itu
 
 ## 14. Keputusan owner, keputusan saya, dan risiko
 
-### 14.1 Keputusan yang hanya bisa diambil owner
+### 14.1 Keputusan owner (final, 2026-12-07)
 
-| # | Keputusan | Rekomendasi saya |
+Owner menyetujui desain ini dan menjawab empat keputusan di bawah pada 2026-12-07. Semuanya final. Kolom kanan mencatat akibatnya pada rencana.
+
+| # | Keputusan | Hasil dan akibat |
 |---|-----------|------------------|
-| 1 | Menyetujui perubahan di akun AWS: repositori ECR, VPC kecil tanpa IGW dan NAT, role scanner dan feeds di stack `github-deploy-roles` (PR landing-page diterapkan sekali dengan tangan seperti L1) | **Setuju.** Tanpa VPC tanpa egress, scanner yang dibobol bisa mengirim keluar apa pun yang ia lihat dan isolasi tinggal nama. Alternatif tanpa VPC lebih murah diurus tapi melanggar "scanner terisolasi" |
-| 2 | Setting repo graphrt-plugins: CODEOWNERS dan review wajib untuk path scan, release, workflow, `scan-waivers.json`, `maintainers`, `community-plugins.json`. Juga memberi GitHub App hak merge PR berlabel auto lewat merge queue | **Setuju.** Hari ini ruleset hanya `ci-ok` dan merge queue tanpa review wajib, jadi siapa pun yang boleh merge bisa melemahkan scan. Tanpa ini seluruh rantai di bagian 8 bisa dilewati lewat PR |
-| 3 | Kill switch: yank otomatis tanpa manusia untuk kelas malware, `MAL-*` dan secret `block`, dan (fase 3) Desktop menonaktifkan plugin terpasang yang di-yank dengan `security:` | **Setuju auto yank sekarang. Auto nonaktif di Desktop hanya untuk kelas malware**, setelah rilis Desktop. Yank bisa dibalik lewat PR, plugin yang menjalankan malware di mesin pengguna tidak bisa menunggu |
-| 4 | Sikap terhadap sandbox runtime proses plugin (izin `network` dan `files` tak ditegakkan). Pilihan: (a) terima risiko sisa dan buka jalur otomatis setelah mode bayangan, (b) jadikan sandbox OS (Landlock dan seccomp di Linux, sandbox-exec di macOS, AppContainer di Windows) syarat sebelum jalur otomatis, (c) arahkan pihak ketiga ke WASM | **(a) untuk fase 1 sampai 2, ditambah memulai riset sandbox sebagai jalur terpisah di repo graphrt, dan Studio hanya menjalankan plugin komunitas dengan opt-in admin tenant.** Jalur otomatis sengaja sempit, kiriman pertama dan kenaikan izin tetap manusia. Menunggu sandbox menunda nilai scan berbulan-bulan |
+| 1 | Perubahan di akun AWS: repositori ECR, VPC kecil tanpa IGW dan NAT, role scanner dan feeds di stack `github-deploy-roles` (PR landing-page diterapkan sekali dengan tangan seperti L1) | **Disetujui.** PR L2 (landing-page) berjalan sebagai pekerjaan terpisah dan menjadi prasyarat M5. Scanner dibangun dengan VPC tanpa egress, tidak ada varian tanpa VPC |
+| 2 | Setting repo graphrt-plugins: CODEOWNERS dan review wajib untuk path scan, release, workflow, `scan-waivers.json`, `maintainers`, `community-plugins.json`, plus hak GitHub App merge PR berlabel auto lewat merge queue | **Disetujui.** Path yang dikunci: aturan dan kode scan, `release.yml`, `marketplace-submissions.yml`, `marketplace-rescan.yml`, `scan-waivers.json`, `maintainers`, `CODEOWNERS`, `marketplace-state.json`. Perubahan setting repo dilakukan owner bersamaan dengan P1, sebelum P3 membuka jalur otomatis. Rantai di bagian 8 bergantung padanya |
+| 3 | Kill switch: yank otomatis tanpa manusia untuk kelas malware, `MAL-*` dan secret `block`, dan Desktop menonaktifkan otomatis plugin terpasang yang di-yank dengan `security:` **khusus kelas malware** | **Disetujui.** Auto yank masuk P4 (fase 2). Auto nonaktif di Desktop masuk fase 3 dan butuh rilis Desktop. Secret bocor dan kerentanan dependensi biasa tetap hanya yank atau catatan, tidak menonaktifkan plugin di mesin pengguna. Yank `security:` perlu penanda kelas (`malware` atau lainnya) di alasan yank agar Desktop bisa membedakan |
+| 4 | Sikap terhadap sandbox runtime proses plugin (izin `network` dan `files` tak ditegakkan) | **Opsi (a).** Risiko sisa diterima. Sandbox runtime **bukan syarat** untuk membuka jalur otomatis, dan risetnya (Landlock dan seccomp, sandbox-exec, AppContainer, opsi WASM untuk pihak ketiga) berjalan terpisah di repo graphrt dengan jadwal sendiri. Syarat pembuka jalur otomatis tinggal bagian 12.2 butir 4 dan 5. Studio tetap mengusulkan opt-in admin tenant untuk plugin komunitas (usulan, di luar dokumen ini) |
 
 ### 14.2 Keputusan yang saya ambil (silakan koreksi)
 
