@@ -419,7 +419,8 @@ the plugin's tests, or the plugin runs `describeRestPluginContract`), exact npm 
 `test-`). Violations that predate the gate are in `quality-baseline.json` with a reason; a new violation fails CI and
 so does an entry that no longer applies, so fix the plugin and delete its line. The `npm audit (high and above)` job
 (`npm run audit`) fails on a high or critical advisory in production dependencies; it runs when a `package.json`
-or lockfile changes, and weekly.
+or lockfile changes, and weekly. `scripts/check-docs-links.mjs` fails on a Markdown link or `#anchor` that points
+nowhere (external links are not fetched).
 
 Run `npm run check && npm test` locally first. A red CI run blocks review.
 
