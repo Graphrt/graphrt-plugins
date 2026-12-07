@@ -270,7 +270,7 @@ const webhookOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "mailchimp",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Mailchimp Marketing API: audiences, members and tags (by email), member search, campaigns and reports; campaign sends and deletes are node only",
   apiName: "Mailchimp Marketing API",
   baseUrl: buildMailchimpBaseUrl,

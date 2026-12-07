@@ -203,7 +203,7 @@ const issueWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "sentry",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Sentry: organizations, projects, issues (list, get, resolve, ignore, assign), events with stack traces and releases",
   apiName: "Sentry API",
   baseUrl: resolveSentryApiUrl,

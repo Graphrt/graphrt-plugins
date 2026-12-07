@@ -12,7 +12,7 @@ import { captionOperations } from "./operations/captions.mjs";
 
 export const pluginDefinition = {
   name: "youtube-transcript",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "YouTube captions via the official Data API: list a video's caption tracks and download one as timed segments and plain text (videos you can edit), or parse VTT/SRT you already have",
   tokenEnv: "YOUTUBE_ACCESS_TOKEN",
   extraEnv: ["YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", MAX_CAPTION_BYTES_VARIABLE],

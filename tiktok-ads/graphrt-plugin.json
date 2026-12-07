@@ -1,6 +1,6 @@
 {
   "name": "tiktok-ads",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "TikTok ads (API for Business v1.3): advertiser info, campaigns, ad groups, ads, integrated reports, Instant Form leads (opt-in); agent enable/disable and capped budget changes after opt-in, creates and deletes node only",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

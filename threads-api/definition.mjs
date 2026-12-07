@@ -26,7 +26,7 @@ const AGENT_POLICY = {
 
 const basePluginDefinition = {
   name: "threads-api",
-  version: "0.4.0",
+  version: "1.0.0-beta.1",
   description: "Threads profiles, posts, publishing, replies, mentions and search via the official Threads API",
   toolUserToken: true,
   tokenEnv: "THREADS_ACCESS_TOKEN",

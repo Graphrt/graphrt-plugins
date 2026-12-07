@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-snowflake",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Snowflake SQL API with key-pair JWT auth, read-only for agents by default",
   "type": "module",

@@ -235,7 +235,7 @@ const cancelBatch = {
 
 const restDefinition = defineRestPlugin({
   name: "openai",
-  version: "0.1.0",
+  version: "1.0.0",
   description: "OpenAI API: Responses and chat completions (non-streaming), embeddings, moderation, models, files and batches",
   apiName: "OpenAI API",
   extraEnv: [REMOTE_TOOLS_ENV],

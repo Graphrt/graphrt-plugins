@@ -53,7 +53,7 @@ const operations = [
 
 const basePluginDefinition = {
   name: "x-api",
-  version: "0.3.0",
+  version: "1.0.0-beta.1",
   description: "X (Twitter) posts, replies, likes, reposts, DMs and media via the official X API v2",
   toolUserToken: { credentialEnv: ["X_USER_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN", "X_CLIENT_ID"] },
   tokenEnv: "X_ACCESS_TOKEN",

@@ -128,5 +128,16 @@ npm test          # from the repo root
 token stripping, error tags, cursors, the close no-retry rule and the api_request allowlist. Live-checked only
 with an invalid token (`auth_error: API error 401: Unauthorized (UNAUTHORIZED)`); not verified with a real account.
 
+## Moving to stable
+`todoist` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
+## Changelog
+All notable changes to this plugin. Versions match the `todoist-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+
 ## License
 Apache-2.0

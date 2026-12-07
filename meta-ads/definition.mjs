@@ -327,7 +327,7 @@ const creationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "meta-ads",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Meta (Facebook/Instagram) ads: ad accounts, campaigns, ad sets, ads, creatives, insights and async reports, Lead Ads forms and leads; pause/activate and capped budget changes for agents after opt-in, creates and deletes node only",
   apiName: "Meta Marketing API",
   extraEnv: ["META_GRAPH_VERSION", "META_ADS_TOOL_ACCOUNT_IDS", "META_ADS_TOOL_MAX_DAILY_BUDGET", "META_ADS_TOOL_API_EXTRA_PATHS"],

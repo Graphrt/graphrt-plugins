@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-threads-api",
-  "version": "0.3.1",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Threads profiles, posts, publishing and reply moderation via the Threads API",
   "type": "module",

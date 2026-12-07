@@ -231,7 +231,7 @@ const cancelBatchJob = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "mistral",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Mistral AI API: chat and FIM completions (non-streaming), embeddings, moderation, OCR, models, files and batch jobs",
   apiName: "Mistral AI API",
   baseUrl: "https://api.mistral.ai",

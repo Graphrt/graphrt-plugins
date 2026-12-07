@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-minimax-video",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: MiniMax H3 and Hailuo video generation",
   "type": "module",

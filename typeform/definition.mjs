@@ -88,7 +88,7 @@ const workspaceOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "typeform",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Typeform: list and read forms, responses (with filters and paging), insights and workspaces; form creation behind an opt-in, deletes node only (US and EU data centers)",
   apiName: "Typeform API",
   baseUrl: resolveTypeformBaseUrl,

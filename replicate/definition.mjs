@@ -179,7 +179,7 @@ const cancelPrediction = {
 
 const restDefinition = defineRestPlugin({
   name: "replicate",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Replicate: run models and deployments as predictions (waits for the job, downloads output files), browse models, versions and collections (paid per run)",
   apiName: "Replicate HTTP API",
   baseUrl: "https://api.replicate.com",

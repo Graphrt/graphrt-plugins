@@ -139,8 +139,16 @@ npm test          # from the repo root
 the `ok:false` mapping and the api_request read-method guard. Verified live only with an invalid token
 (`auth_error`); no real workspace was used.
 
+## Moving to stable
+`slack` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
+
 ## Changelog
 All notable changes to this plugin. Versions match the `slack-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
 
 ### [Unreleased]
 Manifest version 0.2.0, not released yet.

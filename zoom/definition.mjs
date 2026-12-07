@@ -148,7 +148,7 @@ const recordingOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "zoom",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Zoom: users, meetings (list, get, create, update; delete is node only), past meetings and participants, cloud recordings (Server-to-Server OAuth; start and download links hidden from agents)",
   apiName: "Zoom API",
   baseUrl: "https://api.zoom.us/v2",

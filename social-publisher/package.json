@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-social-publisher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "graphrt plugin: post videos to YouTube Shorts, TikTok and Instagram Reels through their official APIs",
   "type": "module",

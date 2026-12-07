@@ -40,7 +40,7 @@ const AGENT_POLICY = {
 
 const basePluginDefinition = {
   name: "meta-api",
-  version: "0.3.0",
+  version: "1.0.0-beta.1",
   description: "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
   toolUserToken: { credentialEnv: ["META_PAGE_ID", "META_IG_USER_ID"] },
   tokenEnv: "META_ACCESS_TOKEN",

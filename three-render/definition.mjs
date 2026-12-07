@@ -25,7 +25,7 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "three-render",
-    version: "0.2.0",
+    version: "0.2.1",
     description: "3D animation templates (3D text, product spin, logo reveal) rendered with three.js to mp4, or transparent webm, mov or PNG sequence, on the CPU, locally",
     extraEnv: ALL_VARIABLES,
     localOnly: true,

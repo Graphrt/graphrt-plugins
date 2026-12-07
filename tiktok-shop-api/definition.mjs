@@ -37,7 +37,7 @@ const requireAllowedConversation = requireToolSend({
 
 const basePluginDefinition = {
   name: "tiktok-shop-api",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "TikTok Shop seller API (Partner API 202309+): products, inventory and prices, orders, shipping, returns and buyer messages",
   tokenEnv: "TIKTOK_SHOP_ACCESS_TOKEN",
   extraEnv: ["TIKTOK_SHOP_APP_KEY", "TIKTOK_SHOP_APP_SECRET", "TIKTOK_SHOP_REFRESH_TOKEN", "TIKTOK_SHOP_CIPHER", SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV],

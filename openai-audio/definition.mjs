@@ -122,7 +122,7 @@ const listModels = {
 
 export const pluginDefinition = defineRestPlugin({
   name: "openai-audio",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "OpenAI audio: text to speech saved as audio files, transcription and translation to English from files or URLs",
   apiName: "OpenAI API",
   baseUrl: "https://api.openai.com/v1",

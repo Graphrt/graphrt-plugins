@@ -177,7 +177,7 @@ const getAccount = {
 const operationSpecs = [runModel, runVersion, withWebhook(runModel), withWebhook(runVersion), getPrediction, cancelPrediction, listPredictions, getModel, listModelVersions, getCollection, searchModels, getAccount];
 const restDefinition = defineRestPlugin({
   name: "replicate-video",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Replicate predictions for video models (Veo, Kling, Hailuo, Wan, ...): run and wait with downloads, prediction status, model discovery",
   apiName: "Replicate HTTP API",
   baseUrl: "https://api.replicate.com/v1",

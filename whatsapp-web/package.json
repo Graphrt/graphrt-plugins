@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-whatsapp-web",
-  "version": "0.1.0",
+  "version": "0.3.2",
   "private": true,
   "description": "graphrt plugin: personal WhatsApp through WhatsApp Web in a headless browser",
   "type": "module",

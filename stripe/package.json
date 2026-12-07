@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-stripe",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Stripe API (customers, payments, payment links, invoices, catalog, refunds, subscriptions)",
   "type": "module",

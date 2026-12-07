@@ -177,7 +177,7 @@ const SALESFORCE_ERRORS = {
 
 const buildSpec = ({ grant, tokenUrl }) => ({
   name: "salesforce",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Salesforce REST API: SOQL queries with paging, SOSL search, records (get, create, update, upsert by external id), describe and limits; deletes are node only",
   apiName: "Salesforce REST API",
   baseUrl: buildInstanceBaseUrl,

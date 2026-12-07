@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-salesforce",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Salesforce REST API: SOQL, SOSL, sObject records, describe and limits",
   "type": "module",

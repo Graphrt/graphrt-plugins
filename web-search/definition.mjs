@@ -65,7 +65,7 @@ function stripUndefined(args) {
 
 export const pluginDefinition = {
   name: "web-search",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Web and news search through Tavily, Brave Search or SerpAPI (provider and key from env; paid per query)",
   tokenEnv: KEY_ENV,
   extraEnv: [PROVIDER_ENV],

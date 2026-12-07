@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-youtube-transcript",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: YouTube caption tracks and transcripts via the official Data API",
   "type": "module",

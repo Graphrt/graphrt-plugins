@@ -1,6 +1,6 @@
 {
   "name": "slack",
-  "version": "0.2.0",
+  "version": "1.0.0-beta.1",
   "description": "Slack Web API: conversations, history and threads, post/edit messages (opt-in for agents), reactions, users, file uploads and message search",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

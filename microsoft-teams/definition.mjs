@@ -121,7 +121,7 @@ const chatOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "microsoft-teams",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Microsoft Teams via Microsoft Graph: teams, channels, channel messages and replies, chats; agent sends need an opt-in",
   apiName: "Microsoft Graph (Teams)",
   baseUrl: "https://graph.microsoft.com/v1.0",

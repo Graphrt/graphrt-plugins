@@ -173,7 +173,7 @@ const retrieveFile = {
 
 const definition = defineRestPlugin({
   name: "minimax-video",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "MiniMax video: H3 text/image/reference to video (V2) and Hailuo 2.3 (V1) as polled tasks with downloads, task status and file retrieval",
   apiName: "MiniMax API",
   baseUrl: resolveMinimaxBaseUrl,

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-meta-api",
-  "version": "0.2.1",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Facebook Page, Instagram, Messenger and Instagram Direct via the Meta Graph API",
   "type": "module",

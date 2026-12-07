@@ -210,7 +210,7 @@ const calendarOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "microsoft-graph",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Microsoft Graph: Outlook mail (list, read, send, drafts, replies), calendar events and users; agent sends need an opt-in and an optional recipient allowlist",
   apiName: "Microsoft Graph",
   baseUrl: "https://graph.microsoft.com/v1.0",

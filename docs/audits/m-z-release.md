@@ -16,9 +16,11 @@ Audit reports: `m-z-batch1-data.md` to `m-z-batch5-local.md`.
 
 Supabase was not checked: the only credential in the secrets folder is a client project's, and no known table to read. Total real model calls: 0 (both calls are free listings).
 
-## Held until the owner decides
-- **Beta plugins (about 55)** that the audit passed: their live check so far is an invalid credential only. Proposal: 1.0.0 and `stable` for those with a live check (openai, telegram-bot), `1.0.0-beta.1` (beta channel) for the rest until a real account runs them. Not part of this PR.
-- **Experimental, not production:** whatsapp-web, wablas (unofficial, ban risk), qontak, shopee-api, tiktok-shop-api (signing never accepted live), tiktok-api (unofficial Business endpoints, unattended posting conflicts with guidelines), social-publisher (no live pass), short-video, three-render (`gl` is a release candidate). They stay `0.x` and `experimental`.
+## Owner decision and final release (2026-12-08)
+- **Stable 1.0.0:** only plugins verified live with a real credential: **openai** (`list_models`) and **telegram-bot** (`get_me`). Both are `stable` in `plugin-status.json`.
+- **Beta 1.0.0-beta.1 (beta channel, status stays `beta`):** every other M-Z plugin with an official API that the audit passed and that was still `0.x` (60 plugins, including resend and sendgrid). Their README says what is needed to reach stable: a real-account run of the reads, and of the writes where a test account makes that safe, reported in the promoting PR. `1.0.0-beta.1` is above every `0.x` and `0.x-beta` version, so nobody on an older version is stuck. Already-`1.x` betas from other work (quickbooks, xero, zendesk, upwork `1.0.1-beta.1`) are unchanged.
+- **Experimental, kept on 0.x:** whatsapp-web 0.3.2, wablas 0.2.1, tiktok-shop-api 0.2.1, social-publisher 0.1.1, short-video 0.3.1, three-render 0.2.1 (patch bumps because their code changed in the audit), and qontak 0.2.0, shopee-api 0.2.0, tiktok-api 0.4.0 (no code change, no bump). Reasons: unofficial access and ban risk (whatsapp-web, wablas, tiktok-api), request signing never accepted live (shopee-api, tiktok-shop-api), no live pass (qontak, social-publisher), unattended posting and `gl` release candidate (short-video, three-render).
+- The `web-search` WebAssembly module was rebuilt for the new version.
 
 ## Release notes (behaviour changes from the audit batches)
 notion-api and todoist `add_comment`, zoom `create_meeting` and `update_meeting`, salesforce and zoho-crm record writes now need an opt-in env when called by an agent (nodes unchanged). shell-exec: agent `stdin` needs `allowStdin: true`, and the node `env` denylist is wider. onedrive, microsoft-graph, microsoft-teams and sentry limit what an agent `api_request` can read.

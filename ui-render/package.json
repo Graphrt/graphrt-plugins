@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-ui-render",
-  "version": "0.2.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: Adaptive Cards, charts, tables, KPI tiles and Mermaid diagrams as validated graphrt UI blocks",
   "type": "module",

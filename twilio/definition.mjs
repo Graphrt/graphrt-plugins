@@ -171,7 +171,7 @@ function buildAccountBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "twilio",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
   apiName: "Twilio REST API (2010-04-01 account resources)",
   baseUrl: buildAccountBaseUrl,

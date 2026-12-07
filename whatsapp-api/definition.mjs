@@ -31,7 +31,7 @@ export function createPluginDefinition(dependencies = {}) {
   const sendRateLimiter = createSendRateLimiter(dependencies.now ?? Date.now);
   return {
     name: "whatsapp-api",
-    version: "0.5.0",
+    version: "1.0.0-beta.1",
     description: "WhatsApp Business Cloud API: send messages and templates, manage media, templates and the business profile",
     tokenEnv: "WHATSAPP_ACCESS_TOKEN",
     extraEnv: ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_GRAPH_VERSION", SEND_RATE_LIMIT_VARIABLE, SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV, PROFILE_OPT_IN_ENV, TEMPLATES_OPT_IN_ENV],

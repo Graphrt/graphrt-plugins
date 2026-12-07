@@ -184,7 +184,7 @@ const writeOperations = [
 // Exported for the generated contract tests; the plugin itself is `pluginDefinition` below.
 export const restDefinition = defineRestPlugin({
   name: "slack",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Slack Web API: conversations, history and threads, post/edit messages (opt-in for agents), reactions, users, file uploads and message search",
   apiName: "Slack Web API",
   baseUrl: "https://slack.com/api",

@@ -193,5 +193,13 @@ Free. Everything runs on this machine: no API, no account, no model call.
 and skip unless the machine is Linux with ffmpeg, Xvfb and the built `gl` addon (`THREE_RENDER_TESTS_REQUIRED=1` makes a missing
 piece a failure instead of a skip).
 
+## Changelog
+All notable changes to this plugin. Versions match the `three-render-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [0.2.1] - Unreleased
+
+#### Changed
+- Audit fixes (input limits and safer defaults); the plugin stays `experimental`.
+
 ## License
 Apache-2.0. three.js is MIT; the bundled Helvetiker typeface is under the MgOpen licence that ships with it; `gl` (headless-gl) is BSD-2-Clause.

@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-pptx-template",
-  "version": "0.4.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "graphrt plugin: fill a PowerPoint template (.pptx) with values, keeping its formatting",
   "type": "module",

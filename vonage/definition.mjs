@@ -114,7 +114,7 @@ function buildMessagesBaseUrl(environment) {
 
 const restDefinition = defineRestPlugin({
   name: "vonage",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Vonage: send SMS and WhatsApp (text, image, templates, custom) through the Messages API, Number Insight and balance; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Vonage Messages API",
   baseUrl: buildMessagesBaseUrl,

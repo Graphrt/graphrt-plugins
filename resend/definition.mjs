@@ -18,7 +18,7 @@ import { RECIPIENT_ALLOWLIST_ENV, SEND_OPT_IN_ENV, wrapSendEmail } from "./lib/r
 import { omitBodyFieldsForTools } from "./lib/tool-result-redaction.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
-const PLUGIN_VERSION = "0.3.0";
+const PLUGIN_VERSION = "1.0.0-beta.1";
 const SEND_POLICY = `optIn:${SEND_OPT_IN_ENV}`;
 // No /emails: sent and received emails are read through get_email/list_emails, whose tool results omit bodies.
 const TOOL_READ_PATH_PREFIXES = ["/domains", "/audiences", "/contacts", "/broadcasts", "/templates", "/topics", "/segments"];

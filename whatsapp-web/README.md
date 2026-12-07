@@ -193,6 +193,11 @@ npm test   # fakes only: no browser starts, nothing is sent
 ## Changelog
 All notable changes to this plugin. Versions match the `whatsapp-web-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.3.2] - Unreleased
+
+#### Changed
+- Audit fixes (input limits and safer defaults); the plugin stays `experimental`.
+
 ### [Unreleased]
 Manifest version 0.3.1, not released yet.
 

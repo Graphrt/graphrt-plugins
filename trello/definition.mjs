@@ -188,7 +188,7 @@ const writeOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "trello",
-  version: "0.2.0",
+  version: "1.0.0-beta.1",
   description: "Trello: boards, lists, cards, comments, checklists, labels and members; agent writes limited to allowed boards, deletes node only",
   apiName: "Trello REST API",
   baseUrl: "https://api.trello.com/1",

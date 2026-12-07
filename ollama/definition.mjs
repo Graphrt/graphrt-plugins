@@ -150,7 +150,7 @@ const deleteModel = {
 
 const restDefinition = defineRestPlugin({
   name: "ollama",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Ollama on your own machine: generate, chat and embed (non-streaming), list, show, pull, copy and delete local models",
   apiName: "Ollama API",
   extraEnv: ["OLLAMA_URL", API_KEY_ENV],

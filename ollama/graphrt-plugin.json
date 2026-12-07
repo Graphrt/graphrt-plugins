@@ -1,6 +1,6 @@
 {
   "name": "ollama",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "description": "Ollama on your own machine: generate, chat and embed (non-streaming), list, show, pull, copy and delete local models",
   "license": "Apache-2.0",
   "runtime": "process",
