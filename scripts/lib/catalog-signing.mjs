@@ -7,6 +7,10 @@
  * anything is uploaded the signatures are verified with the public key committed at `catalog-signing.pub`, so
  * a publish with the wrong key fails here rather than in every reader.
  *
+ * `catalog-signing.pub` is the active key, the only one that may sign. `catalog-signing-previous.pub` is the key
+ * used before the rotation to the backup key: statements, heads and search manifests it signed stay published
+ * as they are, so the code that reads them back (acceptedPublicKeyPaths) still accepts it.
+ *
  * The secret key never enters the repo. It comes from, in this order:
  * 1. GRAPHRT_CATALOG_SIGNING_KEY: the key itself (the unencrypted minisign secret key file's text, or that text
  *    base64-encoded on one line), e.g. a CI secret or a `.env` entry. It is written to a mode-600 file in a fresh
@@ -27,6 +31,7 @@ export const SIGNING_KEY_PATH_VARIABLE = "GRAPHRT_CATALOG_SIGNING_KEY_PATH";
 const SECRET_KEY_HEADER = "untrusted comment:";
 export const DEFAULT_SIGNING_KEY_PATH = join(homedir(), ".graphrt", "keys", "catalog-minisign.key");
 export const CATALOG_PUBLIC_KEY_PATH = join(REPO_ROOT, "catalog-signing.pub");
+export const PREVIOUS_CATALOG_PUBLIC_KEY_PATH = join(REPO_ROOT, "catalog-signing-previous.pub");
 export const SIGNATURE_SUFFIX = ".minisig";
 const MINISIGN_TIMEOUT_MS = 30_000;
 
@@ -93,17 +98,39 @@ export function signFile(filePath, { keyPath, trustedComment, minisignBinary = "
 }
 
 /**
- * Verifies a detached signature with a public key file.
+ * The public keys to read already published, signed files with: the given key and, when it is the committed active
+ * key, the previous one too. A key given on purpose (a test's throwaway key) is the only one accepted. Signing
+ * checks keep using the active key alone.
+ *
+ * @param publicKeyPath - The active public key (string, default CATALOG_PUBLIC_KEY_PATH)
+ * @returns Key file paths (string[])
+ */
+export function acceptedPublicKeyPaths(publicKeyPath = CATALOG_PUBLIC_KEY_PATH) {
+  return publicKeyPath === CATALOG_PUBLIC_KEY_PATH ? [CATALOG_PUBLIC_KEY_PATH, PREVIOUS_CATALOG_PUBLIC_KEY_PATH] : [publicKeyPath];
+}
+
+/**
+ * Verifies a detached signature with a public key file, or with any of several (the first that verifies wins).
  *
  * @param filePath - Signed file (string)
  * @param options - Verification options
- * @param options.publicKeyPath - minisign public key file (string, default: the committed catalog-signing.pub)
+ * @param options.publicKeyPath - minisign public key file, or a list of them (string|string[], default: the committed catalog-signing.pub)
  * @param options.signaturePath - Signature (string, default `<file>.minisig`)
  * @param options.minisignBinary - minisign executable (string, default "minisign")
  * @throws Error - When the signature does not verify
  */
 export function verifyFileSignature(filePath, { publicKeyPath = CATALOG_PUBLIC_KEY_PATH, signaturePath = `${filePath}${SIGNATURE_SUFFIX}`, minisignBinary = "minisign" } = {}) {
-  runMinisign(minisignBinary, ["-V", "-q", "-p", publicKeyPath, "-m", filePath, "-x", signaturePath], `verifying ${signaturePath} with ${publicKeyPath}`);
+  const publicKeyPaths = [publicKeyPath].flat();
+  const failures = [];
+  for (const candidate of publicKeyPaths) {
+    try {
+      runMinisign(minisignBinary, ["-V", "-q", "-p", candidate, "-m", filePath, "-x", signaturePath], `verifying ${signaturePath} with ${candidate}`);
+      return;
+    } catch (error) {
+      failures.push(error.message);
+    }
+  }
+  throw new Error(failures.join("; "));
 }
 
 /**

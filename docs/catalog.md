@@ -86,11 +86,17 @@ tarball of a native plugin too), icon, detail file and both indexes.
 ### Signatures
 Both indexes are signed with [minisign](https://jedisct1.github.io/minisign/): `index-v2.json.minisig` and
 `index.json.minisig` sit next to them (and are listed in `SHA256SUMS`). The public key is
-[`catalog-signing.pub`](../catalog-signing.pub) (key id `CB1AEE339F05C2BD`):
+[`catalog-signing.pub`](../catalog-signing.pub) (key id `2379D7AFFD403D09`):
 
 ```text
-RWS9wgWfM+4ayykVUw9LH3DOjwa+g/JFaREz3FWd/U8GJaa6q4WrNd9c
+RWQJPUD9r9d5I0fJ4OPxXeRysuSDTA6M8oyTrWyRBTIUdRBLZ5a3tkVN
 ```
+
+Until the rotation of December 2026 the catalog was signed with key `CB1AEE339F05C2BD`
+([`catalog-signing-previous.pub`](../catalog-signing-previous.pub)); its secret key is lost, so it cannot sign any
+more. Files it signed (older marketplace statements, heads and search manifests) stay as they are, and the
+publish scripts still accept that key when they read them back. A reader verifies each signature against its own
+list of trusted keys, so it must have `2379D7AFFD403D09` in that list to accept a catalog published from now on.
 
 Verify with `minisign -V -p catalog-signing.pub -m index-v2.json` (it reads `index-v2.json.minisig`). The signed
 trusted comment reads `graphrt-plugins index-v2.json plugins=<count> generated_at=<time>`; a reader should check
@@ -98,8 +104,9 @@ that `generated_at` matches the index it verified, and refuse an index older tha
 
 ### Key rotation
 Readers keep a *list* of accepted public keys and accept a signature made by any of them. To rotate, publish the
-new public key in a release of the reader first (old and new key both accepted), then switch `catalog-signing.pub`
-and the `GRAPHRT_CATALOG_SIGNING_KEY` secret (the key itself, see
+new public key in a release of the reader first (old and new key both accepted), then move the old public key to
+`catalog-signing-previous.pub` (the publish scripts keep reading what it signed), put the new one in
+`catalog-signing.pub`, and switch the `GRAPHRT_CATALOG_SIGNING_KEY` secret (the key itself, see
 [CONTRIBUTING: Releases](../CONTRIBUTING.md#releases)) to the new key, and drop the old key from readers once every
 supported reader version has the new one. A compromised key is removed from readers at once.
 

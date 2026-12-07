@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
-  CATALOG_PUBLIC_KEY_PATH, DEFAULT_SIGNING_KEY_PATH, buildTrustedComment, signCatalogIndexes, verifyFileSignature, withSigningKeyFile,
+  CATALOG_PUBLIC_KEY_PATH, DEFAULT_SIGNING_KEY_PATH, PREVIOUS_CATALOG_PUBLIC_KEY_PATH, acceptedPublicKeyPaths, buildTrustedComment, signCatalogIndexes, signFile, verifyFileSignature, withSigningKeyFile,
 } from "../lib/catalog-signing.mjs";
 import { buildCatalogEntry, sha256Hex } from "../lib/plugin-package.mjs";
 import { planCatalogUploadBatches } from "../lib/release-plan.mjs";
@@ -39,8 +39,27 @@ function withScratchDirectory(action) {
   }
 }
 
-test("the committed public key is the catalog key", () => {
-  assert.match(readFileSync(CATALOG_PUBLIC_KEY_PATH, "utf8"), /^untrusted comment: minisign public key CB1AEE339F05C2BD\nRWS9wgWfM\+4ayykVUw9LH3DOjwa\+g\/JFaREz3FWd\/U8GJaa6q4WrNd9c\n$/);
+test("the committed public key is the backup catalog key; the key used before the rotation is kept for reading", () => {
+  assert.equal(readFileSync(CATALOG_PUBLIC_KEY_PATH, "utf8"), "untrusted comment: minisign public key 2379D7AFFD403D09\nRWQJPUD9r9d5I0fJ4OPxXeRysuSDTA6M8oyTrWyRBTIUdRBLZ5a3tkVN\n");
+  assert.equal(readFileSync(PREVIOUS_CATALOG_PUBLIC_KEY_PATH, "utf8"), "untrusted comment: minisign public key CB1AEE339F05C2BD\nRWS9wgWfM+4ayykVUw9LH3DOjwa+g/JFaREz3FWd/U8GJaa6q4WrNd9c\n");
+});
+
+test("reading accepts the previous key next to the active one; a key given on purpose is the only one", () => {
+  assert.deepEqual(acceptedPublicKeyPaths(), [CATALOG_PUBLIC_KEY_PATH, PREVIOUS_CATALOG_PUBLIC_KEY_PATH]);
+  assert.deepEqual(acceptedPublicKeyPaths("/keys/throwaway.pub"), ["/keys/throwaway.pub"]);
+});
+
+test("a signature verifies with any key of a list, and fails when none of them match", { skip: skipWithoutMinisign }, () => {
+  withScratchDirectory((scratchDirectory) => {
+    const signer = createThrowawayKeyPair(scratchDirectory, "signer");
+    const other = createThrowawayKeyPair(scratchDirectory, "other");
+    const filePath = join(scratchDirectory, "statement.json");
+    writeFileSync(filePath, "{}\n");
+    signFile(filePath, { keyPath: signer.keyPath, trustedComment: "graphrt test" });
+    assert.doesNotThrow(() => verifyFileSignature(filePath, { publicKeyPath: [other.publicKeyPath, signer.publicKeyPath] }));
+    assert.throws(() => verifyFileSignature(filePath, { publicKeyPath: [other.publicKeyPath] }), /verifying .* failed/);
+    assert.throws(() => verifyFileSignature(filePath, { publicKeyPath: [other.publicKeyPath, join(scratchDirectory, "missing.pub")] }), /other\.pub failed[^]*; verifying .*missing\.pub failed/);
+  });
 });
 
 test("without variables the key is the file under ~/.graphrt/keys; GRAPHRT_CATALOG_SIGNING_KEY_PATH points elsewhere", () => {

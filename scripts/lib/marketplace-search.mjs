@@ -23,7 +23,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
+import { CATALOG_PUBLIC_KEY_PATH, SIGNATURE_SUFFIX, acceptedPublicKeyPaths, signFile, verifyFileSignature, withSigningKeyFile } from "./catalog-signing.mjs";
 import { STATEMENTS_PREFIX, readCurrentHead, readVerifiedEnvelope, renderEnvelope, trustedCommentOf } from "./marketplace-publish.mjs";
 
 export const SEARCH_MODEL = "cohere.embed-multilingual-v3";
@@ -216,7 +216,7 @@ function readDetail(store, entry, workDirectory, log) {
  */
 export function buildSearchIndex({ store, workDirectory, terms = {}, embedder, dryRun = false, maxEmbedTexts = MAX_EMBED_TEXTS, keyPath, environment = process.env, publicKeyPath = CATALOG_PUBLIC_KEY_PATH, minisignBinary = "minisign", log = console.error }) {
   const model = embedder.model;
-  const verifyOptions = { workDirectory: join(workDirectory, "verify"), publicKeyPath, minisignBinary };
+  const verifyOptions = { workDirectory: join(workDirectory, "verify"), publicKeyPath: acceptedPublicKeyPaths(publicKeyPath), minisignBinary };
   const current = readCurrentHead(store, verifyOptions);
   if (current === null) {
     log(`marketplace search: no head in ${store.description}; nothing to index`);

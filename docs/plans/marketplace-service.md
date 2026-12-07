@@ -15,7 +15,7 @@ place where a plugin can be injected.
 
 | Reader | What it reads | Verification |
 |--------|---------------|--------------|
-| Graphrt Desktop (current) | `index-v2.json`, falls back to `index.json` when v2 is missing / unknown schema. Never goes back to v1 once v2 was seen on the machine. Details, icons, tarballs, skills via the URLs in the index. Auto-updates installed plugins. | minisign signature of the index against built-in keys (`TRUSTED_CATALOG_PUBLIC_KEYS`, one key `CB1AEE339F05C2BD`), checked before parsing; no unsigned grace mode. Every tarball, detail file, icon and skill archive is checked against the sha256 / size in the signed index. All asset URLs must sit under the catalog's `/releases/download/` prefix (`restrict_asset_urls`). Since #247 the downloader accepts a fake-IP / DNS-filter answer only for `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`. **No rollback check**: an older signed index is accepted. |
+| Graphrt Desktop (current) | `index-v2.json`, falls back to `index.json` when v2 is missing / unknown schema. Never goes back to v1 once v2 was seen on the machine. Details, icons, tarballs, skills via the URLs in the index. Auto-updates installed plugins. | minisign signature of the index against built-in keys (`TRUSTED_CATALOG_PUBLIC_KEYS`, one key `CB1AEE339F05C2BD` when this was written; since the rotation to the backup key `2379D7AFFD403D09`, Desktop v0.3.2+ and graphrt v0.12.1+ trust both), checked before parsing; no unsigned grace mode. Every tarball, detail file, icon and skill archive is checked against the sha256 / size in the signed index. All asset URLs must sit under the catalog's `/releases/download/` prefix (`restrict_asset_urls`). Since #247 the downloader accepts a fake-IP / DNS-filter answer only for `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`. **No rollback check**: an older signed index is accepted. |
 | Graphrt Desktop 0.1.0 | `index.json` only, max 2 MiB (`LEGACY_MAX_CATALOG_BYTES`) | as above (signature required from 0.1.x on) |
 | `graphrt plugin install <name>[@version]`, `graphrt plugin search` (CLI, graphrt#117, #263) | `index.json` (v1) for plugins, `index-v2.json` for skills. Default URL is hard-coded (`DEFAULT_INDEX_URL`), overridable with `--index` / `$GRAPHRT_PLUGIN_INDEX`. | Signature checked before parsing (shared code in `graphrt_plugin::catalog_signature`, also linked by Desktop through the `graphrt-plugin` crate). Rollback check: remembers the newest `generated_at` per location and key in `~/.graphrt/plugin-catalog-state.json`. Picks the running platform's build from `platforms`, never falls back to another platform. |
 
@@ -28,7 +28,7 @@ place where a plugin can be injected.
   `SHA256SUMS`.
 - Signing: `scripts/lib/catalog-signing.mjs` signs both indexes with minisign (prehashed Ed25519). The key is
   the `GRAPHRT_CATALOG_SIGNING_KEY` **repository** secret (no GitHub environment protects it today). The
-  signature is verified against the committed `catalog-signing.pub` before upload.
+  signature is verified against the committed `catalog-signing.pub` before upload (the backup key `2379D7AFFD403D09` since the rotation; the old key lives on as `catalog-signing-previous.pub`, only for reading what it signed).
 - Recent releases were mostly `workflow_dispatch` runs by hand, plus tag pushes. There is no publish on a
   version bump merged to `main` yet.
 
@@ -219,7 +219,9 @@ The current v1 / v2 indexes keep being signed exactly as today during the transi
 ### Keys
 
 - **Release key** (online, CI): signs statements and the head. Decided: reuse the current catalog key
-  `CB1AEE339F05C2BD` in phase 1, with the trusted-comment prefixes above as domain separation, so old and new
+  `CB1AEE339F05C2BD` in phase 1 (its secret was later lost, so the release key became the former backup key
+  `2379D7AFFD403D09`; statements and heads signed by the old key stay valid and are read with
+  `catalog-signing-previous.pub`), with the trusted-comment prefixes above as domain separation, so old and new
   formats share one trust root and no client needs a new key to start. Move the secret from a repository
   secret to a GitHub **environment** secret (`catalog-release`, deployable only from `main` and release tags).
 - **Backup key** (offline, owner only): generated now, its public key added to `TRUSTED_CATALOG_PUBLIC_KEYS`
