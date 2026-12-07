@@ -978,6 +978,54 @@
     "cari alamat email kontak di sebuah domain"
    ]
   },
+  "id-formats": {
+   "id": [
+    "terbilang",
+    "nomor hp",
+    "format nomor telepon",
+    "+62",
+    "npwp",
+    "nik",
+    "format rupiah",
+    "bersihkan data kontak",
+    "validasi npwp"
+   ],
+   "en": [
+    "amount in words indonesian",
+    "phone number cleanup",
+    "npwp validation",
+    "format rupiah"
+   ],
+   "examples": [
+    "tulis 1250000 dalam terbilang",
+    "rapikan daftar nomor HP pelanggan jadi format +62",
+    "cek apakah NPWP ini formatnya benar"
+   ]
+  },
+  "id-tax": {
+   "id": [
+    "pajak",
+    "ppn",
+    "pph 23",
+    "pph final umkm",
+    "omzet 0,5 persen",
+    "hitung pajak",
+    "faktur pajak",
+    "potong pajak",
+    "total invoice"
+   ],
+   "en": [
+    "indonesian tax calculator",
+    "vat indonesia",
+    "withholding tax",
+    "invoice total with vat"
+   ],
+   "examples": [
+    "hitung PPN 11 persen dari 1 juta",
+    "berapa PPh 23 untuk jasa 5 juta",
+    "pajak final UMKM bulan ini dari omzet 80 juta"
+   ]
+  },
   "ideogram": {
    "id": [
     "buat gambar",

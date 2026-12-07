@@ -365,6 +365,18 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "id-formats": {
+    "source": "lucide",
+    "slug": "badge-check",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
+  "id-tax": {
+    "source": "lucide",
+    "slug": "receipt",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "ideogram": {
     "source": "lucide",
     "slug": "palette",

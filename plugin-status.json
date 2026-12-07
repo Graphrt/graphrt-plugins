@@ -315,6 +315,16 @@
     "tos_risk": "medium",
     "tos_notes": "You are the independent controller under GDPR for the emails you find; UU PDP 27/2022 applies to Indonesian data subjects; Hunter suspends abusive API use."
   },
+  "id-formats": {
+    "status": "stable",
+    "reason": "Local only and deterministic; checked against hand-written cases and the example ran live on 2026-12-07.",
+    "tos_risk": "none"
+  },
+  "id-tax": {
+    "status": "stable",
+    "reason": "Local only and deterministic; rules and rounding checked against hand-computed values and the example ran live on 2026-12-07.",
+    "tos_risk": "none"
+  },
   "ideogram": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

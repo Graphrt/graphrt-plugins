@@ -1,0 +1,18 @@
+# Totals of an invoice with PPN, and the PPh 23 a customer withholds. Offline, no account needed.
+#   graphrt run id-tax/example.yaml --plugins .
+version: "1"
+name: id-tax-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - id: invoice
+      type: id-tax.invoice_totals
+      lines:
+        - { description: "Konsultasi", quantity: 2, unit_price: 1500000, discount_percent: 10 }
+      withholding_kind: pph23_services
+    - id: answer
+      type: answer
+      answer: "Total {{#invoice.data.total#}} (PPN {{#invoice.data.ppn#}}); the customer pays {{#invoice.data.amount_to_pay#}} after withholding PPh 23."
+  edges:
+    - { source: start, target: invoice }
+    - { source: invoice, target: answer }
