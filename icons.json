@@ -1,4 +1,10 @@
 {
+  "accurate": {
+    "source": "lucide",
+    "slug": "landmark",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "airtable-api": {
     "source": "simple-icons",
     "slug": "airtable",

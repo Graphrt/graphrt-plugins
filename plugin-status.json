@@ -1,4 +1,9 @@
 {
+  "accurate": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against the guide and OpenAPI description published by ACCURATE. Not yet run against a real ACCURATE database (needs a free trial database and a developer app).",
+    "tos_risk": "none"
+  },
   "airtable-api": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

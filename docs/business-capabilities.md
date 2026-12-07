@@ -109,3 +109,4 @@ vendor's published API description or reference.
 | `quickbooks` | beta | a free QuickBooks sandbox company with an app and refresh token |
 | `zendesk` | beta | a Zendesk trial or sandbox account with API token access |
 | `freshdesk` | beta | a Freshdesk free trial account with an API key |
+| `accurate` | beta | an ACCURATE Online trial database with a developer app and OAuth tokens |

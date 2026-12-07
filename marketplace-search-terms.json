@@ -1,6 +1,30 @@
 {
  "note": "Istilah pencarian per plugin (Indonesia dan Inggris) dan contoh permintaan. Data buat indeks pencarian marketplace; mengubahnya tidak mengubah statement. Ditulis dari fungsi plugin, bukan dari kalimat uji.",
  "plugins": {
+  "accurate": {
+   "id": [
+    "accurate online",
+    "faktur penjualan",
+    "faktur pembelian",
+    "piutang",
+    "utang",
+    "pelanggan",
+    "pemasok",
+    "daftar akun",
+    "pembukuan"
+   ],
+   "en": [
+    "accurate accounting indonesia",
+    "sales invoice",
+    "purchase invoice",
+    "receivables",
+    "payables"
+   ],
+   "examples": [
+    "tampilkan faktur penjualan yang belum lunas di Accurate",
+    "buat faktur penjualan untuk pelanggan C.00001"
+   ]
+  },
   "airtable-api": {
    "id": [
     "tabel database airtable",
