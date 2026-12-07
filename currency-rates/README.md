@@ -65,7 +65,8 @@ The example converts 100 USD to IDR.
   quotes: [IDR]
   group: month
 ```
-Dates are `YYYY-MM-DD`. Currency codes are case-insensitive (`usd` works).
+Dates are `YYYY-MM-DD` and must exist (`2023-02-29` is refused). Currency codes are three letters, case-insensitive (`usd` works).
+Both are checked before any request, with a message that says what to fix.
 
 ## Agent policy
 All operations are free reads and available to agents as tools. `api_request` is GET-only for agents.
@@ -73,7 +74,7 @@ All operations are free reads and available to agents as tools. `api_request` is
 ## Errors
 | Kind | When |
 |------|------|
-| `invalid_input` | 400/422: unknown currency or bad date (Frankfurter's message is included), negative `amount` |
+| `invalid_input` | a currency code that is not three letters, a date that is not a real `YYYY-MM-DD` date, a negative `amount` (all before any request); 400/422: unknown currency (Frankfurter's message is included) |
 | `not_found` | 404: unknown currency, provider or no rate for the pair |
 | `api_error` | 5xx (retried), or a pair response without a rate |
 
@@ -87,7 +88,12 @@ npm test          # from the repo root
 ## Changelog
 All notable changes to this plugin. Versions match the `currency-rates-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### [1.0.0] - Unreleased
+### [1.0.1] - Unreleased
+
+#### Fixed
+- Currency codes and dates are checked before the request (three letters; a real calendar date), in the Node.js plugin and its WebAssembly build alike. Before, odd input such as `U S/D` or `2026-13-01` went into the URL and came back as an API error.
+
+### [1.0.0] - 2026-12-07
 
 #### Changed
 - First production release (stable). Audited: public no-auth API, rate-limit handling.

@@ -1,6 +1,9 @@
 //! WebAssembly build of the currency-rates plugin (Frankfurter v2). Every operation is declarative except
 //! `convert`, which, like `createConvertOperation` in currency-rates/definition.mjs, reads the pair rate through
 //! `get_pair_rate` and multiplies (rounded to 6 decimals like `Number((amount * rate).toFixed(6))`).
+//!
+//! Like `checkCurrencyInputs` in the definition, every call is checked before any request: currency codes are three
+//! ASCII letters and dates are real calendar dates written YYYY-MM-DD, with the same messages.
 
 use rest_kit::{js, Hooks, Kit, Map, OperationResult, RestError, Value};
 
@@ -11,8 +14,102 @@ pub struct CurrencyRates;
 
 impl Hooks for CurrencyRates {
     fn call(&self, kit: &Kit, name: &str, raw_arguments: &Value) -> Option<Result<OperationResult, RestError>> {
+        // Schema validation first, then the input checks (the order of the Node.js plugin); the declarative
+        // operations then run as usual.
+        let rules = rules_for(name)?;
+        let args = match kit.validate(name, raw_arguments) {
+            Ok(args) => args,
+            Err(error) => return Some(Err(error)),
+        };
+        if let Err(error) = check_inputs(&rules, &args) {
+            return Some(Err(error));
+        }
         (name == "convert").then(|| convert(kit, raw_arguments))
     }
+}
+
+/// Which arguments of an operation are currency codes, lists of currency codes or dates (`INPUT_RULES` in the
+/// definition).
+struct Rules {
+    currencies: &'static [&'static str],
+    currency_lists: &'static [&'static str],
+    dates: &'static [&'static str],
+}
+
+fn rules_for(name: &str) -> Option<Rules> {
+    let (currencies, currency_lists, dates): (
+        &'static [&'static str],
+        &'static [&'static str],
+        &'static [&'static str],
+    ) = match name {
+        "get_latest_rates" => (&["base"], &["quotes"], &[]),
+        "get_historical_rates" => (&["base"], &["quotes"], &["date"]),
+        "get_rate_time_series" => (&["base"], &["quotes"], &["from", "to"]),
+        "get_pair_rate" => (&["base", "quote"], &[], &["date"]),
+        "get_currency" => (&["code"], &[], &[]),
+        "convert" => (&["from", "to"], &[], &["date"]),
+        _ => return None,
+    };
+    Some(Rules { currencies, currency_lists, dates })
+}
+
+fn check_inputs(rules: &Rules, args: &Map<String, Value>) -> Result<(), RestError> {
+    for name in rules.currencies {
+        check_currency(name, args.get(*name))?;
+    }
+    for name in rules.currency_lists {
+        if let Some(Value::Array(codes)) = args.get(*name) {
+            for (index, code) in codes.iter().enumerate() {
+                check_currency(&format!("{name}[{index}]"), Some(code))?;
+            }
+        }
+    }
+    for name in rules.dates {
+        if let Some(Value::String(text)) = args.get(*name) {
+            if !text.is_empty() && !is_real_date(text) {
+                return Err(RestError::invalid_input(format!(
+                    "`{name}` must be a real date written as YYYY-MM-DD, for example 2026-11-23"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_currency(name: &str, value: Option<&Value>) -> Result<(), RestError> {
+    match value {
+        Some(Value::String(code)) if !(code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_alphabetic())) => {
+            Err(RestError::invalid_input(format!("`{name}` must be a 3-letter currency code such as USD or IDR")))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A real calendar date written YYYY-MM-DD (2024-02-29 yes, 2023-02-29 and 2026-13-01 no).
+fn is_real_date(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| if index == 4 || index == 7 { *byte == b'-' } else { byte.is_ascii_digit() });
+    if !shaped {
+        return false;
+    }
+    let (Ok(year), Ok(month), Ok(day)) =
+        (text[0..4].parse::<u32>(), text[5..7].parse::<u32>(), text[8..10].parse::<u32>())
+    else {
+        return false;
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days_in_month).contains(&day)
 }
 
 fn convert(kit: &Kit, raw_arguments: &Value) -> Result<OperationResult, RestError> {
@@ -89,6 +186,38 @@ rest_kit::export_rest_plugin!(MANIFEST, SPEC, CurrencyRates);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_must_be_real_calendar_dates() {
+        for good in ["2026-11-23", "2024-02-29", "2000-02-29", "1999-12-31"] {
+            assert!(is_real_date(good), "{good}");
+        }
+        for bad in [
+            "2023-02-29",
+            "1900-02-29",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-04-31",
+            "2026-4-1",
+            "26-11-23",
+            "2026/11/23",
+            "latest",
+            "",
+        ] {
+            assert!(!is_real_date(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn currency_codes_are_three_ascii_letters() {
+        for good in ["USD", "idr", "bTc"] {
+            assert!(check_currency("base", Some(&Value::String(good.into()))).is_ok(), "{good}");
+        }
+        for bad in ["US", "USDD", "U S", "US1", "ÜSD", "", "U/D"] {
+            let error = check_currency("base", Some(&Value::String(bad.into()))).unwrap_err();
+            assert_eq!(error.message, "`base` must be a 3-letter currency code such as USD or IDR", "{bad}");
+        }
+    }
 
     #[test]
     fn to_fixed_rounds_like_javascript() {
