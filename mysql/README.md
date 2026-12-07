@@ -50,6 +50,27 @@ from a workflow env variable of type `secret` (`env: [{ name: REPORTING_DB_URL, 
 `access_token: "{{#env.REPORTING_DB_URL#}}"`) and trust the plugin (`--trust-plugin mysql`) so it arrives
 unmasked. Tool calls can never choose a connection.
 
+## Credentials and scopes
+- The credential is the connection: `MYSQL_URL` (or the `MYSQL_*` parts), or a `mysql://` URL as a node's
+  `access_token` (from a secret). It is never an operation argument. There are no OAuth scopes: what the plugin can
+  do is what the database account's privileges allow (`SELECT` is enough for every read operation; `execute` needs
+  the matching `INSERT`/`UPDATE`/`DELETE`/DDL privileges).
+- Use a dedicated account, and for agents one with only `SELECT` on the tables they need.
+
+## Pricing
+The plugin is free. Costs come from your database server (cloud instance, storage, transfer). Every call is
+bounded by `statement_timeout_ms` and the row and byte caps.
+
+## Agent policy
+| Operations | Agent tool calls |
+|------------|------------------|
+| `query`, `explain`, `list_tables`, `describe_table` | Allowed, always in a read-only transaction; `CALL` is refused in `query` |
+| `execute` (writes and DDL) | Refused unless `MYSQL_TOOL_ALLOW_WRITES=1`; workflow nodes are not affected |
+
+No operation is node only. `execute` is never retried; a lost connection or cancel says the statement may or may not
+have been applied. Per-call time is also bounded by the manifest limit (120 s, tool deadline 110 s), so a
+`statement_timeout_ms` above that ends as `cancelled`.
+
 ## Quick Start
 ```bash
 export MYSQL_URL=mysql://app:secret@127.0.0.1:3306/shop

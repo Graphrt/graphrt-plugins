@@ -52,6 +52,8 @@ GRANT ROLE reader TO agent;
 user is an admin, so only the statement guard below protects against agent writes: prefer an edition with roles for
 agent workflows.)
 
+**Scopes:** there are no OAuth scopes; what a call may do is decided by the database user's roles (`reader` for reads, `editor`/`publisher` for writes). `delete_node` and writes need a user that may write.
+
 **Pricing:** the Query API is free; Aura bills by instance size, and AuraDB Free has limits on nodes and relationships.
 
 ## Quick Start

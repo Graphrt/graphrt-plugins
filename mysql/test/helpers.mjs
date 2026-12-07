@@ -3,7 +3,7 @@
  *
  * A scenario decides what the fake server does:
  *   onSimple(sql, values)  → result for session statements (SET, START TRANSACTION, ROLLBACK) or throws
- *   statement              → `{fields: [[name, columnType, characterSet?]], rows: [[...]], header, error, hold, wireBytesPerRow}` for the user statement
+ *   statement              → (or `(sql) => {...}`) `{fields: [[name, columnType, characterSet?]], rows: [[...]], header, error, hold, wireBytesPerRow}` for the user statement
  *   connectError           → pool.getConnection fails with it
  */
 import { EventEmitter } from "node:events";
@@ -22,8 +22,8 @@ export const TEST_URL = `mysql://app:${encodeURIComponent(TEST_PASSWORD)}@db.exa
 export function createFakeMysql(scenario = {}) {
   const log = { pools: [], connections: [], statements: [], killQueries: [] };
 
-  const emitStatement = (command, connection) => {
-    const statement = scenario.statement ?? {};
+  const emitStatement = (command, connection, sql) => {
+    const statement = (typeof scenario.statement === "function" ? scenario.statement(sql) : scenario.statement) ?? {};
     if (statement.hold) return;
     setImmediate(() => {
       if (statement.error) return command.emit("error", statement.error);
@@ -60,7 +60,7 @@ export function createFakeMysql(scenario = {}) {
     startStatement(protocol, options, values) {
       log.statements.push({ protocol, sql: options.sql, values, rowsAsArray: options.rowsAsArray });
       const command = new EventEmitter();
-      emitStatement(command, this);
+      emitStatement(command, this, options.sql);
       return command;
     }
     pause() {}

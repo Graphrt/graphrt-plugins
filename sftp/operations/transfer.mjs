@@ -122,7 +122,7 @@ const uploadOperation = {
         const existing = await checkExistingTarget(sftp, target, args, source);
         await uploadStaged(client, sftp, { local, target, existing });
         return { data: { path: target.virtualPath, size_bytes: local.sizeBytes, created: !existing } };
-      });
+      }, { isWrite: true });
     } finally {
       await local.fileHandle.close().catch(() => {});
     }

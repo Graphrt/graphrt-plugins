@@ -29,6 +29,9 @@ export function buildConnectionOptions(commandTimeoutMs) {
     autoResendUnfulfilledCommands: false,
     enableReadyCheck: true,
     connectionName: "graphrt-redis",
+    // ioredis 6.1+ would otherwise ask the server for maintenance notifications and move the connection to
+    // another endpoint on its own; this plugin stays on the configured endpoint (ignored by 6.0).
+    maintNotifications: "disabled",
   };
 }
 

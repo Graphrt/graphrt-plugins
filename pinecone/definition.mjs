@@ -10,6 +10,7 @@
  * only reaches index, collection and backup metadata on the control plane.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { addIndexHostArgument, INDEX_HOST_ENV, resolveIndexHostUrl } from "./lib/index-host.mjs";
 import { rewordSearchOutcome } from "./lib/search-outcome.mjs";
@@ -365,4 +366,13 @@ const hostedDefinition = addIndexHostArgument(
 );
 
 // Billed searches are never retried; their unknown-outcome note speaks of billing, not of a write (lib/search-outcome.mjs).
-export const pluginDefinition = rewordSearchOutcome(hostedDefinition, ["search_documents", "search_records"]);
+const searchOutcomeDefinition = rewordSearchOutcome(hostedDefinition, ["search_documents", "search_records"]);
+
+// What each tool does besides answering (manifest `effects`). Deletes are node only and have none.
+export const pluginDefinition = withToolEffects(searchOutcomeDefinition, {
+  read: [
+    "list_indexes", "describe_index", "describe_index_stats", "list_namespaces", "query_vectors", "fetch_vectors", "fetch_vectors_by_metadata",
+    "list_vector_ids", "search_documents", "fetch_documents", "list_documents", "search_records", "api_request",
+  ],
+  write: ["upsert_vectors", "update_vectors", "upsert_documents", "update_documents"],
+});

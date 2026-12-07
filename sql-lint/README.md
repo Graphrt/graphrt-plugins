@@ -52,6 +52,17 @@ graphrt plugin prepare sql-lint      # optional: build the Python environment ah
 ## Configuration
 None. The plugin asks graphrt for no network access, no secrets and no files.
 
+## Credentials
+None. Nothing is read from the environment and nothing is sent anywhere.
+
+## Pricing
+Free. The SQL is parsed on this machine; no paid service is called.
+
+## Agent policy
+Both operations only read their input and return a result: no writes, no network, no files. They are offered to
+agents as tools without any opt-in, and none is node only. A call may carry at most 500,000 characters of SQL
+(`invalid_input` above that), and SQL nested too deeply to parse is reported as a `parse_error` issue.
+
 ## Quick Start
 ```bash
 graphrt run sql-lint/example.yaml --plugins . -i sql="SELECT COUNT(*) AS n FROM \`shop-prod.sales.orders\` WHERE paid = 1"
@@ -103,7 +114,7 @@ Scoring a generated query against the analyst's query of a documentation page (i
 | Kind | When |
 |------|------|
 | `invalid_config` | A bad option (unknown dialect, weights, `table_case`, a list that is not a list) |
-| `invalid_input` | `block` out of range, or a reference that does not parse |
+| `invalid_input` | `block` out of range, SQL longer than 500,000 characters, or a reference that does not parse |
 | `sql_check` | `on_fail: error` and the SQL has an issue of severity error |
 
 ## Changelog

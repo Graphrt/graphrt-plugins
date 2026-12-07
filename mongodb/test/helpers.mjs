@@ -146,6 +146,7 @@ function createFakeCollection(databaseName, collectionName, state, options) {
     },
     aggregate(pipeline, aggregateOptions) {
       record(state, "aggregate", databaseName, collectionName, [pipeline, aggregateOptions]);
+      if (state.operationError) throw state.operationError;
       return new FakeCursor(state.documents, state);
     },
     findOne: (filter, findOptions) => respond("findOne", [filter, findOptions], () => state.documents[0] ?? null),

@@ -145,3 +145,13 @@ test("create_collection is not retried after a 5xx (unknown outcome)", async () 
   assert.equal(attempts, 1);
   assert.equal(outcome.retryable, false);
 });
+
+test("manifest effects: reads are read, opt-in writes are write, delete operations are not tools", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = new Map(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.get("query_points"), ["read"]);
+  assert.deepEqual(effectsByTool.get("api_request"), ["read"]);
+  for (const writeTool of ["create_collection", "upsert_points", "set_payload"]) assert.deepEqual(effectsByTool.get(writeTool), ["write"]);
+  assert.equal(effectsByTool.has("delete_points"), false);
+  assert.equal(effectsByTool.has("delete_collection"), false);
+});

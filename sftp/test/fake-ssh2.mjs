@@ -33,7 +33,7 @@ function callback(promise, done, mapValue = (value) => value) {
 function createFakeSftp(log, scenario) {
   const toLocal = (remotePath) => join(scenario.localRoot, ...String(remotePath).split("/"));
   const toRemote = (localPath) => `/${relative(scenario.localRoot, localPath).split(sep).join("/")}`;
-  return {
+  const methods = {
     realpath: (path, done) => callback(fileSystem.realpath(toLocal(path)), done, toRemote),
     stat: (path, done) => callback(fileSystem.stat(toLocal(path)), done, toAttributes),
     lstat: (path, done) => callback(fileSystem.lstat(toLocal(path)), done, toAttributes),
@@ -52,6 +52,10 @@ function createFakeSftp(log, scenario) {
     },
     end: () => {},
   };
+  // scenario.failMethod: that call fails like a dropped connection (unknown outcome).
+  return Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, scenario.failMethod === name
+    ? (...callArguments) => callArguments.at(-1)(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }))
+    : method]));
 }
 
 /**

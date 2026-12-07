@@ -93,6 +93,23 @@ exposed. A download result:
 - **Limits:** handshake and whole-call timeouts, cancel closes the connection, size caps on reads and transfers,
   four calls at a time, a new connection per call.
 
+## Credentials and agent policy
+No API scopes: the server account's own permissions are the limit, so give it only the directory it needs (a chrooted
+account is best). Credentials are environment variables only (see Configuration), never node or tool arguments.
+
+| Operation | Agent tool | Notes |
+|-----------|------------|-------|
+| `list_directory`, `stat`, `read_file` | yes | Inside `SFTP_ROOT`; reads capped by `SFTP_MAX_READ_BYTES` |
+| `download` | yes | Writes a new file in `SFTP_OUTPUT_DIR` (setting it is the opt-in) |
+| `upload`, `make_directory` | only with `SFTP_TOOL_ALLOW_WRITES=1` | Uploads never replace a file for agents |
+| `upload` with `overwrite`, `delete_path` | no, workflow nodes only | |
+
+**Retries:** a connection failure before the session opens is retryable. If the connection drops during `upload`,
+`make_directory` or `delete_path`, the outcome is unknown, so the error is not retryable and says to list the path
+before trying again.
+
+**Pricing:** none from the plugin; your SFTP provider may charge for storage and transfer.
+
 ## Errors
 | Kind | When |
 |------|------|

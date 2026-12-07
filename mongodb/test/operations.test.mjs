@@ -345,3 +345,31 @@ test("the pooled client is reused, created with bounded timeouts, and closed aft
   await runOperation("count", { collection: "orders" });
   assert.equal(state.clients.length, 2, "a new client after the idle close");
 });
+
+test("a write whose outcome is unknown (network loss, maxTimeMS) is never retryable; a read still is", async () => {
+  const lostConnection = Object.assign(new Error("connection reset"), { name: "MongoNetworkError" });
+  const timeExpired = Object.assign(new Error("operation exceeded time limit"), { name: "MongoServerError", code: 50 });
+  const writeCalls = [
+    ["insert_one", { collection: "orders", document: { a: 1 } }],
+    ["delete_many", { collection: "orders", filter: { a: 1 } }],
+    ["aggregate", { collection: "orders", pipeline: [{ $match: {} }, { $merge: { into: "archive" } }] }],
+  ];
+  for (const operationError of [lostConnection, timeExpired]) {
+    for (const [operationName, args] of writeCalls) {
+      const { runOperation } = createTestRunner({ operationError });
+      await assert.rejects(runOperation(operationName, args, { source: "node" }), (thrown) => {
+        assert.equal(thrown.retryable, false, `${operationName}: ${operationError.name}`);
+        assert.match(thrown.message, /may or may not have been applied/);
+        return true;
+      });
+    }
+    const { runOperation } = createTestRunner({ operationError });
+    await assert.rejects(runOperation("aggregate", { collection: "orders", pipeline: [{ $match: {} }] }, { source: "node" }), { retryable: true });
+  }
+});
+
+test("a write that never reached a server (server selection failed) stays retryable", async () => {
+  const selectionError = Object.assign(new Error("no servers"), { name: "MongoServerSelectionError" });
+  const { runOperation } = createTestRunner({ operationError: selectionError });
+  await assert.rejects(runOperation("insert_one", { collection: "orders", document: { a: 1 } }, { source: "node" }), { kind: "network_error", retryable: true });
+});

@@ -34,7 +34,7 @@ AWS SigV4 test suite and the S3 documentation examples. No AWS SDK, no npm depen
 graphrt plugin install ./s3
 ```
 
-## Configuration
+## Environment variables
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | (none) | Standard AWS credentials (session token for temporary credentials) |
@@ -56,6 +56,29 @@ graphrt plugin install ./s3
 **Per-node credentials:** a node's `access_token` replaces the credentials for that node:
 `ACCESS_KEY_ID:SECRET_ACCESS_KEY` or `ACCESS_KEY_ID:SECRET_ACCESS_KEY:SESSION_TOKEN`, from a workflow env variable of
 type `secret`, with `--trust-plugin s3`. Agent tools never choose credentials.
+
+## Credentials
+- **AWS:** create an IAM user (or a role with temporary credentials) for graphrt and an access key for it. Attach a
+  policy limited to the buckets the workflow needs (see Scopes). Set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
+  and, for temporary credentials, `AWS_SESSION_TOKEN`, and allow them in the plugin's `permissions.env`.
+- **Cloudflare R2:** create an API token (Object Read only or Read & Write, for specific buckets), then set
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com` and
+  `S3_REGION=auto`.
+- **MinIO and others:** an access key from the service's console, plus `S3_ENDPOINT`.
+- Never put keys in a workflow file. Per node, use a workflow secret as `access_token` (see above).
+
+## Scopes
+IAM actions each operation needs (R2 and MinIO map them to read or write permissions on the bucket):
+
+| Operation | AWS action |
+|-----------|------------|
+| `list_buckets` | `s3:ListAllMyBuckets` |
+| `list_objects` | `s3:ListBucket` |
+| `head_object`, `get_object` | `s3:GetObject` (`s3:GetObjectVersion` with `version_id`; `s3:ListBucket` to see 404 instead of 403) |
+| `put_object` | `s3:PutObject` |
+| `copy_object` | `s3:GetObject` on the source and `s3:PutObject` on the destination |
+| `delete_object` | `s3:DeleteObject` (`s3:DeleteObjectVersion` with `version_id`) |
+| `presign_get_url` | none to sign; the URL works only if the key could `s3:GetObject` |
 
 ## Quick Start
 ```bash
@@ -88,12 +111,36 @@ Pagination: pass the previous output's `next_cursor` as `cursor` until it is emp
   get a redirect (bucket in another region) are not followed; the error names the bucket's region.
 - **Keys:** keys with `.` or `..` path segments are refused (HTTP clients normalize them away, so the request would
   not reach that key). MinIO also refuses `//` in keys.
-- **Retries:** every request is idempotent and is retried twice after 5xx, `SlowDown` or network errors, except a
-  conditional `only_if_absent` upload (a retry could not tell its own earlier success from a conflict).
+- **Retries:** requests are retried twice (with backoff) after 5xx, `SlowDown` or network errors, except a
+  conditional `only_if_absent` upload (a retry could not tell its own earlier success from a conflict) and a
+  `delete_object` without `version_id` (on a versioned bucket a repeated delete adds a second delete marker). Those
+  fail with `retryable: false` and "outcome unknown": check the object before trying again.
 
-## Costs
+## Pricing
 S3 bills requests (LIST/PUT/COPY per 1,000, GET per 10,000), storage and data transfer out; R2 has no egress fees.
 See the provider's pricing page.
+
+## Agent policy
+| Operation | Agent tool | Needs |
+|-----------|------------|-------|
+| `list_buckets`, `list_objects`, `head_object`, `get_object` | yes (read) | nothing; limited to `S3_ALLOWED_BUCKETS` when set. `get_object` with `output: "file"` also needs `S3_DOWNLOAD_DIR` |
+| `put_object`, `copy_object` | only with `S3_TOOL_ALLOW_WRITES=1` | the opt-in; `put_object` from a file also needs `S3_UPLOAD_DIR`; `S3_ALLOWED_BUCKETS` covers both sides of a copy |
+| `delete_object`, `presign_get_url` | never (node only) | a workflow node |
+
+This plugin has no `api_request`, so there is no free-form path for an agent. Set `S3_ALLOWED_BUCKETS` and
+`S3_EXPECTED_BUCKET_OWNER` for every agent use (see Safety).
+
+## Errors
+| Kind | When | What to do |
+|------|------|------------|
+| `auth_error` | No or incomplete credentials, `InvalidAccessKeyId`, `SignatureDoesNotMatch`, expired token, or `RequestTimeTooSkewed` | Check the key pair and session token; sync this machine's clock |
+| `permission_denied` | `AccessDenied` (or a HEAD 403), or an agent call that the opt-in or `S3_ALLOWED_BUCKETS` refuses | Fix the IAM policy, or set `S3_TOOL_ALLOW_WRITES` / `S3_ALLOWED_BUCKETS` |
+| `not_found` | `NoSuchBucket`, `NoSuchKey`, `NoSuchVersion` | Check bucket, key and version |
+| `invalid_input` | A bad argument or setting (the message names it), a path outside the allowed directories, an object over the size cap, a failed `only_if_absent` (412), or a wrong-region bucket (the message names the region to set in `S3_REGION`) | Fix the input or setting |
+| `rate_limited` | `SlowDown`, 429, 503 (retried twice first; `retryable: true`) | Slow down and try again later |
+| `network_error` | Connection failed, timed out or dropped mid-download (`retryable: true`, except for the writes above) | Try again; for a write that says "outcome unknown", check the object first |
+| `api_error` | Other 5xx, or a response that is not the XML S3 should send | Try again later; check the endpoint |
+| `cancelled` | The run was cancelled or the deadline passed | none |
 
 ## Testing
 - `npm test` at the repo root runs the SigV4 vectors, XML parsing and request/response tests with a fake fetch.

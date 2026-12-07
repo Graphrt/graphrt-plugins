@@ -33,14 +33,20 @@ const mget = defineOperation({
   execute: async (context) => {
     const { keys } = context.args;
     if (keys.length === 0) throw invalidInput("`keys` must not be empty");
-    const entries = await readStrings(context, keys);
-    const values = entries.map((entry, index) => ({ key: keys[index], value: entry.value, truncated: entry.truncated }));
-    const capped = capItems(values, context.client.settings.maxResultBytes);
+    const { maxResultBytes } = context.client.settings;
+    // Values past the result cap would be dropped anyway, so they are never read (100 keys x a large
+    // REDIS_MAX_VALUE_BYTES must not be loaded into memory just to be thrown away).
+    const entries = await readStrings(context, keys, { readBudgetBytes: maxResultBytes });
+    const firstSkipped = entries.findIndex((entry) => entry.skipped);
+    const readCount = firstSkipped === -1 ? entries.length : firstSkipped;
+    const readValues = entries.slice(0, readCount).map((entry, index) => ({ key: keys[index], value: entry.value, truncated: entry.truncated }));
+    const capped = capItems(readValues, maxResultBytes);
+    const isTruncated = capped.truncated || readCount < keys.length;
     return {
       values: capped.items,
       found: capped.items.filter((entry) => entry.value !== null).length,
-      truncated: capped.truncated,
-      ...(capped.truncated ? { omitted_keys: keys.slice(capped.items.length) } : {}),
+      truncated: isTruncated,
+      ...(isTruncated ? { omitted_keys: keys.slice(capped.items.length) } : {}),
     };
   },
 });
@@ -172,18 +178,22 @@ const incrby = defineOperation({
  *
  * @param context - Operation context (object)
  * @param keys - Caller keys (Array<string | {base64}>)
- * @returns Per key `{value, truncated, size, wrongType?}` (Promise<object[]>)
+ * @param options - `{readBudgetBytes}`: once the bytes to read pass this budget, the remaining keys are not read and
+ *   come back as `{skipped: true}` (object, optional; default: read every key)
+ * @returns Per key `{value, truncated, size, wrongType?, skipped?}` (Promise<object[]>)
  * @throws The first error that is not WRONGTYPE
  */
-async function readStrings(context, keys) {
+async function readStrings(context, keys, { readBudgetBytes = Number.POSITIVE_INFINITY } = {}) {
   const { client, signal, args } = context;
   const { maxValueBytes } = client.settings;
   const serverKeys = client.keyspace.toServerKeys(keys);
   const lengths = (await client.sendAll(serverKeys.map((serverKey) => ["strlen", [serverKey]]), { signal })).map(unwrapUnlessWrongType);
-  const readable = serverKeys.map((serverKey, index) => ({ serverKey, index, size: lengths[index] })).filter((entry) => !entry.size?.wrongType);
+  const candidates = serverKeys.map((serverKey, index) => ({ serverKey, index, size: lengths[index] })).filter((entry) => !entry.size?.wrongType);
+  const { readable, skippedIndexes } = applyReadBudget(candidates, maxValueBytes, readBudgetBytes);
   const reads = readable.map(({ serverKey, size }) => (toInteger(size) > maxValueBytes ? ["getrange", [serverKey, 0, maxValueBytes - 1]] : ["get", [serverKey]]));
   const replies = (await client.sendAll(reads, { signal })).map(unwrapUnlessWrongType);
   const entries = lengths.map((size) => ({ value: null, truncated: false, size: null, wrongType: size?.wrongType }));
+  for (const index of skippedIndexes) entries[index] = { value: null, truncated: false, size: null, skipped: true };
   readable.forEach(({ index, size }, readIndex) => {
     const reply = replies[readIndex];
     if (reply?.wrongType) {
@@ -194,6 +204,21 @@ async function readStrings(context, keys) {
     entries[index] = { value: decodeValue(reply, args.encoding), truncated: byteLength > maxValueBytes, size: reply === null ? null : byteLength };
   });
   return entries;
+}
+
+// Keeps keys while the bytes they would return (each at most maxValueBytes) fit the budget; the rest are skipped.
+function applyReadBudget(candidates, maxValueBytes, readBudgetBytes) {
+  const readable = [];
+  const skippedIndexes = [];
+  let plannedBytes = 0;
+  for (const candidate of candidates) {
+    plannedBytes += Math.min(toInteger(candidate.size), maxValueBytes);
+    // Once over budget every later key is skipped too, so the keys that were read stay a prefix of the request
+    // (mget reports the rest in `omitted_keys`).
+    if (plannedBytes > readBudgetBytes || skippedIndexes.length > 0) skippedIndexes.push(candidate.index);
+    else readable.push(candidate);
+  }
+  return { readable, skippedIndexes };
 }
 
 // Settled result -> its value, `{wrongType: error}` for WRONGTYPE, or throws any other error.

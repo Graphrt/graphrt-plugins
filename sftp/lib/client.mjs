@@ -30,7 +30,7 @@ export function createSftpClient(environment, dependencies = {}) {
   };
   return {
     ...client,
-    withSession: (signal, work) => withSftpSession(client, signal, work),
+    withSession: (signal, work, options) => withSftpSession(client, signal, work, options),
     assertWriteAllowed: (source, operationName) => assertWriteAllowed(settings, source, operationName),
   };
 }

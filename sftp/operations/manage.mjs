@@ -24,7 +24,7 @@ const makeDirectoryOperation = {
       if (existing) return { data: { path: target.virtualPath, created: false, type: describeRemoteType(existing) } };
       await callSftp(sftp, "mkdir", target.serverPath, {});
       return { data: { path: target.virtualPath, created: true } };
-    });
+    }, { isWrite: true });
   },
 };
 
@@ -45,7 +45,7 @@ const deletePathOperation = {
     const type = describeRemoteType(attributes);
     await callSftp(sftp, type === "directory" ? "rmdir" : "unlink", serverPath);
     return { data: { path: posix.join(parent.virtualPath, posix.basename(virtualPath)), deleted: type } };
-  }),
+  }, { isWrite: true }),
 };
 
 export const manageOperations = [makeDirectoryOperation, deletePathOperation];

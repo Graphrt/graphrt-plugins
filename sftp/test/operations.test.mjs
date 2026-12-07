@@ -149,3 +149,57 @@ test("manifest: network and secrets, delete_path is not a tool, password env lis
   assert.ok(manifest.permissions.env.includes("SFTP_HOST_FINGERPRINT"));
   assert.ok(!manifest.tools.some((tool) => tool.name === "delete_path"));
 });
+
+test("a connection that drops during a write is network_error but not retryable (outcome unknown); a read stays retryable", async () => {
+  const cases = [
+    { failMethod: "unlink", run: (runOperation) => runOperation("delete_path", { path: "f.txt" }, AS_NODE) },
+    { failMethod: "mkdir", run: (runOperation) => runOperation("make_directory", { path: "new" }, AS_NODE) },
+    { failMethod: "rename", run: (runOperation) => runOperation("upload", { local_path: "up.txt", path: "up.txt" }, AS_NODE) },
+  ];
+  for (const { failMethod, run } of cases) {
+    await withSftp({ scenario: { failMethod } }, async ({ runOperation, serverRoot, inputDirectory }) => {
+      await writeFile(join(serverRoot, "f.txt"), "x");
+      await writeFile(join(inputDirectory, "up.txt"), "data");
+      await assert.rejects(run(runOperation), (error) => {
+        assert.equal(error.kind, "network_error", failMethod);
+        assert.equal(error.retryable, false, failMethod);
+        assert.match(error.message, /may or may not have been applied/);
+        return true;
+      });
+    });
+  }
+  await withSftp({ scenario: { failMethod: "readdir" } }, async ({ runOperation }) => {
+    await assert.rejects(runOperation("list_directory", {}, AS_TOOL), { kind: "network_error", retryable: true });
+  });
+});
+
+test("stat: a file and a directory; a missing path is not_found", async () => {
+  await withSftp({}, async ({ runOperation, serverRoot }) => {
+    await mkdir(join(serverRoot, "reports"));
+    await writeFile(join(serverRoot, "a.txt"), "abc");
+    const file = (await runOperation("stat", { path: "a.txt" }, AS_TOOL)).data;
+    assert.deepEqual([file.path, file.type, file.size_bytes], ["/a.txt", "file", 3]);
+    assert.equal((await runOperation("stat", { path: "reports" }, AS_TOOL)).data.type, "directory");
+    await assert.rejects(runOperation("stat", { path: "missing.txt" }, AS_TOOL), { kind: "not_found" });
+  });
+});
+
+test("read_file: next_offset resumes, an offset past the end reads nothing, a directory is invalid_input", async () => {
+  await withSftp({}, async ({ runOperation, serverRoot }) => {
+    await mkdir(join(serverRoot, "dir"));
+    await writeFile(join(serverRoot, "a.txt"), "abcdef");
+    const first = (await runOperation("read_file", { path: "a.txt", max_bytes: 4 }, AS_TOOL)).data;
+    assert.deepEqual([first.content, first.truncated, first.next_offset], ["abcd", true, 4]);
+    const rest = (await runOperation("read_file", { path: "a.txt", offset: first.next_offset }, AS_TOOL)).data;
+    assert.deepEqual([rest.content, rest.truncated, rest.next_offset], ["ef", false, null]);
+    const past = (await runOperation("read_file", { path: "a.txt", offset: 100 }, AS_TOOL)).data;
+    assert.deepEqual([past.content, past.bytes_read], ["", 0]);
+    await assert.rejects(runOperation("read_file", { path: "dir" }, AS_TOOL), { kind: "invalid_input" });
+  });
+});
+
+test("delete_path: a missing path is not_found", async () => {
+  await withSftp({}, async ({ runOperation }) => {
+    await assert.rejects(runOperation("delete_path", { path: "nothing.txt" }, AS_NODE), { kind: "not_found" });
+  });
+});

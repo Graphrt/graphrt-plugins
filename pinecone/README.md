@@ -49,6 +49,8 @@ node value can send the key to a local service). Anything else is refused before
 to one project. Pinecone keys can be given limited permissions (e.g. data-plane read only); use the narrowest one
 that fits the workflow.
 
+**Scopes:** Pinecone has no OAuth scopes; an API key carries project-level roles (for example read-only data plane). `upsert_*`/`update_*` need a key that may write, deletes need one that may delete.
+
 **Pricing:** serverless indexes are billed by read units (queries, fetches, lists), write units (upserts, updates,
 deletes), storage, and embedding/rerank tokens for integrated inference
 ([pinecone.io/pricing](https://www.pinecone.io/pricing/)). Reads and idempotent writes are retried after network

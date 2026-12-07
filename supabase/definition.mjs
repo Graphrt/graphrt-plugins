@@ -36,7 +36,12 @@ const LEGACY_JWT_PREFIX = "eyJ";
 function resolveProjectUrl(environment) {
   const rawUrl = environment[URL_ENV]?.trim();
   if (!rawUrl) throw new Error(`set ${URL_ENV} to your project URL, e.g. https://<project-ref>.supabase.co`);
-  const projectUrl = new URL(rawUrl);
+  let projectUrl;
+  try {
+    projectUrl = new URL(rawUrl);
+  } catch {
+    throw new Error(`${URL_ENV} is not a valid URL; use your project URL, e.g. https://<project-ref>.supabase.co`);
+  }
   if (projectUrl.pathname.replace(/\/+$/, "") !== "" || projectUrl.search || projectUrl.hash) {
     throw new Error(`${URL_ENV} must be the project origin only (no path such as /rest/v1, no query)`);
   }

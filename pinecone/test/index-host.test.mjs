@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOperationRunner } from "../lib/shared/operations.mjs";
+import { buildManifest, createOperationRunner } from "../lib/shared/operations.mjs";
 import { createRecordingFetch } from "../lib/shared/testing.mjs";
 import { resolveIndexHostUrl } from "../lib/index-host.mjs";
 import { describeSearchOutcome } from "../lib/search-outcome.mjs";
@@ -146,4 +146,12 @@ test("billed searches (embedding, reranking) are never retried after a 5xx and s
     );
     assert.equal(recordingFetch.calls.length, 1, operationName);
   }
+});
+
+test("tool effects: upserts and updates write, searches and reads read, deletes are no tools", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = new Map(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const name of ["upsert_vectors", "update_vectors", "upsert_documents", "update_documents"]) assert.deepEqual(effectsByTool.get(name), ["write"], name);
+  for (const name of ["query_vectors", "search_documents", "search_records", "api_request", "list_indexes"]) assert.deepEqual(effectsByTool.get(name), ["read"], name);
+  for (const name of ["delete_vectors", "delete_documents", "delete_namespace", "delete_index"]) assert.equal(effectsByTool.has(name), false, name);
 });

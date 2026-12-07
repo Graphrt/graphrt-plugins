@@ -119,6 +119,21 @@ graphrt run postgres/example.yaml --plugins .
 - **Connections:** one pool per distinct connection in the plugin process, closed after 60 s without calls (idle
   clients after 30 s). All pools close when graphrt stops the plugin.
 
+## Credentials, scopes and pricing
+- **Credentials:** a PostgreSQL login role, given as `POSTGRES_URL` (or the `POSTGRES_*` parts) in the environment, or per node as
+  `access_token`. Never an operation argument.
+- **Scopes:** there are no OAuth scopes; the role's own privileges are the scope. Agents need `CONNECT` and `SELECT` on what they read, and
+  nothing more unless you enable `POSTGRES_TOOL_ALLOW_WRITES`. Do not use a superuser role for agents.
+- **Pricing:** the plugin is free. Your database host bills as usual (managed services may charge for compute and egress).
+
+## Agent policy
+| Operation | Tool (agent) | Effect |
+|-----------|--------------|--------|
+| `query`, `explain`, `list_tables`, `describe_table` | yes | read (read-only transaction, always rolled back) |
+| `execute` | only with `POSTGRES_TOOL_ALLOW_WRITES=1` | write (never retried) |
+
+Tool calls on a superuser connection are refused unless `POSTGRES_ALLOW_SUPERUSER=1`. Details are under Safety.
+
 ## Errors
 | Kind | When |
 |------|------|

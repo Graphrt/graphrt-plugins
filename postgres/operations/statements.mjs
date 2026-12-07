@@ -22,6 +22,7 @@ const queryOperation = {
 
 const executeOperation = {
   name: "execute",
+  toolOptInEnv: TOOL_WRITES_VARIABLE,
   title: "Run a write or DDL statement",
   description:
     `Runs one parameterised INSERT/UPDATE/DELETE/DDL statement and commits it. Returns command, affected_rows and any RETURNING rows. Agents need ${TOOL_WRITES_VARIABLE}=1`,

@@ -76,7 +76,8 @@ def _int(config, key, default=None, low=0, high=None):
     except (TypeError, ValueError):
         raise PluginError(f"`{key}` must be a whole number, got `{value}`", kind="invalid_config") from None
     if number < low or (high is not None and number > high):
-        raise PluginError(f"`{key}` must be between {low} and {high}", kind="invalid_config")
+        limits = f"at least {low}" if high is None else f"between {low} and {high}"
+        raise PluginError(f"`{key}` must be {limits}", kind="invalid_config")
     return number
 
 
@@ -99,6 +100,8 @@ def _run(function, *args, **kwargs):
         return function(*args, **kwargs)
     except lint.LintError as error:
         raise PluginError(error.message, kind=error.kind) from None
+    except RecursionError:
+        raise PluginError("the SQL is nested too deeply to check", kind="invalid_input") from None
 
 
 @plugin.node("sql-lint.check")

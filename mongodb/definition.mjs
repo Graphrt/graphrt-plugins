@@ -9,6 +9,7 @@
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { createClientFactory } from "./lib/client.mjs";
 import { toPluginError } from "./lib/errors.mjs";
+import { isWritingPipeline } from "./lib/query-guard.mjs";
 import { buildUrlSecrets, createRedactor } from "./lib/redaction.mjs";
 import { MONGODB_URL_ENV, SETTINGS_ENV } from "./lib/settings.mjs";
 import { listingOperations } from "./operations/listing.mjs";
@@ -50,6 +51,13 @@ function resolveConnectionUrl({ environment, nodeToken }) {
   return connectionUrl;
 }
 
+// The seven write operations, and an aggregate that ends in $out / $merge.
+function isWriteCall(operation, context) {
+  if (writingOperations.some((writingOperation) => writingOperation.name === operation.name)) return true;
+  const pipeline = context.args?.pipeline;
+  return operation.name === "aggregate" && Array.isArray(pipeline) && isWritingPipeline(pipeline);
+}
+
 // Driver messages can quote the connection string, so nothing leaves unredacted.
 function withRedactedErrors(operation) {
   return {
@@ -59,7 +67,7 @@ function withRedactedErrors(operation) {
         return await operation.run(context);
       } catch (operationError) {
         const redact = context.client?.redact ?? createRedactor(buildUrlSecrets(context.environment?.[MONGODB_URL_ENV]));
-        throw toPluginError(operationError, redact);
+        throw toPluginError(operationError, redact, { isWrite: isWriteCall(operation, context) });
       }
     },
   };
