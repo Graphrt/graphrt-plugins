@@ -13,7 +13,7 @@
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./lib/shared/rest-response.mjs";
-import { restrictApiRequestForTools, stripBearerLinks, toResourceUri, toResourceUuid } from "./lib/calendly-resources.mjs";
+import { restrictApiRequestForTools, stripBearerLinks, toResourceUri, toResourceUuid, validateTimeInputs } from "./lib/calendly-resources.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const calendlyPage = { dataPath: "collection", cursorPath: "pagination.next_page_token", cursorParam: "page_token", limitParam: "count", maxLimit: 100, defaultLimit: 20 };
@@ -200,6 +200,7 @@ function normalizeReferences(operationName, args) {
   if (OWNER_REQUIRED.has(operationName) && !normalizedArgs.user && !normalizedArgs.organization && !normalizedArgs.group) {
     throw new PluginError(`\`${operationName}\` needs \`user\` or \`organization\` (get_me returns both as data.uri and data.current_organization)`, { kind: "invalid_input" });
   }
+  validateTimeInputs(operationName, normalizedArgs);
   return normalizedArgs;
 }
 

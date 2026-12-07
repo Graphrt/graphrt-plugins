@@ -68,3 +68,36 @@ test("other GET paths stay open to tools through api_request", async () => {
   const { calls } = await run("api_request", { path: "/repos/o/r/branches" }, { responses: [{ body: [] }] });
   assert.equal(calls.length, 1);
 });
+
+test("manifest effects: reads are read, comments are send, other tool writes are write, and every tool has one", async () => {
+  const { buildManifest } = await import("../lib/shared/operations.mjs");
+  const manifest = buildManifest(pluginDefinition);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+  const effectsByName = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const tool of manifest.tools) assert.ok(Array.isArray(tool.effects) && tool.effects.length > 0, tool.name);
+  assert.deepEqual(effectsByName.create_issue_comment, ["send"]);
+  assert.deepEqual(effectsByName.create_pull_review_comment, ["send"]);
+  for (const name of ["create_issue", "update_issue", "create_pull", "rerun_workflow_run", "rerun_failed_jobs", "mark_notification_read"]) assert.deepEqual(effectsByName[name], ["write"], name);
+  for (const name of ["get_repo", "get_contents", "search_code", "api_request", "list_notifications"]) assert.deepEqual(effectsByName[name], ["read"], name);
+  for (const nodeOnlyName of ["merge_pull", "create_or_update_file", "create_release", "delete_release", "wait_for_release"]) assert.equal(nodeOnlyName in effectsByName, false, nodeOnlyName);
+});
+
+test("an owner or repository that is a dot segment is refused, and an encoded slash stays inside one path segment", async () => {
+  await assert.rejects(run("get_repo", { owner: "..", repo: "x" }), (error) => error.kind === "invalid_input");
+  const { calls } = await run("get_repo", { owner: "acme", repo: "api/../../orgs" }, { responses: [{ body: {} }] });
+  assert.equal(calls[0].url, "https://api.github.com/repos/acme/api%2F..%2F..%2Forgs");
+});
+
+test("an agent cannot write to a repository that only matches the allowlist after trimming or case changes of a different name", async () => {
+  const environment = { GITHUB_TOOL_ALLOW_WRITE: "1", GITHUB_TOOL_ALLOWED_REPOS: "acme/api" };
+  await assert.rejects(run("create_issue", { owner: "acme", repo: "api-private", issue_title: "x" }, { environment }), (error) => error.kind === "permission_denied");
+  await assert.rejects(run("create_issue", { owner: "acme-corp", repo: "api", issue_title: "x" }, { environment }), (error) => error.kind === "permission_denied");
+  await assert.rejects(run("create_issue", { owner: "acme/api", repo: "x", issue_title: "x" }, { environment }), (error) => error.kind === "permission_denied");
+});
+
+test("an allowlist of only * or only blanks: blank refuses, * allows", async () => {
+  const base = { GITHUB_TOOL_ALLOW_WRITE: "1" };
+  await assert.rejects(run("create_issue", { owner: "a", repo: "b", issue_title: "x" }, { environment: { ...base, GITHUB_TOOL_ALLOWED_REPOS: " , " } }), (error) => error.kind === "permission_denied");
+  const { calls } = await run("create_issue", { owner: "a", repo: "b", issue_title: "x" }, { environment: { ...base, GITHUB_TOOL_ALLOWED_REPOS: "*" } });
+  assert.equal(calls.length, 1);
+});

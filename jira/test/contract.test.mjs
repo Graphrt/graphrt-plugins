@@ -101,7 +101,7 @@ test("Jira's errorMessages and field errors are shown", async () => {
     (error) => error.kind === "invalid_input" && error.message.includes("does not exist"),
   );
   await assert.rejects(
-    run({ errorMessages: [], errors: { summary: "You must specify a summary of the issue." } })("create_issue", { project_key: "OPS", issue_type: "Task", summary: " " }, { source: "tool" }),
+    run({ errorMessages: [], errors: { summary: "You must specify a summary of the issue." } })("create_issue", { project_key: "OPS", issue_type: "Task", summary: "Crash" }, { source: "tool" }),
     (error) => error.message.includes("specify a summary"),
   );
 });

@@ -87,7 +87,10 @@ HUNTER_API_KEY=... graphrt run hunter/example.yaml --plugins .
 
 ## Agent policy
 - Searches, verifications and enrichments are tools, but they spend credits: they are `write: "unsafe"`, so a
-  timeout or 5xx is never retried, and the error says to check `get_account` first.
+  timeout or 5xx is never retried, and the error says to check `get_account` first. They carry the tool effect
+  `pay` (`domain_search`, `find_email`, `verify_email`, `enrich_person`, `enrich_company`), so on graphrt 1.0 an
+  agent asks a person before spending credits unless the workflow lists the tool in `auto_approve`. Lead and list
+  writes are `write`; the remaining tools are `read`. Needs graphrt 0.7.0 or newer.
 - Lead and leads-list writes (`create_lead`, `upsert_lead`, `update_lead`, `create_leads_list`,
   `update_leads_list`) are tools only with `HUNTER_TOOL_ALLOW_LEAD_WRITES=1`.
 - `delete_lead` and `delete_leads_list` are node only.

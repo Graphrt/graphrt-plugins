@@ -96,3 +96,33 @@ test("a rate check is not retried after a 5xx", async () => {
   await assert.rejects(run("get_rates", { origin_postal_code: 1, destination_postal_code: 2, couriers: "jne", items }, { source: "tool" }), (error) => error.retryable === false);
   assert.equal(calls.length, 1);
 });
+
+test("tools declare effects: get_rates is pay, lookups are read, node-only operations are no tools", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.get_rates, ["pay"]);
+  for (const name of ["list_couriers", "search_areas", "get_order", "list_cancellation_reasons", "get_tracking", "track_waybill", "api_request"]) {
+    assert.deepEqual(effectsByTool[name], ["read"], name);
+  }
+  assert.ok(manifest.tools.every((tool) => tool.effects?.length), "every tool is classified");
+  assert.equal(pluginDefinition.operations.find((operation) => operation.name === "create_order").effects, undefined);
+});
+
+test("a 429 on a lookup is retried after Retry-After", async () => {
+  const { run, calls } = createRunner([{ status: 429, headers: { "retry-after": "0" }, body: {} }, { body: { success: true, couriers: [{ courier_code: "jne" }] } }]);
+  const result = await run("list_couriers", {}, { source: "tool" });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.data, [{ courier_code: "jne" }]);
+});
+
+test("search_areas rejects input shorter than 3 characters before any request", async () => {
+  const { run, calls } = createRunner([{ body: { areas: [] } }]);
+  await assert.rejects(run("search_areas", { input: "ab" }, { source: "tool" }));
+  assert.equal(calls.length, 0);
+});
+
+test("create_order refuses a call without items before any request", async () => {
+  const { run, calls } = createRunner([{ body: {} }]);
+  await assert.rejects(run("create_order", { ...parties, courier_company: "jne", courier_type: "reg", delivery_type: "now" }, { source: "node" }));
+  assert.equal(calls.length, 0);
+});

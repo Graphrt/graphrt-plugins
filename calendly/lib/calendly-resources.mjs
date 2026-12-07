@@ -126,3 +126,38 @@ export function restrictApiRequestForTools(apiRequestOperation) {
     },
   };
 }
+
+const MAX_RANGE_MS = 7 * 24 * 60 * 60 * 1000;
+const RANGE_OPERATIONS = new Set(["list_available_times", "list_busy_times"]);
+const SINGLE_TIME_PARAMS = { list_scheduled_events: ["min_start_time", "max_start_time"], book_meeting: ["start_time"] };
+
+function parseTime(paramName, value) {
+  const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  if (Number.isNaN(parsed)) {
+    throw new PluginError(`\`${paramName}\` must be a date and time like 2026-12-01T00:00:00Z`, { kind: "invalid_input" });
+  }
+  return parsed;
+}
+
+/**
+ * Checks times before any request, so a wrong range gives a plain message instead of an API error: every time
+ * must parse, and the ranges of list_available_times and list_busy_times must run forward by at most 7 days.
+ * Also checks that book_meeting has a plausible invitee email.
+ *
+ * @param operationName - Operation name (string)
+ * @param args - Normalised arguments (object)
+ * @throws PluginError kind `invalid_input` - A time does not parse, the range is backwards or over 7 days
+ */
+export function validateTimeInputs(operationName, args) {
+  for (const paramName of SINGLE_TIME_PARAMS[operationName] ?? []) {
+    if (args[paramName] !== undefined) parseTime(paramName, args[paramName]);
+  }
+  if (operationName === "book_meeting" && args.invitee_email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(args.invitee_email).trim())) {
+    throw new PluginError("`invitee_email` must be an email address like ada@example.com", { kind: "invalid_input" });
+  }
+  if (!RANGE_OPERATIONS.has(operationName) || args.start_time === undefined || args.end_time === undefined) return;
+  const startMs = parseTime("start_time", args.start_time);
+  const endMs = parseTime("end_time", args.end_time);
+  if (endMs <= startMs) throw new PluginError("`end_time` must be after `start_time`", { kind: "invalid_input" });
+  if (endMs - startMs > MAX_RANGE_MS) throw new PluginError("Calendly allows at most 7 days between `start_time` and `end_time`; ask for a shorter range", { kind: "invalid_input" });
+}

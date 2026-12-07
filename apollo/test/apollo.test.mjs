@@ -114,3 +114,13 @@ test("Apollo errors: error_details codes, legacy error strings, 401 text, 403 an
   for (const [status, kind, body] of cases) assert.equal(parseDeclared(status, body).kind ?? "", kind, JSON.stringify(body));
   assert.equal(parseDeclared(422, { error: "Invalid parameters" }).message, "Invalid parameters");
 });
+
+test("effects: billed enrichment is pay, contact changes are write, the rest read; node-only ops have none", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const name of ["search_organizations", "enrich_person", "bulk_enrich_people", "enrich_organization", "bulk_enrich_organizations"]) assert.deepEqual(effectsByTool[name], ["pay"], name);
+  for (const name of ["create_contact", "update_contact"]) assert.deepEqual(effectsByTool[name], ["write"], name);
+  for (const name of ["search_people", "get_contact", "search_contacts", "api_request"]) assert.deepEqual(effectsByTool[name], ["read"], name);
+  assert.equal(Object.hasOwn(effectsByTool, "add_contacts_to_sequence"), false);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+});

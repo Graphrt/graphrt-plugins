@@ -145,3 +145,35 @@ test("Calendly's {title, message} errors keep the message and map the title", as
   assert.equal(error.kind, "auth_error");
   assert.match(error.message, /The access token is invalid \(Unauthenticated\)/);
 });
+
+test("time ranges and booking input are checked before any request", async () => {
+  const range = { event_type: "ET1", start_time: "2026-12-01T00:00:00Z" };
+  const cases = [
+    ["list_available_times", { ...range, end_time: "2026-12-09T00:00:00Z" }, /7 days/],
+    ["list_available_times", { ...range, end_time: "2026-11-30T00:00:00Z" }, /after/],
+    ["list_busy_times", { user: "U1", start_time: "tomorrow", end_time: "2026-12-02T00:00:00Z" }, /start_time/],
+    ["list_scheduled_events", { user: "U1", min_start_time: "soon" }, /min_start_time/],
+    ["book_meeting", { event_type: "ET1", start_time: "2026-12-01T02:00:00Z", invitee_email: "not-an-email", invitee_timezone: "UTC" }, /invitee_email/],
+  ];
+  for (const [operationName, args, pattern] of cases) {
+    const { error, calls } = await runOperation(operationName, args, [{ body: {} }], { source: "node" });
+    assert.equal(error?.kind, "invalid_input", operationName);
+    assert.match(error.message, pattern);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("book_meeting sends guests and answers; a seven day range is accepted", async () => {
+  const booked = await runOperation(
+    "book_meeting",
+    { event_type: "ET1", start_time: "2026-12-01T02:00:00Z", invitee_email: "ada@example.com", invitee_timezone: "UTC", event_guests: ["bob@example.com"], questions_and_answers: [{ question: "Topic", answer: "Pricing", position: 0 }] },
+    [{ status: 201, body: { resource: { uri: `${API}/scheduled_events/EV2/invitees/IN2` } } }],
+    { environment: { CALENDLY_TOOL_ALLOW_BOOKING: "1" } },
+  );
+  assert.equal(booked.error, undefined);
+  const sent = JSON.parse(booked.calls[0].init?.body ?? booked.calls[0].body);
+  assert.deepEqual(sent.event_guests, ["bob@example.com"]);
+  assert.equal(sent.questions_and_answers[0].answer, "Pricing");
+  const week = await runOperation("list_busy_times", { user: "U1", start_time: "2026-12-01T00:00:00Z", end_time: "2026-12-08T00:00:00Z" }, [{ body: { collection: [] } }]);
+  assert.equal(week.error, undefined);
+});

@@ -134,3 +134,64 @@ test("manifest: the key is optional and agents get every read", () => {
   assert.deepEqual(manifest.permissions.env.sort(), ["COINGECKO_API_KEY", "COINGECKO_API_PLAN"]);
   assert.equal(manifest.tools.length, manifest.nodes.length);
 });
+
+async function runWith(responses, operation, args, source = "tool", environment = {}) {
+  const recordingFetch = createRecordingFetch(responses);
+  const run = createOperationRunner(pluginDefinition, environment, { fetchImpl: recordingFetch });
+  const outcome = await run(operation, args, { source }).then((result) => ({ result }), (error) => ({ error }));
+  return { ...outcome, calls: recordingFetch.calls };
+}
+
+test("a 429 is retried after Retry-After, then succeeds", async () => {
+  const rateLimited = { status: 429, headers: { "retry-after": "0" }, body: { status: { error_code: 429, error_message: "You've exceeded the Rate Limit." } } };
+  const { result, error, calls } = await runWith([rateLimited, { body: { id: "bitcoin" } }], "get_coin", { coin_id: "bitcoin" });
+  assert.equal(error, undefined);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.data, { id: "bitcoin" });
+});
+
+test("a persistent 429 ends as rate_limited after bounded retries, and a long Retry-After is not waited out", async () => {
+  const rateLimited = { status: 429, headers: { "retry-after": "0" }, body: { status: { error_code: 429, error_message: "You've exceeded the Rate Limit." } } };
+  const persistent = await runWith([rateLimited, rateLimited, rateLimited, rateLimited], "get_coin", { coin_id: "bitcoin" });
+  assert.equal(persistent.error.kind, "rate_limited");
+  assert.equal(persistent.calls.length, 3);
+  const longWait = await runWith([{ ...rateLimited, headers: { "retry-after": "600" } }], "get_coin", { coin_id: "bitcoin" });
+  assert.equal(longWait.error.kind, "rate_limited");
+  assert.equal(longWait.calls.length, 1);
+});
+
+test("path ids are encoded: a coin_id cannot reach another endpoint", async () => {
+  const { calls } = await runWith([{ body: {} }], "get_coin", { coin_id: "../global" });
+  assert.equal(new URL(calls[0].url).pathname, "/api/v3/coins/..%2Fglobal");
+});
+
+test("required lists must not be empty, and booleans/limits given as text are checked", async () => {
+  const emptyList = await runWith([], "get_simple_price", { ids: ["bitcoin"], vs_currencies: [] });
+  assert.equal(emptyList.error.kind, "invalid_input");
+  assert.equal(emptyList.calls.length, 0);
+  const tooMany = await runWith([], "get_coins_markets", { vs_currency: "usd", limit: "300" });
+  assert.equal(tooMany.error.kind, "invalid_input");
+  const textBoolean = await runWith([{ body: {} }], "get_coin", { coin_id: "bitcoin", tickers: "true" });
+  assert.equal(textBoolean.calls[0].query.tickers, "true");
+});
+
+test("get_coins_markets pages by cursor: a full page offers the next one, a short page ends", async () => {
+  const page = (count) => Array.from({ length: count }, (_, index) => ({ id: `coin-${index}` }));
+  const first = await runWith([{ body: page(2) }], "get_coins_markets", { vs_currency: "usd", limit: 2 });
+  assert.equal(first.result.next_cursor, "2");
+  const second = await runWith([{ body: page(1) }], "get_coins_markets", { vs_currency: "usd", limit: 2, cursor: "2" });
+  assert.equal(second.calls[0].query.page, "2");
+  assert.equal(second.result.next_cursor, null);
+  const garbage = await runWith([], "get_coins_markets", { vs_currency: "usd", cursor: "abc" });
+  assert.equal(garbage.error.kind, "invalid_input");
+});
+
+test("list_coins is shortened for agents with a truncated marker, but a node gets everything", async () => {
+  const coins = Array.from({ length: 800 }, (_, index) => ({ id: `coin-${index}`, symbol: "c", name: "Coin" }));
+  const asTool = await runWith([{ body: coins }], "list_coins", {}, "tool");
+  assert.equal(asTool.result.data.truncated, true);
+  assert.equal(asTool.result.data.items.length, 500);
+  assert.equal(asTool.result.data.total_items, 800);
+  const asNode = await runWith([{ body: coins }], "list_coins", {}, "node");
+  assert.equal(asNode.result.data.length, 800);
+});

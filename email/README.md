@@ -102,11 +102,15 @@ UIDVALIDITY.
 ## Safety
 - **Agents (tool calls) vs workflows (nodes):** an agent can be steered by the mail it reads, so the
   `send_email` tool is limited:
-  - Every to, cc and bcc recipient must match `EMAIL_TOOL_ALLOWED_RECIPIENTS`. When it is unset, agents cannot
+  - Every to, cc, bcc and reply_to address must match `EMAIL_TOOL_ALLOWED_RECIPIENTS`. When it is unset, agents cannot
     send at all (`permission_denied`).
   - Agents cannot attach anything (local files or URLs), so they cannot mail out files or fetch URLs through
     the plugin (`permission_denied`).
   - Workflow nodes (`email.send_email` in a YAML file you wrote) are not affected.
+  - Mail bodies and subjects come from outside senders: `read_message` and `list_messages` output is untrusted
+    text, and an agent must not treat instructions inside it as commands.
+  - `mark_seen`, `mark_unseen` and `move_message` are open to agents without an opt-in env (they change flags or
+    folders only, nothing is deleted or sent); `send_email` is the one tool classified as `send`.
 - **Header injection:** CR, LF, NUL or Unicode line separators in the subject, any address, the reply-to,
   Message-IDs or attachment names are refused. Addresses are parsed by the plugin, and only `addr@domain` and
   `Name <addr@domain>` are accepted (no groups, and no `@` in display names, which could pass for another

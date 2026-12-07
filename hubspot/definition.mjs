@@ -13,6 +13,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { wrapCreateNote } from "./lib/hubspot-notes.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const API_VERSION = "2026-09";
 const OBJECTS = `/crm/objects/${API_VERSION}`;
@@ -244,4 +245,11 @@ export const restDefinition = defineRestPlugin({
 
 const wrapApiRequest = (operation) => restrictApiRequestToReadPaths(operation, TOOL_READ_PATH_PREFIXES);
 const wrappers = { create_note: wrapCreateNote, api_request: wrapApiRequest };
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+const wrappedDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+
+// Nothing here reaches people outside the CRM (a note is an internal timeline entry, not an email) or moves money,
+// so tools are `read` or `write`; archive_object and remove_association are node only and carry no effects.
+export const pluginDefinition = withToolEffects(wrappedDefinition, {
+  read: ["list_objects", "get_object", "search_objects", "list_associations", "list_properties", "list_pipelines", "list_owners", "get_account_details", "api_request"],
+  write: ["create_object", "update_object", "associate_objects", "create_note"],
+});

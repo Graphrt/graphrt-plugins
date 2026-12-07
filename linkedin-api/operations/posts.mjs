@@ -1,7 +1,7 @@
 /**
  * LinkedIn profile, post and image operations (Posts API, Images API, OpenID userinfo).
  */
-import { encodeRestliValue, paginationProperties, rejectInput, requireUrn, resolveActorUrn, toPage, toPagingQuery } from "../lib/client.mjs";
+import { encodeRestliValue, paginationProperties, rejectInput, requireText, requireUrn, resolveActorUrn, toPage, toPagingQuery } from "../lib/client.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 
 const POST_URN_PROPERTY = { type: "string", description: 'Post URN, e.g. "urn:li:share:123" or "urn:li:ugcPost:123"' };
@@ -45,7 +45,7 @@ function buildPostContent(args) {
 function buildPostBody(args, environment) {
   return {
     author: resolveActorUrn(args.author, environment, "author"),
-    commentary: toCommentary(args.text, args.little_text_format),
+    commentary: toCommentary(requireText(args.text), args.little_text_format),
     visibility: args.visibility,
     distribution: DEFAULT_DISTRIBUTION,
     lifecycleState: "PUBLISHED",
@@ -155,7 +155,7 @@ export const postOperations = [
       required: ["post_urn", "text"],
     },
     run: async ({ client, args, signal }) => {
-      const patch = { $set: { commentary: toCommentary(args.text, args.little_text_format) } };
+      const patch = { $set: { commentary: toCommentary(requireText(args.text), args.little_text_format) } };
       await client.request({ method: "POST", path: postPath(args), json: { patch }, headers: { "x-restli-method": "PARTIAL_UPDATE" }, signal });
       return { data: { id: args.post_urn, updated: true } };
     },

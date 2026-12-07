@@ -16,6 +16,7 @@ import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 import { guardRecipients, wrapOperations } from "./lib/agent-send-policy.mjs";
 import { withRetryKeyConflictsAccepted } from "./lib/retry-key-conflict.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
+import { CHANNEL_SECRET_ENV, createVerifyWebhookSignatureOperation } from "./lib/webhook-signature.mjs";
 
 export const SEND_OPT_IN_ENV = "LINE_TOOL_ALLOW_SEND";
 export const RECIPIENT_ALLOWLIST_ENV = "LINE_TOOL_RECIPIENT_ALLOWLIST";
@@ -141,7 +142,7 @@ const restDefinition = defineRestPlugin({
   apiName: "LINE Messaging API",
   baseUrl: "https://api.line.me",
   auth: { type: "bearer", env: "LINE_CHANNEL_ACCESS_TOKEN" },
-  extraEnv: [RECIPIENT_ALLOWLIST_ENV],
+  extraEnv: [RECIPIENT_ALLOWLIST_ENV, CHANNEL_SECRET_ENV],
   // Errors are {message, details: [{message, property}]}; 409 means the retry key was already accepted.
   errors: { messagePath: "message" },
   apiRequest: { examplePath: "/v2/bot/info" },
@@ -169,10 +170,51 @@ const preparePush = (args) => {
 };
 const prepareMulticast = (args) => ({ args: { ...args, to: args.to.map((recipientId, index) => requireLineId(recipientId, `to[${index}]`, USER_ID_PATTERN)) }, recipients: [] });
 
-const basePluginDefinition = withRetryKeyConflictsAccepted(wrapOperations(restDefinition, {
+/**
+ * Checks `messages` before a request: at least one object, each with a text `type`. LINE would answer 400 anyway;
+ * this gives the plain message first and keeps a malformed batch from spending a retry key.
+ *
+ * @param messages - The messages argument (any)
+ * @returns Nothing
+ * @throws PluginError kind `invalid_input` - Empty, or an entry without a `type`
+ */
+function requireMessageObjects(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) throw new PluginError("`messages` needs at least one message object, e.g. [{\"type\": \"text\", \"text\": \"Hello\"}]", { kind: "invalid_input" });
+  messages.forEach((message, index) => {
+    if (typeof message?.type !== "string" || message.type === "") throw new PluginError(`\`messages[${index}]\` needs a "type" (text, sticker, image, ...)`, { kind: "invalid_input" });
+  });
+}
+
+const checkMessages = (operation) => ({
+  ...operation,
+  run: async (context) => {
+    requireMessageObjects(context.args.messages);
+    return operation.run(context);
+  },
+});
+const prepareLoadingAnimation = (operation) => ({
+  ...operation,
+  run: async (context) => operation.run({ ...context, args: { ...context.args, chat_id: requireLineId(context.args.chat_id, "chat_id", USER_ID_PATTERN) } }),
+});
+
+const messageCheckedDefinition = wrapOperations(restDefinition, {
+  validate_push_messages: checkMessages,
+  push_message: checkMessages,
+  reply_message: checkMessages,
+  multicast_message: checkMessages,
+  broadcast_message: checkMessages,
+  show_loading_animation: prepareLoadingAnimation,
+});
+
+const guardedDefinition = wrapOperations(messageCheckedDefinition, {
   push_message: (operation) => guardRecipients(operation, preparePush, RECIPIENT_POLICY),
   multicast_message: (operation) => guardRecipients(operation, prepareMulticast, RECIPIENT_POLICY),
-}));
+});
+
+const basePluginDefinition = withRetryKeyConflictsAccepted({
+  ...guardedDefinition,
+  operations: [...guardedDefinition.operations, createVerifyWebhookSignatureOperation()],
+});
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {

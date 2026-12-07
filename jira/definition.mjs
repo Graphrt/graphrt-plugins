@@ -10,6 +10,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { acceptPlainText } from "./lib/adf.mjs";
 import { requireSomeArguments } from "./lib/require-some-arguments.mjs";
+import { withInputGuards } from "./lib/input-guards.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:JIRA_TOOL_ALLOW_WRITE";
@@ -61,7 +62,7 @@ const issueFieldParams = {
   labels: { in: "body", type: "array", items: { type: "string" }, maxItems: 50, wireName: "fields.labels", description: "Labels (replaces all labels)" },
   priority: { in: "body", type: "string", wireName: "fields.priority.name", description: "Priority name, e.g. High" },
   assignee_account_id: { in: "body", type: "string", wireName: "fields.assignee.accountId", description: "Assignee accountId (see find_assignable_users)" },
-  due_date: { in: "body", type: "string", wireName: "fields.duedate", description: "YYYY-MM-DD" },
+  due_date: { in: "body", type: "string", wireName: "fields.duedate", description: "Due date as YYYY-MM-DD" },
 };
 
 // --- search and issues --------------------------------------------------------------------------------
@@ -219,7 +220,7 @@ const projectOperations = [
     path: "/user/assignable/search",
     params: {
       query: { in: "query", type: "string", description: "Match in display name or email" },
-      project: { in: "query", type: "string", description: "Project key (this or issue_key is required)" },
+      project: { in: "query", type: "string", description: "Project key (project or issue_key is required)" },
       issue_key: { in: "query", type: "string", wireName: "issueKey" },
     },
     response: { offsetPagination: { offsetParam: "startAt", limitParam: "maxResults" }, maxLimit: 100 },
@@ -248,10 +249,13 @@ const plainTextDefinition = acceptPlainText(restDefinition, [
 ]);
 
 // update_issue must change something; description_text counts (it becomes description).
-const basePluginDefinition = requireSomeArguments(plainTextDefinition, {
+const requiredArgumentsDefinition = requireSomeArguments(plainTextDefinition, {
   operationName: "update_issue",
   argumentNames: [...Object.keys(issueFieldParams), "description_text"],
 });
+
+// Key, date and blank-value checks run before any request (lib/input-guards.mjs).
+const basePluginDefinition = withInputGuards(requiredArgumentsDefinition);
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {

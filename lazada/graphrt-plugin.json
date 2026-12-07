@@ -2,6 +2,7 @@
   "name": "lazada",
   "version": "0.1.0",
   "description": "Lazada seller via the Lazada Open Platform (signed, regional): products, orders and order items; price, stock and fulfilment node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -553,7 +554,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_products",
@@ -602,7 +606,10 @@
             "description": "next_cursor from the previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_product",
@@ -619,7 +626,10 @@
             "minLength": 1
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_orders",
@@ -689,7 +699,10 @@
             "description": "next_cursor from the previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order",
@@ -705,7 +718,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order_items",
@@ -721,7 +737,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_multiple_order_items",
@@ -741,7 +760,10 @@
         "required": [
           "order_ids"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -776,7 +798,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

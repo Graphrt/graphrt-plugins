@@ -77,13 +77,16 @@ the Fulfillment API docs for their fields.
   as the Shopee plugin, a person decides in a workflow when prices, stock and shipments change.
 - `api_request` is GET-only for agents and limited to read paths: `/seller/get`, `/products/get`, `/product/item/get`, `/orders/get`, `/order/get`, `/order/items/get`, `/orders/items/get` and `/finance/.../get`. The gateway picks the API from the path, not the HTTP method, so a GET to `/order/cancel` could still cancel; `/auth/*` is refused too. Every response is redacted (app secret, token).
 
+## Input checks
+`skus` entries are validated before any request: ids are positive whole numbers, `price`/`sale_price` greater than 0, quantities whole numbers of 0 or more, unknown fields are refused (no silent drops).
+
 ## Errors
 Lazada answers failures with HTTP 200 and `{type, code, message, request_id}`; the message shows the code and
 request id. `InvalidAppKey`, `IncompleteSignature`, `IllegalAccessToken` and other token/signature/app-key codes are
 `auth_error`; `ApiCallLimit` and other limit codes `rate_limited`; permission codes `permission_denied`;
 not-found codes `not_found`; parameter and `E0xxx` business codes `invalid_input`. `SYSTEM`/`ISP` failures are
 retried on reads; on writes they, 5xx and network failures say the outcome is unknown and are never retried. A 2xx
-body without `code` is an error (success cannot be confirmed). The app secret and token are redacted everywhere.
+body without `code` is an error (success cannot be confirmed). An expired token (`IllegalAccessToken`) says to refresh it. The app secret and token are redacted everywhere.
 
 ## Testing
 ```bash

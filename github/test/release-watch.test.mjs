@@ -271,3 +271,13 @@ test("every other operation still needs a token: without one it is an auth_error
   }
   assert.equal(fetchImpl.calls.length, 0);
 });
+
+test("a cursor for 10 long-named repositories with 50 releases each is still read back (not dropped silently)", () => {
+  const seen = {};
+  for (let index = 0; index < 10; index += 1) {
+    seen[`${"organization".padEnd(60, "o")}${index}/${"repository".padEnd(80, "r")}${index}`] = Array.from({ length: 50 }, (_, offset) => 300000000 + index * 1000 + offset);
+  }
+  const cursor = encodeCursor({ filter: "[\"\",false]", seen, lookedAt: 1780000000000 });
+  assert.ok(cursor.length > 8192, "this case used to exceed the old limit");
+  assert.deepEqual(decodeCursor(cursor)?.seen, seen);
+});

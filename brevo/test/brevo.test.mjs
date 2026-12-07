@@ -126,3 +126,25 @@ test("Brevo {code, message} errors map to kinds", () => {
     assert.equal(parsed.message, `${body.message} (${body.code})`);
   }
 });
+
+test("an incomplete send is refused before any request, for nodes and tools alike", async () => {
+  const cases = [
+    [{ ...mail, to: [] }, /at least one recipient/],
+    [{ ...mail, subject: undefined }, /subject/],
+    [{ ...mail, subject: "  " }, /subject/],
+    [{ ...mail, html_content: undefined }, /html_content/],
+    [{ ...mail, sender_email: undefined }, /sender_email/],
+  ];
+  for (const [args, pattern] of cases) {
+    for (const [source, environment] of [["node", API_KEY], ["tool", SEND_ALLOWED]]) {
+      const { error, calls } = await runBrevo("send_transactional_email", args, { source, environment });
+      assert.equal(error?.kind, "invalid_input", `${source} ${pattern}`);
+      assert.match(error.message, pattern);
+      assert.equal(calls.length, 0);
+    }
+  }
+  const withTemplate = await runBrevo("send_transactional_email", { to: mail.to, template_id: 12 }, { source: "node" });
+  if (withTemplate.error) throw withTemplate.error;
+  const textOnly = await runBrevo("send_transactional_email", { ...mail, bcc: [], html_content: undefined, text_content: "Hello" }, { source: "node" });
+  if (textOnly.error) throw textOnly.error;
+});

@@ -18,7 +18,10 @@ It is also a plain workflow node and agent tool (`collab-webhooks.deliver`) that
 - **`deliver`**: posts one event, or a test message when called without an event.
 - **Signed**: with a secret, `X-Graphrt-Signature: sha256=<hex HMAC-SHA256 of the body>`.
 - **Safe**: public `https://` addresses only (no loopback, private or link local hosts), no redirects, a 15 s
-  time limit, nothing of the secrets in errors.
+  time limit, a 64 KB cap on the body, nothing of the secrets (address or host) in errors.
+- **Send, not read**: `deliver` is marked as a `send` tool, so graphrt 0.7+ asks a person before an agent posts.
+- **Retries**: HTTP 429 and 5xx are retryable (429 honours `Retry-After`); a timeout or dropped connection is not,
+  because the receiver may already have the post. Every post has a unique `delivery_id`.
 
 ## Prerequisites
 - Node.js >= 20
@@ -73,13 +76,16 @@ As a node, the plugin reads:
     "workspace": { "id": "ws_…", "name": "Acme team" },
     "project": { "id": "pr_…", "name": "Support bot" },
     "details": { "by": "acct_…" },
-    "at_ms": 1795000000000
+    "at_ms": 1795000000000,
+    "delivery_id": "6f1c…"
   }
 }
 ```
 
 Check the signature on the receiving side with the raw body:
 `hmac_sha256_hex(WEBHOOK_SECRET, body) == header.removeprefix("sha256=")`, compared in constant time.
+To resist replays, also reject a post whose `graphrt.at_ms` is older than a few minutes (it is inside the signed
+body) and one whose `delivery_id` (also sent as `X-Graphrt-Delivery`) you have already handled.
 
 ## Usage
 See [example.yaml](example.yaml) for the node. The full operation reference is in [OPERATIONS.md](OPERATIONS.md).

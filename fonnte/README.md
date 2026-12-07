@@ -127,6 +127,9 @@ Manifest version 0.2.0, not released yet.
 #### Added
 - The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`send_message`). Add `fonnte/<tool>` to `auto_approve` to skip the question (#120).
 
+#### Fixed
+- Sends are refused before any request when the message is blank or over 60000 characters, `file_url` is not an http(s) link, or `schedule` looks like milliseconds. `validate_numbers` refuses an empty list and sends duplicate numbers once.
+
 #### Changed
 - **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
 

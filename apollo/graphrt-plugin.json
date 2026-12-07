@@ -2,6 +2,7 @@
   "name": "apollo",
   "version": "0.1.0",
   "description": "Apollo.io: people and organization search, person and company enrichment (credits), contacts, accounts and sequences; agent bulk enrichment and contact writes need opt-ins, sequence enrolment and webhook enrichment are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1221,7 +1222,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_organizations",
@@ -1312,7 +1316,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "enrich_person",
@@ -1357,7 +1364,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "bulk_enrich_people",
@@ -1381,7 +1391,10 @@
         "required": [
           "details"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "enrich_organization",
@@ -1405,7 +1418,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "bulk_enrich_organizations",
@@ -1425,7 +1441,10 @@
         "required": [
           "details"
         ]
-      }
+      },
+      "effects": [
+        "pay"
+      ]
     },
     {
       "name": "search_contacts",
@@ -1475,7 +1494,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_contact",
@@ -1491,7 +1513,10 @@
         "required": [
           "contact_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_contact",
@@ -1554,7 +1579,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_contact",
@@ -1619,7 +1647,10 @@
         "required": [
           "contact_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_contact_stages",
@@ -1628,7 +1659,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_accounts",
@@ -1675,7 +1709,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_sequences",
@@ -1700,7 +1737,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_email_accounts",
@@ -1709,7 +1749,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_api_usage",
@@ -1718,7 +1761,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1753,7 +1799,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

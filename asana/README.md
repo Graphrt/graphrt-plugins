@@ -66,6 +66,9 @@ The example shows your name and your incomplete tasks in your first workspace.
   objects (`gid`, `name`, ...) unless you ask for more with `opt_fields` (e.g. `[name, due_on, assignee.name]`).
 - Lists are paged: pass `limit` (1-100, default 50) and the previous `next_cursor` as `cursor`.
 - `list_tasks` needs exactly one of `project_gid`, `section_gid`, or `assignee` with `workspace_gid`.
+- Input is checked before any request: `list_tasks` scope, `create_task` needs a workspace or project, `update_task`
+  needs something to change, `add_comment` needs `text` or `html_text`, and dates must be `YYYY-MM-DD` (`due_at`: ISO 8601
+  with a time zone). Problems come back as `invalid_input` in plain words.
 - `search_tasks` has no paging; sort by `created_at` and filter by time to page manually.
 
 ## Agent policy

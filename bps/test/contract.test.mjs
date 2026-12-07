@@ -97,7 +97,7 @@ test("an invalid key (401 KEY_MISSING) is an auth_error with BPS's message", asy
 
 test("a bad domain id (400) is invalid_input", async () => {
   const message = "'domain' parameter is required and must be a 4-digit numeric string.";
-  await assert.rejects(runTool("list_units", { domain: "00000" }, [{ status: 400, body: { status: "Error", message } }]), (error) => error.kind === "invalid_input" && error.message.includes("4-digit"));
+  await assert.rejects(runTool("list_units", { domain: "0000" }, [{ status: 400, body: { status: "Error", message } }]), (error) => error.kind === "invalid_input" && error.message.includes("4-digit"));
 });
 
 test("next_cursor walks pages until data.0.pages", async () => {
@@ -111,4 +111,27 @@ test("next_cursor walks pages until data.0.pages", async () => {
 test("every operation is a read offered to agents", () => {
   assert.ok(pluginDefinition.operations.every((operation) => !operation.nodeOnly));
   assert.ok(pluginDefinition.restSpec.operations.every((operation) => operation.method === "GET"));
+});
+
+test("malformed province, derived_periods and dates are refused before any request", async () => {
+  const cases = [
+    ["list_domains", { domain_type: "kabbyprov", province: "32" }, "province"],
+    ["get_dynamic_data", { domain: "0000", variable: 145, periods: "124", derived_periods: "a" }, "derived_periods"],
+    ["search_content", { domain: "0000", content_type: "news", from_date: "01-01-2026" }, "from_date"],
+  ];
+  for (const [operation, args, field] of cases) {
+    const recordingFetch = createRecordingFetch([{ body: listBody([]) }]);
+    const run = createOperationRunner(pluginDefinition, { BPS_API_KEY: "bps-test-key" }, { fetchImpl: recordingFetch });
+    await assert.rejects(run(operation, args, { source: "tool" }), (error) => error.kind === "invalid_input" && error.message.includes(field), `${operation} ${field}`);
+    assert.equal(recordingFetch.calls.length, 0);
+  }
+});
+
+test("a key smuggled into api_request is replaced by the configured key, never echoed in errors", async () => {
+  const { calls } = await runTool("api_request", { method: "GET", path: "/v1/api/list/model/infographic/domain/0000?key=other" }, [{ body: listBody([]) }]);
+  assert.equal(calls[0].query.key, "bps-test-key");
+  await assert.rejects(
+    runTool("list_units", { domain: "0000" }, [{ body: { status: "Error", message: "bad key bps-test-key" } }]),
+    (error) => !error.message.includes("bps-test-key"),
+  );
 });

@@ -114,3 +114,19 @@ test("update_issue with no field to change is refused before any request", async
   await assert.rejects(run("update_issue", { issue_id: "ENG-1" }, { source: "node" }), (error) => error.kind === "invalid_input");
   assert.equal(recordingFetch.calls.length, 0);
 });
+
+test("nested lists stay under Linear's complexity limit and show truncation", () => {
+  for (const name of ["list_issues", "search_issues", "list_projects"]) {
+    const operation = pluginDefinition.operations.find((candidate) => candidate.name === name);
+    assert.equal(operation.parameters.properties.limit.maximum, 100, name);
+  }
+  for (const name of ["get_team", "get_issue", "get_project"]) assert.match(queryOf(name), /pageInfo \{ hasNextPage/, name);
+  assert.doesNotMatch(queryOf("list_issues"), /labels \{/, "labels needs an explicit first");
+  assert.doesNotMatch(queryOf("list_projects"), /teams \{/, "teams needs an explicit first");
+});
+
+test("numeric arguments arriving as strings are accepted and bad ones refused before any request", async () => {
+  const { calls } = await runAsTool("update_issue", { issue_id: "ENG-1", priority: "2" }, [{ body: { data: { issueUpdate: { success: true } } } }], { LINEAR_TOOL_ALLOW_WRITE: "1" });
+  assert.equal(calls[0].json.variables.input.priority, 2);
+  await assert.rejects(runAsTool("update_issue", { issue_id: "ENG-1", priority: 9 }, [], { LINEAR_TOOL_ALLOW_WRITE: "1" }), (error) => error.kind === "invalid_input");
+});

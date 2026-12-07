@@ -106,7 +106,7 @@ const writeOperations = [
     path: "/channels/{channel_id}/messages/{message_id}",
     write: "idempotent",
     toolPolicy: SEND_POLICY,
-    params: { channel_id: CHANNEL_ID, message_id: MESSAGE_ID, content: messageBody.content, embeds: messageBody.embeds },
+    params: { channel_id: CHANNEL_ID, message_id: MESSAGE_ID, content: messageBody.content, embeds: messageBody.embeds, allowed_mentions: messageBody.allowed_mentions },
   },
   {
     name: "delete_message",
@@ -199,7 +199,9 @@ const restDefinition = defineRestPlugin({
   operations: [...userAndGuildOperations, ...channelAndMessageReads, ...writeOperations],
 });
 
-const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => (operation.name === "send_message" ? guardMassMentions(operation) : operation)) };
+// Edits can add a new @everyone too, so edit_message gets the same no-ping default and the same guard.
+const MENTION_GUARDED = new Set(["send_message", "edit_message"]);
+const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => (MENTION_GUARDED.has(operation.name) ? guardMassMentions(operation) : operation)) };
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 export const pluginDefinition = withToolEffects(basePluginDefinition, {

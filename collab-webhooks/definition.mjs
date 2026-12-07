@@ -10,14 +10,19 @@
  * Slack and Microsoft Teams incoming webhooks read the `text` field; any other endpoint gets the whole event and
  * checks `X-Graphrt-Signature` (`sha256=<hex HMAC of the body>`).
  */
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { postPublicHttps, resolveWithDns } from "./lib/shared/public-https-fetch.mjs";
 
 const URL_VARIABLE = "COLLAB_WEBHOOK_URL";
 const SECRET_VARIABLE = "COLLAB_WEBHOOK_SECRET";
 const DELIVERY_TIMEOUT_MS = 15000;
 const MAX_TEXT_CHARS = 300;
+/** Largest body posted: Slack and Teams refuse far less, and an event is only names, ids and who. */
+const MAX_BODY_BYTES = 64 * 1024;
+/** Transport errors that happen before anything is sent, so a retry cannot post twice. */
+const NOT_SENT_ERROR_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
 
 const EVENT_TEXT = {
   "project.changed": (event) => `${who(event)} changed ${quoted(event.project?.name ?? "a project")} in ${quoted(event.workspace?.name)}`,
@@ -94,10 +99,15 @@ const deliver = {
       details: args.details ?? {},
       caller: args.caller ? pick(args.caller, ["id", "name", "role"]) : undefined,
       at_ms: args.at_ms ?? Date.now(),
+      // One id per post: a receiver that is retried or replayed can drop what it already handled.
+      delivery_id: randomUUID(),
     };
     const payload = { text: describeEvent({ ...args, details: { ...args.details, by_name: args.caller?.name } }), graphrt: event };
     const body = JSON.stringify(payload);
-    const headers = { "content-type": "application/json", "user-agent": "graphrt-collab-webhooks/0.1" };
+    if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
+      throw new PluginError(`The event is too large to send (over ${MAX_BODY_BYTES / 1024} KB): send fewer details`, { kind: "invalid_input" });
+    }
+    const headers = { "content-type": "application/json", "user-agent": "graphrt-collab-webhooks/0.1", "x-graphrt-delivery": event.delivery_id };
     if (signingSecret) headers["x-graphrt-signature"] = signBody(signingSecret, body);
     const timeout = AbortSignal.timeout(DELIVERY_TIMEOUT_MS);
     const response = await postPublicHttps(webhookUrl, {
@@ -108,11 +118,19 @@ const deliver = {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       label: "webhook",
     }).catch((caught) => {
-      // The address is a secret of the workspace: never repeat it.
-      if (caught instanceof PluginError) throw new PluginError(caught.message.replaceAll(webhookUrl, "(the webhook address)"), { kind: caught.kind ?? "invalid_input" });
-      throw new PluginError(`The webhook could not be reached: ${caught?.cause?.message ?? caught?.message ?? caught}`, { kind: "network_error", retryable: true });
+      // The address is a secret of the workspace: never repeat it, nor its host.
+      if (caught instanceof PluginError) throw new PluginError(hideAddress(caught.message, webhookUrl), { kind: caught.kind ?? "invalid_input" });
+      const reason = hideAddress(String(caught?.cause?.message ?? caught?.message ?? caught), webhookUrl);
+      // A timeout or a dropped connection may come after the receiver got the post: only retry when nothing was sent.
+      const retryable = NOT_SENT_ERROR_CODES.has(caught?.cause?.code);
+      throw new PluginError(`The webhook could not be reached: ${reason}`, { kind: "network_error", retryable });
     });
     await response.body?.cancel?.().catch(() => {});
+    if (response.status === 429) {
+      const retryAfterSeconds = Number(response.headers?.get?.("retry-after"));
+      const retryAfterMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? Math.min(retryAfterSeconds, 300) * 1000 : undefined;
+      throw new PluginError("The webhook is receiving too many posts right now (HTTP 429); try again shortly", { kind: "rate_limited", retryable: true, retryAfterMs });
+    }
     if (response.status < 200 || response.status >= 300) {
       throw new PluginError(`The webhook answered HTTP ${response.status}`, { kind: "api_error", retryable: response.status >= 500 });
     }
@@ -120,12 +138,23 @@ const deliver = {
   },
 };
 
+function hideAddress(message, webhookUrl) {
+  let hidden = message.replaceAll(webhookUrl, "(the webhook address)");
+  try {
+    const { host, hostname } = new URL(webhookUrl);
+    hidden = hidden.replaceAll(host, "(the webhook host)").replaceAll(hostname, "(the webhook host)");
+  } catch {
+    // Not a parseable address: the plain replacement above is all there is to hide.
+  }
+  return hidden;
+}
+
 function pick(value, keys) {
   if (!value || typeof value !== "object") return undefined;
   return Object.fromEntries(keys.filter((key) => value[key] !== undefined).map((key) => [key, value[key]]));
 }
 
-export const pluginDefinition = {
+const basePluginDefinition = {
   name: "collab-webhooks",
   version: "0.1.0",
   description: "Posts the events of a Graphrt collaboration workspace (a project changed, a version saved, someone joined) to a webhook such as Slack or Teams, signed with HMAC-SHA256",
@@ -154,3 +183,6 @@ export const pluginDefinition = {
     },
   ],
 };
+
+// Posting to a team channel is a send: a graphrt host asks a person before an agent runs it.
+export const pluginDefinition = withToolEffects(basePluginDefinition, { send: ["deliver"] });

@@ -18,7 +18,7 @@ agents write GraphQL by hand. It is built with the declarative REST layer ([`def
 - **`api_request`:** raw GraphQL as a workflow node: `method: POST`, `path: /graphql`,
   `body: {query, variables}` (GET only for agents)
 
-Lists are Relay connections: `limit` is `first` (default 50, max 250) and `next_cursor` is `pageInfo.endCursor` (null
+Lists are Relay connections: `limit` is `first` (default 50, max 250; max 100 for `list_issues`, `search_issues` and `list_projects`, whose rows carry nested lists and would exceed Linear's 10,000-point query limit) and `next_cursor` is `pageInfo.endCursor` (null
 when `hasNextPage` is false). `issue_id` of `get_issue`, `update_issue` and `list_comments` may be an identifier such as `ENG-123`; `create_comment`
 needs the issue's UUID (`get_issue` returns it as `id`). Full reference: [OPERATIONS.md](OPERATIONS.md).
 

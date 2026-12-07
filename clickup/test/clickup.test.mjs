@@ -66,3 +66,37 @@ test("normalizeApiPath strips queries, case, trailing slashes and .json, and ref
   assert.equal(isAllowedReadPath("/team/1/time_entries"), true);
   assert.equal(isAllowedReadPath("/team/1/webhook"), false);
 });
+
+test("create_task, update_task and add_comment are refused for tools without CLICKUP_TOOL_ALLOW_WRITE=1", async () => {
+  const calls = {
+    create_task: { list_id: "l1", name: "Ship" },
+    update_task: { task_id: "t1", status: "complete" },
+    add_comment: { task_id: "t1", comment_text: "Done" },
+  };
+  for (const [operationName, args] of Object.entries(calls)) {
+    const refused = await runOperation(operationName, args);
+    assert.notEqual(refused.error, undefined, operationName);
+    assert.match(refused.error.message, /CLICKUP_TOOL_ALLOW_WRITE/, operationName);
+    assert.equal(refused.calls.length, 0, operationName);
+    const allowed = await runOperation(operationName, args, { environment: { CLICKUP_TOOL_ALLOW_WRITE: "1" } });
+    assert.equal(allowed.error, undefined, operationName);
+    assert.equal(allowed.calls.length, 1, operationName);
+    const fromNode = await runOperation(operationName, args, { source: "node" });
+    assert.equal(fromNode.error, undefined, operationName);
+  }
+});
+
+test("api_request as a tool cannot POST a task or comment around the write opt-in", async () => {
+  const { error, calls } = await runOperation("api_request", { method: "POST", path: "/list/l1/task", body: { name: "x" } });
+  assert.notEqual(error, undefined);
+  assert.equal(calls.length, 0);
+});
+
+test("a create that fails with 500 is not retried", async () => {
+  const { error, calls } = await runOperation("create_task", { list_id: "l1", name: "Ship" }, {
+    source: "node",
+    responses: [{ status: 500, body: { err: "boom", ECODE: "X" } }, { body: { id: "t1" } }],
+  });
+  assert.notEqual(error, undefined);
+  assert.equal(calls.length, 1);
+});

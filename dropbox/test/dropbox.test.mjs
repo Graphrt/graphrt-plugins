@@ -106,3 +106,13 @@ test("a 409 path error keeps Dropbox's error_summary in the message", async () =
   const { error } = await runDropbox("get_metadata", { path: "/missing" }, { source: "node", responses: [{ status: 409, body: { error_summary: "path/not_found/..", error: { ".tag": "path", path: { ".tag": "not_found" } } } }] });
   assert.match(error.message, /path\/not_found/);
 });
+
+test("every tool declares effects: reads are read, upload/folder/move/copy are write, node-only ops have none", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  for (const operationName of ["upload_file", "create_folder", "move", "copy"]) assert.deepEqual(effectsByName[operationName], ["write"], operationName);
+  for (const operationName of ["get_current_account", "get_space_usage", "list_folder", "list_folder_continue", "get_metadata", "search", "search_continue", "download_file", "api_request"]) {
+    assert.deepEqual(effectsByName[operationName], ["read"], operationName);
+  }
+  for (const operationName of ["delete", "create_shared_link", "list_shared_links", "get_temporary_link"]) assert.equal(effectsByName[operationName], undefined, operationName);
+  assert.equal(pluginDefinition.minGraphrtVersion, "0.7.0");
+});

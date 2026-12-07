@@ -17,6 +17,7 @@ const PERMISSION_ERROR_CODES = new Set(["ACCESS_DENIED", "UNAUTHORIZED_SCOPE_ERR
 const STATUS_KINDS = { 400: "invalid_input", 401: "auth_error", 403: "permission_denied", 404: "not_found", 422: "invalid_input", 429: "rate_limited" };
 const ACTOR_URN_PATTERN = /^urn:li:(person|organization):[^\s]+$/;
 const MAX_PAGE_SIZE = 100;
+const REAUTHORIZE_HINT = "The LinkedIn access token is invalid, expired or revoked (tokens last about 60 days): re-authorize the app and use the new access token";
 
 /**
  * Creates a LinkedIn client for the given token.
@@ -104,8 +105,10 @@ export function parseLinkedInError(status, body) {
   const details = [body.serviceErrorCode !== undefined && `serviceErrorCode ${body.serviceErrorCode}`, body.code].filter(Boolean);
   const isVersionError = status === 426 || body.code === "NONEXISTENT_VERSION";
   const hint = isVersionError ? ". Set LINKEDIN_VERSION to an active YYYYMM version (LinkedIn supports roughly the last 12 months)" : "";
-  const message = `${body.message}${details.length ? ` (${details.join(", ")})` : ""}${hint}`;
-  return { message, kind: kindForLinkedInError(status, body, isVersionError) };
+  const kind = kindForLinkedInError(status, body, isVersionError);
+  const reauthorizeHint = kind === "auth_error" ? `. ${REAUTHORIZE_HINT}` : "";
+  const message = `${body.message}${details.length ? ` (${details.join(", ")})` : ""}${hint}${reauthorizeHint}`;
+  return { message, kind };
 }
 
 function kindForLinkedInError(status, body, isVersionError) {
@@ -204,6 +207,19 @@ export function toPage(responseBody, pagingQuery) {
   const totalReached = typeof paging.total === "number" && nextStart >= paging.total;
   const hasNextPage = hasNextLink || (elements.length > 0 && elements.length >= pagingQuery.count && !totalReached);
   return { data: elements, next_cursor: hasNextPage ? String(nextStart) : null };
+}
+
+/**
+ * Rejects text that is empty after trimming, which LinkedIn refuses with an unclear 422.
+ *
+ * @param text - Post or comment text (string)
+ * @param argumentName - Argument name for the message (string)
+ * @returns The text, unchanged (string)
+ * @throws PluginError kind `invalid_input` - When the text is blank
+ */
+export function requireText(text, argumentName = "text") {
+  if (typeof text !== "string" || text.trim() === "") rejectInput(`\`${argumentName}\` must contain some text, it is empty`);
+  return text;
 }
 
 /**

@@ -38,6 +38,7 @@ graphrt plugin install ./clickup
 | Env var | Purpose |
 |---|---|
 | `CLICKUP_API_TOKEN` | Personal API token (`pk_...`), sent as `Authorization: pk_...` |
+| `CLICKUP_TOOL_ALLOW_WRITE` | `1` lets agent tools create and update tasks and add comments (workflow nodes are unaffected) |
 
 A node may pass `access_token` instead (needs `--trust-plugin clickup`). For an OAuth access token pass
 `Bearer <token>` as the value, because OAuth tokens need the prefix and personal tokens must not have it.
@@ -78,7 +79,8 @@ The example lists your workspaces and the spaces of the first one.
 - Custom field values on create: `custom_fields: [{id: "<field id>", value: ...}]`.
 
 ## Agent policy
-- Every operation except `delete_task` is available to agents. Creating tasks and comments notifies the task's
+- Reads are available to agents. `create_task`, `update_task` and `add_comment` need `CLICKUP_TOOL_ALLOW_WRITE=1` for
+  tools (workflow nodes are unaffected); `add_comment` is also marked as a send. Creating tasks and comments notifies the task's
   assignees and watchers (workspace members), as in the ClickUp app; `notify_all` (default false) only adds the
   creator.
 - `delete_task` is node only.

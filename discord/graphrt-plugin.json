@@ -629,6 +629,13 @@
               "type": "object"
             }
           },
+          "allowed_mentions": {
+            "type": "object",
+            "description": "Which mentions ping, default none; e.g. {\"parse\": [\"users\"]}",
+            "default": {
+              "parse": []
+            }
+          },
           "access_token": {
             "type": "string",
             "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
@@ -1341,6 +1348,13 @@
             "maxItems": 10,
             "items": {
               "type": "object"
+            }
+          },
+          "allowed_mentions": {
+            "type": "object",
+            "description": "Which mentions ping, default none; e.g. {\"parse\": [\"users\"]}",
+            "default": {
+              "parse": []
             }
           }
         },

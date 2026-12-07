@@ -12,6 +12,7 @@
  * from `data.0.pages`.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { PluginError } from "./lib/shared/graphrt-plugin.mjs";
 
 const domainParam = {
   in: "path",
@@ -268,6 +269,29 @@ const restDefinition = defineRestPlugin({
 
 // The search endpoint requires `page` (the list endpoints default to page 1), so a first call asks for page 1.
 const sendFirstPage = (operation) =>
-  operation.name !== "search_content" ? operation : { ...operation, run: (context) => operation.run({ ...context, args: { ...context.args, cursor: context.args.cursor ?? "1" } }) };
+  operation.name !== "search_content" ? operation : withArgs(operation, (args) => ({ ...args, cursor: args.cursor ?? "1" }));
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(sendFirstPage) };
+// The declarative layer has no pattern check, so malformed ids would reach BPS and come back as a cryptic 400/404.
+// Reject them here with a plain message. Only query parameters are checked: the contract tests require path
+// parameters (domain, periods, hs_codes) to pass through as one encoded segment, and BPS answers a bad one with a 400
+// that maps to invalid_input.
+const FORMAT_RULES = {
+  province: [/^\d{4}$/, 'must be a 4-digit province domain id such as "3200"'],
+  derived_periods: [/^\d+(?:[;:]\d+)*$/, 'must be ids like "0", "1;2" or "1:12"'],
+  from_date: [/^\d{4}-\d{2}-\d{2}$/, "must be a date as YYYY-MM-DD"],
+  to_date: [/^\d{4}-\d{2}-\d{2}$/, "must be a date as YYYY-MM-DD"],
+};
+function withArgs(operation, transform) {
+  return { ...operation, run: (context) => operation.run({ ...context, args: transform(context.args) }) };
+}
+const checkFormats = (operation) =>
+  withArgs(operation, (args) => {
+    for (const [name, [pattern, message]] of Object.entries(FORMAT_RULES)) {
+      const value = args[name];
+      if (value === undefined || value === null || value === "") continue;
+      if (!pattern.test(String(value))) throw new PluginError(`\`${name}\` ${message}`, { kind: "invalid_input" });
+    }
+    return args;
+  });
+
+export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => checkFormats(sendFirstPage(operation))) };

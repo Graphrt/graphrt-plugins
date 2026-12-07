@@ -90,3 +90,37 @@ test("a full-number allowlist entry matches exactly; broad prefixes are refused"
   const broad = await runFonnte("send_message", { target: "+6281234567890", message: "Hi" }, { environment: { FONNTE_TOOL_ALLOW_SEND: "1", FONNTE_TOOL_RECIPIENT_ALLOWLIST: "+62*" } });
   assert.match(broad.error.message, /too broad/);
 });
+
+test("empty or oversized content, odd file links and millisecond schedules are refused before any request", async () => {
+  const target = "+6281234567890";
+  const bad = [
+    { target, message: "   " },
+    { target, message: "x".repeat(60001) },
+    { target, file_url: "javascript:alert(1)" },
+    { target, file_url: "file:///etc/passwd" },
+    { target, file_url: "not a url" },
+    { target, message: "Hi", schedule: 1900000000000 },
+  ];
+  for (const args of bad) {
+    const { error, calls } = await runFonnte("send_message", args, { source: "node" });
+    assert.equal(error?.kind, "invalid_input", JSON.stringify(args).slice(0, 60));
+    assert.equal(calls.length, 0);
+  }
+  const ok = await runFonnte("send_message", { target, message: "Hi", file_url: "https://example.com/a.pdf", schedule: 1900000000 }, { source: "node" });
+  if (ok.error) throw ok.error;
+});
+
+test("validate_numbers refuses an empty list and sends duplicates once", async () => {
+  const empty = await runFonnte("validate_numbers", { numbers: [] }, { responses: [{ body: { status: true } }] });
+  assert.equal(empty.error?.kind, "invalid_input");
+  assert.equal(empty.calls.length, 0);
+  const dup = await runFonnte("validate_numbers", { numbers: ["+6281234567890", "+62 812-3456-7890"] }, { responses: [{ body: { status: true } }] });
+  if (dup.error) throw dup.error;
+  assert.equal(dup.calls[0].formData.get("target"), "6281234567890");
+});
+
+test("group sends get the same content checks and group_id format check", async () => {
+  const { error, calls } = await runFonnte("send_group_message", { group_id: "120363000000000000@g.us", file_url: "ftp://x/y" }, { source: "node" });
+  assert.equal(error?.kind, "invalid_input");
+  assert.equal(calls.length, 0);
+});

@@ -2,6 +2,7 @@
   "name": "cloudflare",
   "version": "0.1.0",
   "description": "Cloudflare API v4: accounts, zones, DNS records (list, create, update; delete node only), cache purge (node only) and Workers",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -867,7 +868,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "verify_account_token",
@@ -883,7 +887,10 @@
         "required": [
           "account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_accounts",
@@ -913,7 +920,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_zones",
@@ -966,7 +976,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_zone",
@@ -982,7 +995,10 @@
         "required": [
           "zone_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_dns_records",
@@ -1066,7 +1082,10 @@
         "required": [
           "zone_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_dns_record",
@@ -1087,7 +1106,10 @@
           "zone_id",
           "record_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_dns_record",
@@ -1169,7 +1191,10 @@
           "name",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_dns_record",
@@ -1252,7 +1277,10 @@
           "zone_id",
           "record_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_workers",
@@ -1272,7 +1300,10 @@
         "required": [
           "account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_worker_settings",
@@ -1293,7 +1324,10 @@
           "account_id",
           "script_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_worker_deployments",
@@ -1314,7 +1348,10 @@
           "account_id",
           "script_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1349,7 +1386,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

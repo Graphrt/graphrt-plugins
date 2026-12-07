@@ -170,3 +170,22 @@ test("workflow nodes write to any project without allowlists", async () => {
   await run("create_issue_note", { project_id: "any/project", issue_iid: 1, body: "x" }, { source: "node" });
   assert.equal(recordingFetch.calls.length, 1);
 });
+
+test("every tool that changes GitLab is marked write or send, every other tool read", () => {
+  const tools = buildManifest(pluginDefinition).tools;
+  const effectsByName = new Map(tools.map((tool) => [tool.name, tool.effects]));
+  for (const name of ["create_issue", "update_issue", "create_merge_request", "retry_pipeline", "cancel_pipeline"]) assert.deepEqual(effectsByName.get(name), ["write"], name);
+  for (const name of ["create_issue_note", "create_merge_request_note"]) assert.deepEqual(effectsByName.get(name), ["send"], name);
+  for (const name of ["get_current_user", "list_projects", "get_file", "list_pipeline_jobs", "api_request"]) assert.deepEqual(effectsByName.get(name), ["read"], name);
+});
+
+test("tool merge request and pipeline writes are also limited to allowlisted projects", async () => {
+  const mergeRequestArgs = { project_id: "group/other", source_branch: "fix", target_branch: "main", mr_title: "x" };
+  await assert.rejects(runAsTool("create_merge_request", mergeRequestArgs, { GITLAB_TOOL_ALLOW_WRITE: "1", GITLAB_TOOL_ALLOWED_PROJECTS: "group/app" }), (error) => error.kind === "permission_denied");
+  await assert.rejects(runAsTool("update_issue", { project_id: "group/other", issue_iid: 1, state_event: "close" }, { GITLAB_TOOL_ALLOW_WRITE: "1", GITLAB_TOOL_ALLOWED_PROJECTS: "group/app" }), (error) => error.kind === "permission_denied");
+  await assert.rejects(runAsTool("cancel_pipeline", { project_id: "group/other", pipeline_id: 1 }, { GITLAB_TOOL_ALLOW_CI: "1", GITLAB_TOOL_ALLOWED_PROJECTS: "group/app" }), (error) => error.kind === "permission_denied");
+});
+
+test("a project id written URL-encoded does not slip past the allowlist", async () => {
+  await assert.rejects(runAsTool("create_issue", { project_id: "group%2Fother", issue_title: "x" }, { GITLAB_TOOL_ALLOW_WRITE: "1", GITLAB_TOOL_ALLOWED_PROJECTS: "group/app" }), (error) => error.kind === "permission_denied");
+});

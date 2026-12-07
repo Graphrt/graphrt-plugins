@@ -9,6 +9,7 @@
  * Test keys (biteship_test.) use the same host and do not create real bookings.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const RATE_CHECK_HINT = "a rate check may have been billed against the quota or Bitepoints; it changed nothing, so retrying only costs another check";
 const ORDER_CHECK_HINT = "retry with the same reference_id: Biteship refuses a duplicate reference_id and returns the existing order_id (or look in the dashboard)";
@@ -174,7 +175,7 @@ const trackWaybill = {
   },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const basePluginDefinition = defineRestPlugin({
   name: "biteship",
   version: "0.1.0",
   description: "Biteship Indonesian shipping: courier rates, couriers, area search, orders (node only), cancellation (node only) and tracking",
@@ -191,4 +192,12 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/v1/couriers" },
   operations: [getRates, listCouriers, searchAreas, createOrder, getOrder, cancelOrder, listCancellationReasons, getTracking, trackWaybill],
+});
+
+// What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
+// create_order and cancel_order are node only, so they are no tools and carry no effects. get_rates can cost Rp5 per
+// call beyond the plan's quota, hence `pay`.
+export const pluginDefinition = withToolEffects(basePluginDefinition, {
+  read: ["list_couriers", "search_areas", "get_order", "list_cancellation_reasons", "get_tracking", "track_waybill", "api_request"],
+  pay: ["get_rates"],
 });

@@ -116,7 +116,9 @@ export function detectLazadaError(body) {
   if (body === null || typeof body !== "object" || body.code === undefined || String(body.code) === "0") return null;
   const code = String(body.code);
   const details = [code, body.request_id && `request_id ${body.request_id}`].filter(Boolean).join(", ");
-  return { message: `${body.message || code} (${details})`, kind: kindForLazadaCode(code), isServerFailure: SERVER_FAILURE_TYPES.has(String(body.type ?? "").toUpperCase()) };
+  const kind = kindForLazadaCode(code);
+  const hint = kind === "auth_error" && /accesstoken/i.test(code) ? ". The seller access token is invalid or expired: refresh it (Lazada /auth/token/refresh) and update LAZADA_ACCESS_TOKEN" : "";
+  return { message: `${body.message || code} (${details})${hint}`, kind, isServerFailure: SERVER_FAILURE_TYPES.has(String(body.type ?? "").toUpperCase()) };
 }
 
 function kindForLazadaCode(code) {

@@ -87,3 +87,45 @@ test("summaries for every event, kept short", () => {
   assert.ok(describeEvent({ event: "project.changed", workspace: { name: "x".repeat(500) }, project: { name: "y".repeat(500) } }).length <= 300);
   assert.equal(signBody("k", "{}"), `sha256=${createHmac("sha256", "k").update("{}").digest("hex")}`);
 });
+
+test("deliver is classified as a send, and each post carries a delivery id the receiver can dedupe on", async () => {
+  assert.deepEqual(pluginDefinition.operations.find((operation) => operation.name === "deliver").effects, ["send"]);
+  const fake = recordingFetch();
+  const run = runner({ COLLAB_WEBHOOK_URL: "https://hooks.example.com/node", COLLAB_WEBHOOK_SECRET: "k" }, fake);
+  await run("deliver", {}, { source: "node" });
+  await run("deliver", {}, { source: "node" });
+  const [first, second] = fake.calls;
+  const firstId = JSON.parse(first.body).graphrt.delivery_id;
+  assert.match(firstId, /^[0-9a-f-]{36}$/);
+  assert.equal(first.headers["x-graphrt-delivery"], firstId);
+  assert.notEqual(JSON.parse(second.body).graphrt.delivery_id, firstId);
+  assert.equal(first.headers["x-graphrt-signature"], signBody("k", first.body));
+});
+
+test("an oversized event is refused before it is sent", async () => {
+  const fake = recordingFetch();
+  const run = runner({ COLLAB_WEBHOOK_URL: "https://hooks.example.com/node" }, fake);
+  await assert.rejects(run("deliver", { details: { note: "x".repeat(70000) } }, { source: "node" }), /too large/);
+  assert.equal(fake.calls.length, 0);
+});
+
+test("HTTP 429 is a retryable rate limit that honours Retry-After; 4xx is not retryable", async () => {
+  const answering = (status, headers) => ({ calls: [], fetchImpl: async () => new Response(null, { status, headers }) });
+  const run = (fake) => runner({ COLLAB_WEBHOOK_URL: "https://hooks.example.com/node" }, fake)("deliver", {}, { source: "node" });
+  await assert.rejects(run(answering(429, { "retry-after": "7" })), (error) => error.kind === "rate_limited" && error.retryable === true && error.retryAfterMs === 7000);
+  await assert.rejects(run(answering(404)), (error) => error.kind === "api_error" && error.retryable === false);
+  await assert.rejects(run(answering(503)), (error) => error.retryable === true);
+});
+
+test("a transport failure never shows the webhook address or host, and a timeout is not retried", async () => {
+  const failing = (cause) => ({ fetchImpl: async () => { throw Object.assign(new Error("fetch failed"), { cause }); } });
+  const run = (fake) => runner({ COLLAB_WEBHOOK_URL: "https://hooks.example.com/T0/secret-path" }, fake)("deliver", {}, { source: "node" });
+  await assert.rejects(
+    run(failing(Object.assign(new Error("getaddrinfo ENOTFOUND hooks.example.com"), { code: "ENOTFOUND" }))),
+    (error) => error.kind === "network_error" && error.retryable === true && !error.message.includes("hooks.example.com"),
+  );
+  await assert.rejects(
+    run(failing(Object.assign(new Error("connect timeout to https://hooks.example.com/T0/secret-path"), { code: "UND_ERR_CONNECT_TIMEOUT" }))),
+    (error) => error.retryable === false && !error.message.includes("secret-path") && !error.message.includes("hooks.example.com"),
+  );
+});

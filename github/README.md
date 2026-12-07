@@ -142,6 +142,9 @@ stores its cursor; each event carries the inputs `repo`, `tag`, `name`, `notes` 
   (creates tags, may trigger deployments), `delete_release`.
 - `api_request` is GET-only for agents and refuses paths with a `variables` or `hooks` segment (Actions, environment
   and organization variables; webhook configurations), after decoding and resolving `.`/`..`.
+- **Tool effects** (graphrt 0.7+): reads are `read`; `create_issue_comment` and `create_pull_review_comment` are `send` (a
+  person is asked before an agent posts them, unless the workflow lists the tool in `auto_approve`); the other opt-in
+  writes are `write`.
 - Creates and comments are never retried after an unknown outcome; the error says how to check.
 
 ## Per-user tokens (multi-user agents)

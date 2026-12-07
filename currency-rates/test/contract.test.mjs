@@ -85,3 +85,36 @@ test("an unknown currency (422 {status, message}) is invalid_input with Frankfur
     (error) => error.kind === "invalid_input" && error.message.includes("invalid currency: ABC"),
   );
 });
+
+for (const [operation, args] of [
+  ["get_pair_rate", { base: "US/D", quote: "IDR" }],
+  ["get_pair_rate", { base: "USD", quote: "IDR", date: "2026-02-30" }],
+  ["get_currency", { code: "../providers" }],
+  ["get_latest_rates", { base: "USD", quotes: ["IDR", "12"] }],
+  ["get_historical_rates", { date: "yesterday" }],
+  ["get_rate_time_series", { from: "2026-03-01", to: "2026-01-01" }],
+  ["convert", { amount: 1, from: "USD", to: "ID R" }],
+  ["convert", { amount: 1, from: "USD", to: "IDR", date: "01-02-2026" }],
+  ["convert", { amount: 1e20, from: "USD", to: "IDR" }],
+]) {
+  test(`${operation} refuses bad input before any request: ${JSON.stringify(args)}`, async () => {
+    const recordingFetch = createRecordingFetch([]);
+    const run = createOperationRunner(pluginDefinition, {}, { fetchImpl: recordingFetch });
+    await assert.rejects(run(operation, args, { source: "tool" }), (error) => error.kind === "invalid_input");
+    assert.equal(recordingFetch.calls.length, 0);
+  });
+}
+
+test("convert with amount 0 and lowercase codes still works", async () => {
+  const { result } = await runOperation("convert", { amount: 0, from: "usd", to: "idr" }, [{ body: { date: "2026-11-19", base: "USD", quote: "IDR", rate: 18237 } }]);
+  assert.equal(result.data.result, 0);
+});
+
+test("a 429 is retried after Retry-After and then succeeds", async () => {
+  const { result, calls } = await runOperation("get_pair_rate", { base: "USD", quote: "IDR" }, [
+    { status: 429, headers: { "retry-after": "0" }, body: { status: 429, message: "slow down" } },
+    { body: { date: "2026-11-19", base: "USD", quote: "IDR", rate: 18237 } },
+  ]);
+  assert.equal(calls.length, 2);
+  assert.equal(result.data.rate, 18237);
+});

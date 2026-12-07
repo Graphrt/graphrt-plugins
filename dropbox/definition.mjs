@@ -14,6 +14,7 @@
  * exposure) and temporary links (bearer download URLs) are node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { foldIntoApiArg } from "./lib/dropbox-api-arg.mjs";
 import { guardToolPaths, PATH_ALLOWLIST_ENV } from "./lib/path-policy.mjs";
 
@@ -211,4 +212,11 @@ const wrappers = {
   api_request: (operation) => ({ ...operation, description: `${operation.description} Every Dropbox endpoint is a POST (method "POST", JSON body), so this works from workflow nodes only.` }),
 };
 
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+const guardedDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => wrappers[operation.name]?.(operation) ?? operation) };
+
+// Tool effects: nothing here sends to people or pays. Uploads, folders, move and copy change files the account keeps
+// (`write`); delete, shared links and temporary links are node only and so have no effects.
+export const pluginDefinition = withToolEffects(guardedDefinition, {
+  read: ["get_current_account", "get_space_usage", "list_folder", "list_folder_continue", "get_metadata", "search", "search_continue", "download_file", "api_request"],
+  write: ["upload_file", "create_folder", "move", "copy"],
+});

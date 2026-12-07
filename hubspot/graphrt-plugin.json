@@ -2,6 +2,7 @@
   "name": "hubspot",
   "version": "0.1.0",
   "description": "HubSpot CRM (API 2026-09): contacts, companies, deals, tickets and other objects (list, get, search, create, update), associations, notes, properties, pipelines, owners; archiving is node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1049,7 +1050,10 @@
         "required": [
           "object_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_object",
@@ -1116,7 +1120,10 @@
           "object_type",
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_objects",
@@ -1186,7 +1193,10 @@
         "required": [
           "object_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_object",
@@ -1230,7 +1240,10 @@
           "object_type",
           "properties"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_object",
@@ -1275,7 +1288,10 @@
           "object_id",
           "properties"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_associations",
@@ -1342,7 +1358,10 @@
           "from_object_id",
           "to_object_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "associate_objects",
@@ -1403,7 +1422,10 @@
           "to_object_type",
           "to_object_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_note",
@@ -1460,7 +1482,10 @@
         "required": [
           "body"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_properties",
@@ -1494,7 +1519,10 @@
         "required": [
           "object_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_pipelines",
@@ -1514,7 +1542,10 @@
         "required": [
           "object_type"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_owners",
@@ -1542,7 +1573,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_account_details",
@@ -1551,7 +1585,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1586,7 +1623,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

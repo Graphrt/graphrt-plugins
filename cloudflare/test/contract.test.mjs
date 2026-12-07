@@ -108,3 +108,12 @@ test("no parameter uses a key graphrt reserves on workflow nodes", () => {
     assert.deepEqual(clashes, [], operation.name);
   }
 });
+
+test("tool effects: reads are read, DNS create/update are write, and nothing is send or pay", () => {
+  const effectsByTool = new Map(buildManifest(pluginDefinition).tools.map((tool) => [tool.name, tool.effects]));
+  assert.deepEqual(effectsByTool.get("create_dns_record"), ["write"]);
+  assert.deepEqual(effectsByTool.get("update_dns_record"), ["write"]);
+  assert.deepEqual(effectsByTool.get("api_request"), ["read"]);
+  assert.deepEqual(effectsByTool.get("list_dns_records"), ["read"]);
+  for (const [toolName, effects] of effectsByTool) assert.ok(!effects.includes("send") && !effects.includes("pay"), toolName);
+});

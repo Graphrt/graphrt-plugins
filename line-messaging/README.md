@@ -14,7 +14,8 @@ Built with the [declarative REST layer](../docs/declarative-plugins.md): [`defin
 ## Features
 - **Send:** `push_message` (one user, group or room), `reply_message` (with a webhook reply token),
   `multicast_message` (up to 500 users, node only), `broadcast_message` (all friends, node only),
-  `validate_push_messages` (check message objects, sends nothing), `show_loading_animation`
+  `validate_push_messages` (check message objects, sends nothing), `show_loading_animation` (user ids only)
+- **Webhooks:** `verify_webhook_signature` (node only, offline): checks `X-Line-Signature` against the raw body
 - **Users:** `get_profile`, `list_followers` (verified/premium accounts; `next_cursor`)
 - **Groups:** `get_group_summary`, `get_group_member_count`, `get_group_member_profile`
 - **Bot and quota:** `get_bot_info`, `get_quota`, `get_quota_consumption`, `get_push_message_count`
@@ -25,7 +26,9 @@ e.g. `[{"type": "text", "text": "Hello"}]`. Ids are LINE ids from webhook events
 `R...` rooms, 32 hex characters), not LINE ids users show each other. Full reference: [OPERATIONS.md](OPERATIONS.md).
 
 Receiving messages (webhooks) is not part of this plugin: point the channel's webhook at your own endpoint and
-pass `replyToken` and ids from the events into a workflow.
+pass `replyToken` and ids from the events into a workflow. Anyone who knows that URL can post fake events, so
+run `verify_webhook_signature` first with the **raw** request body (not re-serialized JSON) and the `X-Line-Signature`
+header; a mismatch fails with `permission_denied` and the workflow stops.
 
 ## Prerequisites
 - Node.js >= 20, graphrt with plugin support
@@ -40,6 +43,7 @@ graphrt plugin install ./line-messaging
 | Env var | Required | Purpose |
 |---|---|---|
 | `LINE_CHANNEL_ACCESS_TOKEN` | yes | Channel access token (long-lived, or a v2.1 / stateless token you rotate yourself) |
+| `LINE_CHANNEL_SECRET` | for `verify_webhook_signature` | Channel secret (Basic settings tab); never returned or logged |
 | `LINE_TOOL_ALLOW_SEND` | no | `1` lets agent tools use `push_message` and `reply_message` |
 | `LINE_TOOL_RECIPIENT_ALLOWLIST` | for agent pushes | Comma-separated user, group or room ids agent tools may push to (matched exactly; no wildcards) |
 
@@ -86,7 +90,7 @@ LINE_CHANNEL_ACCESS_TOKEN=... graphrt run line-messaging/example.yaml --plugins 
   `LINE_TOOL_RECIPIENT_ALLOWLIST` (unset refuses every agent push).
 - `reply_message` needs only the opt-in (`LINE_TOOL_ALLOW_SEND=1`), not the allowlist: a reply token can only
   answer the chat that sent the event, so there is no recipient to choose.
-- `multicast_message` and `broadcast_message` are node only: they reach many users and spend quota per recipient.
+- `verify_webhook_signature`, `multicast_message` and `broadcast_message` are node only: they reach many users and spend quota per recipient.
 - Workflow nodes are not limited by the opt-in or the allowlist.
 
 ## Errors
@@ -111,6 +115,8 @@ All notable changes to this plugin. Versions match the `line-messaging-v<version
 Manifest version 0.2.0, not released yet.
 
 #### Added
+- `verify_webhook_signature` (node only): checks a webhook's `X-Line-Signature` with `LINE_CHANNEL_SECRET`.
+- `messages` must hold at least one object with a `type`, and `show_loading_animation` needs a user id, both checked before any request.
 - The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`push_message`, `reply_message`). Add `line-messaging/<tool>` to `auto_approve` to skip the question (#120).
 
 #### Changed

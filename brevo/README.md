@@ -71,7 +71,7 @@ BREVO_API_KEY=xkeysib-... graphrt run brevo/example.yaml --plugins .
   update_enabled: true
 ```
 
-- Without `template_id`, `sender_email` (or `sender_id`), `subject` and `html_content` are required.
+- Without `template_id`, `sender_email` (or `sender_id`), `subject` and `html_content` (or `text_content`) are required, and `to` needs at least one recipient; a missing part is refused before any request (`invalid_input`).
 - Recipients are `{email, name?}` objects with plain addresses; display names in `email`, line breaks and
   missing addresses are refused before any request (`invalid_input`).
 - Attribute names are upper case and must already exist in the account.

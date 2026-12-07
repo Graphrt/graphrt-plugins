@@ -23,3 +23,4 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `broadcast_message` | Send messages to every friend of the bot (each recipient counts toward the quota) | **messages**, notification_disabled |
 | `show_loading_animation` | Show a typing/loading indicator in a one-on-one chat while the bot prepares a reply | **chat_id**, loading_seconds |
 | `api_request` | Call any LINE Messaging API endpoint that has no dedicated operation, e.g. path "/v2/bot/info". Only the API's own host is allowed. | method, **path**, query, body |
+| `verify_webhook_signature` | Check that a webhook delivery really comes from LINE: pass the raw request body and the X-Line-Signature header; fails with permission_denied when they do not match. Needs LINE_CHANNEL_SECRET (Channel secret, Basic settings tab of the channel). Sends nothing to LINE | **body**, **signature** |
