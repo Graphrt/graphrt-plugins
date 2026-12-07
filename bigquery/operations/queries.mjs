@@ -110,13 +110,18 @@ function createJobId() {
   return `graphrt_${randomUUID().replaceAll("-", "_")}`;
 }
 
+// "Already Exists: Job my-project:asia-southeast1.graphrt_x" names the location the first insert used; without it a job outside US/EU cannot be read back.
+function readLocationFromDuplicateMessage(message) {
+  return /Job [^\s:]+(?::[^\s:]+)?:([A-Za-z][A-Za-z0-9-]{1,40})\./.exec(message)?.[1];
+}
+
 async function insertQueryJob(client, { projectId, jobId, location, configuration, labels, signal }) {
   const body = { jobReference: { projectId, jobId, location }, configuration: { query: configuration, labels } };
   try {
     const job = await client.request({ method: "POST", path: `/projects/${pathSegment(projectId)}/jobs`, json: body, signal, idempotent: true });
     return job.jobReference?.location ?? location;
   } catch (insertError) {
-    if (insertError instanceof PluginError && /API error 409/.test(insertError.message)) return location;
+    if (insertError instanceof PluginError && /API error 409/.test(insertError.message)) return location ?? readLocationFromDuplicateMessage(insertError.message);
     throw insertError;
   }
 }

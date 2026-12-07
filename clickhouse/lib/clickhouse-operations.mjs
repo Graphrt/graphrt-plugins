@@ -21,6 +21,8 @@ const MAX_QUERY_SECONDS = 120;
 /** Largest max_result_bytes an agent tool may ask for (nodes: up to 100 MB). */
 export const TOOL_MAX_RESULT_BYTES = 10 * 1024 * 1024;
 const REQUEST_MARGIN_MS = 10000;
+/** Largest insert body: a bigger one is split into batches by the caller instead of exhausting server memory. */
+const MAX_INSERT_BODY_BYTES = 32 * 1024 * 1024;
 const READONLY_SETTING_REFUSAL = /Code: 164\. DB::Exception: .*Cannot modify '[^']+' setting in readonly mode/;
 const UNKNOWN_OUTCOME_NOTE = " (outcome unknown: the write may have been applied; check before retrying)";
 const TEXT_SQL = { "content-type": "text/plain; charset=utf-8" };
@@ -80,6 +82,12 @@ function databaseQuery(database) {
   return database ? { database } : {};
 }
 
+function assertNotBlank(value, label) {
+  if (typeof value === "string" && value.trim() === "") {
+    throw new PluginError(`\`${label}\` must not be empty or only spaces`, { kind: "invalid_input" });
+  }
+}
+
 function shapeForSource(data, source) {
   return source === "tool" ? truncateForTool(data, DEFAULT_TOOL_OUTPUT) : data;
 }
@@ -103,6 +111,7 @@ const queryOperation = {
   ),
   run: async (context) => {
     const { args } = context;
+    assertNotBlank(args.sql, "sql");
     assertToolResultBytes(args, context.source);
     const request = { body: args.sql, idempotent: false, seconds: args.max_execution_time };
     const baseQuery = { default_format: "JSON", ...databaseQuery(args.database), ...buildParameterQuery(args.parameters) };
@@ -193,9 +202,14 @@ const insertRowsOperation = {
       throw new PluginError(`\`insert_rows\` is disabled for agent tools; set ${WRITE_OPT_IN_ENV}=1 to allow it, or use a workflow node`, { kind: "permission_denied" });
     }
     if (args.rows.length === 0) throw new PluginError("`rows` must have at least one row", { kind: "invalid_input" });
+    assertNotBlank(args.table, "table");
+    if (args.database !== undefined) assertNotBlank(args.database, "database");
     const target = args.database ? `${quoteIdentifier(args.database)}.${quoteIdentifier(args.table)}` : quoteIdentifier(args.table);
     const query = { query: `INSERT INTO ${target} FORMAT JSONEachRow`, max_execution_time: args.max_execution_time, allow_ddl: 0 };
     const body = args.rows.map((row) => JSON.stringify(row)).join("\n");
+    if (Buffer.byteLength(body) > MAX_INSERT_BODY_BYTES) {
+      throw new PluginError(`The rows are larger than ${MAX_INSERT_BODY_BYTES / 1024 / 1024} MB; insert them in smaller batches`, { kind: "invalid_input" });
+    }
     try {
       const { summary } = await sendSql(context, { query, body, idempotent: false, seconds: args.max_execution_time, headers: { "content-type": "application/x-ndjson" } });
       return { data: { written_rows: summary ? Number(summary.written_rows) : null, summary } };
@@ -226,6 +240,7 @@ const executeOperation = {
   parameters: schema({ sql: sqlParam, parameters: parametersParam, database: databaseParam, max_execution_time: secondsParam(60) }, ["sql"]),
   run: async (context) => {
     const { args } = context;
+    assertNotBlank(args.sql, "sql");
     const query = { default_format: "JSON", ...databaseQuery(args.database), ...buildParameterQuery(args.parameters), max_execution_time: args.max_execution_time, wait_end_of_query: 1 };
     const { body, summary } = await sendSql(context, { query, body: args.sql, idempotent: false, seconds: args.max_execution_time });
     return { data: { result: body, summary } };

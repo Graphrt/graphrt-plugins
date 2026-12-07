@@ -78,7 +78,8 @@ user input into an expression.
 ## Safety
 - **Agent tools are read-only by default:** `list_tables`, `describe_table`, `get_item`, `query`, `scan` and
   `batch_get_items` are tools. `put_item` and `update_item` are refused for tools unless
-  `DYNAMODB_TOOL_ALLOW_WRITES=1`. `delete_item` is node only.
+  `DYNAMODB_TOOL_ALLOW_WRITES=1`. `delete_item` is node only. Tools carry effects (`read` for the six reads, `write` for `put_item`/`update_item`),
+  so graphrt 0.7.0 or newer is required.
 - **Table allowlist:** `DYNAMODB_ALLOWED_TABLES` limits every agent tool call to the listed tables, and
   `list_tables` shows tools only those. Table ARNs (which can name another account's table) are refused for tools
   unless listed, even without the allowlist.

@@ -217,3 +217,34 @@ test("tool query results are truncated, node results are not", async () => {
   const node = await run("query", { sql: "SELECT 1" }, { source: "node", responses: [{ body: bigResult }] });
   assert.equal(node.output.data.data.length, 5000);
 });
+
+test("a blank sql, table or database name is refused locally with a plain message, before any request", async () => {
+  for (const [operationName, args] of [
+    ["query", { sql: "   " }],
+    ["execute", { sql: "\n\t" }],
+    ["insert_rows", { table: "  ", rows: [{ id: 1 }] }],
+    ["insert_rows", { table: "events", database: "  ", rows: [{ id: 1 }] }],
+  ]) {
+    const { error, calls } = await run(operationName, args, { source: "node" });
+    assert.equal(error?.kind, "invalid_input", `${operationName} ${JSON.stringify(args)}`);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("a query parameter value that is null or an object names the parameter in the error", async () => {
+  const { error, calls } = await run("query", { sql: "SELECT {a:String}", parameters: { a: null } });
+  assert.equal(error?.kind, "invalid_input");
+  assert.match(error.message, /"a"/);
+  assert.equal(calls.length, 0);
+});
+
+test("insert_rows refuses a body over 32 MB before sending anything, and says to split the rows", async () => {
+  const bigRow = { blob: "x".repeat(1024 * 1024) };
+  const { error, calls } = await run("insert_rows", { table: "events", rows: Array.from({ length: 33 }, () => bigRow) }, { source: "node" });
+  assert.equal(error?.kind, "invalid_input");
+  assert.match(error.message, /32 MB/);
+  assert.match(error.message, /smaller batches/);
+  assert.equal(calls.length, 0);
+  const { calls: okCalls } = await run("insert_rows", { table: "events", rows: Array.from({ length: 30 }, () => bigRow) }, { source: "node", responses: [{ body: "" }] });
+  assert.equal(okCalls.length, 1);
+});

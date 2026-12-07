@@ -2,6 +2,7 @@
   "name": "firestore",
   "version": "0.1.0",
   "description": "Google Cloud Firestore: get, list and query documents with plain JSON values, create and update (agents opt-in), delete (node only)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -431,7 +432,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_documents",
@@ -480,7 +484,10 @@
         "required": [
           "collection_path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "run_query",
@@ -551,7 +558,10 @@
         "required": [
           "collection_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_document",
@@ -586,7 +596,10 @@
           "collection_path",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_document",
@@ -635,7 +648,10 @@
           "path",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

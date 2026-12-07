@@ -2,7 +2,7 @@
  * Document operations: get, list, run_query (reads); create and update (agent tools opt-in); delete (node only).
  */
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
-import { assertToolWriteAllowed } from "../lib/client.mjs";
+import { assertToolWriteAllowed, TOOL_WRITES_VARIABLE } from "../lib/client.mjs";
 import { checkCollectionPath, checkDocumentPath } from "../lib/document-paths.mjs";
 import { decodeDocument, encodeFields, quoteFieldPath } from "../lib/firestore-values.mjs";
 import { capDocument, capDocuments } from "../lib/result-cap.mjs";
@@ -119,6 +119,7 @@ export const documentOperations = [
   },
   {
     name: "create_document",
+    toolOptInEnv: TOOL_WRITES_VARIABLE,
     title: "Create document",
     description: "Create a document in a collection (with document_id, or an auto id); fails if it already exists (as an agent tool only when FIRESTORE_TOOL_ALLOW_WRITES=1)",
     parameters: {
@@ -144,6 +145,7 @@ export const documentOperations = [
   },
   {
     name: "update_document",
+    toolOptInEnv: TOOL_WRITES_VARIABLE,
     title: "Update document",
     description: "Update a document: merge (default) sets only the given top-level fields and removes delete_fields; merge false replaces the whole document (as an agent tool only when FIRESTORE_TOOL_ALLOW_WRITES=1)",
     parameters: {

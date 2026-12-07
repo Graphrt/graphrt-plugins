@@ -2,6 +2,7 @@
   "name": "dynamodb",
   "version": "0.1.0",
   "description": "Amazon DynamoDB (SigV4): list and describe tables, get, query, scan and batch-get items with plain JSON values, put/update (agents opt-in) and delete (node only)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -104,7 +105,7 @@
     },
     {
       "kind": "dynamodb.get_item",
-      "title": "Get item",
+      "title": "Get one item",
       "description": "Read one item by its primary key; data.item is null when it does not exist",
       "category": "integration",
       "config_schema": {
@@ -166,7 +167,7 @@
     },
     {
       "kind": "dynamodb.query",
-      "title": "Query",
+      "title": "Find items by key",
       "description": "Query items by partition key (and optional sort key condition) on a table or index, one page with next_cursor",
       "category": "integration",
       "config_schema": {
@@ -257,7 +258,7 @@
     },
     {
       "kind": "dynamodb.scan",
-      "title": "Scan",
+      "title": "Scan whole table",
       "description": "Scan a table or index page by page (reads every item: prefer query), with optional filter and next_cursor",
       "category": "integration",
       "config_schema": {
@@ -632,7 +633,10 @@
             "description": "next_cursor from the previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_table",
@@ -649,7 +653,10 @@
         "required": [
           "table"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_item",
@@ -693,7 +700,10 @@
           "table",
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query",
@@ -766,7 +776,10 @@
           "table",
           "key_condition_expression"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "scan",
@@ -828,7 +841,10 @@
         "required": [
           "table"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "batch_get_items",
@@ -876,7 +892,10 @@
           "table",
           "keys"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "put_item",
@@ -924,7 +943,10 @@
           "table",
           "item"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_item",
@@ -985,7 +1007,10 @@
           "key",
           "update_expression"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

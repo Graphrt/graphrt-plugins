@@ -13,6 +13,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withRecordChecks } from "./lib/record-checks.mjs";
 import {
   authorizeWithOptionalToken,
   CHROMA_AUTH_HEADER_ENV,
@@ -249,4 +250,4 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
   reason: "agent tools may only read collection metadata of the configured database; use a workflow node",
 });
 
-export const pluginDefinition = { ...guardedDefinition, resolveAccessToken: resolveOptionalToken };
+export const pluginDefinition = { ...withRecordChecks(guardedDefinition), resolveAccessToken: resolveOptionalToken };

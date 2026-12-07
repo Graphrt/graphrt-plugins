@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pluginDefinition } from "../definition.mjs";
-import { airtableError, BASE_ID, OTHER_BASE_ID, RECORD_ID, RECORD_ID_2, runWithResponses, TEST_ENVIRONMENT } from "./helpers.mjs";
+import { airtableError, BASE_ID, isInvalidInput, OTHER_BASE_ID, RECORD_ID, RECORD_ID_2, runWithResponses, TEST_ENVIRONMENT } from "./helpers.mjs";
 
 // Each case: operation + args -> the single request: method, decoded path (after /v0), query subset, full json when given.
 const REQUEST_CASES = [
@@ -179,5 +179,14 @@ test("allowed bases: AIRTABLE_BASE_ID, AIRTABLE_TOOL_ALLOWED_BASES, * and nodes"
     assert.equal(calls.length, 1, path);
   }
   const nodeRequest = await runWithResponses("api_request", { path: `/${OTHER_BASE_ID}/T` }, [{ body: {} }], { source: "node" });
+  assert.equal(nodeRequest.calls.length, 1);
+});
+
+test("a restricted tool api_request refuses encoded slashes and backslashes that could hop to another base", async () => {
+  const paths = [`/meta/bases/x%2F${OTHER_BASE_ID}/tables`, `/${BASE_ID}%2F..%2F${OTHER_BASE_ID}/T`, `/${BASE_ID}%5C${OTHER_BASE_ID}/T`];
+  for (const path of paths) {
+    await assert.rejects(runWithResponses("api_request", { path }, []), (error) => isInvalidInput(error) && /encoded slashes/.test(error.message), path);
+  }
+  const nodeRequest = await runWithResponses("api_request", { path: `/${BASE_ID}%2Fx` }, [{ body: {} }], { source: "node" });
   assert.equal(nodeRequest.calls.length, 1);
 });

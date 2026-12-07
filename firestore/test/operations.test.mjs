@@ -179,3 +179,19 @@ test("FIRESTORE_DATABASE selects a named database", async () => {
   const { calls } = await runFirestore("get_document", { path: "users/u1" }, { environment: { ...ENVIRONMENT, FIRESTORE_DATABASE: "analytics-db" } });
   assert.equal(calls[0].url, "https://firestore.googleapis.com/v1/projects/my-project/databases/analytics-db/documents/users/u1");
 });
+
+test("tool effects: reads are read, create/update are write, delete stays node only", () => {
+  const effectsByName = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.effects]));
+  assert.deepEqual(effectsByName, {
+    get_document: ["read"],
+    list_documents: ["read"],
+    run_query: ["read"],
+    create_document: ["write"],
+    update_document: ["write"],
+    delete_document: undefined,
+  });
+  const gates = Object.fromEntries(pluginDefinition.operations.map((operation) => [operation.name, operation.toolOptInEnv]));
+  assert.equal(gates.create_document, "FIRESTORE_TOOL_ALLOW_WRITES");
+  assert.equal(gates.update_document, "FIRESTORE_TOOL_ALLOW_WRITES");
+  assert.equal(gates.get_document, undefined);
+});

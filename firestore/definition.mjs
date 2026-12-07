@@ -5,11 +5,12 @@
  *
  * Agent tools read; create/update need FIRESTORE_TOOL_ALLOW_WRITES=1; delete is node only.
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createFirestoreClient, SETTING_VARIABLES } from "./lib/client.mjs";
 import { GOOGLE_AUTH_ENV, resolveGoogleCredentials } from "./lib/google-auth.mjs";
 import { documentOperations } from "./operations/documents.mjs";
 
-export const pluginDefinition = {
+const definition = {
   name: "firestore",
   version: "0.1.0",
   description: "Google Cloud Firestore: get, list and query documents with plain JSON values, create and update (agents opt-in), delete (node only)",
@@ -20,3 +21,9 @@ export const pluginDefinition = {
   createClient: createFirestoreClient,
   operations: documentOperations,
 };
+
+// Writes are gated by FIRESTORE_TOOL_ALLOW_WRITES inside the operations; effects tell the host which tools change data.
+export const pluginDefinition = withToolEffects(definition, {
+  read: ["get_document", "list_documents", "run_query"],
+  write: ["create_document", "update_document"],
+});

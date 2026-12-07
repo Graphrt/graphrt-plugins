@@ -86,7 +86,7 @@ async function batchGet({ client, args, signal }) {
 export const itemOperations = [
   {
     name: "get_item",
-    title: "Get item",
+    title: "Get one item",
     description: "Read one item by its primary key; data.item is null when it does not exist",
     parameters: {
       type: "object",
@@ -107,7 +107,7 @@ export const itemOperations = [
   },
   {
     name: "query",
-    title: "Query",
+    title: "Find items by key",
     description: "Query items by partition key (and optional sort key condition) on a table or index, one page with next_cursor",
     parameters: {
       type: "object",
@@ -131,7 +131,7 @@ export const itemOperations = [
   },
   {
     name: "scan",
-    title: "Scan",
+    title: "Scan whole table",
     description: "Scan a table or index page by page (reads every item: prefer query), with optional filter and next_cursor",
     parameters: {
       type: "object",
