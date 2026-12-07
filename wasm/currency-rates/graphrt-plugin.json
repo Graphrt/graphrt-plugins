@@ -1,6 +1,6 @@
 {
   "name": "currency-rates",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Exchange rates from Frankfurter (ECB and other central banks, no API key): latest, historical, time series, pair rates and conversion (WebAssembly build)",
   "license": "Apache-2.0",
   "runtime": "wasm",

@@ -95,7 +95,7 @@ const listProviders = {
 
 export const restDefinition = defineRestPlugin({
   name: "currency-rates",
-  version: "1.0.0",
+  version: "1.0.1",
   description: "Exchange rates from Frankfurter (ECB and other central banks, no API key): latest, historical, time series, pair rates and conversion",
   apiName: "Frankfurter API",
   baseUrl: "https://api.frankfurter.dev",
@@ -147,6 +147,77 @@ function describeConversion(amount, pairRate) {
   return { amount, from: String(pairRate.base).toUpperCase(), to: String(pairRate.quote).toUpperCase(), date: pairRate.date, rate: pairRate.rate, result };
 }
 
+/**
+ * Which arguments of each operation are currency codes, lists of currency codes or dates. Checked before any request,
+ * so a typo gets a clear message at once instead of an error from the API (or a strange path). The WebAssembly build
+ * (wasm/crates/currency-rates/src/lib.rs) has the same table and the same messages.
+ */
+const INPUT_RULES = {
+  get_latest_rates: { currencies: ["base"], currencyLists: ["quotes"], dates: [] },
+  get_historical_rates: { currencies: ["base"], currencyLists: ["quotes"], dates: ["date"] },
+  get_rate_time_series: { currencies: ["base"], currencyLists: ["quotes"], dates: ["from", "to"] },
+  get_pair_rate: { currencies: ["base", "quote"], currencyLists: [], dates: ["date"] },
+  get_currency: { currencies: ["code"], currencyLists: [], dates: [] },
+  convert: { currencies: ["from", "to"], currencyLists: [], dates: ["date"] },
+};
+const CURRENCY_CODE_PATTERN = /^[A-Za-z]{3}$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Whether a text is a real calendar date written YYYY-MM-DD (2024-02-29 yes, 2023-02-29 and 2026-13-01 no).
+ *
+ * @param text - Candidate (string)
+ * @returns True for a real date (boolean)
+ */
+export function isRealDate(text) {
+  const match = DATE_PATTERN.exec(text);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function currencyProblem(name, value) {
+  return typeof value === "string" && !CURRENCY_CODE_PATTERN.test(value)
+    ? new PluginError(`\`${name}\` must be a 3-letter currency code such as USD or IDR`, { kind: "invalid_input" })
+    : null;
+}
+
+/**
+ * Checks the currency codes and dates of one call.
+ *
+ * @param operationName - Operation name (string)
+ * @param args - Arguments after schema validation (object)
+ * @throws PluginError - `invalid_input` with a message a person can act on
+ */
+export function checkCurrencyInputs(operationName, args) {
+  const rules = INPUT_RULES[operationName];
+  if (!rules) return;
+  for (const name of rules.currencies) {
+    const problem = currencyProblem(name, args[name]);
+    if (problem) throw problem;
+  }
+  for (const name of rules.currencyLists) {
+    for (const [index, code] of (Array.isArray(args[name]) ? args[name] : []).entries()) {
+      const problem = currencyProblem(`${name}[${index}]`, code);
+      if (problem) throw problem;
+    }
+  }
+  for (const name of rules.dates) {
+    const value = args[name];
+    if (typeof value === "string" && value !== "" && !isRealDate(value)) {
+      throw new PluginError(`\`${name}\` must be a real date written as YYYY-MM-DD, for example 2026-11-23`, { kind: "invalid_input" });
+    }
+  }
+}
+
+function withInputChecks(operation) {
+  return { ...operation, run: (context) => {
+    checkCurrencyInputs(operation.name, context.args);
+    return operation.run(context);
+  } };
+}
+
 const pairRateOperation = restDefinition.operations.find((operation) => operation.name === "get_pair_rate");
 
-export const pluginDefinition = { ...restDefinition, operations: [...restDefinition.operations, createConvertOperation(pairRateOperation)] };
+export const pluginDefinition = { ...restDefinition, operations: [...restDefinition.operations, createConvertOperation(pairRateOperation)].map(withInputChecks) };
