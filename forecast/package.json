@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-forecast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "graphrt plugin: forecast the next periods of sales or demand from past numbers, offline",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

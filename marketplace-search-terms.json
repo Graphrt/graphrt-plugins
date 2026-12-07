@@ -615,6 +615,25 @@
     "kirim pengingat pembayaran lewat WhatsApp"
    ]
   },
+  "forecast": {
+   "id": [
+    "prakiraan penjualan",
+    "forecast",
+    "proyeksi",
+    "prediksi omzet",
+    "tren penjualan",
+    "musiman"
+   ],
+   "en": [
+    "sales forecast",
+    "demand forecast",
+    "time series",
+    "trend"
+   ],
+   "examples": [
+    "prediksi penjualan 3 bulan ke depan dari data 8 bulan terakhir"
+   ]
+  },
   "garment-segment": {
    "id": [
     "potong pakaian dari foto",
@@ -1101,6 +1120,32 @@
    ],
    "examples": [
     "ubah foto produk jadi video pendek"
+   ]
+  },
+  "kpi-analytics": {
+   "id": [
+    "kpi",
+    "target vs aktual",
+    "lampu hijau merah",
+    "bandingkan bulan lalu",
+    "anomali",
+    "angka janggal",
+    "pareto",
+    "analisis abc",
+    "laporan bulanan"
+   ],
+   "en": [
+    "kpi",
+    "target status",
+    "period comparison",
+    "anomaly detection",
+    "pareto",
+    "abc analysis"
+   ],
+   "examples": [
+    "apakah omzet bulan ini on target",
+    "produk mana yang menyumbang 80 persen penjualan",
+    "cari angka penjualan harian yang janggal"
    ]
   },
   "lazada": {
@@ -1691,6 +1736,25 @@
    ],
    "examples": [
     "hitung ongkir 2 kg dari Bandung ke Medan"
+   ]
+  },
+  "reconcile": {
+   "id": [
+    "rekonsiliasi",
+    "rekening koran",
+    "mutasi bank",
+    "cocokkan pembayaran",
+    "invoice belum dibayar",
+    "transaksi ganda"
+   ],
+   "en": [
+    "bank reconciliation",
+    "match payments to invoices",
+    "duplicate transactions"
+   ],
+   "examples": [
+    "cocokkan mutasi bank bulan ini dengan invoice",
+    "cari transaksi yang tercatat dua kali"
    ]
   },
   "redis": {

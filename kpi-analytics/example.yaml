@@ -1,0 +1,14 @@
+# Are we on target part-way through the month? Offline, no account needed.
+#   graphrt run kpi-analytics/example.yaml --plugins .
+version: "1"
+name: kpi-analytics-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: status, type: kpi-analytics.target_status, actual: 62000000, target: 150000000, elapsed_percent: 40 }
+    - id: answer
+      type: answer
+      answer: "{{#status.data.status#}} light: {{#status.data.attainment_percent#}}% of target, projected {{#status.data.pace.projected_at_period_end#}} by period end."
+  edges:
+    - { source: start, target: status }
+    - { source: status, target: answer }

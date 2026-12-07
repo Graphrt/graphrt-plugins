@@ -195,6 +195,11 @@
     "tos_risk": "high",
     "tos_notes": "Fonnte calls itself unofficial and WhatsApp Web based, and warns that bans can happen whatever you do. Prefer whatsapp-api or an official BSP."
   },
+  "forecast": {
+    "status": "stable",
+    "reason": "Local only and deterministic; known series (lines, seasons) forecast exactly and the example ran live on 2026-12-07.",
+    "tos_risk": "none"
+  },
   "garment-segment": {
     "status": "beta",
     "reason": "Local only; unit-tested with stub models, checked with the pinned models on 24 generated outfit photos plus 12 held-out ones (gamis, abaya, dark shoes, crossbody bags, backpacks) and end to end through graphrt serve.",
@@ -348,6 +353,11 @@
   "kling": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "tos_risk": "none"
+  },
+  "kpi-analytics": {
+    "status": "stable",
+    "reason": "Local only and deterministic; checked against hand-computed statistics and the example ran live on 2026-12-07.",
     "tos_risk": "none"
   },
   "lazada": {
@@ -552,6 +562,11 @@
   "rajaongkir": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "tos_risk": "none"
+  },
+  "reconcile": {
+    "status": "stable",
+    "reason": "Local only and deterministic; matching rules tested with hand-made statements and the example ran live on 2026-12-07.",
     "tos_risk": "none"
   },
   "redis": {
