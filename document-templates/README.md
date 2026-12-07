@@ -433,7 +433,7 @@ then drawn with it. A character that no font has is an error that names it, neve
   with several hard links are refused, and a file outside the allowlist gets the same `not_found` as a missing
   one. Images must be PNG or JPEG by content (a logo chosen
   with `look` or a brand also at most 2 MB and 4000 pixels a side), backgrounds and forms PDFs by content, Word files plain `.docx`
-  or `.dotx` (no macros), checked for zip bombs before unpacking. `DOCUMENT_TEMPLATES_FONTS` is configuration, not an
+  or `.dotx` (no macros), checked for zip bombs before unpacking (a zip that lies about its sizes is stopped by the memory budget below). `DOCUMENT_TEMPLATES_FONTS` is configuration, not an
   argument, so those files may be anywhere.
 - **Outputs:** every part of a folder or file name is reduced to a plain name, so no value can add a folder level
   or leave the output folder. Folders are created one level at a time under the real output folder and
@@ -467,7 +467,9 @@ then drawn with it. A character that no font has is an error that names it, neve
   what a tool could also pass to `render_pdf`, `fill_docx` or `fill_pdf_form` directly, and every document's result names the brand it used.
   `if_exists: overwrite` is for workflow nodes only; a tool call that asks for it gets `permission_denied`.
   `next_number` uses up a number each time it is called without `preview`; `render_pdf` with `number_pattern`
-  uses one only for a saved PDF. `check_values` reads only.
+  uses one only for a saved PDF. `check_values` reads only. The tool list tells graphrt which tools only read
+  (`list_templates`, `describe_template`, `show_brand`, `check_values`) and which write (the other six); none
+  sends or pays, so no agent approval gate applies.
 
 ## Errors
 | Kind | When |

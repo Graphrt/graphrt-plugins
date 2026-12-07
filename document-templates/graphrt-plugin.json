@@ -2,6 +2,7 @@
   "name": "document-templates",
   "version": "0.7.1",
   "description": "Invoices and other documents from templates, fully local: a ready-made invoice with your logo, colour and wording or your own layout to PDF, fillable PDF forms and Word templates filled in, saved in tidy folders with running numbers",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -643,7 +644,10 @@
             "description": "Language of the messages you read: en (English) or id (Indonesian). Default: the language of your saved brand, else English"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_template",
@@ -675,7 +679,10 @@
             "description": "Language of the messages you read: en (English) or id (Indonesian). Default: the language of your saved brand, else English"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "save_template_copy",
@@ -701,7 +708,10 @@
             "description": "Language of the messages you read: en (English) or id (Indonesian). Default: the language of your saved brand, else English"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "next_number",
@@ -739,7 +749,10 @@
             "description": "Language of the messages you read: en (English) or id (Indonesian). Default: the language of your saved brand, else English"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "save_brand",
@@ -782,7 +795,10 @@
             "description": "Start again: forget everything saved for this brand before and keep only what this call gives"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "show_brand",
@@ -804,7 +820,10 @@
             "description": "Language of the messages you read: en (English) or id (Indonesian). Default: the language of your saved brand, else English"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "check_values",
@@ -878,7 +897,10 @@
             "description": "What to do when a document with this name is already there: error (keep it and report the problem; the default), number (keep both: the new one is saved as name-2, name-3, ...) or overwrite (replace it; only a step of a saved agent may do this, never a request made in chat)"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "render_pdf",
@@ -952,7 +974,10 @@
             "description": "What to do when a document with this name is already there: error (keep it and report the problem; the default), number (keep both: the new one is saved as name-2, name-3, ...) or overwrite (replace it; only a step of a saved agent may do this, never a request made in chat)"
           }
         }
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "fill_pdf_form",
@@ -1027,7 +1052,10 @@
         "required": [
           "template"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "fill_docx",
@@ -1084,7 +1112,10 @@
         "required": [
           "template"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

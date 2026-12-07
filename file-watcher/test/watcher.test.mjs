@@ -220,3 +220,79 @@ test("FILE_WATCHER_MAX_ENTRIES also counts entries the name_pattern skips", asyn
     assert.equal(data.entry_count, 0);
   });
 });
+
+test("settle_ms waits until a file that is still growing stops changing", async () => {
+  const onSleep = async (sleepCount, { watched }) => {
+    if (sleepCount === 1) await touch(join(watched, "big.csv"), "a");
+    if (sleepCount === 2) await touch(join(watched, "big.csv"), "abc");
+  };
+  await withWatcher({ onSleep }, async ({ runOperation, clock }) => {
+    const { data } = await runOperation("wait_for_change", { path: ".", timeout_seconds: 30, poll_interval_ms: 500, settle_ms: 200 }, AS_TOOL);
+    assert.equal(data.changed, true);
+    assert.equal(data.settled, true);
+    assert.equal(data.added[0].size_bytes, 3);
+    assert.deepEqual(clock.sleeps, [500, 200, 200]);
+  });
+});
+
+test("settle_ms gives up after a bounded number of rescans and says settled: false", async () => {
+  let counter = 0;
+  const onSleep = async (sleepCount, { watched }) => {
+    if (sleepCount >= 1) await touch(join(watched, "log.txt"), "x".repeat((counter += 1)));
+  };
+  await withWatcher({ onSleep }, async ({ runOperation, clock }) => {
+    const { data } = await runOperation("wait_for_change", { path: ".", timeout_seconds: 30, poll_interval_ms: 500, settle_ms: 100 }, AS_TOOL);
+    assert.equal(data.changed, true);
+    assert.equal(data.settled, false);
+    assert.equal(clock.sleeps.length, 1 + 5);
+  });
+});
+
+test("settle_ms 0 (default) returns at the first change; out-of-range values are refused", async () => {
+  const onSleep = async (sleepCount, { watched }) => {
+    if (sleepCount === 1) await touch(join(watched, "a.txt"), "x");
+  };
+  await withWatcher({ onSleep }, async ({ runOperation, clock }) => {
+    const { data } = await runOperation("wait_for_change", { path: ".", timeout_seconds: 30, poll_interval_ms: 500 }, AS_TOOL);
+    assert.equal(data.settled, true);
+    assert.deepEqual(clock.sleeps, [500]);
+    await assert.rejects(runOperation("wait_for_change", { path: ".", settle_ms: 999999 }, AS_TOOL), { kind: "invalid_input" });
+  });
+});
+
+test("comparison_incomplete is set when a snapshot was cut at FILE_WATCHER_MAX_ENTRIES", async () => {
+  await withWatcher({ environment: { FILE_WATCHER_MAX_ENTRIES: "10" } }, async ({ runOperation, watched }) => {
+    for (let index = 0; index < 15; index += 1) await touch(join(watched, `f-${String(index).padStart(2, "0")}.txt`), "x");
+    const { data: first } = await runOperation("snapshot", { path: "." }, AS_TOOL);
+    const { data } = await runOperation("list_changes", { cursor: first.cursor }, AS_TOOL);
+    assert.equal(data.truncated, true);
+    assert.equal(data.comparison_incomplete, true);
+    const { data: small } = await runOperation("snapshot", { path: ".", name_pattern: "nothing" }, AS_TOOL);
+    assert.equal(small.truncated, true);
+  });
+});
+
+test("max_changes caps the listed changes and flags changes_truncated", async () => {
+  await withWatcher({}, async ({ runOperation, watched }) => {
+    const { data: first } = await runOperation("snapshot", { path: "." }, AS_TOOL);
+    for (let index = 0; index < 5; index += 1) await touch(join(watched, `n-${index}.txt`), "x");
+    const { data } = await runOperation("list_changes", { cursor: first.cursor, max_changes: 2 }, AS_TOOL);
+    assert.equal(data.added.length, 2);
+    assert.equal(data.changes_truncated, true);
+    assert.equal(data.comparison_incomplete, false);
+  });
+});
+
+test("numbers given as strings are accepted and non-numbers refused", async () => {
+  await withWatcher({}, async ({ runOperation }) => {
+    const { data } = await runOperation("snapshot", { path: ".", max_depth: "2" }, AS_TOOL);
+    assert.equal(data.entry_count, 0);
+    await assert.rejects(runOperation("snapshot", { path: ".", max_depth: "deep" }, AS_TOOL), { kind: "invalid_input" });
+  });
+});
+
+test("allowed directories that do not exist give setup_required, not a misleading not_found", async () => {
+  await withWatcher({ environment: { FILE_WATCHER_ALLOWED_DIRS: "/nonexistent-graphrt-dir-xyz" } }, async ({ runOperation }) => {
+    await assert.rejects(runOperation("snapshot", { path: "." }, AS_TOOL), { kind: "setup_required" });
+  });
+});

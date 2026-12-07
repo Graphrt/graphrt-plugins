@@ -21,7 +21,9 @@ function isInsideOrEqual(candidatePath, roots) {
 async function realRoots(client) {
   if (client.settings.allowedDirectories.length === 0) throw setupRequired(`Set ${ALLOWED_DIRS_VARIABLE} to the directories (comma-separated, absolute or ~/...) that may be watched`);
   const resolved = await Promise.all(client.settings.allowedDirectories.map((directory) => client.fileSystem.realpath(directory).catch(() => null)));
-  return resolved.filter(Boolean);
+  const existing = resolved.filter(Boolean);
+  if (existing.length === 0) throw setupRequired(`None of the directories in ${ALLOWED_DIRS_VARIABLE} exist or can be read; check the spelling and permissions`);
+  return existing;
 }
 
 /**

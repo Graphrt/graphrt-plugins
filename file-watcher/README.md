@@ -15,6 +15,9 @@ five minutes) for the next change.
 - **`wait_for_change`:** polls every `poll_interval_ms` (default 2000, at least 250) until something changes or
   `timeout_seconds` (default 60, at most 300) pass; returns `changed`, the changes and a new `cursor` either way.
   With a `cursor`, changes made since that cursor are returned at once, so nothing is missed between calls.
+  `settle_ms` (default 0, at most 10000) debounces: after the first change it rescans that many milliseconds apart
+  until nothing changes any more (at most 5 rescans), so a file still being copied is returned finished; the result
+  says `settled: false` when the tree kept changing.
 - **Filters:** `max_depth` (default 5, at most 20), `include_hidden`, `name_pattern` (`*` and `?`, e.g. `*.csv`).
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
@@ -63,7 +66,9 @@ Paths in changes are relative to the watched directory.
 - **Cursors are self-contained** (the snapshot, deflated and base64url-encoded behind `fw1.`), so they survive
   plugin restarts but grow with the tree: about 20–40 bytes per entry. Keep `FILE_WATCHER_MAX_ENTRIES` and the
   scope (`max_depth`, `name_pattern`) small for big trees.
-- A truncated snapshot (`truncated: true`) can report entries past the cap as added or removed; narrow the scope.
+- A truncated snapshot (`truncated: true`) can report entries past the cap as added or removed; the result then has
+  `comparison_incomplete: true`. Narrow the scope.
+- `name_pattern` is case-insensitive.
 
 ## Safety
 - **Allowlist:** the directory is `realpath`'d and must be an allowed directory or inside one (separator-suffixed
@@ -85,7 +90,7 @@ Paths in changes are relative to the watched directory.
 ## Errors
 | Kind | When |
 |------|------|
-| `setup_required` | `FILE_WATCHER_ALLOWED_DIRS` is unset |
+| `setup_required` | `FILE_WATCHER_ALLOWED_DIRS` is unset, or none of its directories exist |
 | `not_found` | The directory is missing or outside the allowed directories (also for a cursor's directory) |
 | `invalid_input` | Not a directory, a damaged or foreign cursor, neither `path` nor `cursor` for a wait |
 | `cancelled` | The call was cancelled or passed the tool deadline |

@@ -8,6 +8,7 @@
  * through a path redactor, so fs messages never reveal paths outside the
  * allowlist.
  */
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createLocalFilesClient } from "./lib/client.mjs";
 import { operationFailed } from "./lib/errors.mjs";
 import { ALL_VARIABLES } from "./lib/settings.mjs";
@@ -22,7 +23,7 @@ import { writeOperations } from "./operations/write.mjs";
  * @returns Plugin definition (object)
  */
 export function createPluginDefinition(dependencies = {}) {
-  return {
+  return withToolEffects({
     name: "local-files",
     version: "0.2.1",
     description: "Local files in allowed directories: list, stat, read (text or base64, capped), search by name or content, and staged writes that never overwrite unless a node asks; deletes are node only",
@@ -32,8 +33,14 @@ export function createPluginDefinition(dependencies = {}) {
     limits: { timeout_ms: 120000, max_concurrency: 8 },
     createClient: ({ environment, workflowDir }) => createLocalFilesClient(environment, { ...dependencies, workflowDir }),
     operations: [...readOperations, ...browseOperations, ...writeOperations].map(withPluginErrors),
-  };
+  }, TOOL_EFFECTS_BY_KIND);
 }
+
+// Every tool reads, except write_file (changes local files); delete_path is node only and has no tool.
+const TOOL_EFFECTS_BY_KIND = {
+  read: ["list_allowed_directories", "stat", "read_file", "list_directory", "search_files"],
+  write: ["write_file"],
+};
 
 // fs errors (EACCES, EIO, ...) become plugin_error with paths outside the allowlist replaced by [path].
 function withPluginErrors(operation) {

@@ -2,6 +2,7 @@
   "name": "local-files",
   "version": "0.2.1",
   "description": "Local files in allowed directories: list, stat, read (text or base64, capped), search by name or content, and staged writes that never overwrite unless a node asks; deletes are node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -333,7 +334,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "stat",
@@ -349,7 +353,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read_file",
@@ -386,7 +393,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_directory",
@@ -419,7 +429,10 @@
             "description": "Most entries to return; `truncated` says when there were more"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_files",
@@ -472,7 +485,10 @@
             "description": "Most matching lines reported per file; `files_with_more_matches` counts files that had more"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "write_file",
@@ -512,7 +528,10 @@
           "path",
           "content"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

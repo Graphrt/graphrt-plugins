@@ -17,7 +17,7 @@
     ]
   },
   "limits": {
-    "timeout_ms": 330000,
+    "timeout_ms": 390000,
     "max_concurrency": 4
   },
   "nodes": [
@@ -131,6 +131,13 @@
             "maximum": 60000,
             "default": 2000,
             "description": "Time between rescans"
+          },
+          "settle_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0,
+            "description": "After a change, keep rescanning this many milliseconds apart until nothing changes any more (at most 5 rescans), so a file still being copied or written is returned finished; 0 returns at the first change"
           },
           "max_depth": {
             "type": "integer",
@@ -252,6 +259,13 @@
             "maximum": 60000,
             "default": 2000,
             "description": "Time between rescans"
+          },
+          "settle_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0,
+            "description": "After a change, keep rescanning this many milliseconds apart until nothing changes any more (at most 5 rescans), so a file still being copied or written is returned finished; 0 returns at the first change"
           },
           "max_depth": {
             "type": "integer",

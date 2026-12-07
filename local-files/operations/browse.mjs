@@ -44,7 +44,12 @@ const listDirectoryOperation = {
         truncated = true;
         break;
       }
-      const stats = await client.fileSystem.lstat(entry.path);
+      // An entry deleted since readdir is skipped, not a failure of the whole listing.
+      const stats = await client.fileSystem.lstat(entry.path).catch((lstatError) => {
+        if (lstatError?.code === "ENOENT") return null;
+        throw lstatError;
+      });
+      if (!stats) continue;
       entries.push({ ...describePath(entry.path, stats), name: entry.name, relative_path: client.pathGuard.relativeToRoot(entry.path, [realPath]) });
     }
     return { data: { path: realPath, relative_to_root: client.pathGuard.relativeToRoot(realPath, roots), entries, truncated, unreadable_directories: describeProblems(client, problems) } };

@@ -48,7 +48,7 @@ There is nothing to `npm install`.
 | `FFMPEG_MAX_INPUT_BYTES` | 2 GiB | Largest input file |
 | `FFMPEG_MAX_OUTPUT_BYTES` | 2 GiB | Largest output (ffmpeg's `-fs`); an output that reaches it is removed and the call fails |
 | `FFMPEG_TIMEOUT_MS` | `600000` | Per ffmpeg/ffprobe run (1000 to 1780000); the process is killed when it passes |
-| `FFMPEG_MAX_INPUT_PIXELS` | `33177600` (8K) | Most pixels (width × height) of any video stream an operation decodes; also passed as `-max_pixels` |
+| `FFMPEG_MAX_INPUT_PIXELS` | `33177600` (8K) | Most pixels (width × height) of any video stream an operation decodes; also passed as `-max_pixels`; `resize`, `thumbnail` and `make_gif` refuse a target size whose frame would exceed it |
 | `FFMPEG_MAX_INPUT_SECONDS` | `3600` | Longest input (or concatenation) an **agent** tool call may process; nodes are not limited |
 | `FFMPEG_THREADS` | `4` | Decoder, encoder and filter threads per run (1 to 64) |
 | `FFMPEG_BINARY`, `FFPROBE_BINARY` | `ffmpeg`, `ffprobe` on `PATH` | Absolute paths to the programs |

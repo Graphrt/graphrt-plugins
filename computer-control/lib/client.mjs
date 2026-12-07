@@ -16,6 +16,8 @@ export const SCREENSHOT_DIR_ENV = "COMPUTER_CONTROL_SCREENSHOT_DIR";
 export const ALLOW_CLIPBOARD_READ_ENV = "COMPUTER_CONTROL_ALLOW_CLIPBOARD_READ";
 /** Opt-in for full-screen screenshots, which show every app, not only allowed ones. */
 export const ALLOW_FULL_SCREENSHOT_ENV = "COMPUTER_CONTROL_ALLOW_FULL_SCREENSHOT";
+/** Opt-in for agent tools that type, click, press keys or write the clipboard (workflow nodes are unaffected). */
+export const TOOL_ALLOW_INPUT_ENV = "COMPUTER_CONTROL_TOOL_ALLOW_INPUT";
 const OPT_IN_VALUE = "1";
 const SUPPORTED_PLATFORM = "darwin";
 
