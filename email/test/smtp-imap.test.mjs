@@ -106,7 +106,9 @@ test("cancelling a send in flight destroys the SMTP connection handed to nodemai
   let handedOver;
   const hangingFactory = createFakeSmtpFactory({ sendMail: (message, transport) => requestConnectionAndHang(transport, (socketError, socketOptions) => (handedOver = socketOptions)) });
   const sending = sendSmtpMessage({ createTransport: hangingFactory, smtpSettings: SMTP_SETTINGS, password: TEST_PASSWORD, message: {}, signal: controller.signal, redact, connectSocket: fakeConnect });
-  await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
+  // The socket is connected on a later tick: wait for the hand-over itself, not for a fixed time (5 ms was flaky on CI).
+  for (let attempt = 0; attempt < 200 && handedOver === undefined; attempt += 1) await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
+  assert.notEqual(handedOver, undefined, "the transport asked for a connection");
   const [socket] = fakeConnect.sockets;
   assert.deepEqual(socket.connectOptions, { host: SMTP_SETTINGS.host, port: SMTP_SETTINGS.port });
   assert.equal(handedOver.connection, socket, "nodemailer only honours `connection` from getSocket");
