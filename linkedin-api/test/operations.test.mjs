@@ -232,6 +232,10 @@ for (const [label, operationName, invalidArgs, expectedMessage] of [
   ["an actor that is not a person or organization", "delete_comment", { target_urn: SHARE_URN, comment_id: "2", actor: "urn:li:share:1" }, /actor/],
   ["a malformed comment id", "delete_comment", { target_urn: SHARE_URN, comment_id: "a/b" }, /comment_id/],
   ["an empty comment text", "create_comment", { target_urn: SHARE_URN, text: "" }, /text/],
+  ["a whitespace-only post text", "create_post", { text: "   \n " }, /text/],
+  ["a whitespace-only post edit", "update_post", { post_urn: SHARE_URN, text: "  " }, /text/],
+  ["a whitespace-only comment", "create_comment", { target_urn: SHARE_URN, text: " \t" }, /text/],
+  ["a whitespace-only comment edit", "update_comment", { target_urn: SHARE_URN, comment_id: "2", text: " " }, /text/],
 ]) {
   test(`rejects ${label} with invalid_input`, async () => {
     await assert.rejects(

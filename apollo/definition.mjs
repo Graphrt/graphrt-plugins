@@ -17,6 +17,7 @@
  * - api_request as a tool may only read TOOL_READ_PATH_PREFIXES (no billed GET such as /organizations/enrich).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { fillSequenceCampaignId } from "./lib/sequence-id.mjs";
 import { capSearchPages } from "./lib/page-limit.mjs";
@@ -326,4 +327,10 @@ export function wrapApolloDefinition(definition, { guardApiRequestPaths = true }
   return { ...definition, operations };
 }
 
-export const pluginDefinition = wrapApolloDefinition(restDefinition);
+// Credit-consuming calls are `pay`, so a graphrt 1.0 host asks a person before an agent runs them. Enrolment in a
+// sequence (the only send) and webhook enrichment are node only and so have no effects.
+export const pluginDefinition = withToolEffects(wrapApolloDefinition(restDefinition), {
+  read: ["search_people", "search_contacts", "get_contact", "list_contact_stages", "search_accounts", "search_sequences", "list_email_accounts", "get_api_usage", "api_request"],
+  write: ["create_contact", "update_contact"],
+  pay: ["search_organizations", "enrich_person", "bulk_enrich_people", "enrich_organization", "bulk_enrich_organizations"],
+});

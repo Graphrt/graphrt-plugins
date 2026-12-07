@@ -12,6 +12,7 @@
  * GET endpoints with the layer's read retries).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { restrictApiRequestToReadPaths } from "./lib/api-request-allowlist.mjs";
 import { reportPendingVerification } from "./lib/verification-pending.mjs";
 
@@ -282,4 +283,14 @@ export function wrapHunterDefinition(definition, { guardApiRequestPaths = true }
   return { ...definition, operations };
 }
 
-export const pluginDefinition = wrapHunterDefinition(restDefinition);
+const guardedDefinition = wrapHunterDefinition(restDefinition);
+
+// Credit-spending calls are `pay` (a graphrt 1.0 host asks a person before an agent spends search or verification
+// credits); lead and leads-list changes are `write`; everything else reads.
+export const TOOL_EFFECTS_BY_KIND = {
+  read: ["count_emails", "discover_companies", "get_account", "list_leads", "get_lead", "list_leads_lists", "get_leads_list", "api_request"],
+  write: ["create_lead", "upsert_lead", "update_lead", "create_leads_list", "update_leads_list"],
+  pay: ["domain_search", "find_email", "verify_email", "enrich_person", "enrich_company"],
+};
+
+export const pluginDefinition = withToolEffects(guardedDefinition, TOOL_EFFECTS_BY_KIND);

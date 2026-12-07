@@ -97,9 +97,34 @@ const restDefinition = defineRestPlugin({
 
 const toFonnteNumber = (rawNumber, argumentName) => normalizeE164(rawNumber, argumentName).slice(1);
 
-// Fonnte accepts an empty send and reports it later; refuse it before the request.
+const MAX_MESSAGE_CHARACTERS = 60000;
+// Largest plausible Unix time in seconds (year 2100). A 13-digit millisecond value would schedule a send for the far future.
+const MAX_SCHEDULE_SECONDS = 4102444800;
+
+// Fonnte accepts an empty or oversized send and reports it later; refuse it before the request.
 function assertHasContent(args) {
-  if (!args.message && !args.file_url) throw new PluginError("Give `message` or `file_url` (or both)", { kind: "invalid_input" });
+  const hasText = typeof args.message === "string" && args.message.trim() !== "";
+  if (!hasText && !args.file_url) throw new PluginError("Give `message` or `file_url` (or both)", { kind: "invalid_input" });
+  if (typeof args.message === "string" && args.message.length > MAX_MESSAGE_CHARACTERS) {
+    throw new PluginError(`\`message\` is too long (${args.message.length} characters; Fonnte accepts up to ${MAX_MESSAGE_CHARACTERS})`, { kind: "invalid_input" });
+  }
+  if (args.file_url !== undefined && args.file_url !== null) assertPublicFileUrl(args.file_url);
+  if (args.schedule !== undefined && args.schedule !== null && args.schedule > MAX_SCHEDULE_SECONDS) {
+    throw new PluginError("`schedule` is a Unix timestamp in seconds; this value looks like milliseconds", { kind: "invalid_input" });
+  }
+}
+
+// Fonnte downloads the file itself, so only a plain http(s) link makes sense (no javascript:, file: or data: URLs).
+function assertPublicFileUrl(fileUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(fileUrl));
+  } catch {
+    throw new PluginError("`file_url` must be a full http(s) link to the file, e.g. https://example.com/invoice.pdf", { kind: "invalid_input" });
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new PluginError("`file_url` must start with http:// or https://", { kind: "invalid_input" });
+  }
 }
 
 function prepareDirectMessage(args) {
@@ -118,7 +143,8 @@ function prepareGroupMessage(args) {
 const withNormalizedNumbers = (operation) => ({
   ...operation,
   run: async (context) => {
-    const numbers = context.args.numbers.map((rawNumber, index) => toFonnteNumber(rawNumber, `numbers[${index}]`));
+    if (context.args.numbers.length === 0) throw new PluginError("`numbers` needs at least one number", { kind: "invalid_input" });
+    const numbers = [...new Set(context.args.numbers.map((rawNumber, index) => toFonnteNumber(rawNumber, `numbers[${index}]`)))];
     return operation.run({ ...context, args: { ...context.args, numbers: numbers.join(",") } });
   },
 });

@@ -15,6 +15,7 @@
     "env": [
       "LINE_CHANNEL_ACCESS_TOKEN",
       "LINE_TOOL_RECIPIENT_ALLOWLIST",
+      "LINE_CHANNEL_SECRET",
       "LINE_TOOL_ALLOW_SEND"
     ]
   },
@@ -637,6 +638,47 @@
         },
         "required": [
           "path"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "line-messaging.verify_webhook_signature",
+      "title": "Verify webhook signature",
+      "description": "Check that a webhook delivery really comes from LINE: pass the raw request body and the X-Line-Signature header; fails with permission_denied when they do not match. Needs LINE_CHANNEL_SECRET (Channel secret, Basic settings tab of the channel). Sends nothing to LINE",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The request body exactly as received (raw text, not re-serialized JSON)"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Value of the X-Line-Signature header"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "body",
+          "signature"
         ]
       },
       "outputs": [

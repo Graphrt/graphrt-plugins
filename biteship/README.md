@@ -6,7 +6,8 @@
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for [Biteship](https://biteship.com/en/docs/api), an
 Indonesian shipping aggregator (JNE, J&T, SiCepat, AnterAja, Ninja, Gojek, Grab, Lalamove, ...). It compares courier
 rates, finds area ids, books couriers (orders), cancels them and tracks shipments. Reads and rate checks are agent
-tools; booking and cancelling are workflow nodes only.
+tools; booking and cancelling are workflow nodes only. `get_rates` is classified `pay` (it can cost Rp5 per call beyond
+the plan quota), so hosts that support tool effects ask a person before an agent runs it; the lookups are `read`.
 
 ## Features
 - **`get_rates`:** prices and ETAs from the couriers you list, between two places given as area ids, postal codes

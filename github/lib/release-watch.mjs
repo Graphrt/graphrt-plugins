@@ -20,7 +20,9 @@ export const MAX_WATCHED_REPOS = 10;
 export const MAX_NOTES_CHARS = 50000;
 
 const CURSOR_PREFIX = "ghr1.";
-const MAX_CURSOR_CHARS = 8192;
+// 10 repositories x 50 remembered release ids with long names is about 8 KB; a cursor over the limit would be dropped
+// silently and the watch would start over (missing releases), so the limit leaves room for that worst case.
+export const MAX_CURSOR_CHARS = 32768;
 const RELEASES_PER_PAGE = 50;
 const ANONYMOUS_LIMIT_PER_HOUR = 60;
 const REPO_PATTERN = /^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/;

@@ -7,6 +7,7 @@
  * api_request as a tool only reaches an allowlist of non-secret read paths.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { raiseMinimumLimit, restrictToolDnsNames } from "./lib/cloudflare-wrappers.mjs";
 
@@ -253,4 +254,11 @@ const dnsLimitedDefinition = restrictToolDnsNames(guardedDefinition, {
   optInEnv: WRITE_OPT_IN_ENV,
 });
 
-export const pluginDefinition = raiseMinimumLimit(dnsLimitedDefinition, { operationNames: ["list_zones", "list_accounts"], minimumLimit: MINIMUM_PAGE_SIZE });
+const pagedDefinition = raiseMinimumLimit(dnsLimitedDefinition, { operationNames: ["list_zones", "list_accounts"], minimumLimit: MINIMUM_PAGE_SIZE });
+
+// DNS create/update change data Cloudflare keeps (and where traffic goes), gated by the write opt-in plus the name
+// allowlist, so they are `write`. Nothing is sent to people or paid for. delete_dns_record and purge_cache are node only.
+export const pluginDefinition = withToolEffects(pagedDefinition, {
+  read: ["verify_token", "verify_account_token", "list_accounts", "list_zones", "get_zone", "list_dns_records", "get_dns_record", "list_workers", "get_worker_settings", "list_worker_deployments", "api_request"],
+  write: ["create_dns_record", "update_dns_record"],
+});

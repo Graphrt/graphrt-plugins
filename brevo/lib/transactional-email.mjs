@@ -43,6 +43,29 @@ export function assertNoAddressHeadersForTools({ source, args }) {
 }
 
 /**
+ * Checks the parts of a send Brevo would otherwise refuse after the call: at least one `to` recipient, and without
+ * a template a sender, a subject and a body. Failing here keeps the message clear and spends no request.
+ *
+ * @param args - Send arguments (object)
+ * @returns Nothing
+ * @throws PluginError kind `invalid_input` - A required part is missing
+ */
+export function assertSendIsComplete(args) {
+  if (!Array.isArray(args.to) || args.to.length === 0) {
+    throw new PluginError("`to` needs at least one recipient, e.g. [{\"email\": \"ada@example.com\"}]", { kind: "invalid_input" });
+  }
+  if (args.template_id !== undefined && args.template_id !== null) return;
+  const hasText = (value) => typeof value === "string" && value.trim() !== "";
+  const missing = [];
+  if (!hasText(args.sender_email) && args.sender_id === undefined) missing.push("`sender_email` (or `sender_id`)");
+  if (!hasText(args.subject)) missing.push("`subject`");
+  if (!hasText(args.html_content) && !hasText(args.text_content)) missing.push("`html_content` or `text_content`");
+  if (missing.length > 0) {
+    throw new PluginError(`Without \`template_id\` a send needs ${missing.join(", ")}`, { kind: "invalid_input" });
+  }
+}
+
+/**
  * Wraps the declarative send so recipients are validated, and checked against the allowlist and the address-header
  * rule for tools, before the request (the opt-in itself is the operation's toolPolicy).
  *
@@ -53,6 +76,7 @@ export function wrapTransactionalSend(operation) {
   return {
     ...operation,
     run: (context) => {
+      assertSendIsComplete(context.args);
       const recipientAddresses = collectRecipientAddresses(context.args);
       assertNoAddressHeadersForTools(context);
       assertRecipientsAllowed(context, recipientAddresses, RECIPIENT_ALLOWLIST_ENV);

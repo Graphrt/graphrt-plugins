@@ -174,6 +174,7 @@ Manifest version 0.3.0, not released yet.
 - `LINKEDIN_API_TOOL_TOKEN_SOURCE=context`: every agent tool call uses the end user's own token from the tool call context instead of the plugin's credential, and never falls back to it (#63).
 
 #### Changed
+- Blank (whitespace-only) post and comment text is refused up front with `invalid_input`, and `auth_error` messages now say to re-authorize and use a new access token.
 - **Breaking:** needs Graphrt 0.7.0 or newer (`min_graphrt_version`); Graphrt 0.6 and older refuse to load this version (#123, #124).
 
 ### [0.2.0] - 2026-11-19

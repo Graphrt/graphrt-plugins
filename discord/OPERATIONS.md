@@ -21,7 +21,7 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `list_active_threads` | Active threads of a server | **guild_id** |
 | `list_public_archived_threads` | Archived public threads of a channel, newest first (has_more says whether to ask again with before) | **channel_id**, before, limit |
 | `send_message` | Send a message to a channel or thread (optionally as a reply) (as an agent tool only when DISCORD_TOOL_ALLOW_SEND=1) | **channel_id**, content, embeds, allowed_mentions, reply_to |
-| `edit_message` | Edit a message the bot sent (as an agent tool only when DISCORD_TOOL_ALLOW_SEND=1) | **channel_id**, **message_id**, content, embeds |
+| `edit_message` | Edit a message the bot sent (as an agent tool only when DISCORD_TOOL_ALLOW_SEND=1) | **channel_id**, **message_id**, content, embeds, allowed_mentions |
 | `delete_message` | Delete a message | **channel_id**, **message_id** |
 | `add_reaction` | React to a message as the bot | **channel_id**, **message_id**, **emoji** |
 | `remove_own_reaction` | Remove the bot's reaction from a message | **channel_id**, **message_id**, **emoji** |

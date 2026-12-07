@@ -18,7 +18,7 @@ const PLANS = {
   pro: { baseUrl: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key" },
 };
 const PRECISION_VALUES = ["full", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"];
-const stringList = (description, required = false) => ({ in: "query", type: "array", items: { type: "string" }, maxItems: 250, ...(required ? { required: true } : {}), description });
+const stringList = (description, required = false) => ({ in: "query", type: "array", items: { type: "string" }, maxItems: 250, ...(required ? { required: true, minLength: 1 } : {}), description });
 const flag = (description) => ({ in: "query", type: "boolean", description });
 const coinIdParam = { in: "path", type: "string", required: true, description: "CoinGecko coin id, e.g. bitcoin (see search or list_coins)" };
 const vsCurrencyParam = { in: "query", type: "string", required: true, description: "Quote currency, e.g. usd, idr, eur, btc (see list_supported_vs_currencies)" };
@@ -97,8 +97,9 @@ const operations = [
   {
     name: "list_coins",
     title: "List coins",
-    description: "Every coin's id, symbol and name (large: about 17,000 entries), optionally with contract addresses per platform",
+    description: "Every coin's id, symbol and name (large: about 17,000 entries; an agent sees only the first 500, so use search to find one coin), optionally with contract addresses per platform",
     path: "/coins/list",
+    toolOutput: { maxItems: 500, maxChars: 100000 },
     params: { include_platform: flag("Add contract addresses per platform") },
   },
   {

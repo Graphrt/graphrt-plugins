@@ -94,3 +94,12 @@ test("Hunter errors: ids and statuses map to kinds (403 rate limit, 429 usage li
   for (const [status, kind, body] of cases) assert.equal(parseDeclared(status, body).kind, kind, body.errors[0].details);
   assert.equal(parseDeclared(400, cases[0][2]).message, "You are missing the domain parameter (wrong_params)");
 });
+
+test("tool effects: credit-spending calls are pay, lead writes are write, the rest read", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByTool = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const name of ["domain_search", "find_email", "verify_email", "enrich_person", "enrich_company"]) assert.deepEqual(effectsByTool[name], ["pay"], name);
+  for (const name of ["create_lead", "upsert_lead", "update_lead", "create_leads_list", "update_leads_list"]) assert.deepEqual(effectsByTool[name], ["write"], name);
+  for (const name of ["get_account", "count_emails", "discover_companies", "list_leads", "get_lead", "list_leads_lists", "get_leads_list", "api_request"]) assert.deepEqual(effectsByTool[name], ["read"], name);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+});

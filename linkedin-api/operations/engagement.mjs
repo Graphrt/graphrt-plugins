@@ -1,7 +1,7 @@
 /**
  * LinkedIn comment and reaction operations (socialActions and reactions APIs).
  */
-import { encodeRestliValue, paginationProperties, rejectInput, requireUrn, resolveActorUrn, toPage, toPagingQuery } from "../lib/client.mjs";
+import { encodeRestliValue, paginationProperties, rejectInput, requireText, requireUrn, resolveActorUrn, toPage, toPagingQuery } from "../lib/client.mjs";
 
 const TARGET_URN_PROPERTY = {
   type: "string",
@@ -63,7 +63,7 @@ async function createComment({ client, args, environment, signal }) {
   const actorUrn = resolveActorUrn(args.actor, environment, "actor");
   const objectUrn = requireUrn(args.target_urn, "target_urn");
   const parentCommentUrn = args.parent_comment_urn ? requireUrn(args.parent_comment_urn, "parent_comment_urn") : undefined;
-  const commentBody = { actor: actorUrn, object: objectUrn, message: { text: args.text }, parentComment: parentCommentUrn };
+  const commentBody = { actor: actorUrn, object: objectUrn, message: { text: requireText(args.text) }, parentComment: parentCommentUrn };
   // Replies are created under the parent comment's socialActions, with `object` still the post.
   const { body, headers } = await client.requestWithHeaders({
     method: "POST",
@@ -139,7 +139,7 @@ export const engagementOperations = [
         method: "POST",
         path: commentPath(args),
         query: { actor: resolveActorUrn(args.actor, environment, "actor") },
-        json: { patch: { message: { $set: { text: args.text } } } },
+        json: { patch: { message: { $set: { text: requireText(args.text) } } } },
         headers: { "x-restli-method": "PARTIAL_UPDATE" },
         signal,
       }),

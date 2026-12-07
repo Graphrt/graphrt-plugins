@@ -52,7 +52,7 @@ describeRestPluginContract(pluginDefinition, {
     },
     edit_message: {
       args: { channel_id: "20", message_id: "301", content: "Build finished (green)" },
-      request: { method: "PATCH", url: `${API}/channels/20/messages/301`, query: "absent", json: { content: "Build finished (green)" } },
+      request: { method: "PATCH", url: `${API}/channels/20/messages/301`, query: "absent", json: { content: "Build finished (green)", allowed_mentions: NO_PINGS } },
     },
     delete_message: { args: { channel_id: "20", message_id: "301" }, request: { method: "DELETE", url: `${API}/channels/20/messages/301`, query: "absent", body: "absent" }, response: { status: 204 } },
     add_reaction: {

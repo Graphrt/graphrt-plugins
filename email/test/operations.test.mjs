@@ -146,6 +146,24 @@ for (const [fieldName, address] of [["to", "boss@example.com"], ["cc", "x@sub.pa
     }));
 }
 
+test("agent tool calls refuse a reply_to outside the allowlist, so replies cannot be steered to a stranger", () =>
+  withRunner({ environment: TOOL_ALLOWLIST }, async ({ runOperation, smtpFactory }) => {
+    await assert.rejects(runOperation("send_email", { ...SEND_ARGS, reply_to: "attacker@evil.example.net" }, { source: "tool" }), (error) => {
+      assert.equal(error.kind, "permission_denied");
+      assert.ok(error.message.includes("attacker@evil.example.net"), error.message);
+      return true;
+    });
+    assert.equal(smtpFactory.transports.length, 0);
+    const output = await runOperation("send_email", { ...SEND_ARGS, reply_to: "sari@example.com" }, { source: "tool" });
+    assert.equal(output.data.sent, true);
+  }));
+
+test("workflow nodes may set any reply_to", () =>
+  withRunner({ environment: TOOL_ALLOWLIST }, async ({ runOperation }) => {
+    const output = await runOperation("send_email", { ...SEND_ARGS, reply_to: "anyone@elsewhere.example.net" }, { source: "node" });
+    assert.equal(output.data.sent, true);
+  }));
+
 test("agent tool calls cannot attach files or URLs; nothing is read or downloaded", () => {
   const fetchImpl = async () => assert.fail("no download for a refused tool call");
   return withRunner({ environment: TOOL_ALLOWLIST, fetchImpl }, async ({ runOperation, smtpFactory }) => {

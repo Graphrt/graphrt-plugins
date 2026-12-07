@@ -64,3 +64,20 @@ test("object types outside the list are refused before any request", async () =>
   assert.equal(error?.kind, "invalid_input");
   assert.equal(calls.length, 0);
 });
+
+test("manifest: every tool carries effects (reads read, record and note changes write), none send or pay", () => {
+  const manifest = buildManifest(pluginDefinition);
+  const effectsByName = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+  for (const writeName of ["create_object", "update_object", "associate_objects", "create_note"]) assert.deepEqual(effectsByName[writeName], ["write"], writeName);
+  for (const readName of ["list_objects", "get_object", "search_objects", "list_associations", "list_properties", "list_pipelines", "list_owners", "get_account_details", "api_request"]) assert.deepEqual(effectsByName[readName], ["read"], readName);
+  assert.equal(manifest.tools.length, 13);
+  assert.equal(manifest.min_graphrt_version, "0.7.0");
+});
+
+test("create_note refuses a string id list and a blank id before any request", async () => {
+  for (const args of [{ body: "x", contact_ids: "101" }, { body: "x", contact_ids: ["  "] }, { body: "x", timestamp: "yesterday-ish" }]) {
+    const { error, calls } = await runHubSpot("create_note", args);
+    assert.ok(error, JSON.stringify(args));
+    assert.equal(calls.length, 0);
+  }
+});

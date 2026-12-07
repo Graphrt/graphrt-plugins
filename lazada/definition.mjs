@@ -11,6 +11,7 @@
  */
 import { createLazadaClient } from "./lib/client.mjs";
 import { createApiRequestOperation } from "./lib/shared/api-request-operation.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 import { limitToolApiPaths } from "./lib/tool-path-allowlist.mjs";
 import { readOperations } from "./operations/reads.mjs";
 import { writeOperations } from "./operations/writes.mjs";
@@ -25,4 +26,7 @@ const baseDefinition = {
   operations: [...readOperations, ...writeOperations, createApiRequestOperation({ apiName: "Lazada Open Platform", examplePath: "/finance/transaction/details/get" })],
 };
 
-export const pluginDefinition = limitToolApiPaths(baseDefinition);
+// Every agent tool only reads (the four writes are node only); orders carry buyer names and addresses.
+export const pluginDefinition = withToolEffects(limitToolApiPaths(baseDefinition), {
+  read: ["get_seller", "list_products", "get_product", "list_orders", "get_order", "get_order_items", "get_multiple_order_items", "api_request"],
+});

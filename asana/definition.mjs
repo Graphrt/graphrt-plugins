@@ -11,6 +11,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolAssignee } from "./lib/assignee-policy.mjs";
+import { validateInput } from "./lib/input-policy.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
 
@@ -217,7 +218,8 @@ export const restDefinition = defineRestPlugin({
 const ASSIGNEE_OPERATIONS = new Set(["create_task", "update_task", "create_subtask"]);
 const wrapOperation = (operation) => {
   if (operation.name === "api_request") return restrictApiRequestForTools(operation);
-  return ASSIGNEE_OPERATIONS.has(operation.name) ? guardToolAssignee(operation) : operation;
+  const checked = validateInput(operation);
+  return ASSIGNEE_OPERATIONS.has(operation.name) ? guardToolAssignee(checked) : checked;
 };
 
 const basePluginDefinition = { ...restDefinition, operations: restDefinition.operations.map(wrapOperation) };

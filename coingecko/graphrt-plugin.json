@@ -56,6 +56,7 @@
           "vs_currencies": {
             "type": "array",
             "description": "Quote currencies, e.g. [usd, idr]",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -140,6 +141,7 @@
           "contract_addresses": {
             "type": "array",
             "description": "Token contract addresses",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -148,6 +150,7 @@
           "vs_currencies": {
             "type": "array",
             "description": "Quote currencies, e.g. [usd]",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -250,7 +253,7 @@
     {
       "kind": "coingecko.list_coins",
       "title": "List coins",
-      "description": "Every coin's id, symbol and name (large: about 17,000 entries), optionally with contract addresses per platform",
+      "description": "Every coin's id, symbol and name (large: about 17,000 entries; an agent sees only the first 500, so use search to find one coin), optionally with contract addresses per platform",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -944,6 +947,7 @@
           "vs_currencies": {
             "type": "array",
             "description": "Quote currencies, e.g. [usd, idr]",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -1010,6 +1014,7 @@
           "contract_addresses": {
             "type": "array",
             "description": "Token contract addresses",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -1018,6 +1023,7 @@
           "vs_currencies": {
             "type": "array",
             "description": "Quote currencies, e.g. [usd]",
+            "minLength": 1,
             "maxItems": 250,
             "items": {
               "type": "string"
@@ -1084,7 +1090,7 @@
     },
     {
       "name": "list_coins",
-      "description": "Every coin's id, symbol and name (large: about 17,000 entries), optionally with contract addresses per platform",
+      "description": "Every coin's id, symbol and name (large: about 17,000 entries; an agent sees only the first 500, so use search to find one coin), optionally with contract addresses per platform",
       "parameters": {
         "type": "object",
         "properties": {

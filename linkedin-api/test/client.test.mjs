@@ -52,3 +52,14 @@ test("an HTTP 404 becomes not_found", async () => {
     (error) => error.kind === "not_found",
   );
 });
+
+test("auth_error messages tell the user to re-authorize (tokens last about 60 days)", () => {
+  const parsed = parseLinkedInError(401, { status: 401, serviceErrorCode: 65601, message: "The token used in the request has been revoked by the user" });
+  assert.equal(parsed.kind, "auth_error");
+  assert.match(parsed.message, /new access token|re-authorize/i);
+});
+
+test("a 401 without a LinkedIn error code still gets the re-authorize hint", () => {
+  const parsed = parseLinkedInError(401, { status: 401, message: "Unauthorized" });
+  assert.match(parsed.message, /re-authorize/i);
+});

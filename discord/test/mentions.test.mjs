@@ -46,3 +46,28 @@ test("tool sends may ping users and keep the no-ping default", async () => {
 test("manifest allows DISCORD_TOOL_ALLOW_MASS_MENTIONS", () => {
   assert.ok(buildManifest(pluginDefinition).permissions.env.includes(MASS_MENTIONS_ENV));
 });
+
+async function editMessage(args, { environment = {}, source = "tool" } = {}) {
+  const recordingFetch = createRecordingFetch([{ body: { id: "301" } }]);
+  const run = createOperationRunner(pluginDefinition, { ...SEND_ALLOWED, ...environment }, { fetchImpl: recordingFetch });
+  const outcome = await run("edit_message", { channel_id: "20", message_id: "301", content: "@everyone deploy", ...args }, { source }).then((output) => ({ output }), (error) => ({ error }));
+  return { ...outcome, calls: recordingFetch.calls };
+}
+
+test("edit_message cannot be used by a tool to add an @everyone or role ping without the opt-in", async () => {
+  for (const allowedMentions of massMentions) {
+    const { error, calls } = await editMessage({ allowed_mentions: allowedMentions });
+    assert.equal(error?.kind, "permission_denied", JSON.stringify(allowedMentions));
+    assert.equal(calls.length, 0);
+  }
+  const optedIn = await editMessage({ allowed_mentions: { parse: ["everyone"] } }, { environment: { [MASS_MENTIONS_ENV]: "1" } });
+  if (optedIn.error) throw optedIn.error;
+  const node = await editMessage({ allowed_mentions: { parse: ["everyone"] } }, { source: "node" });
+  if (node.error) throw node.error;
+});
+
+test("edit_message sends the no-ping default so an edit does not ping by accident", async () => {
+  const byDefault = await editMessage({});
+  if (byDefault.error) throw byDefault.error;
+  assert.deepEqual(byDefault.calls[0].json.allowed_mentions, { parse: [] });
+});

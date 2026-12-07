@@ -84,6 +84,7 @@ The example prints your name and your open issues.
   `add_comment`. Without it tool calls are refused with `permission_denied`; workflow nodes are unaffected.
 - **Node only:** `delete_issue`.
 - `api_request` is GET-only for agents.
+- Blank keys, JQL, summaries and ids, a `due_date` that is not a real `YYYY-MM-DD` date, an ADF `body`/`description` that is not a `doc`, and `find_assignable_users` without `project` or `issue_key` are refused with `invalid_input` before any request.
 - Blank `text`/`description_text` and an `update_issue` without any field to change are refused with `invalid_input`.
 - Creates, transitions and comments are never retried after an unknown outcome; the error says how to check.
 

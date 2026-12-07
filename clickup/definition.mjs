@@ -4,12 +4,14 @@
  * (list, filter across a workspace, get, create, update), comments and time tracking (read). Built with the
  * declarative REST layer (docs/declarative-plugins.md).
  *
- * Agent policy: deleting tasks is node only; api_request as a tool only reaches the reads in
+ * Agent policy: creating/updating tasks and adding comments needs CLICKUP_TOOL_ALLOW_WRITE=1 for tools; deleting tasks is node only; api_request as a tool only reaches the reads in
  * lib/api-request-policy.mjs (webhook listings return signing secrets).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
 import { withToolEffects } from "./lib/shared/operations.mjs";
+
+const WRITE_OPT_IN = "optIn:CLICKUP_TOOL_ALLOW_WRITE";
 
 const TEAM_ID = { in: "path", type: "string", required: true, description: "Workspace id (from list_teams; ClickUp v2 calls workspaces teams)" };
 const SPACE_ID = { in: "path", type: "string", required: true, description: "Space id (from list_spaces)" };
@@ -104,6 +106,7 @@ const taskWrites = [
     method: "POST",
     path: "/list/{list_id}/task",
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "list_tasks for the list (sorted by created) and look for the name",
     params: {
       list_id: LIST_ID,
@@ -124,6 +127,7 @@ const taskWrites = [
     method: "PUT",
     path: "/task/{task_id}",
     write: "idempotent",
+    toolPolicy: WRITE_OPT_IN,
     params: {
       task_id: TASK_ID,
       ...customTaskIdParams,
@@ -158,6 +162,7 @@ const commentOperations = [
     method: "POST",
     path: "/task/{task_id}/comment",
     write: "unsafe",
+    toolPolicy: WRITE_OPT_IN,
     checkHint: "list_comments for the task",
     params: {
       task_id: TASK_ID,

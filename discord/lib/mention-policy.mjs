@@ -28,9 +28,9 @@ export function allowsMassMentions(allowedMentions) {
 }
 
 /**
- * Wraps send_message so tool calls with mass mentions need the opt-in.
+ * Wraps send_message and edit_message so tool calls with mass mentions need the opt-in.
  *
- * @param operation - Generated send_message operation (object)
+ * @param operation - Generated send_message or edit_message operation (object)
  * @returns Operation with a guarded run (object)
  */
 export function guardMassMentions(operation) {

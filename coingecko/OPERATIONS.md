@@ -10,7 +10,7 @@ Nodes also accept an optional `access_token`. **Bold** parameters are required.
 | `get_simple_price` | Current prices of coins in one or more currencies: {coin_id: {usd: 62673, usd_24h_change: ...}} | ids, names, symbols, **vs_currencies**, include_market_cap, include_24hr_vol, include_24hr_change, include_last_updated_at, precision |
 | `get_token_price` | Current prices of tokens by contract address on a platform: {contract_address: {usd: ...}} | **platform_id**, **contract_addresses**, **vs_currencies**, include_market_cap, include_24hr_vol, include_24hr_change, include_last_updated_at, precision |
 | `list_supported_vs_currencies` | Currency codes usable as vs_currency (usd, idr, eur, btc, ...) |  |
-| `list_coins` | Every coin's id, symbol and name (large: about 17,000 entries), optionally with contract addresses per platform | include_platform |
+| `list_coins` | Every coin's id, symbol and name (large: about 17,000 entries; an agent sees only the first 500, so use search to find one coin), optionally with contract addresses per platform | include_platform |
 | `get_coins_markets` | Coins ranked with price, market cap, volume, 24h high/low, price change and supply; paginated | **vs_currency**, ids, names, symbols, category, order, sparkline, price_change_percentage, precision, cursor, limit |
 | `get_coin` | One coin: description, links, categories, genesis date, market_data (price, ATH, supply) and more | **coin_id**, localization, tickers, market_data, community_data, developer_data, sparkline |
 | `get_market_chart` | Historical prices, market caps and volumes for the last N days: arrays of [UNIX ms, value] | **coin_id**, **vs_currency**, **days**, interval, precision |

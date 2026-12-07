@@ -70,14 +70,14 @@ DISCORD_BOT_TOKEN=... graphrt run discord/example.yaml --plugins .
   emoji: "👍"                             # custom emoji: name:id
 ```
 
-`send_message` defaults to `allowed_mentions: {"parse": []}`: the text may contain `@everyone` or `<@id>` without
+`send_message` and `edit_message` default to `allowed_mentions: {"parse": []}`: the text may contain `@everyone` or `<@id>` without
 pinging anyone. Pass e.g. `allowed_mentions: {"parse": ["users"]}` to ping mentioned users.
 
 ## Agent policy
 - Reads are tools.
 - `send_message`, `edit_message`, `start_thread` and `start_thread_from_message` are tools only with
   `DISCORD_TOOL_ALLOW_SEND=1`.
-- Tool sends may widen `allowed_mentions` to users, but pinging @everyone/@here (`parse: ["everyone"]`) or roles
+- Tool sends and edits may widen `allowed_mentions` to users, but pinging @everyone/@here (`parse: ["everyone"]`) or roles
   (`parse: ["roles"]` or a `roles` list) also needs `DISCORD_TOOL_ALLOW_MASS_MENTIONS=1`.
 - `delete_message` is node only.
 - `add_reaction`/`remove_own_reaction` are tools (they post no text).
@@ -100,6 +100,9 @@ All notable changes to this plugin. Versions match the `discord-v<version>` tags
 
 ### [Unreleased]
 Manifest version 0.2.0, not released yet.
+
+#### Fixed
+- `edit_message` now takes `allowed_mentions` (default no pings) and the same mass-mention guard as `send_message`; before, an agent could add an @everyone or role ping by editing a message.
 
 #### Added
 - The manifest declares tool effects: on Graphrt 0.7.0 and newer an agent asks before it runs the send tools (`send_message`, `edit_message`, `start_thread_from_message`, `start_thread`). Add `discord/<tool>` to `auto_approve` to skip the question (#120).

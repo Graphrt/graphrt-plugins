@@ -135,3 +135,42 @@ test("api_request is GET-only for tools, signs other paths, and refuses odd path
   await assert.rejects(run("api_request", { path: "/orders/get?x=1" }, { source: "node" }), (error) => error.kind === "invalid_input");
   await assert.rejects(run("api_request", { path: "/../auth/token/create" }, { source: "node" }), (error) => error.kind === "invalid_input");
 });
+
+test("every tool declares the read effect and the writes stay node only", () => {
+  const toolEffects = buildManifest(pluginDefinition).tools.map((tool) => tool.effects);
+  assert.ok(toolEffects.length > 0);
+  for (const effects of toolEffects) assert.deepEqual(effects, ["read"]);
+});
+
+test("an expired access token says how to fix it", async () => {
+  const expired = { body: { type: "ISV", code: "IllegalAccessToken", message: "The specified access token is invalid or expired", request_id: "R2" } };
+  await assert.rejects(run("get_seller", {}, { responses: [expired] }), (error) => error.kind === "auth_error" && /refresh/i.test(error.message) && /LAZADA_ACCESS_TOKEN/.test(error.message));
+});
+
+const BAD_SKUS = [
+  [{ seller_sku: "A", price: 0 }, /price/],
+  [{ seller_sku: "A", price: "abc" }, /price/],
+  [{ seller_sku: "A", price: "" }, /price/],
+  [{ seller_sku: "A", quantity: -1 }, /quantity/],
+  [{ seller_sku: "A", quantity: 1.5 }, /quantity/],
+  [{ seller_sku: "A", quantity: { a: 1 } }, /quantity/],
+  [{ item_id: "x1", sku_id: 2, price: 5 }, /item_id/],
+  [{ seller_sku: "", price: 5 }, /seller_sku/],
+  [{ seller_sku: "A\u0000B", price: 5 }, /seller_sku/],
+  [{ seller_sku: "A", price: 5, qty: 3 }, /unknown field/],
+  [{ seller_sku: "A", price: 5, sale_price: 4, sale_start_date: "nope" }, /sale_start_date/],
+];
+for (const [sku, pattern] of BAD_SKUS) {
+  test(`update_price_quantity rejects ${JSON.stringify(sku)} before any request`, async () => {
+    const recordingFetch = createRecordingFetch([ok()]);
+    const runner = createOperationRunner(pluginDefinition, ENVIRONMENT, { fetchImpl: recordingFetch });
+    await assert.rejects(runner("update_price_quantity", { skus: [sku] }, { source: "node" }), (error) => error.kind === "invalid_input" && pattern.test(error.message));
+    assert.equal(recordingFetch.calls.length, 0);
+  });
+}
+
+test("update_sellable_stock rejects a negative quantity and accepts numeric strings", async () => {
+  await assert.rejects(run("update_sellable_stock", { skus: [{ seller_sku: "A", sellable_quantity: -3 }] }), (error) => error.kind === "invalid_input");
+  const { calls } = await run("update_price_quantity", { skus: [{ seller_sku: "A&B", price: "15000.5", quantity: "0" }] });
+  assert.match(new URLSearchParams(calls[0].body).get("payload"), /<SellerSku>A&amp;B<\/SellerSku><Price>15000\.5<\/Price><Quantity>0<\/Quantity>/);
+});

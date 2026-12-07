@@ -14,6 +14,7 @@
     "secrets": true,
     "env": [
       "CLICKUP_API_TOKEN",
+      "CLICKUP_TOOL_ALLOW_WRITE",
       "CLICKUP_TOOL_TOKEN_SOURCE"
     ]
   },
@@ -614,7 +615,7 @@
     {
       "kind": "clickup.create_task",
       "title": "Create task",
-      "description": "Create a task (or a subtask with parent_task_id) in a list; assignees and watchers are notified by ClickUp",
+      "description": "Create a task (or a subtask with parent_task_id) in a list; assignees and watchers are notified by ClickUp (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -730,7 +731,7 @@
     {
       "kind": "clickup.update_task",
       "title": "Update task",
-      "description": "Change a task's name, description, status, priority, dates, estimate, assignees or archived flag",
+      "description": "Change a task's name, description, status, priority, dates, estimate, assignees or archived flag (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -927,7 +928,7 @@
     {
       "kind": "clickup.add_comment",
       "title": "Comment on task",
-      "description": "Add a comment to a task (assignees and watchers are notified by ClickUp)",
+      "description": "Add a comment to a task (assignees and watchers are notified by ClickUp) (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -1513,7 +1514,7 @@
     },
     {
       "name": "create_task",
-      "description": "Create a task (or a subtask with parent_task_id) in a list; assignees and watchers are notified by ClickUp",
+      "description": "Create a task (or a subtask with parent_task_id) in a list; assignees and watchers are notified by ClickUp (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1614,7 +1615,7 @@
     },
     {
       "name": "update_task",
-      "description": "Change a task's name, description, status, priority, dates, estimate, assignees or archived flag",
+      "description": "Change a task's name, description, status, priority, dates, estimate, assignees or archived flag (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1739,7 +1740,7 @@
     },
     {
       "name": "add_comment",
-      "description": "Add a comment to a task (assignees and watchers are notified by ClickUp)",
+      "description": "Add a comment to a task (assignees and watchers are notified by ClickUp) (as an agent tool only when CLICKUP_TOOL_ALLOW_WRITE=1)",
       "parameters": {
         "type": "object",
         "properties": {

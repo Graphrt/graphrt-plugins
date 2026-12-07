@@ -101,6 +101,7 @@ those node keys).
 ## Agent policy
 - **Credits:** `search_organizations`, `enrich_person` and `enrich_organization` are tools but spend credits.
   They are `write: "unsafe"`: never retried after a timeout or 5xx, and the error says to check credit usage first.
+- **Approval:** credit-spending tools declare the effect `pay` and contact create/update `write`, so a graphrt 1.0 host asks a person before an agent runs a `pay` tool (needs graphrt 0.7.0+). Sequence enrolment stays node only.
 - **Opt-ins:** bulk enrichment needs `APOLLO_TOOL_ALLOW_BULK_ENRICHMENT=1`. Contact create/update needs
   `APOLLO_TOOL_ALLOW_CONTACT_WRITES=1`. `run_dedupe` overwrites the matching contact, and empty fields clear it.
 - **`add_contacts_to_sequence` is node only, not opt-in.** Enrolling a contact makes Apollo email them, on the

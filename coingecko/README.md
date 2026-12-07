@@ -49,6 +49,9 @@ can. The key is redacted from every result and error.
 
 Every call (also a failed one) counts toward the rate limit; successful calls use credits. Calls are reads, so they
 are retried after 5xx and network errors; an agent looping over `get_coin` can use up a Demo month's credits.
+A 429 is retried twice, honouring Retry-After (a wait over 60 seconds is returned as `rate_limited` at once); on the
+public keyless API the limit resets per minute, so wait before calling again. For agents, `list_coins` returns only the
+first 500 of about 17,000 coins (`truncated: true`, `total_items`); use `search` to find one coin. Nodes get the full list.
 
 ## Quick Start
 ```bash

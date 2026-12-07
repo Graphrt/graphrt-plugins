@@ -207,7 +207,7 @@
           },
           "due_date": {
             "type": "string",
-            "description": "YYYY-MM-DD"
+            "description": "Due date as YYYY-MM-DD"
           },
           "parent_key": {
             "type": "string",
@@ -279,7 +279,7 @@
           },
           "due_date": {
             "type": "string",
-            "description": "YYYY-MM-DD"
+            "description": "Due date as YYYY-MM-DD"
           },
           "notify_users": {
             "type": "boolean",
@@ -694,7 +694,7 @@
           },
           "project": {
             "type": "string",
-            "description": "Project key (this or issue_key is required)"
+            "description": "Project key (project or issue_key is required)"
           },
           "issue_key": {
             "type": "string"
@@ -919,7 +919,7 @@
           },
           "due_date": {
             "type": "string",
-            "description": "YYYY-MM-DD"
+            "description": "Due date as YYYY-MM-DD"
           },
           "parent_key": {
             "type": "string",
@@ -976,7 +976,7 @@
           },
           "due_date": {
             "type": "string",
-            "description": "YYYY-MM-DD"
+            "description": "Due date as YYYY-MM-DD"
           },
           "notify_users": {
             "type": "boolean",
@@ -1219,7 +1219,7 @@
           },
           "project": {
             "type": "string",
-            "description": "Project key (this or issue_key is required)"
+            "description": "Project key (project or issue_key is required)"
           },
           "issue_key": {
             "type": "string"

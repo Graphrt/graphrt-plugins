@@ -78,6 +78,7 @@ The example verifies the token and lists DNS records of the first zone.
   current name, and any new `name`, are listed. Why: whoever controls a DNS record controls where its traffic goes;
   an agent that can repoint `www`, `mail` or an `MX`/`TXT` record can hijack the site, intercept email or pass domain
   validation for a certificate. List only throwaway names (preview hosts), and scope the token to those zones.
+- **Tool effects:** reads are `read`; `create_dns_record` and `update_dns_record` are `write` (graphrt 0.7.0+). Nothing sends or pays.
 - **Node only:** `delete_dns_record`, `purge_cache` (a full purge sends all traffic to your origin).
 - **`api_request`** is GET-only for agents and reaches only an allowlist: user, accounts, zones, zone settings, DNS
   records (and export), page rules, rulesets, custom hostnames, certificate packs, Worker routes, and Worker scripts'

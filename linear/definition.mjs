@@ -15,16 +15,19 @@ const WRITE_OPT_IN = "optIn:LINEAR_TOOL_ALLOW_WRITE";
 const GRAPHQL_PATH = "/graphql";
 
 const ISSUE_SUMMARY_FIELDS = `id identifier title url priority priorityLabel estimate dueDate createdAt updatedAt completedAt
-  state { id name type } assignee { id name email } team { id key name } project { id name } labels { nodes { id name } }`;
+  state { id name type } assignee { id name email } team { id key name } project { id name } labels(first: 20) { nodes { id name } }`;
+// Issue and project lists carry nested connections (labels, teams), which multiply Linear's complexity cost per row.
+const NESTED_PAGE_LIMIT = 100;
 const PAGE_INFO = "pageInfo { hasNextPage endCursor }";
 
 /**
  * Pagination spec for a GraphQL connection at `data.<connectionPath>` (Relay style: first/after, pageInfo).
  *
  * @param connectionPath - Path of the connection under `data`, e.g. "issues" or "issue.comments" (string)
+ * @param maxLimit - Page size cap; nested lists cost query complexity (Linear refuses above 10,000 points), so heavy lists use less (number)
  * @returns Declarative `response` spec (object)
  */
-function connectionPages(connectionPath) {
+function connectionPages(connectionPath, maxLimit = 250) {
   return {
     dataPath: `data.${connectionPath}.nodes`,
     cursorPath: `data.${connectionPath}.pageInfo.endCursor`,
@@ -32,7 +35,7 @@ function connectionPages(connectionPath) {
     cursorParam: "variables.after",
     limitParam: "variables.first",
     defaultLimit: 50,
-    maxLimit: 250,
+    maxLimit,
   };
 }
 
@@ -85,9 +88,9 @@ const workspaceOperations = [
   graphqlQuery({
     name: "get_team",
     title: "Get team",
-    description: "One team with its workflow states (state ids for issues) and members",
+    description: "One team with its first 100 workflow states (state ids for issues) and first 100 members; pageInfo.hasNextPage says if more exist",
     query: `query Team($id: String!) { team(id: $id) { id key name description private
-  states(first: 100) { nodes { id name type position } } members(first: 100) { nodes { id name displayName email } } } }`,
+  states(first: 100) { nodes { id name type position } ${PAGE_INFO} } members(first: 100) { nodes { id name displayName email } ${PAGE_INFO} } } }`,
     params: { team_id: idVariable("id", "Team id") },
     response: { dataPath: "data.team" },
   }),
@@ -134,7 +137,7 @@ const issueOperations = [
     query: `query Issues($first: Int, $after: String, $filter: IssueFilter, $includeArchived: Boolean, $orderBy: PaginationOrderBy) {
   issues(first: $first, after: $after, filter: $filter, includeArchived: $includeArchived, orderBy: $orderBy) { nodes { ${ISSUE_SUMMARY_FIELDS} } ${PAGE_INFO} } }`,
     params: { filter: variable("filter", { type: "object", description: "IssueFilter object" }), include_archived: includeArchived, order_by: orderBy },
-    response: connectionPages("issues"),
+    response: connectionPages("issues", NESTED_PAGE_LIMIT),
   }),
   graphqlQuery({
     name: "search_issues",
@@ -147,15 +150,15 @@ const issueOperations = [
       team_id: variable("teamId", { type: "string", description: "Only this team" }),
       include_comments: variable("includeComments", { type: "boolean" }),
     },
-    response: connectionPages("searchIssues"),
+    response: connectionPages("searchIssues", NESTED_PAGE_LIMIT),
   }),
   graphqlQuery({
     name: "get_issue",
     title: "Get issue",
-    description: "One issue with description, parent, sub-issues and its latest 50 comments",
+    description: "One issue with description, parent, sub-issues and its first 50 comments (oldest first; pageInfo.hasNextPage says if more exist, then use list_comments)",
     query: `query Issue($id: String!) { issue(id: $id) { ${ISSUE_SUMMARY_FIELDS} description creator { id name }
-  parent { id identifier title } children(first: 50) { nodes { id identifier title state { name } } }
-  comments(first: 50) { nodes { id body createdAt user { id name } } } } }`,
+  parent { id identifier title } children(first: 50) { nodes { id identifier title state { name } } ${PAGE_INFO} }
+  comments(first: 50) { nodes { id body createdAt user { id name } } ${PAGE_INFO} } } }`,
     params: { issue_id: issueIdParam },
     response: { dataPath: "data.issue" },
   }),
@@ -221,16 +224,16 @@ const projectOperations = [
     description: "Projects with status, progress, dates, lead and teams",
     query: `query Projects($first: Int, $after: String, $filter: ProjectFilter, $includeArchived: Boolean, $orderBy: PaginationOrderBy) {
   projects(first: $first, after: $after, filter: $filter, includeArchived: $includeArchived, orderBy: $orderBy) {
-    nodes { id name description url status { name type } progress startDate targetDate lead { id name } teams { nodes { id key name } } } ${PAGE_INFO} } }`,
+    nodes { id name description url status { name type } progress startDate targetDate lead { id name } teams(first: 10) { nodes { id key name } } } ${PAGE_INFO} } }`,
     params: { filter: variable("filter", { type: "object", description: "ProjectFilter object" }), include_archived: includeArchived, order_by: orderBy },
-    response: connectionPages("projects"),
+    response: connectionPages("projects", NESTED_PAGE_LIMIT),
   }),
   graphqlQuery({
     name: "get_project",
     title: "Get project",
-    description: "One project with its first 100 issues",
+    description: "One project with its first 100 issues (pageInfo.hasNextPage says if more exist; use list_issues with a project filter)",
     query: `query Project($id: String!) { project(id: $id) { id name description url status { name type } progress startDate targetDate
-  lead { id name } teams { nodes { id key name } } issues(first: 100) { nodes { id identifier title state { name type } assignee { name } } } } }`,
+  lead { id name } teams(first: 10) { nodes { id key name } } issues(first: 100) { nodes { id identifier title state { name type } assignee { name } } ${PAGE_INFO} } } }`,
     params: { project_id: idVariable("id", "Project id") },
     response: { dataPath: "data.project" },
   }),

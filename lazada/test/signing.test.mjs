@@ -26,12 +26,14 @@ test("stringifyParameters sends objects and arrays as JSON and drops empty value
   assert.deepEqual(stringifyParameters({ order_ids: [1, 2], limit: 10, flag: false, status: undefined, none: null, packReq: { a: 1 } }), { order_ids: "[1,2]", limit: "10", flag: "false", packReq: '{"a":1}' });
 });
 
+const FIELDS = [["seller_sku", "SellerSku"], ["quantity", "Quantity"]];
 test("SKU payloads are escaped XML with only known elements", () => {
   assert.equal(escapeXml(`A&B <"x'>`), "A&amp;B &lt;&quot;x&apos;&gt;");
-  const payload = buildSkuPayload([{ seller_sku: "K<1>", quantity: 5, Evil: "<x/>" }], [["seller_sku", "SellerSku"], ["quantity", "Quantity"]], ["quantity"]);
+  const payload = buildSkuPayload([{ seller_sku: "K<1>", quantity: 5 }], [["seller_sku", "SellerSku"], ["quantity", "Quantity"]], ["quantity"]);
   assert.equal(payload, '<?xml version="1.0" encoding="UTF-8"?><Request><Product><Skus><Sku><SellerSku>K&lt;1&gt;</SellerSku><Quantity>5</Quantity></Sku></Skus></Product></Request>');
-  assert.throws(() => buildSkuPayload([], [], ["quantity"]), (error) => error.kind === "invalid_input");
-  assert.throws(() => buildSkuPayload([{ quantity: 1 }], [], ["quantity"]), (error) => error.message.includes("seller_sku"));
-  assert.throws(() => buildSkuPayload([{ seller_sku: "a" }], [], ["quantity"]), (error) => error.message.includes("needs one of quantity"));
+  assert.throws(() => buildSkuPayload([{ seller_sku: "a", quantity: 5, Evil: "<x/>" }], [["seller_sku", "SellerSku"], ["quantity", "Quantity"]], ["quantity"]), (error) => /unknown field/.test(error.message));
+  assert.throws(() => buildSkuPayload([], FIELDS, ["quantity"]), (error) => error.kind === "invalid_input");
+  assert.throws(() => buildSkuPayload([{ quantity: 1 }], FIELDS, ["quantity"]), (error) => error.message.includes("seller_sku"));
+  assert.throws(() => buildSkuPayload([{ seller_sku: "a" }], FIELDS, ["quantity"]), (error) => error.message.includes("needs one of quantity"));
   assert.throws(() => buildSkuPayload(Array.from({ length: 51 }, () => ({ seller_sku: "a", quantity: 1 })), [], ["quantity"]), (error) => error.message.includes("at most 50"));
 });

@@ -2,6 +2,7 @@
   "name": "dropbox",
   "version": "0.1.0",
   "description": "Dropbox: list, search and read metadata, download to a directory, upload up to 150 MB, folders, move/copy (agents: opt-in and a path allowlist); deletes and links node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -781,7 +782,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_space_usage",
@@ -790,7 +794,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_folder",
@@ -823,7 +830,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_folder_continue",
@@ -840,7 +850,10 @@
         "required": [
           "cursor"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_metadata",
@@ -860,7 +873,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -923,7 +939,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_continue",
@@ -940,7 +959,10 @@
         "required": [
           "cursor"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "download_file",
@@ -957,7 +979,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upload_file",
@@ -999,7 +1024,10 @@
           "file",
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_folder",
@@ -1020,7 +1048,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "move",
@@ -1051,7 +1082,10 @@
           "from_path",
           "to_path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "copy",
@@ -1082,7 +1116,10 @@
           "from_path",
           "to_path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1117,7 +1154,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

@@ -97,3 +97,51 @@ test("allowlist entries for LINE ids match exactly", async () => {
   const { error } = await runLine("push_message", { to: USER_ID, messages: TEXT }, { environment: { LINE_TOOL_ALLOW_SEND: "1", LINE_TOOL_RECIPIENT_ALLOWLIST: USER_ID.slice(0, -1) } });
   assert.equal(error?.kind, "permission_denied");
 });
+
+// --- message checks, loading animation, webhook signature ---
+
+test("messages must hold at least one object with a type, before any request", async () => {
+  for (const [operationName, extra] of [["push_message", { to: USER_ID }], ["reply_message", { reply_token: "tok" }], ["multicast_message", { to: [USER_ID] }], ["broadcast_message", {}], ["validate_push_messages", {}]]) {
+    const empty = await runLine(operationName, { ...extra, messages: [] }, { source: "node" });
+    assert.equal(empty.error?.kind, "invalid_input", `${operationName} empty`);
+    const untyped = await runLine(operationName, { ...extra, messages: [{ text: "x" }] }, { source: "node" });
+    assert.equal(untyped.error?.kind, "invalid_input", `${operationName} untyped`);
+    assert.equal(empty.calls.length + untyped.calls.length, 0);
+  }
+});
+
+test("show_loading_animation takes a user id only", async () => {
+  const bad = await runLine("show_loading_animation", { chat_id: `C${"a".repeat(32)}` });
+  assert.equal(bad.error?.kind, "invalid_input");
+  assert.equal(bad.calls.length, 0);
+  const ok = await runLine("show_loading_animation", { chat_id: USER_ID, loading_seconds: 5 }, { responses: [{ status: 202, body: {} }] });
+  assert.equal(ok.calls.length, 1);
+});
+
+const SECRET = "fake-channel-secret";
+const WEBHOOK_BODY = '{"destination":"Uxxx","events":[]}';
+
+test("verify_webhook_signature accepts LINE's base64 HMAC-SHA256 and is node only", async () => {
+  const { signLineBody } = await import("../lib/webhook-signature.mjs");
+  const signature = signLineBody(SECRET, WEBHOOK_BODY);
+  const ok = await runLine("verify_webhook_signature", { body: WEBHOOK_BODY, signature }, { source: "node", environment: { LINE_CHANNEL_SECRET: SECRET } });
+  assert.deepEqual(ok.output?.data, { valid: true });
+  assert.equal(ok.calls.length, 0);
+  const manifestNames = buildManifest(pluginDefinition).tools.map((tool) => tool.name);
+  assert.ok(!manifestNames.includes("verify_webhook_signature"));
+});
+
+test("verify_webhook_signature fails closed: wrong signature, changed body, missing secret", async () => {
+  const { signLineBody } = await import("../lib/webhook-signature.mjs");
+  const signature = signLineBody(SECRET, WEBHOOK_BODY);
+  const environment = { LINE_CHANNEL_SECRET: SECRET };
+  const changed = await runLine("verify_webhook_signature", { body: `${WEBHOOK_BODY} `, signature }, { source: "node", environment });
+  assert.equal(changed.error?.kind, "permission_denied");
+  const wrong = await runLine("verify_webhook_signature", { body: WEBHOOK_BODY, signature: "AAAA" }, { source: "node", environment });
+  assert.equal(wrong.error?.kind, "permission_denied");
+  const otherSecret = await runLine("verify_webhook_signature", { body: WEBHOOK_BODY, signature }, { source: "node", environment: { LINE_CHANNEL_SECRET: "other" } });
+  assert.equal(otherSecret.error?.kind, "permission_denied");
+  const noSecret = await runLine("verify_webhook_signature", { body: WEBHOOK_BODY, signature }, { source: "node" });
+  assert.equal(noSecret.error?.kind, "auth_error");
+  assert.ok(!String(wrong.error?.message).includes(SECRET));
+});

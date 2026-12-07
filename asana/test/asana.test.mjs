@@ -61,3 +61,41 @@ test("Asana's errors array becomes the message; 402 (premium only) is permission
   assert.equal(error.kind, "permission_denied");
   assert.match(error.message, /premium/);
 });
+
+test("input checks refuse unclear requests before any request", async () => {
+  const cases = [
+    ["list_tasks", {}],
+    ["list_tasks", { project_gid: "1", section_gid: "2" }],
+    ["list_tasks", { assignee: "me" }],
+    ["list_tasks", { project_gid: "1", workspace_gid: "9" }],
+    ["create_task", { name: "x" }],
+    ["create_task", { name: "x", workspace_gid: "1", due_on: "31/12/2026" }],
+    ["create_task", { name: "x", workspace_gid: "1", due_on: "2026-12-31", due_at: "2026-12-31T10:00:00Z" }],
+    ["create_task", { name: "x", workspace_gid: "1", due_at: "2026-12-31" }],
+    ["update_task", { task_gid: "9" }],
+    ["update_task", { task_gid: "9", start_on: "tomorrow" }],
+    ["create_subtask", { task_gid: "9", name: "x", due_on: "soon" }],
+    ["add_comment", { task_gid: "9" }],
+    ["add_comment", { task_gid: "9", text: "a", html_text: "<body>a</body>" }],
+  ];
+  for (const [operationName, args] of cases) {
+    const { error, calls } = await runOperation(operationName, args, [{ body: { data: {} } }], "node");
+    assert.equal(error?.kind, "invalid_input", `${operationName} ${JSON.stringify(args)}`);
+    assert.equal(calls.length, 0, operationName);
+  }
+});
+
+test("valid scopes and dates pass the input checks", async () => {
+  const ok = [
+    ["list_tasks", { project_gid: "1" }],
+    ["list_tasks", { section_gid: "2" }],
+    ["list_tasks", { assignee: "me", workspace_gid: "9" }],
+    ["create_task", { name: "x", project_gids: ["1"], due_at: "2026-12-31T10:00:00+07:00" }],
+    ["update_task", { task_gid: "9", completed: false }],
+    ["add_comment", { task_gid: "9", text: "hi" }],
+  ];
+  for (const [operationName, args] of ok) {
+    const { error } = await runOperation(operationName, args, [{ body: { data: [] } }], "node");
+    assert.equal(error, undefined, `${operationName}: ${error?.message}`);
+  }
+});
