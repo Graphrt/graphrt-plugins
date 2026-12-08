@@ -59,7 +59,7 @@ required `auto-update-verify`; "release" is the job that signs.
 | | 11 | The base entry is a **marketplace submission entry**: it has `submission` and a directory `submissions/<name>/<base version>/` that rebuilds to the mirror that exists. A community entry from GitHub (`tarball_url`, no reviewed source) has nothing to derive from | the repository | yes | yes | yes |
 | | 13 | `compare.version.from` is the base version and `to` the new one | the record and the registry | yes | no | yes |
 | **Publisher** | 5 | The publisher is **not flagged**: no `security:malware` yank on any of their versions (either yank file); no rejection or suspension recorded for them in the last 30 days | repo files (yanks); the marketplace's publisher record (rejections) | yes | yes (yank half) | yes |
-| **Content** | 6, 8 | **No permission or capability change**, proved by bytes: the upload, passed through the same filter as `writeReviewSource` (no dotfile, no `node_modules`, regular files only, mode folded to the executable bit), equals the approved source file for file, except the allowed `version` values | the upload (quarantine) and the approved source in the repository | yes (pre-filter) | **no** | **yes** |
+| **Content** | 6, 8 | **No permission or capability change**, proved by bytes: the upload equals the approved source file for file, byte for byte, except the allowed `version` values. **Nothing may be in the upload that the approved source does not have**, a dotfile or an empty directory included; the one exception is the contents of `node_modules` (installed again from the lockfile this comparison proves unchanged). The executable bit is compared, other mode bits are not | the upload (quarantine) and the approved source in the repository | yes (pre-filter) | **no** | **yes** |
 | **Limits and switch** | 10 | The limits and the variable of section 5 | repository history, variable | yes | yes (history) | yes (variable) |
 
 **The check holds only the "repository state" and "limits" rows (and the yank half of 5).** Everything about the upload is verified by the opener and the
@@ -78,12 +78,16 @@ picks the baseline from the signed catalog's last published version.
 | **C. A separate add-only file outside CODEOWNERS, guarded by a required check; the release reads it next to the registry** | **Recommended**, as `marketplace-auto-yanks.json` |
 | D. A scheduled workflow commits to `main` with a bypass | **No** |
 
-**The comparison filter (A1.2).** `writeReviewSource` is the only thing that creates the approved source, and it **drops every path with a segment that
-starts with a dot, all of `node_modules`, everything that is not a regular file, and folds the mode to the executable bit**. The upload is therefore
-never equal to the source as it is. The comparison is defined as: **the upload passed through that same filter equals the approved source, file for
-file, byte for byte, except the allowed `version` values**. The filter becomes one exported function used by both `writeReviewSource` and the
-comparison (P3b), so the two cannot drift. The release's own rebuild comparison (`buildFromReviewedSource`) is one-way and leaves out `node_modules` and the
-manifest; it is not what proves this and the plan does not rely on it.
+**The comparison (A1.2, and P2 of the review of PR 210).** `writeReviewSource` creates the approved source and **drops every path with a segment that
+starts with a dot, all of `node_modules`, everything that is not a regular file, and folds the mode to the executable bit**. An upload is therefore never
+equal to the source as it is, and the comparison must not simply apply that filter to the upload: that would let a `.env` or a `.hidden.mjs` in the new
+version go unseen, a difference of intent that never ships. The rule is: **the upload equals the approved source with the version rewritten, file for
+file and byte for byte, and holds nothing else**: a file the source does not have is a difference **whether or not the review filter would drop it**, an empty
+directory is a difference, and the only thing ignored is the **contents of `node_modules`** (a normal upload carries them; they are never shipped and are
+installed again from the lockfile that the comparison proves unchanged; treating them as a difference would turn the path off for nearly every publisher).
+A publisher that wants this path therefore uploads no dotfiles (`.npmignore`, `.gitignore`). The filter stays one function shared by `writeReviewSource` and
+nothing else. The release's own rebuild comparison (`buildFromReviewedSource`) is one-way and leaves out `node_modules` and the manifest; it is not what
+proves this and the plan does not rely on it.
 
 **What the rewrite changes.** One text replacement at the value of `version` in `graphrt-plugin.json`, in `package.json`, and at `version` and
 `packages[""].version` in `package-lock.json`, nowhere else; duplicate keys, a BOM, an unexpected shape or a version string anywhere else fail closed. The
@@ -200,7 +204,7 @@ release, so changing one is a reviewed change:
 | **Age of an entry** (`valid_until`) | 7 days |
 | Age of the scan record | 72 hours to open, 7 days to release |
 | A publisher is flagged by a rejection or suspension in the last | 30 days |
-| Minimum `ruleset` and `scanner` | set in this file, from the first release that has Graphrt/graphrt PR 309 |
+| Minimum `ruleset` and `scanner` | set in this file in the formats of a real record (`plugin-scan/<n>` as the integer `n`, `graphrt-marketplace-scanner/<X.Y.Z>+rules.<hash>` as `X.Y.Z`), from the first release that has Graphrt/graphrt PR 309; unset or any other format fails closed |
 | Alert at | 70 percent of a limit |
 
 **The switch** is the repository variable `MARKETPLACE_AUTOUPDATE`:

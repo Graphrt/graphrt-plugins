@@ -3,12 +3,14 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { REPO_ROOT } from "../plugins.mjs";
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
 import {
-  NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseStableVersion, readApprovedSource, rewriteVersions, versionJumpAllowed,
+  NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseRuleset, parseScanner, parseStableVersion, readApprovedSource, rewriteVersions, scanIsNewEnough, versionJumpAllowed,
 } from "../lib/auto-update.mjs";
+import { checkScanRecord } from "../lib/scan-gate.mjs";
 import { rebuildSubmittedPlugin } from "../lib/community-rebuild.mjs";
 
 
@@ -128,12 +130,31 @@ test("an upload that is the approved source with the version rewritten is accept
   assert.deepEqual(compare(upload), { ok: true, problems: [] });
 });
 
-test("what writeReviewSource would not have committed does not matter: dotfiles, node_modules, a mode that only differs in bits other than execute", () => {
+test("the contents of node_modules and the mode bits other than execute do not matter; they are the only things that do not", () => {
   const base = uploadFrom(rewriteVersions(approvedSource(), { from: "1.0.0", to: "1.0.1" }));
-  const withNoise = [...base, entry(".npmrc", "//registry:_authToken=x"), entry(".env", "A=1"), entry("sub/.gitignore", "x"), entry("node_modules/left-pad/index.js", "evil"), entry("node_modules/.package-lock.json", "{}"), entry("node_modules", "")];
-  assert.deepEqual(compare(withNoise), { ok: true, problems: [] });
+  const withDependencies = [...base, entry("node_modules/left-pad/index.js", "evil"), entry("node_modules/.bin/x", "y"), entry("node_modules/.package-lock.json", "{}"), { path: "acme/node_modules", type: "directory" }, { path: "acme", type: "directory" }, { path: "acme/bin", type: "directory" }];
+  assert.deepEqual(compare(withDependencies), { ok: true, problems: [] }, "node_modules is installed again from the lockfile this comparison proves unchanged; a directory the source's files live in is fine");
   const modes = base.map((item) => ({ ...item, mode: item.path.endsWith("run.sh") ? 0o700 : 0o600 }));
   assert.equal(compare(modes).ok, true, "0600 and 0644 are the same file, 0700 and 0755 too");
+});
+
+test("anything in the new upload that the approved source does not have makes it not eligible, what the review filter drops included (P2 of the review of PR 210)", () => {
+  const base = uploadFrom(rewriteVersions(approvedSource(), { from: "1.0.0", to: "1.0.1" }));
+  const cases = {
+    "a .env": entry(".env", "A=1"),
+    "a .npmrc": entry(".npmrc", "//registry:_authToken=x"),
+    "a dotfile that code can import": entry(".hidden.mjs", "export default 1;"),
+    "a dotfile in a directory": entry("sub/.gitignore", "x"),
+    "a file in a dot directory": entry(".config/x.json", "{}"),
+    "an empty directory": { path: "acme/data", type: "directory" },
+    "a nested empty directory": { path: "acme/bin/cache", type: "directory" },
+    "an entry that is not a file or a directory": { path: "acme/link", type: "symlink", content: Buffer.alloc(0), mode: 0o777 },
+  };
+  for (const [name, extra] of Object.entries(cases)) {
+    const result = compare([...base, extra]);
+    assert.equal(result.ok, false, name);
+    assert.ok(result.problems.length > 0 && result.problems.every((line) => /^[\x20-\x7e]*$/.test(line)), name);
+  }
 });
 
 test("everything else is a difference: an extra file, a missing file, a changed byte, the executable bit, a case-variant or unicode path", () => {
@@ -183,12 +204,12 @@ test("fuzz: the comparison accepts exactly what an independent model accepts, ov
     (entries) => { const copy = entries.map((item) => ({ ...item })); if (copy.length === 0) return copy; const item = copy[random(copy.length)]; item.mode ^= 0o111; return copy; },
     (entries) => { const copy = entries.map((item) => ({ ...item })); if (copy.length === 0) return copy; const item = copy[random(copy.length)]; item.mode = (item.mode & 0o111) | 0o600; return copy; },
   ];
-  /** The reference: the files that count are those with no dot segment and not under node_modules, and they must equal the expected ones. */
+  /** The reference: every file counts except the contents of node_modules, and they must equal the expected ones exactly. */
   const reference = (entries) => {
     const counted = new Map();
     for (const item of entries) {
       const relative = item.path.slice("acme/".length);
-      if (relative.split("/").some((segment) => segment.startsWith(".")) || relative === "node_modules" || relative.startsWith("node_modules/")) continue;
+      if (relative === "node_modules" || relative.startsWith("node_modules/")) continue;
       counted.set(relative, item);
     }
     if (counted.size !== expectedFiles.size) return false;
@@ -273,31 +294,61 @@ test("an approved source directory is read as regular files only", () => {
 
 // ---- the conditions -------------------------------------------------------------------------------------------------------------------------
 
-const UPLOAD = "a".repeat(64);
-const NEW_UPLOAD = "b".repeat(64);
-const NOW = Date.parse("2026-12-08T12:00:00Z");
+/** A scan record exactly as the marketplace scanner wrote it (fixtures/README.md): a version-only update, 1.0.0 to 1.0.1. */
+const LIVE_RECORD = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "live-scan-record-version-only.json"), "utf8"));
+const UPLOAD = LIVE_RECORD.compare.approved_sha256;
+const NEW_UPLOAD = LIVE_RECORD.sha256;
+const PLUGIN = LIVE_RECORD.report.plugin;
+const NOW = Date.parse("2026-12-08T06:00:00Z");
+const MINIMUMS = { ruleset: 1, scanner: "0.6.1" };
+const MAX_RECORD_AGE = AUTO_UPDATE_LIMITS.recordMaxAgeToOpenMs;
+
+function freshRecord() {
+  return structuredClone(LIVE_RECORD);
+}
 
 function candidate(overrides = {}) {
-  const record = {
-    schema: "graphrt.scan/1", sha256: NEW_UPLOAD, scanned_at: "2026-12-08T10:00:00Z", scanner: "2.1.0",
-    report: { sha256: NEW_UPLOAD, verdict: "clean", findings: [], ruleset: "5.2", version: "1.0.1", plugin: "acme", complete: true, permissions_added: [] },
-    compare: {
-      approved_sha256: UPLOAD,
-      comparison: { schema: 1, eligible: true, reasons: [], inherited: ["definition.mjs"], version_only: ["graphrt-plugin.json"], changed: [], new_files: [], removed: [], findings_new: [], findings_inherited: [], added: [], version: { from: "1.0.0", to: "1.0.1" } },
-    },
-  };
+  const checked = checkScanRecord(freshRecord(), { sha256: NEW_UPLOAD, now: new Date(NOW) });
+  assert.ok(checked.record, "the real record passes the shape check the queue uses");
   return {
-    submission: { name: "acme", version: "1.0.1", publisher: "acme-inc" },
-    record, incomplete: [], published: { version: "1.0.0", uploadSha256: UPLOAD },
+    submission: { name: PLUGIN, version: "1.0.1", publisher: "acme-inc" },
+    record: checked.record, incomplete: checked.incomplete, published: { version: "1.0.0", uploadSha256: UPLOAD },
     registryEntry: { submission: "s1", publisher_slug: "acme-inc", tag: "v1.0.0", tarball_sha256: UPLOAD },
-    state: { plugins: {} }, knownVersions: ["1.0.0"], publisherPluginNames: ["acme"], publisherRecentlyRejected: false,
-    sourceDirectoryPresent: true, now: NOW, minimums: { ruleset: "5.0", scanner: "2.0.0" },
+    state: { plugins: {} }, knownVersions: ["1.0.0"], publisherPluginNames: [PLUGIN], publisherRecentlyRejected: false,
+    sourceDirectoryPresent: true, now: NOW, maxRecordAgeMs: MAX_RECORD_AGE, minimums: MINIMUMS,
     ...overrides,
   };
 }
 
-test("a version-only update from a clear publisher, scanned recently by a new enough engine, is eligible", () => {
+test("the real record of a version-only update is read by the queue's own checks and is eligible with the minimums set", () => {
+  const checked = checkScanRecord(freshRecord(), { sha256: NEW_UPLOAD, now: new Date(NOW) });
+  assert.deepEqual(checked.incomplete, [], "the record is complete");
+  assert.equal(parseRuleset(LIVE_RECORD.report.ruleset), 1, LIVE_RECORD.report.ruleset);
+  assert.deepEqual(parseScanner(LIVE_RECORD.scanner), { major: 0, minor: 6, patch: 1 }, LIVE_RECORD.scanner);
   assert.deepEqual(judgeCandidate(candidate()), { eligible: true, failed: [] });
+});
+
+test("the minimum ruleset and scanner work on the real formats, and fail closed on anything else", () => {
+  const record = (change) => { const value = freshRecord(); change(value); return value; };
+  const newEnough = (value, minimums = MINIMUMS) => scanIsNewEnough(value, minimums);
+  assert.equal(newEnough(freshRecord()), true);
+  assert.equal(newEnough(freshRecord(), { ruleset: 1, scanner: "0.6.2" }), false, "the scanner is older than the minimum");
+  assert.equal(newEnough(freshRecord(), { ruleset: 2, scanner: "0.6.1" }), false, "the ruleset is older than the minimum");
+  assert.equal(newEnough(freshRecord(), { ruleset: 0, scanner: "0.1.0" }), true);
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.7.0+rules.0123456789ab"; })), true, "a newer scanner");
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.6.1"; })), true, "without the rules hash");
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.10.0+rules.0123456789ab"; }), { ruleset: 1, scanner: "0.9.0" }), true, "0.10 is greater than 0.9: numbers, not text");
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/2"; }), { ruleset: 2, scanner: "0.6.1" }), true);
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/10"; }), { ruleset: 9, scanner: "0.6.1" }), true, "10 is greater than 9");
+  for (const bad of ["scanner/0.5.0", "0.6.1", "graphrt-marketplace-scanner/0.6", "graphrt-marketplace-scanner/0.6.1+rules.", "graphrt-marketplace-scanner/0.6.1-beta", "graphrt-marketplace-scanner/00.6.1", "other/0.6.1", "", null, 7]) {
+    assert.equal(newEnough(record((value) => { value.scanner = bad; })), false, `scanner ${String(bad)}`);
+  }
+  for (const bad of ["1", "plugin-scan/", "plugin-scan/-1", "plugin-scan/1.5", "plugin-scan/x", "plugin/1", "", null, 1]) {
+    assert.equal(newEnough(record((value) => { value.report.ruleset = bad; })), false, `ruleset ${String(bad)}`);
+  }
+  for (const bad of [{ ruleset: null, scanner: null }, { ruleset: 1, scanner: null }, { ruleset: null, scanner: "0.6.1" }, { ruleset: "1", scanner: "0.6.1" }, { ruleset: 1.5, scanner: "0.6.1" }, { ruleset: 1, scanner: "0.6" }, { ruleset: -1, scanner: "0.6.1" }, {}, null, undefined, []]) {
+    assert.equal(scanIsNewEnough(freshRecord(), bad), false, JSON.stringify(bad));
+  }
 });
 
 test("every condition on its own sends the update to a person", () => {
@@ -309,32 +360,83 @@ test("every condition on its own sends the update to a person", () => {
     "a changed file (2)": [{ record: record((value) => { value.compare.comparison.changed = ["definition.mjs"]; }) }, 2],
     "a new capability (2)": [{ record: record((value) => { value.compare.comparison.added = [{ group: "domain", item: "evil.example" }]; }) }, 2],
     "a new finding (2)": [{ record: record((value) => { value.compare.comparison.findings_new = [{ path: "a", findings: [{ code: "x", class: "review", message: "m" }] }]; }) }, 2],
-    "a comparison with another archive (3)": [{ record: record((value) => { value.compare.approved_sha256 = "c".repeat(64); }) }, 2],
+    "a comparison with another archive (2)": [{ record: record((value) => { value.compare.approved_sha256 = "c".repeat(64); }) }, 2],
     "the registry pins another upload (3)": [{ registryEntry: { submission: "s1", publisher_slug: "acme-inc", tag: "v1.0.0", tarball_sha256: "d".repeat(64) } }, 3],
     "the approved version is not published (3)": [{ published: { version: "1.0.0", problem: "not released" } }, 3],
-    "another publisher (4)": [{ submission: { name: "acme", version: "1.0.1", publisher: "evil-inc" } }, 4],
+    "no approved version at all (3)": [{ published: null, registryEntry: null }, 3],
+    "another publisher (4)": [{ submission: { name: PLUGIN, version: "1.0.1", publisher: "evil-inc" } }, 4],
     "not a marketplace submission (11)": [{ registryEntry: { tag: "v1.0.0", tarball_sha256: UPLOAD, publisher_slug: "acme-inc" } }, 11],
     "no reviewed source (11)": [{ sourceDirectoryPresent: false }, 11],
-    "a pre-release version (9)": [{ submission: { name: "acme", version: "1.0.1-beta.1", publisher: "acme-inc" } }, 9],
     "a version that is not greater (9)": [{ knownVersions: ["1.0.0", "1.0.1"] }, 9],
     "a version pending that is greater (9)": [{ knownVersions: ["1.0.0", "1.0.5"] }, 9],
-    "a jump too large (9)": [{ submission: { name: "acme", version: "99.0.0", publisher: "acme-inc" }, record: record((value) => { value.report.version = "99.0.0"; value.compare.comparison.version.to = "99.0.0"; }) }, 9],
-    "a malware yank of another version of the publisher (5)": [{ state: { plugins: { other: { yanked: { "1.0.0": "security:malware: osv MAL-1 in x@1" } } } }, publisherPluginNames: ["acme", "other"] }, 5],
-    "the base version is yanked (5)": [{ state: { plugins: { acme: { yanked: { "1.0.0": "broken" } } } } }, 5],
+    "no known version (9)": [{ knownVersions: [] }, 9],
+    "a jump too large (9)": [{ submission: { name: PLUGIN, version: "99.0.0", publisher: "acme-inc" }, record: record((value) => { value.report.version = "99.0.0"; value.compare.comparison.version.to = "99.0.0"; }) }, 9],
+    "a malware yank of another version of the publisher (5)": [{ state: { plugins: { other: { yanked: { "1.0.0": "security:malware: osv MAL-1 in x@1" } } } }, publisherPluginNames: [PLUGIN, "other"] }, 5],
+    "the base version is yanked (5)": [{ state: { plugins: { [PLUGIN]: { yanked: { "1.0.0": "broken" } } } } }, 5],
     "a recent rejection (5)": [{ publisherRecentlyRejected: true }, 5],
-    "the rejection is unknown (5)": [{ publisherRecentlyRejected: undefined }, 5],
-    "the ruleset is too old (7)": [{ minimums: { ruleset: "6.0", scanner: "2.0.0" } }, 7],
-    "the scanner is too old (7)": [{ minimums: { ruleset: "5.0", scanner: "2.2.0" } }, 7],
+    "the plugin is not in the publisher's list (5)": [{ publisherPluginNames: ["other"] }, 5],
+    "the ruleset is too old (7)": [{ minimums: { ruleset: 2, scanner: "0.6.1" } }, 7],
+    "the scanner is too old (7)": [{ minimums: { ruleset: 1, scanner: "0.7.0" } }, 7],
     "the minimums are not set (7)": [{ minimums: { ruleset: null, scanner: null } }, 7],
-    "the record is too old (14)": [{ now: NOW + 80 * 60 * 60 * 1000 }, 14],
-    "the record is from the future (14)": [{ now: NOW - 3 * 60 * 60 * 1000 }, 14],
-    "the record's version is not the submission's (13)": [{ record: record((value) => { value.compare.comparison.version.from = "0.9.0"; }) }, 2],
+    "a record that is too old (14)": [{ now: NOW + 80 * 60 * 60 * 1000 }, 14],
+    "a record from the future (14)": [{ now: NOW - 3 * 60 * 60 * 1000 }, 14],
+    "the comparison is about another new version (13)": [{ record: record((value) => { value.compare.comparison.version.from = "0.9.0"; }) }, 2],
   };
   for (const [name, [change, condition]] of Object.entries(cases)) {
     const result = judgeCandidate(candidate(change));
     assert.equal(result.eligible, false, name);
     assert.ok(result.failed.some((item) => item.condition === condition), `${name}: ${JSON.stringify(result.failed)}`);
     assert.ok(result.failed.every((item) => typeof item.why === "string" && /^[\x20-\x7e]*$/.test(item.why)), name);
+  }
+});
+
+/** The values a mutation puts in place of an input: none of them is a good input. */
+const BAD_VALUES = [undefined, null, "x", "", 0, -1, NaN, Infinity, true, false, [], {}, [1], [null], { x: 1 }, () => 1];
+const sameValue = (left, right) => { try { assert.deepStrictEqual(left, right); return true; } catch { return false; } };
+
+test("missing or malformed input is never eligible: every key removed, every key replaced by every bad value (P1 of the review of PR 210)", () => {
+  const original = candidate();
+  assert.equal(judgeCandidate(original).eligible, true);
+  const keys = Object.keys(original);
+  assert.ok(keys.length >= 13, "the harness covers every input");
+  let tried = 0;
+  for (const key of keys) {
+    const removed = { ...original };
+    delete removed[key];
+    assert.equal(judgeCandidate(removed).eligible, false, `${key} removed`);
+    for (const value of BAD_VALUES) {
+      if (sameValue(value, original[key])) continue;
+      tried += 1;
+      assert.equal(judgeCandidate({ ...original, [key]: value }).eligible, false, `${key} = ${String(value)}`);
+    }
+  }
+  for (const value of [undefined, null, "x", 0, [], () => 1]) assert.equal(judgeCandidate(value).eligible, false, `the whole input = ${String(value)}`);
+  assert.ok(tried > 150);
+  // The nested inputs: any one field of the submission, of the record's report and of the state removed or broken.
+  for (const field of ["name", "version", "publisher"]) {
+    for (const value of [undefined, null, "", 7, [], {}]) assert.equal(judgeCandidate({ ...original, submission: { ...original.submission, [field]: value } }).eligible, false, `submission.${field}`);
+  }
+  for (const value of [undefined, null, "x", 7, []]) {
+    assert.equal(judgeCandidate({ ...original, record: { ...original.record, report: value } }).eligible, false, "record.report");
+    assert.equal(judgeCandidate({ ...original, state: { plugins: value } }).eligible, false, "state.plugins");
+  }
+  // None of it throws.
+  assert.doesNotThrow(() => judgeCandidate({ ...original, record: { report: { findings: [] }, compare: { comparison: { version: 1 } } } }));
+});
+
+test("fuzz: a random mutation of the input is never eligible unless it is the original", () => {
+  const original = candidate();
+  const random = seededRandom(2026);
+  const keys = Object.keys(original);
+  for (let count = 0; count < 3000; count += 1) {
+    const mutated = { ...original };
+    for (let step = 0; step < 1 + random(3); step += 1) {
+      const key = keys[random(keys.length)];
+      if (random(2) === 0) delete mutated[key];
+      else mutated[key] = BAD_VALUES[random(BAD_VALUES.length)];
+    }
+    const changed = keys.some((key) => !sameValue(mutated[key], original[key]));
+    if (changed) assert.equal(judgeCandidate(mutated).eligible, false, `mutation ${count}`);
   }
 });
 
@@ -401,7 +503,7 @@ test("the file never throws, whatever it holds, and honours its cap: thousands o
 test("the limits are counted over the last 24 hours from the history, closed pull requests included", () => {
   const hour = 60 * 60 * 1000;
   const history = (...items) => items.map(([plugin, publisher, hoursAgo]) => ({ plugin, publisher, at: NOW - hoursAgo * hour }));
-  const run = (past, added, extra = {}) => checkLimits({ history: history(...past), added, now: NOW, ...extra });
+  const run = (past, added, extra = {}) => checkLimits({ history: history(...past), added, consecutive: new Map(), now: NOW, limits: AUTO_UPDATE_LIMITS, ...extra });
   assert.equal(run([], [{ plugin: "acme", publisher: "p" }]).ok, true);
   assert.equal(run([["acme", "p", 3]], [{ plugin: "acme", publisher: "p" }]).ok, false, "one per plugin per day");
   assert.equal(run([["acme", "p", 25]], [{ plugin: "acme", publisher: "p" }]).ok, true, "yesterday does not count");
@@ -410,8 +512,35 @@ test("the limits are counted over the last 24 hours from the history, closed pul
   assert.equal(run([], [{ plugin: "acme", publisher: "p" }], { consecutive: new Map([["acme", 5]]) }).ok, false, "five in a row, then a person");
   assert.equal(run([], [{ plugin: "acme", publisher: "p" }], { consecutive: new Map([["acme", 4]]) }).ok, true);
   assert.equal(run([["a", "p", 1], ["b", "p", 2]], [{ plugin: "c", publisher: "p" }]).alerts.length > 0, true, "an alert at 70 percent");
-  assert.equal(run([["a", "p", -5]], [{ plugin: "a", publisher: "p" }]).ok, true, "a date in the future is not history");
+  assert.equal(run([["a", "p", -5], ["b", "p", -6], ["c", "p", -7]], [{ plugin: "d", publisher: "p" }]).ok, false, "a history item dated in the future counts: it is inside the window");
   assert.equal(AUTO_UPDATE_LIMITS.perPluginPerDay, 1);
+});
+
+test("missing or malformed input to the limits is never ok: no history is not 'no history', and a missing clock does not turn the limits off (P1 of the review of PR 210)", () => {
+  const hour = 60 * 60 * 1000;
+  // Twenty updates in the last day: with a good clock the limits are exceeded.
+  const crowded = { history: Array.from({ length: 20 }, (_, index) => ({ plugin: `p${index}`, publisher: `q${index}`, at: NOW - hour })), added: [{ plugin: "new", publisher: "r" }], consecutive: new Map(), now: NOW, limits: AUTO_UPDATE_LIMITS };
+  assert.equal(checkLimits(crowded).ok, false);
+  for (const value of [undefined, null, "x", NaN, Infinity, [], {}, true]) assert.equal(checkLimits({ ...crowded, now: value }).ok, false, `now = ${String(value)}`);
+  const quiet = { history: [{ plugin: "a", publisher: "b", at: NOW - hour }], added: [{ plugin: "acme", publisher: "p" }], consecutive: new Map(), now: NOW, limits: AUTO_UPDATE_LIMITS };
+  assert.equal(checkLimits(quiet).ok, true);
+  const valid = { history: [[]], consecutive: [new Map([["a", 0]])] };
+  for (const key of Object.keys(quiet)) {
+    const removed = { ...quiet };
+    delete removed[key];
+    assert.equal(checkLimits(removed).ok, false, `${key} removed`);
+    for (const value of BAD_VALUES) {
+      if (sameValue(value, quiet[key]) || (valid[key] ?? []).some((good) => sameValue(good, value)) || (key === "now" && Number.isFinite(value))) continue;
+      assert.equal(checkLimits({ ...quiet, [key]: value }).ok, false, `${key} = ${String(value)}`);
+    }
+  }
+  for (const item of [{ plugin: "a", publisher: "b" }, { plugin: "a", publisher: "b", at: "now" }, { plugin: "a", publisher: "b", at: NaN }, { plugin: "", publisher: "b", at: 1 }, null, "x"]) {
+    assert.equal(checkLimits({ ...quiet, history: [item] }).ok, false, `history item ${JSON.stringify(item)}`);
+  }
+  assert.equal(checkLimits({ ...quiet, added: [] }).ok, false, "nothing added is not an answer");
+  assert.equal(checkLimits({ ...quiet, consecutive: new Map([["acme", -1]]) }).ok, false);
+  assert.equal(checkLimits({ ...quiet, limits: { ...AUTO_UPDATE_LIMITS, totalPerDay: NaN } }).ok, false);
+  assert.equal(checkLimits(null).ok, false);
 });
 
 test("the constants file holds every number and the minimums start unset, so the path fails closed", async () => {

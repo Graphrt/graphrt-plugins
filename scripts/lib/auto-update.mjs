@@ -13,9 +13,9 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isMalwareReason } from "./auto-yanks.mjs";
-import { AUTO_UPDATE_LIMITS, MAX_AUTO_UPDATE_ENTRIES, MINIMUM_SCAN_VERSIONS } from "./auto-update-constants.mjs";
+import { AUTO_UPDATE_LIMITS, MAX_AUTO_UPDATE_ENTRIES } from "./auto-update-constants.mjs";
 import { isSubmissionEntry } from "./community-plugins.mjs";
-import { entryOutsideDirectory, reviewSourceEntries } from "./review-source.mjs";
+import { entryOutsideDirectory } from "./review-source.mjs";
 import { readComparison } from "./scan-compare.mjs";
 import { versionBumpOnly } from "./scan-report.mjs";
 
@@ -242,26 +242,15 @@ export function readApprovedSource(directory, { maxFiles = AUTO_UPDATE_LIMITS.ma
 }
 
 /**
- * The files of an upload that count (the filter of `writeReviewSource`) as a Map of relative path to `{content, executable}`.
- *
- * @param entries - The entries of the upload (readTarGz) (object[])
- * @param pluginName - The plugin's name (string)
- * @throws NotEligible - When something is outside the plugin's directory
- */
-export function uploadSourceFiles(entries, pluginName) {
-  if (entryOutsideDirectory(entries, pluginName)) throw new NotEligible("the upload has an entry outside the plugin's directory");
-  const prefix = `${pluginName}/`;
-  const files = new Map();
-  for (const entry of reviewSourceEntries(entries, pluginName)) {
-    files.set(entry.path.slice(prefix.length), { content: Buffer.from(entry.content), executable: (entry.mode & 0o111) !== 0 });
-  }
-  return files;
-}
-
-/**
  * Whether an upload is the approved source with only the version rewritten: the same set of files, the same bytes, the same executable bit, once the
- * upload has gone through the filter of `writeReviewSource` and the approved source's version has been rewritten. Differences are listed with fixed
- * sentences and paths, never with content.
+ * approved source's version has been rewritten. **Nothing else may be in the upload.** The filter of `writeReviewSource` (no dotfiles) is *not* applied
+ * to the upload: a file that is in the new upload and not in the approved source, a dotfile such as `.env` or `.hidden.mjs` included, or an empty
+ * directory, is a difference, because it is something the publisher put into the new version that the reviewed source never held (and that would
+ * silently not ship). **The one exception is the contents of `node_modules`**: `writeReviewSource` and the rebuild never take them ("if any, never
+ * shipped"), a normal upload carries them, and they are installed again from the lockfile that this comparison proves unchanged. Treating them as a
+ * difference would turn the path off for nearly every publisher.
+ *
+ * Differences are listed with fixed sentences and printable paths, never with content.
  *
  * @param input.uploadEntries - The upload's entries (readTarGz) (object[])
  * @param input.pluginName - The plugin's name (string)
@@ -271,17 +260,28 @@ export function uploadSourceFiles(entries, pluginName) {
  * @returns `{ok, problems}` (object)
  */
 export function compareUploadToSource({ uploadEntries, pluginName, approvedFiles, from, to }) {
+  const problems = [];
+  const note = (text) => { if (problems.length < MAX_LISTED_DIFFERENCES) problems.push(text); };
+  if (!Array.isArray(uploadEntries) || typeof pluginName !== "string" || !(approvedFiles instanceof Map)) return { ok: false, problems: ["the comparison was not given an upload, a plugin name and an approved source"] };
   let expected;
-  let actual;
   try {
     expected = rewriteVersions(approvedFiles, { from, to });
-    actual = uploadSourceFiles(uploadEntries, pluginName);
   } catch (error) {
     if (error instanceof NotEligible) return { ok: false, problems: [error.message] };
     throw error;
   }
-  const problems = [];
-  const note = (text) => { if (problems.length < MAX_LISTED_DIFFERENCES) problems.push(text); };
+  if (entryOutsideDirectory(uploadEntries, pluginName)) return { ok: false, problems: ["the upload has an entry outside the plugin's directory"] };
+  const prefix = `${pluginName}/`;
+  const dependencies = `${pluginName}/node_modules`;
+  const actual = new Map();
+  const directories = new Set();
+  for (const item of uploadEntries) {
+    if (item.path === pluginName || item.path === dependencies || item.path.startsWith(`${dependencies}/`)) continue;
+    const relative = item.path.slice(prefix.length);
+    if (item.type === "file") actual.set(relative, { content: Buffer.from(item.content), executable: (item.mode & 0o111) !== 0 });
+    else if (item.type === "directory") directories.add(relative.replace(/\/$/, ""));
+    else note(`not a regular file or directory: ${safePath(relative)}`);
+  }
   for (const [path, file] of expected) {
     const found = actual.get(path);
     if (!found) note(`missing from the upload: ${safePath(path)}`);
@@ -289,7 +289,10 @@ export function compareUploadToSource({ uploadEntries, pluginName, approvedFiles
     else if (found.executable !== file.executable) note(`the executable bit differs: ${safePath(path)}`);
   }
   for (const path of actual.keys()) if (!expected.has(path)) note(`not in the approved source: ${safePath(path)}`);
-  return { ok: problems.length === 0 && expected.size === actual.size, problems };
+  const ancestors = new Set();
+  for (const path of expected.keys()) for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) ancestors.add(path.slice(0, slash));
+  for (const directory of directories) if (!ancestors.has(directory)) note(`a directory the approved source does not have: ${safePath(directory)}`);
+  return { ok: problems.length === 0, problems };
 }
 
 /** A path for a message: printable ASCII only, short. */
@@ -301,27 +304,66 @@ function safePath(path) {
 // Conditions that come from the scan record and the repository
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-/** `[n, n, n...]` of a dotted-number label, or null. */
-function dottedNumbers(label) {
-  if (typeof label !== "string" || !/^[0-9]+(?:\.[0-9]+){0,3}$/.test(label)) return null;
-  return label.split(".").map(Number);
+const SCANNER_LABEL = /^graphrt-marketplace-scanner\/(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(?:\+rules\.[0-9a-f]{6,64})?$/;
+const RULESET_LABEL = /^plugin-scan\/(0|[1-9][0-9]{0,8})$/;
+
+/** The integer of a `plugin-scan/<n>` ruleset label as the scanner writes it, or null. */
+export function parseRuleset(label) {
+  const match = typeof label === "string" ? RULESET_LABEL.exec(label) : null;
+  return match ? Number(match[1]) : null;
 }
 
-function atLeast(actual, minimum) {
-  const have = dottedNumbers(actual);
-  const need = dottedNumbers(minimum);
-  if (!have || !need) return false;
-  for (let index = 0; index < Math.max(have.length, need.length); index += 1) {
-    const left = have[index] ?? 0;
-    const right = need[index] ?? 0;
-    if (left !== right) return left > right;
-  }
-  return true;
+/** `{major, minor, patch}` of `graphrt-marketplace-scanner/X.Y.Z[+rules.<hash>]` as the scanner writes it, or null. */
+export function parseScanner(label) {
+  const match = typeof label === "string" ? SCANNER_LABEL.exec(label) : null;
+  return match ? { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) } : null;
+}
+
+/**
+ * Whether the record's labels are at least the minimums, in the real formats. A minimum that is not set (`null`), a minimum or a label in any other
+ * format, is "no".
+ */
+export function scanIsNewEnough(record, minimums) {
+  const rulesetMinimum = minimums?.ruleset;
+  const scannerMinimum = parseStableVersion(minimums?.scanner);
+  if (!Number.isInteger(rulesetMinimum) || rulesetMinimum < 0 || !scannerMinimum) return false;
+  const ruleset = parseRuleset(record?.report?.ruleset);
+  const scanner = parseScanner(record?.scanner);
+  return ruleset !== null && scanner !== null && ruleset >= rulesetMinimum && compareParsed(scanner, scannerMinimum) >= 0;
+}
+
+const isStringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+const isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
+
+/**
+ * What is wrong with the input of `judgeCandidate`, as fixed sentences. **Every input is required**: a missing, null or malformed one is a reason, not a
+ * default that lets the candidate through (the review of PR 210 found that 30 of 96 mutations of the input were still eligible).
+ */
+function judgeInputProblems(input) {
+  if (!isObject(input)) return ["the input is not an object"];
+  const problems = [];
+  const need = (name, ok) => { if (!Object.hasOwn(input, name) || !ok(input[name])) problems.push(`${name} is missing or malformed`); };
+  const text = (value) => typeof value === "string" && value.length > 0;
+  need("submission", (value) => isObject(value) && text(value.name) && text(value.version) && text(value.publisher));
+  need("record", (value) => isObject(value) && isObject(value.report) && Array.isArray(value.report.findings));
+  need("incomplete", isStringList);
+  need("published", (value) => value === null || isObject(value));
+  need("registryEntry", (value) => value === null || isObject(value));
+  need("state", (value) => isObject(value) && isObject(value.plugins));
+  need("knownVersions", isStringList);
+  need("publisherPluginNames", isStringList);
+  need("publisherRecentlyRejected", (value) => typeof value === "boolean");
+  need("sourceDirectoryPresent", (value) => typeof value === "boolean");
+  need("now", isFiniteNumber);
+  need("maxRecordAgeMs", (value) => isFiniteNumber(value) && value > 0);
+  need("minimums", (value) => isObject(value) && Object.hasOwn(value, "ruleset") && Object.hasOwn(value, "scanner"));
+  return problems;
 }
 
 /**
  * The conditions of section 1 that a scan record and the repository decide. The caller has already checked the record's shape
- * (`checkScanRecord`) and passes what it knows; nothing here reads a file.
+ * (`checkScanRecord`) and passes what it knows; nothing here reads a file. **Every field of the input is required** (see `judgeInputProblems`): the
+ * answer for a missing or malformed one is "not eligible", with the field named.
  *
  * @param input.submission - `{name, version, publisher}` of the upload (object)
  * @param input.record - The checked scan record of the upload (object)
@@ -329,27 +371,35 @@ function atLeast(actual, minimum) {
  * @param input.published - `publishedBaseline` of the registry entry (object|null)
  * @param input.registryEntry - The human-approved registry entry of the plugin (object|null)
  * @param input.state - The marketplace state with the automatic yanks merged in (object)
- * @param input.knownVersions - Every version of the plugin published or pending (string[])
- * @param input.publisherPluginNames - The plugins of the registry whose entry has this publisher (string[])
+ * @param input.knownVersions - Every version of the plugin published or pending, the approved one included (string[])
+ * @param input.publisherPluginNames - The plugins of the registry whose entry has this publisher, the plugin itself included (string[])
  * @param input.publisherRecentlyRejected - The marketplace's record: a rejection or suspension in the flag window (boolean)
  * @param input.sourceDirectoryPresent - `submissions/<name>/<base version>/` exists (boolean)
  * @param input.now - The time, in milliseconds (number)
  * @param input.maxRecordAgeMs - The oldest the record may be (number)
- * @param input.minimums - `{ruleset, scanner}` (object)
- * @returns `{eligible, failed}` where each failure is `{condition, why}` with a fixed sentence (object)
+ * @param input.minimums - `{ruleset, scanner}`, `MINIMUM_SCAN_VERSIONS` of the constants (object)
+ * @returns `{eligible, failed}` where each failure is `{condition, why}` with a fixed sentence; condition 0 is a bad input (object)
  */
 export function judgeCandidate(input) {
+  const inputProblems = judgeInputProblems(input);
+  if (inputProblems.length > 0) return { eligible: false, failed: inputProblems.map((why) => ({ condition: 0, why })) };
+  try {
+    return judge(input);
+  } catch {
+    return { eligible: false, failed: [{ condition: 0, why: "the input has a shape the checks do not understand" }] };
+  }
+}
+
+function judge(input) {
   const failed = [];
   const fail = (condition, why) => failed.push({ condition, why });
-  const { submission, record, published, registryEntry, state } = input;
-  const maxRecordAgeMs = input.maxRecordAgeMs ?? AUTO_UPDATE_LIMITS.recordMaxAgeToOpenMs;
-  const minimums = input.minimums ?? MINIMUM_SCAN_VERSIONS;
+  const { submission, record, published, registryEntry, state, incomplete } = input;
 
-  const comparison = readComparison(record, published ?? null);
+  const comparison = readComparison(record, published);
   if (comparison.state !== "ok") fail(2, comparison.state === "absent" ? "the scan record has no comparison with the approved version" : "the comparison in the scan record cannot be trusted");
-  const bump = comparison.state === "ok" ? versionBumpOnly({ record, comparison: comparison.comparison, incomplete: input.incomplete ?? [] }) : { versionOnly: false };
+  const bump = comparison.state === "ok" ? versionBumpOnly({ record, comparison: comparison.comparison, incomplete }) : { versionOnly: false };
   if (comparison.state === "ok" && !bump.versionOnly) fail(2, bump.why);
-  if ((input.incomplete ?? []).length > 0) fail(1, "the scan is incomplete");
+  if (incomplete.length > 0) fail(1, "the scan is incomplete");
 
   if (comparison.state === "ok") {
     const { version } = comparison.comparison;
@@ -358,45 +408,43 @@ export function judgeCandidate(input) {
 
   if (!registryEntry || !published || published.problem) fail(3, published?.problem ?? "there is no approved version published");
   else if (registryEntry.tarball_sha256 !== published.uploadSha256) fail(3, "the approved upload is not the one the registry pins");
-  if (registryEntry && registryEntry.publisher_slug !== submission.publisher) fail(4, "the publisher is not the one of the approved version");
-  if (registryEntry && !isSubmissionEntry(registryEntry)) fail(11, "the approved version is not a marketplace submission");
+  if (!registryEntry || registryEntry.publisher_slug !== submission.publisher) fail(4, "the publisher is not the one of the approved version");
+  if (!registryEntry || !isSubmissionEntry(registryEntry)) fail(11, "the approved version is not a marketplace submission");
   if (!input.sourceDirectoryPresent) fail(11, "the approved version has no reviewed source in this repository");
 
   const next = parseStableVersion(submission.version);
+  const known = input.knownVersions.map(parseStableVersion);
   if (!next) fail(9, "the version is not a plain stable version");
+  else if (known.length === 0) fail(9, "no published version is known, so the version cannot be compared");
+  else if (known.some((version) => version === null)) fail(9, "a published version is not a plain stable version");
+  else if (published?.version && !input.knownVersions.includes(published.version)) fail(9, "the approved version is not among the known versions");
+  else if (known.some((version) => compareParsed(version, next) >= 0)) fail(9, "the version is not greater than every published or pending version");
   else {
-    const known = (input.knownVersions ?? []).map(parseStableVersion);
-    if (known.some((version) => version === null)) fail(9, "a published version is not a plain stable version");
-    else if (known.some((version) => compareParsed(version, next) >= 0)) fail(9, "the version is not greater than every published or pending version");
-    else if (known.length > 0) {
-      const newest = known.reduce((best, version) => (compareParsed(version, best) > 0 ? version : best));
-      if (!versionJumpAllowed(`${newest.major}.${newest.minor}.${newest.patch}`, submission.version)) fail(9, "the version jumps further than one step");
-    }
+    const newest = known.reduce((best, version) => (compareParsed(version, best) > 0 ? version : best));
+    if (!versionJumpAllowed(`${newest.major}.${newest.minor}.${newest.patch}`, submission.version)) fail(9, "the version jumps further than one step");
   }
 
-  if (!publisherIsClear(input, state)) fail(5, "the publisher has a security yank or a recent rejection");
+  if (!publisherIsClear(input)) fail(5, "the publisher has a security yank, a yank of the approved version or a recent rejection, or the plugin is not in the publisher's list");
 
-  const ruleset = record?.report?.ruleset;
-  if (minimums.ruleset === null || minimums.scanner === null) fail(7, "the minimum ruleset and scanner are not set");
-  else if (!atLeast(ruleset, minimums.ruleset) || !atLeast(record?.scanner, minimums.scanner)) fail(7, "the scan is older than the engine and rules the path requires");
+  if (!scanIsNewEnough(record, input.minimums)) fail(7, "the scan is older than the engine and rules the path requires, is in a format that cannot be compared, or the minimums are not set");
 
-  const scannedAt = Date.parse(record?.scanned_at ?? "");
-  if (!Number.isFinite(scannedAt) || input.now - scannedAt > maxRecordAgeMs || scannedAt - input.now > 5 * 60_000) fail(14, "the scan record is too old, or from the future");
+  const scannedAt = Date.parse(record.scanned_at ?? "");
+  if (!Number.isFinite(scannedAt) || input.now - scannedAt > input.maxRecordAgeMs || scannedAt - input.now > 5 * 60_000) fail(14, "the scan record is too old, or from the future");
 
   return { eligible: failed.length === 0, failed };
 }
 
-function publisherIsClear(input, state) {
+function publisherIsClear(input) {
+  const { state, submission, published } = input;
   if (input.publisherRecentlyRejected !== false) return false;
-  for (const name of input.publisherPluginNames ?? []) {
-    const yanked = Object.hasOwn(state?.plugins ?? {}, name) ? state.plugins[name]?.yanked : null;
-    for (const version of Object.keys(yanked ?? {})) {
-      if (isMalwareReason(yanked[version])) return false;
-    }
+  if (!input.publisherPluginNames.includes(submission.name)) return false;
+  for (const name of input.publisherPluginNames) {
+    const yanked = Object.hasOwn(state.plugins, name) && isObject(state.plugins[name]) ? state.plugins[name].yanked : null;
+    if (!isObject(yanked)) continue;
+    for (const version of Object.keys(yanked)) if (isMalwareReason(yanked[version])) return false;
   }
-  const baseName = input.submission.name;
-  const baseYanks = Object.hasOwn(state?.plugins ?? {}, baseName) ? state.plugins[baseName]?.yanked : null;
-  return !(input.published?.version && baseYanks && Object.hasOwn(baseYanks, input.published.version));
+  const baseYanks = Object.hasOwn(state.plugins, submission.name) && isObject(state.plugins[submission.name]) ? state.plugins[submission.name].yanked : null;
+  return !(published?.version && isObject(baseYanks) && Object.hasOwn(baseYanks, published.version));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -475,16 +523,22 @@ function entryProblem(plugin, version, entry) {
 
 /**
  * The limits of section 5, counted from the history that the caller reads from the repository (every pull request with the label, open, merged or
- * closed, and the entries the file has), plus the entries being added.
+ * closed, and the entries the file has), plus the entries being added. **Every input is required and checked**: a history item without a finite `at`,
+ * a missing `now` or a `consecutive` that is not a Map is a violation (the answer is "no"), never a history that is silently not counted. A history
+ * item dated in the future counts (it is inside the window).
  *
  * @param input.history - `[{plugin, publisher, at}]` with `at` in milliseconds (object[])
- * @param input.added - `[{plugin, publisher}]` being added now (object[])
+ * @param input.added - `[{plugin, publisher}]` being added now, at least one (object[])
  * @param input.consecutive - Map of plugin to the automatic updates since a person last reviewed one (Map)
  * @param input.now - The time, in milliseconds (number)
+ * @param input.limits - The limits (object)
  * @returns `{ok, violations, alerts}` with fixed sentences (object)
  */
-export function checkLimits({ history, added, consecutive = new Map(), now, limits = AUTO_UPDATE_LIMITS }) {
-  const recent = history.filter((item) => Number.isFinite(item.at) && now - item.at < limits.windowMs && item.at <= now + 60_000);
+export function checkLimits(input) {
+  const bad = limitsInputProblems(input);
+  if (bad.length > 0) return { ok: false, violations: bad, alerts: [] };
+  const { history, added, consecutive, now, limits } = input;
+  const recent = history.filter((item) => now - item.at < limits.windowMs);
   const all = [...recent, ...added];
   const count = (predicate) => all.filter(predicate).length;
   const violations = [];
@@ -501,4 +555,17 @@ export function checkLimits({ history, added, consecutive = new Map(), now, limi
     if (inARow > limits.consecutivePerPlugin) violations.push(`plugin ${safePath(plugin)}: ${inARow} automatic updates in a row, a person has to review one first`);
   }
   return { ok: violations.length === 0, violations, alerts };
+}
+
+function limitsInputProblems(input) {
+  if (!isObject(input)) return ["the input of the limits is not an object"];
+  const problems = [];
+  const need = (name, ok) => { if (!Object.hasOwn(input, name) || !ok(input[name])) problems.push(`${name} of the limits is missing or malformed`); };
+  const text = (value) => typeof value === "string" && value.length > 0;
+  need("history", (value) => Array.isArray(value) && value.every((item) => isObject(item) && text(item.plugin) && text(item.publisher) && isFiniteNumber(item.at)));
+  need("added", (value) => Array.isArray(value) && value.length > 0 && value.every((item) => isObject(item) && text(item.plugin) && text(item.publisher)));
+  need("consecutive", (value) => value instanceof Map && [...value.values()].every((count) => Number.isInteger(count) && count >= 0));
+  need("now", isFiniteNumber);
+  need("limits", (value) => isObject(value) && ["perPluginPerDay", "perPublisherPerDay", "totalPerDay", "consecutivePerPlugin", "windowMs", "alertShare"].every((key) => isFiniteNumber(value[key]) && value[key] > 0));
+  return problems;
 }
