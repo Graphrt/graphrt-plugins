@@ -16,6 +16,7 @@ import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { MANIFEST_FILE_NAME, sha256Hex } from "./plugin-package.mjs";
 import { SUBMISSIONS_DIRECTORY_NAME } from "./community-plugins.mjs";
+import { inert } from "./scan-report.mjs";
 import { readTarGz } from "./tar-archive.mjs";
 
 export const SUBMISSION_RECORDS_PREFIX = "publish/submissions/";
@@ -25,17 +26,37 @@ const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 /** Review source above this many bytes is not committed: the reviewer asks the publisher to slim it down. */
 export const MAX_REVIEW_SOURCE_BYTES = 5 * 1024 * 1024;
 
-/** Every submission record under the quarantine prefix: `{key, record, etag}`. */
+/**
+ * Every submission record under the quarantine prefix: `{key, record, etag}`. An object that cannot be used (it cannot be read,
+ * is not JSON, is not an object, or its key is not `<prefix><record.id>.json`) is skipped and listed in `unreadable` of the
+ * returned array as `{key, why}` with a fixed sentence, so one broken object never stops the others.
+ */
 export function readSubmissionRecords(store, workDirectory) {
   mkdirSync(workDirectory, { recursive: true });
-  return store
-    .list(SUBMISSION_RECORDS_PREFIX)
-    .filter((key) => key.endsWith(".json"))
-    .map((key) => {
-      const stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
-      return stored ? { key, record: JSON.parse(stored.bytes.toString("utf8")), etag: stored.etag } : null;
-    })
-    .filter(Boolean);
+  const items = [];
+  items.unreadable = [];
+  for (const key of store.list(SUBMISSION_RECORDS_PREFIX).filter((name) => name.endsWith(".json"))) {
+    const fail = (why) => items.unreadable.push({ key, why });
+    let stored;
+    try {
+      stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
+    } catch {
+      fail("the object could not be read");
+      continue;
+    }
+    if (!stored) continue;
+    let record;
+    try {
+      record = JSON.parse(stored.bytes.toString("utf8"));
+    } catch {
+      fail("the object is not JSON");
+      continue;
+    }
+    if (record === null || typeof record !== "object" || Array.isArray(record)) fail("the object is not a submission record");
+    else if (typeof record.id !== "string" || key !== `${SUBMISSION_RECORDS_PREFIX}${record.id}.json`) fail("the key of the object is not its submission id");
+    else items.push({ key, record, etag: stored.etag });
+  }
+  return items;
 }
 
 /** A publisher record (`{slug, display_name, account_id, status}`), or null. */
@@ -119,31 +140,57 @@ export function registryEntryForSubmission(record, publisher, manifest) {
   };
 }
 
-/** Title and body of the review pull request. */
-export function reviewPullRequest(record, publisher, written) {
+/** GitHub refuses a pull request body longer than 65,536 characters. */
+export const MAX_PULL_REQUEST_BODY_CHARS = 65_000;
+
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** The permissions line of the manifest, written only through `inert` and only for what has the expected type. */
+function permissionsLine(manifest) {
+  const permissions = isRecord(manifest?.permissions) ? manifest.permissions : {};
+  const env = Array.isArray(permissions.env) ? permissions.env.filter((name) => typeof name === "string") : [];
+  const shown = env.slice(0, 15).map((name) => inert(name, 80));
+  if (env.length > shown.length) shown.push(`and ${env.length - shown.length} more`);
+  const malformed = permissions.env !== undefined && !Array.isArray(permissions.env) ? " (the manifest's env is not a list)" : "";
+  return `- Permissions: network ${permissions.network === true}, secrets ${permissions.secrets === true}, env ${shown.join(", ") || "none"}${malformed}`;
+}
+
+/**
+ * Title and body of the review pull request. Every value that comes from the submission, the publisher record or the archive goes
+ * through `inert` (scan-report.mjs): nothing of it is live markdown. The warning about approving a publisher comes first, above the
+ * scan report, so that nothing that follows can cut or fold it away, and the body is checked against GitHub's limit.
+ *
+ * @param scanReport - The markdown of the scan report (scan-report.mjs, at most MAX_REPORT_CHARS), put right under the warning
+ *   so the reviewer reads it first. The review queue always passes one (it does not open a pull request without a scan);
+ *   null leaves the body as it was before the scan existed (string|null)
+ * @throws Error - When the body would not fit in a pull request
+ */
+export function reviewPullRequest(record, publisher, written, scanReport = null) {
   const firstReview = publisher.status !== "approved";
-  const permissions = written.manifest.permissions ?? {};
-  return {
-    title: `community(${record.name}): ${record.version} from ${record.publisher} (marketplace submission)`,
-    body: [
-      `Marketplace submission \`${record.id}\`: **${record.name}** ${record.version} from publisher \`${record.publisher}\` (${publisher.display_name}).`,
-      "",
-      firstReview ? `**First submission of this publisher.** Merging also approves the publisher \`${record.publisher}\` (shown to users as "${publisher.display_name}").` : `Publisher \`${record.publisher}\` was approved before.`,
-      "",
-      `- Upload sha256: \`${record.sha256}\` (${record.size_bytes} bytes)`,
-      `- Source to review: \`${SUBMISSIONS_DIRECTORY_NAME}/${record.name}/${record.version}/\` (${written.files.length} files, ${written.sourceBytes} bytes, without node_modules)`,
-      `- Permissions: network ${Boolean(permissions.network)}, secrets ${Boolean(permissions.secrets)}, env ${(permissions.env ?? []).join(", ") || "none"}`,
-      "",
-      "What ships is this source built again by the release workflow (git-tracked files, `npm ci --omit=dev --ignore-scripts` from its lockfile), re-packed and signed by Graphrt. The publisher signs nothing.",
-      "",
-      "Review (docs/community-plugins.md, What reviewers check):",
-      "- [ ] the code, its dependencies (package-lock.json) and what it does with secrets and the network",
-      "- [ ] the manifest: name, permissions, nodes and tools, agent safety",
-      "- [ ] `community-plugins.json`: set `status`, `status_reason`, `tos_risk` (and `tos_notes` for medium / high), `reviewed_by`, `reviewed_at`",
-      "",
-      "Merge to list it (the release workflow publishes it on the merge). Close to reject it; the last comment is shown to the publisher.",
-    ].join("\n"),
-  };
+  const name = inert(record.name, 64);
+  const publisherSlug = inert(record.publisher, 64);
+  const publisherName = inert(publisher.display_name, 80);
+  const body = [
+    `Marketplace submission ${inert(record.id, 30)}: **${name}** ${inert(record.version, 64)} from publisher ${publisherSlug} (${publisherName}).`,
+    "",
+    firstReview ? `**First submission of this publisher.** Merging also approves the publisher ${publisherSlug} (shown to users as ${publisherName}).` : `Publisher ${publisherSlug} was approved before.`,
+    "",
+    ...(scanReport ? [scanReport.trimEnd(), ""] : []),
+    `- Upload sha256: \`${/^[0-9a-f]{64}$/.test(record.sha256) ? record.sha256 : "(invalid)"}\` (${Number.isSafeInteger(record.size_bytes) ? record.size_bytes : "unknown"} bytes)`,
+    `- Source to review: ${inert(`${SUBMISSIONS_DIRECTORY_NAME}/${record.name}/${record.version}/`, 160)} (${written.files.length} files, ${written.sourceBytes} bytes, without node_modules)`,
+    permissionsLine(written.manifest),
+    "",
+    "What ships is this source built again by the release workflow (git-tracked files, `npm ci --omit=dev --ignore-scripts` from its lockfile), re-packed and signed by Graphrt. The publisher signs nothing.",
+    "",
+    "Review (docs/community-plugins.md, What reviewers check):",
+    "- [ ] the code, its dependencies (package-lock.json) and what it does with secrets and the network",
+    "- [ ] the manifest: name, permissions, nodes and tools, agent safety",
+    "- [ ] `community-plugins.json`: set `status`, `status_reason`, `tos_risk` (and `tos_notes` for medium / high), `reviewed_by`, `reviewed_at`",
+    "",
+    "Merge to list it (the release workflow publishes it on the merge). Close to reject it; the last comment is shown to the publisher.",
+  ].join("\n");
+  if (body.length > MAX_PULL_REQUEST_BODY_CHARS) throw new Error(`the pull request body would be ${body.length} characters, more than a pull request can hold`);
+  return { title: `community(${record.name}): ${record.version} from ${record.publisher} (marketplace submission)`, body };
 }
 
 /**

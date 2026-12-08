@@ -61,11 +61,11 @@ export function rebuildCommunityPluginFromTag({ pluginName, cloneUrl, tag, workD
  * @returns The rebuilt archive's entries (object[])
  * @throws Error - When the packer fails or the manifest names another plugin
  */
-export function rebuildSubmittedPlugin({ pluginName, sourceDirectory, workDirectory, maxUnpackedBytes = undefined }) {
+export function rebuildSubmittedPlugin({ pluginName, sourceDirectory, workDirectory, maxUnpackedBytes = undefined, commandTimeoutMs = undefined }) {
   const rebuildRoot = mkdtempSync(join(workDirectory, `rebuild-${pluginName}-`));
   try {
     const environment = buildIsolatedEnvironment(join(rebuildRoot, "home"));
-    const packed = packExternalPlugin(sourceDirectory, join(rebuildRoot, "out"), { commandEnvironment: environment });
+    const packed = packExternalPlugin(sourceDirectory, join(rebuildRoot, "out"), { commandEnvironment: environment, commandTimeoutMs });
     if (packed.name !== pluginName) throw new Error(`the reviewed manifest names \`${packed.name}\`, not \`${pluginName}\``);
     return readTarGz(readFileSync(packed.tarballPath), { maxUnpackedBytes });
   } finally {
