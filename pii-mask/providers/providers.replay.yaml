@@ -1,0 +1,7 @@
+# Serves `openai` from the recordings in cassettes/ (a scripted model; each holds only a masked prompt and a reply).
+# No key, no network, no cost. Re-record with: node pii-mask/test/fixtures/record-cassettes.mjs
+providers:
+  - name: openai
+    kind: replay
+    cassettes: cassettes
+    mode: replay

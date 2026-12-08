@@ -1,0 +1,10 @@
+{
+  "name": "graphrt-plugin-pii-mask",
+  "version": "0.1.0",
+  "private": true,
+  "description": "graphrt plugin: replace personal data with tokens before a model sees it, and restore it afterwards, all on this computer",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "yaml": "2.9.1" }
+}

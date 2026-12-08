@@ -2781,6 +2781,25 @@
    "examples": [
     "bandingkan narasi laporan dengan tulisan CRM lead dan simpan hasilnya"
    ]
+  },
+  "pii-mask": {
+   "id": [
+    "samarkan data pribadi",
+    "sensor PII",
+    "sembunyikan NIK dan email dari AI",
+    "masking data sensitif",
+    "pulihkan data asli"
+   ],
+   "en": [
+    "mask personal data",
+    "redact PII",
+    "anonymize before LLM",
+    "pseudonymize",
+    "restore masked values"
+   ],
+   "examples": [
+    "samarkan email, telepon dan NIK sebelum dikirim ke model lalu pulihkan di hasilnya"
+   ]
   }
  }
 }

@@ -629,6 +629,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "pii-mask": {
+    "source": "lucide",
+    "slug": "shield-check",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "pinecone": {
     "source": "lucide",
     "slug": "database-zap",

@@ -914,5 +914,10 @@
     "status": "beta",
     "reason": "Local and deterministic; reviewed and unit-tested with fixtures, not yet run on a client's real narrative.",
     "tos_risk": "none"
+  },
+  "pii-mask": {
+    "status": "beta",
+    "reason": "Local and deterministic; unit-tested with invented data and run end to end through graphrt with a scripted model, not yet used on a client's real data.",
+    "tos_risk": "none"
   }
 }

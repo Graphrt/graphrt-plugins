@@ -1,0 +1,23 @@
+# Mask, check and restore a customer message with no model and no key.
+#   graphrt run pii-mask/example-offline.yaml --plugins . \
+#     --input "complaint=Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890), tiket TKT-123456. Mohon bantu."
+# `masked` is what a model would see; `restored` is the text with the real values back.
+version: "1"
+name: pii-mask-offline
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: complaint, type: paragraph, required: true, max_length: 5000 }
+    - { id: mask, type: pii-mask.mask, text: "{{#start.complaint#}}", vault: "{{#sys.run_id#}}", config_file: pii.yaml }
+    - { id: check, type: pii-mask.guard, text: "{{#mask.data.masked#}}", config_file: pii.yaml }
+    - { id: restore, type: pii-mask.unmask, text: "{{#mask.data.masked#}}", vault: "{{#mask.data.vault#}}", forget: true }
+    - id: answer
+      type: answer
+      answer: "Masked: {{#mask.data.masked#}}\nRestored: {{#restore.data.restored#}}"
+  edges:
+    - { source: start, target: mask }
+    - { source: mask, target: check }
+    - { source: check, target: restore }
+    - { source: restore, target: answer }
