@@ -9,7 +9,7 @@ import { buildDerivedTarballs } from "../lib/auto-update-build.mjs";
 import { claimListArguments, claimsFromEntries, claimsFromPullRequests, declinedFromPullRequests } from "../lib/auto-update-claims.mjs";
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
 import { gitCredentialEnvironment, makeCommand, redactSecrets, secretForms } from "../lib/auto-update-commands.mjs";
-import { BRANCH_PREFIX, runOpener, sweepStalePullRequests } from "../lib/auto-update-opener.mjs";
+import { BRANCH_PREFIX, raiseUpdateIssue, runOpener, sweepStalePullRequests } from "../lib/auto-update-opener.mjs";
 import { rewriteVersions } from "../lib/auto-update.mjs";
 import { ingestCommunityPlugins } from "../lib/community-ingest.mjs";
 import { readSubmissionRecords } from "../lib/marketplace-submissions.mjs";
@@ -100,8 +100,8 @@ function fakeGh(state = {}) {
     if (args[0] === "pr" && args[1] === "list") return JSON.stringify(args[args.indexOf("--state") + 1] === "closed" ? state.closed ?? [] : state.open ?? []);
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
     if (args[0] === "pr" && args[1] === "merge" && state.mergeFails) throw new Error("gh pr merge failed: not allowed");
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues);
-    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }] }); return ""; }
+    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues.filter((issue) => !args.includes("--author") || issue.author?.login === args[args.indexOf("--author") + 1] || state.ignoreAuthorFilter));
+    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, state: "OPEN" }); return ""; }
     if (args[0] === "issue" && args[1] === "edit") { const issue = issues[Number(args[2]) - 1]; issue.body = args[args.indexOf("--body") + 1]; issue.labels = [{ name: args[args.indexOf("--add-label") + 1] }]; return ""; }
     return "";
   };
@@ -318,4 +318,69 @@ test("the build job does not build a version that is already public", async () =
     rmSync(out, { recursive: true, force: true });
     w.cleanUp();
   }
+});
+
+// ---- (R1) the issue of a version is found only among the issues the opener's own identity made ------------------------------------------------
+
+const APP = { login: "app/graphrt-plugins-autoupdate", is_bot: true };
+const ISSUE_ENTRY = { plugin: "acme-crm", version: "1.0.1", base_version: "1.0.0", publisher_slug: "acme", submission: "20261208-aaaaaaaaaaaa", upload_sha256: "a".repeat(64), scan_sha256: "b".repeat(64), base_upload_sha256: "c".repeat(64) };
+const ISSUE_TITLE = "Automatic update: acme-crm 1.0.1";
+
+/** A `gh` that lists the given issues whatever the filters say (the server filter is only a first cut) and records what is written. */
+function issueGh(existing) {
+  const writes = [];
+  const gh = (args) => {
+    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(existing);
+    writes.push(args.slice(0, 2).join(" "));
+    return "";
+  };
+  return { gh, writes };
+}
+const issueOf = (overrides) => ({ number: 41, title: ISSUE_TITLE, body: "someone's text", labels: [{ name: "auto-update-published" }], author: APP, state: "OPEN", ...overrides });
+const raise = (gh, extra = {}) => raiseUpdateIssue(gh, { repository: "Graphrt/graphrt-plugins", entry: ISSUE_ENTRY, state: "published", ...extra });
+
+test("R1: an issue of the same title that someone else made (and closed) is not the opener's: it is never edited or commented on, and a new issue is created", () => {
+  const decoys = {
+    "another person, closed, with the label": issueOf({ author: { login: "mallory", is_bot: false }, state: "CLOSED" }),
+    "another person, open, with the label": issueOf({ author: { login: "mallory", is_bot: false } }),
+    "another App": issueOf({ author: { login: "app/graphrt-plugins-yank", is_bot: true }, state: "CLOSED" }),
+    "the right login without the bot flag": issueOf({ author: { login: APP.login, is_bot: false }, state: "CLOSED" }),
+    "the right login with is_bot as a string": issueOf({ author: { login: APP.login, is_bot: "true" }, state: "CLOSED" }),
+    "a lookalike login": issueOf({ author: { login: "app/graphrt-plugins-autoupdate ", is_bot: true }, state: "CLOSED" }),
+    "the opener's identity but without either label": issueOf({ labels: [{ name: "bug" }], state: "CLOSED" }),
+  };
+  for (const [name, decoy] of Object.entries(decoys)) {
+    const { gh, writes } = issueGh([decoy]);
+    assert.equal(raise(gh), "created", name);
+    assert.deepEqual(writes, ["label create", "issue create"], `${name}: nothing is written to the other issue`);
+  }
+});
+
+test("R1: the opener's own issue is reused while it is open, left alone when closed and unchanged, and a new state after it was closed is a new issue", () => {
+  const first = issueGh([]);
+  assert.equal(raise(first.gh), "created");
+  const fingerprint = /auto-update-fingerprint:([0-9a-f]+)/;
+  let body = "";
+  const record = (args) => { if (args[1] === "create") body = args[args.indexOf("--body") + 1]; return ""; };
+  raise((args) => (args[0] === "issue" && args[1] === "list" ? "[]" : record(args)));
+  assert.match(body, fingerprint);
+
+  const open = issueGh([issueOf({ body: "an older state", state: "OPEN" })]);
+  assert.equal(raise(open.gh), "updated");
+  assert.deepEqual(open.writes, ["label create", "issue edit", "issue comment"]);
+
+  const same = issueGh([issueOf({ body, state: "CLOSED" })]);
+  assert.equal(raise(same.gh), "unchanged", "closed by a person, same state: not opened again, not noisy");
+  assert.deepEqual(same.writes, []);
+
+  const changed = issueGh([issueOf({ body: "an older state", state: "CLOSED" })]);
+  assert.equal(raise(changed.gh, { state: "pull request opened, NOT in the merge queue", alert: true }), "created", "closed, but this is a new state and it must be seen");
+  assert.deepEqual(changed.writes, ["label create", "issue create"]);
+});
+
+test("R1: the lookup asks the server for the opener's own issues only", () => {
+  let asked = null;
+  raise((args) => { if (args[0] === "issue" && args[1] === "list") asked = args; return args[0] === "issue" && args[1] === "list" ? "[]" : ""; });
+  assert.equal(asked[asked.indexOf("--author") + 1], "app/graphrt-plugins-autoupdate");
+  assert.ok(asked.includes("--state") && asked[asked.indexOf("--state") + 1] === "all");
 });

@@ -188,9 +188,15 @@ export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl 
     "",
     `<!-- auto-update-fingerprint:${fingerprint} -->`,
   ].join("\n");
-  // Found by its title, whatever its label is now: the state of one version is one issue, and its label says whether it needs a person.
-  const found = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--search", `"${title}" in:title`, "--json", "number,title,body,labels", "--limit", "20"]) || "[]")
-    .find((issue) => issue.title === title);
+  // Found by its title, whatever its label is now, but only among the issues **the opener's own identity created** and that carry one of its two labels: an issue
+  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The server filter is
+  // only a first cut; the check below is the one that counts.
+  const own = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--author", AUTOUPDATE_APP_AUTHOR, "--search", `"${title}" in:title`, "--json", "number,title,body,labels,author,state", "--limit", "30"]) || "[]")
+    .filter((issue) => issue.title === title && issue.author?.is_bot === true && issue.author?.login === AUTOUPDATE_APP_AUTHOR
+      && (issue.labels ?? []).some((item) => item?.name === PUBLISHED_LABEL || item?.name === ALERT_LABEL));
+  const open = own.filter((issue) => issue.state === "OPEN");
+  // A closed issue of its own stays closed while the state it describes has not changed (a person read it and closed it); a new state is a new issue, so that it is seen.
+  const found = open[0] ?? own.find((issue) => issue.body?.includes(`auto-update-fingerprint:${fingerprint}`)) ?? null;
   if (!found) {
     gh(["label", "create", label, "-R", repository, "--description", alert ? "An automatic update that needs a person" : "A version published automatically from a reviewed one", "--color", alert ? "B60205" : "FBCA04", "--force"]);
     gh(["issue", "create", "-R", repository, "--title", title, "--body", body, "--label", label]);
