@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { PACKED_FILE_NAME, TESTED_FILE_NAME, readPacked, readTested, sha256OfFile, writePacked, writeTested } from "../lib/release-split.mjs";
 
@@ -121,4 +122,21 @@ test("fuzz: a single changed byte anywhere in packed.json or a tarball is always
   }
   mkdirSync(join(directory, "unused"), { recursive: true });
   assert.equal(readPacked(directory, { expectedSha256: fileSha256, commit: COMMIT, knownNames: KNOWN }).packedPlugins.length, 2);
+}));
+
+test("npm output never reaches stdout of the process that packs: stdout stays the JSON result", () => withDirectory((directory) => {
+  // A fake npm that prints what the real one prints to stdout, like `added 12 packages in 93ms`.
+  const binDirectory = join(directory, "bin");
+  mkdirSync(binDirectory);
+  writeFileSync(join(binDirectory, "npm"), "#!/bin/sh\necho 'added 12 packages in 93ms'\nmkdir -p node_modules\n", { mode: 0o755 });
+  const staged = join(directory, "staged");
+  mkdirSync(staged);
+  writeFileSync(join(staged, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", dependencies: { left: "1.0.0" } }));
+  writeFileSync(join(staged, "package-lock.json"), "{}");
+  const libraryUrl = new URL("../lib/plugin-package.mjs", import.meta.url).href;
+  const program = `import { installProductionDependencies } from ${JSON.stringify(libraryUrl)};\ninstallProductionDependencies(${JSON.stringify(staged)}, process.env);\nconsole.log(JSON.stringify({ ok: true }));`;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8", env: { ...process.env, PATH: `${binDirectory}:${process.env.PATH}` } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { ok: true }, "stdout parses as JSON");
+  assert.match(result.stderr, /added 12 packages/, "npm's output is still visible, on stderr");
 }));

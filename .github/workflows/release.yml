@@ -241,9 +241,19 @@ jobs:
           set -euo pipefail
           # shellcheck disable=SC2206
           plugin_args=($INPUT_PLUGINS)
-          result="$(node scripts/publish-plugins.mjs --pack-only --tested tested/tested.json --out dist "${plugin_args[@]}")"
-          echo "$result"
-          echo "packed_sha256=$(jq -r .packedSha256 <<<"$result")" >> "$GITHUB_OUTPUT"
+          # stdout of the script is only the JSON result and goes to a file; the digest comes from packed.json itself, never from parsing.
+          node scripts/publish-plugins.mjs --pack-only --tested tested/tested.json --out dist "${plugin_args[@]}" > pack-result.json
+          cat pack-result.json
+          packed_sha256="$(sha256sum dist/packed.json | cut -d' ' -f1)"
+          if ! [[ "$packed_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::the sha256 of dist/packed.json is empty or malformed: $packed_sha256"
+            exit 1
+          fi
+          if [ "$(jq -r .packedSha256 pack-result.json)" != "$packed_sha256" ]; then
+            echo "::error::the digest the script reports is not the sha256 of dist/packed.json"
+            exit 1
+          fi
+          echo "packed_sha256=$packed_sha256" >> "$GITHUB_OUTPUT"
 
       - name: Keep the packed plugins
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -258,9 +268,14 @@ jobs:
   # The only job with credentials. It runs no plugin code and no npm install: it takes the tarballs `build` made, recomputes
   # their sha256 against packed.json (whose own sha256 `build` passed as an output) and releases them.
   publish:
-    needs: [plan, build]
-    # `build` is skipped for a skill tag and the weekly run; a failed or cancelled `verify` or `build` releases nothing.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mode != 'nothing' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    needs: [plan, verify, build]
+    # Release mode: plan, verify and build must all be `success` (a skipped or failed one means nothing is released).
+    # Skill tag and weekly head re-sign: verify and build are skipped on purpose, plan must be `success`. Nothing: no publish.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && (
+        (needs.plan.outputs.mode == 'release' && needs.verify.result == 'success' && needs.build.result == 'success') ||
+        ((needs.plan.outputs.mode == 'skills' || needs.plan.outputs.mode == 'refresh') && needs.verify.result == 'skipped' && needs.build.result == 'skipped')
+      ) }}
     runs-on: ubuntu-latest
     environment: catalog-release
     # Up to 60 minutes waiting for earlier runs, then the publish itself.

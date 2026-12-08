@@ -52,7 +52,20 @@ plan ──> verify ──> build ──> publish
 
 `publish-plugins.mjs` with no new flag still does all of it in one process (local use and the existing dry runs).
 
-`publish` does not run when `verify` or `build` failed or was cancelled; it does run when `build` was skipped, which is the skill tag and the weekly head re-sign (neither tests or packs plugins).
+`publish` needs `plan`, `verify` and `build`, and its `if:` is explicit per mode (`scripts/test/release-job-separation.test.mjs` evaluates it for every combination):
+
+| mode | `plan` | `verify` | `build` | `publish` |
+|---|---|---|---|---|
+| `release` | success | success | success | runs |
+| `release` | success | anything else (failure, skipped, cancelled) | anything | does not run |
+| `release` | success | success | anything else | does not run |
+| `skills` (skill tag), `refresh` (weekly) | success | skipped | skipped | runs (nothing to test or pack) |
+| `skills`, `refresh` | success | not skipped | not skipped | does not run |
+| `nothing`, unknown | any | any | any | does not run |
+
+A skipped `build` after a failed `verify` therefore never lets `publish` (environment, OIDC, key) start.
+
+The digest handed to `publish` is the sha256 of `dist/packed.json` computed by `sha256sum` in the `build` job, never parsed from the script's output. The step fails when it is empty or not 64 hex characters, and when it differs from the one the script reports. The stdout of `publish-plugins.mjs --pack-only` goes to a file; `npm ci` output is sent to stderr (npm prints `added N packages` to stdout even with `--loglevel=error`).
 
 ### What a plugin can still reach
 
@@ -67,6 +80,15 @@ plan ──> verify ──> build ──> publish
 - **The plugin folders, their lockfiles and `scripts/install-plugin-dependencies.sh`'s inputs are still not code-owned.** After this change that is not a path to the key (no plugin code runs in a job that has it), but a malicious plugin change can still make the `verify`/`build` jobs misbehave (for example fail them: the release stops, nothing is signed). Code owners for `/.github/workflows/` and `/scripts/` (PR 205) are what protect `publish`, and now they protect all of it.
 - **The job-level split is only as good as the ruleset and the environment.** `catalog-release` must keep restricting the branches and tags that deploy, and `release.yml` must stay code-owned.
 - A `workflow_dispatch` run from a tag or branch other than `main` is stopped by the environment rule before `publish`; `verify` and `build` do run there (they have nothing to steal), so a manual dispatch from a branch now tests and packs and then waits at the environment. That is the intended behavior.
+
+## Rollback and re-runs
+
+- **Rollback:** `git revert` of this pull request restores the single job. A release is idempotent (existing releases are never modified and a half-created one resumes with the missing assets), so a failed run can be run again with `workflow_dispatch` on `main` after the revert or the fix.
+- **Re-run:** use "Re-run failed jobs": the outputs of `build` and the artifact are reused. "Re-run all jobs" fails at the upload of `plugin-packed` because that name already exists for the run.
+- **First release after this change:** pick a small plugin with npm dependencies so the packing step is exercised, and check that `packed_sha256` is filled in the `build` log.
+- **Tags:** `catalog-release` accepts the tag pattern `*-v*` and only a branch ruleset exists. Anyone with write access can create a tag such as `x-v1` on any commit and run that commit's workflow in the environment. That is the case before and after this change; a tag ruleset for `*-v*` and a narrower environment tag pattern close it. It is an owner step, not part of this pull request.
+- `plan.plugins` comes from the free `workflow_dispatch` input and is written to the job output unsanitized (a newline can add another output); only someone who can already dispatch can do that.
+- A skill tag or the weekly run no longer runs `check:release` and the release tooling tests (only `mode=release` runs `verify`); `--skills-only` checks the skills itself.
 
 ## Owner steps
 

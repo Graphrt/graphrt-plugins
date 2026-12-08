@@ -23,7 +23,7 @@ test("the release workflow has the four jobs, chained plan -> verify -> build ->
   assert.deepEqual(Object.keys(jobs), ["plan", "verify", "build", "publish"]);
   assert.match(jobs.verify, /^ {4}needs: plan$/m);
   assert.match(jobs.build, /^ {4}needs: \[plan, verify\]$/m);
-  assert.match(jobs.publish, /^ {4}needs: \[plan, build\]$/m);
+  assert.match(jobs.publish, /^ {4}needs: \[plan, verify, build\]$/m);
 });
 
 test("no job but publish has a secret, OIDC, an environment, a write permission or AWS credentials", () => {
@@ -63,10 +63,48 @@ test("plan reads versions as data and runs no plugin code", () => {
   for (const script of plan.match(/node scripts\/[\w.-]+/g)) assert.match(script, /find-unreleased|read-skill-version|read-manifest-version/);
 });
 
-test("publish does not run when verify or build failed, and the weekly run needs neither", () => {
-  assert.match(jobs.publish, /needs\.build\.result == 'success' \|\| needs\.build\.result == 'skipped'/);
-  assert.match(jobs.publish, /needs\.plan\.outputs\.mode != 'nothing'/);
+/** Evaluates the `if:` of the publish job with GitHub's semantics for the pieces it uses (`needs.<job>.result`, the plan's mode, `!cancelled()`). */
+function publishRuns({ mode, plan = "success", verify, build }) {
+  const match = jobs.publish.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m);
+  assert.ok(match, "the publish job has a folded `if:`");
+  const expression = match[1].replace(/^\s*\$\{\{/, "").replace(/\}\}\s*$/, "")
+    .replace(/!cancelled\(\)/g, "true")
+    .replace(/needs\.plan\.outputs\.mode/g, "MODE")
+    .replace(/needs\.(\w+)\.result/g, "RESULT.$1");
+  assert.doesNotMatch(expression, /needs\./, "every reference was translated");
+  // eslint-disable-next-line no-new-func
+  return new Function("MODE", "RESULT", `return Boolean(${expression});`)(mode, { plan, verify, build });
+}
+
+test("publish runs only when plan, verify and build are all success in release mode, and has an explicit condition for the other modes", () => {
+  const results = ["success", "failure", "skipped", "cancelled"];
+  for (const verify of results) {
+    for (const build of results) {
+      assert.equal(publishRuns({ mode: "release", verify, build }), verify === "success" && build === "success", `release verify=${verify} build=${build}`);
+    }
+  }
+  for (const mode of ["skills", "refresh"]) {
+    assert.equal(publishRuns({ mode, verify: "skipped", build: "skipped" }), true, mode);
+    for (const [verify, build] of [["success", "skipped"], ["skipped", "success"], ["failure", "skipped"], ["skipped", "failure"], ["success", "success"]]) {
+      assert.equal(publishRuns({ mode, verify, build }), false, `${mode} verify=${verify} build=${build}`);
+    }
+  }
+  assert.equal(publishRuns({ mode: "nothing", verify: "skipped", build: "skipped" }), false);
+  for (const plan of ["failure", "skipped", "cancelled"]) assert.equal(publishRuns({ mode: "release", plan, verify: "success", build: "success" }), false, `plan=${plan}`);
+  assert.equal(publishRuns({ mode: "", verify: "skipped", build: "skipped" }), false, "an unknown mode releases nothing");
+});
+
+test("build and verify run only in release mode and publish waits for all three", () => {
   assert.match(jobs.verify, /if: needs\.plan\.outputs\.mode == 'release'/);
   assert.match(jobs.build, /if: needs\.plan\.outputs\.mode == 'release'/);
   assert.match(jobs.plan, /mode=refresh/);
+});
+
+test("build takes the digest from packed.json itself and fails when it is empty", () => {
+  const step = code(jobs.build.slice(jobs.build.indexOf("- name: Pack and verify the tarballs"), jobs.build.indexOf("- name: Keep the packed plugins")));
+  assert.match(step, /> pack-result\.json/, "the script's stdout goes to a file, it is not captured into a variable");
+  assert.doesNotMatch(step, /\$\(node /, "no command substitution of the script");
+  assert.match(step, /sha256sum dist\/packed\.json/);
+  assert.match(step, /\^\[0-9a-f\]\{64\}\$/);
+  assert.match(step, /exit 1/);
 });
