@@ -12,7 +12,7 @@ export const vaults = new VaultStore();
 
 const SETTINGS_PROPERTIES = {
   config_file: { type: "string", description: "A YAML file with the settings below, next to the workflow (relative path), so each client keeps its own rules in a file. The node's own keys win over the file" },
-  detect: { type: "array", items: { type: "string" }, description: "Which built-in detectors run: email, phone, nik, npwp, card, account (default: all)" },
+  detect: { type: "array", items: { type: "string" }, description: "Which built-in detectors run: email, phone, nik, npwp, card, account, person, address (default: all)" },
   allow: { type: "array", items: { type: "string" }, description: "Exact values that may stay, e.g. the company's own support address" },
   fields: { description: "Fields of structured input whose whole value is personal: a list of names, or a map of name to type (e.g. `customer_name: PERSON`)" },
   terms: { type: "object", description: "Exact words to mask, by type: `PERSON: [Budi Santoso]`" },
@@ -47,7 +47,7 @@ function maskText(text, fieldType, detector, vault, seen) {
   let masked = "";
   let cursor = 0;
   for (const finding of detector.scan(text)) {
-    masked += text.slice(cursor, finding.start) + vault.tokenFor(finding.type, text.slice(finding.start, finding.end));
+    masked += text.slice(cursor, finding.start) + vault.tokenFor(finding.type, text.slice(finding.start, finding.end), finding.key);
     seen.push(finding.type);
     cursor = finding.end;
   }
@@ -61,7 +61,7 @@ const maskOperation = {
   nodeOnly: true,
   title: "Mask personal data",
   description:
-    "Replaces personal data in a text or a record with tokens like [EMAIL_1], on this computer and without a model: emails, phone numbers (Indonesian and international), NIK, NPWP, card numbers, bank account numbers, plus the fields, words and patterns you list. The same value always gets the same token in one run. The token map stays in memory and is not an output; pass `vault` on to the restore step. Returns `masked`, `vault` and `counts`",
+    "Replaces personal data in a text or a record with tokens like [EMAIL_1], on this computer and without a model: emails, phone numbers (Indonesian and international, one token however it is written), NIK, NPWP, card numbers, bank account numbers, person names and street addresses (found from the words around them, no model), plus the fields, words and patterns you list. The same value always gets the same token in one run. The token map stays in memory and is not an output; pass `vault` on to the restore step. Returns `masked`, `vault` and `counts`",
   parameters: {
     type: "object",
     properties: {

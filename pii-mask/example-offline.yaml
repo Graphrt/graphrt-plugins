@@ -1,7 +1,8 @@
 # Mask, check and restore a customer message with no model and no key.
 #   graphrt run pii-mask/example-offline.yaml --plugins . \
-#     --input "complaint=Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890), tiket TKT-123456. Mohon bantu."
-# `masked` is what a model would see; `restored` is the text with the real values back.
+#     --input "complaint=Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890), tiket TKT-123456. Kirim ke Jl. Melati No. 5, RT 03/RW 04, Kel. Sukamaju, Kota Bandung 40123 a.n. Dewi Lestari. Telp lain +62 812 3456 7890. Mohon bantu."
+# `masked` is what a model would see; `restored` is the text with the real values back. The two phone numbers are one
+# number written two ways, so they share [PHONE_1]; the person and the address are found without a list.
 version: "1"
 name: pii-mask-offline
 graph:
