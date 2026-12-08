@@ -187,3 +187,51 @@ test("nothing is written to stdout or stderr while masking", async () => {
   }
   assert.deepEqual(written.filter((line) => RAW_VALUES.some((raw) => line.includes(raw))), []);
 });
+
+test("one phone number written four ways gets one token; unmask restores the form written first", async () => {
+  const text = "Hubungi 0812-3456-7890, atau +62 812 3456 7890, atau 6281234567890. Nomor lain: 0812-3456-7891.";
+  const masked = await call("mask", { text, vault: "run-phone-0123456789", detect: ["phone"] });
+  assert.equal(masked.masked, "Hubungi [PHONE_1], atau [PHONE_1], atau [PHONE_1]. Nomor lain: [PHONE_2].");
+  assert.equal(masked.distinct_values, 2);
+  assert.equal(masked.total, 4);
+  const restored = await call("unmask", { text: "Telepon [PHONE_1] dan [PHONE_2].", vault: masked.vault });
+  assert.equal(restored.restored, "Telepon 0812-3456-7890 dan 0812-3456-7891.");
+});
+
+test("the first form seen in a vault stays the restored one, across mask steps and in records", async () => {
+  const vault = "run-phone-first-0123456";
+  await call("mask", { structured: { telp: "+62 812 3456 7890" }, vault, detect: ["phone"] });
+  const second = await call("mask", { structured: [{ kontak: "081234567890" }, { kontak: "0812 3456 7890" }], vault, detect: ["phone"] });
+  assert.deepEqual(second.masked, [{ kontak: "[PHONE_1]" }, { kontak: "[PHONE_1]" }]);
+  const restored = await call("unmask", { text: "[PHONE_1]", vault });
+  assert.equal(restored.restored, "+62 812 3456 7890");
+});
+
+test("a person and an address in free text are masked, restored and counted; a person is not an address", async () => {
+  const text = "Pesanan a.n. Dewi Lestari dikirim ke Jl. Melati No. 5, RT 03/RW 04, Kel. Sukamaju, Kota Bandung 40123. Bapak Andi Wijaya menunggu.";
+  const masked = await call("mask", { text });
+  assert.equal(masked.masked, "Pesanan a.n. [PERSON_1] dikirim ke [ADDRESS_1]. [PERSON_2] menunggu.".replace("[PERSON_2]", "Bapak [PERSON_2]"));
+  assert.deepEqual(masked.counts, { PERSON: 2, ADDRESS: 1 });
+  for (const raw of ["Dewi Lestari", "Melati", "Sukamaju", "40123", "Andi Wijaya"]) assert.ok(!JSON.stringify(masked).includes(raw), raw);
+  const restored = await call("unmask", { text: masked.masked, vault: masked.vault });
+  assert.equal(restored.restored, text);
+});
+
+test("person and address are switched off per type with `detect`, and the guard follows the same setting", async () => {
+  const text = "Kirim ke Jl. Melati No. 5 untuk Bapak Andi Wijaya";
+  assert.equal((await call("mask", { text, detect: ["email", "phone"] })).masked, text);
+  assert.equal((await call("mask", { text, detect: ["address"] })).masked, "Kirim ke [ADDRESS_1] untuk Bapak Andi Wijaya");
+  assert.equal((await call("mask", { text, detect: ["person"] })).masked, "Kirim ke Jl. Melati No. 5 untuk Bapak [PERSON_1]");
+  assert.equal((await call("guard", { text, detect: ["email"], mode: "report" })).clean, true);
+  await assert.rejects(call("guard", { text }), { kind: "pii_detected", message: /ADDRESS.*PERSON|PERSON.*ADDRESS/ });
+  await assert.rejects(call("guard", { text, detect: ["person"] }), { kind: "pii_detected", message: /1 PERSON/ });
+});
+
+test("a guard message about a person or an address names the place, never the text", async () => {
+  await assert.rejects(call("guard", { structured: { catatan: "Bapak Andi Wijaya, Jl. Melati No. 5" } }), (error) => {
+    assert.equal(error.kind, "pii_detected");
+    assert.match(error.message, /catatan/);
+    assert.ok(!/Andi|Wijaya|Melati/.test(error.message));
+    return true;
+  });
+});

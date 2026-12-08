@@ -4,8 +4,8 @@
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that keeps personal data away from an AI model. Before the
-model, `mask` swaps every email, phone number, NIK, NPWP, card number and bank account number (and any field, word or
-pattern you list) for a token such as `[EMAIL_1]`. The model works with the tokens. After it, `unmask` puts the real
+model, `mask` swaps every email, phone number, NIK, NPWP, card number, bank account number, person name and street
+address (and any field, word or pattern you list) for a token such as `[EMAIL_1]`. The model works with the tokens. After it, `unmask` puts the real
 values back in its answer. Everything runs **on this computer**: no model, no network, no account, no secrets.
 
 ```
@@ -23,9 +23,11 @@ raw data ──► mask ──► guard ──► model ──► unmask ──�
   to the workflow, with no code.
 - Nothing is saved. The link between a token and the real value exists only in memory while the run is going.
 
-What it cannot do: it recognises **shapes** (an email looks like an email, a NIK has 16 digits laid out like a NIK),
-not meaning. A person's name or an address in free text has no shape, so list them as `terms` or flag the field in
-your data. Always read the first runs on your own data. See [Limits](#limits).
+What it cannot do: it recognises **shapes and cues** (an email looks like an email, a NIK has 16 digits laid out like a
+NIK, a name follows "Bapak" or "a.n.", an address starts with "Jl."), not meaning, and it uses no model. It will miss
+some names and addresses and will mask a few words that are not personal. For names you know, list them as `terms`;
+for tables, flag the field. Always read the first runs on your own data. See [Names and addresses](#names-and-addresses)
+and [Limits](#limits).
 
 ## Features
 | Operation | What it does |
@@ -39,7 +41,20 @@ Full reference: [OPERATIONS.md](OPERATIONS.md).
 Built-in detectors (`detect` picks a subset): `email`, `phone` (Indonesian mobile and landline, and international with
 `+` or `00`), `nik` (16 digits laid out like a NIK), `npwp` (formatted `01.234.567.8-901.000`, 15 digits, or the
 number after the word NPWP), `card` (15 to 19 digits that pass the card checksum), `account` (a bank account number
-after a word such as *rekening*, *no. rek*, *account no*). Tokens look like `[EMAIL_1]`, `[PHONE_2]`, `[NIK_1]`.
+after a word such as *rekening*, *no. rek*, *account no*), `person` and `address` (see
+[Names and addresses](#names-and-addresses)). Tokens look like `[EMAIL_1]`, `[PHONE_2]`, `[PERSON_1]`, `[ADDRESS_1]`.
+
+### Phone numbers: one number, one token
+A phone number is compared by its digits, not by how it is written. Spaces, dots, dashes and brackets never matter,
+and an Indonesian number is the same with a leading `0`, `62` or `+62` (also `0062`, and `+62 (0)812`):
+`0812-3456-7890`, `+62 812 3456 7890`, `6281234567890` and `081234567890` are one number and get one token. A number of
+another country keeps its country code (`+65 9123 4567` and `0065 9123 4567` are one). Numbers that differ by a digit
+(`08123456789` and `081234567890`) are different numbers.
+
+**What `unmask` puts back:** the form that appeared **first** in what was masked in that vault (the first mask step, then
+the first place in the text or record, reading from the top), written exactly as it was there. If the text had
+`0812-3456-7890` before `+62 812 3456 7890`, every `[PHONE_1]` comes back as `0812-3456-7890`. So a later mention
+is restored in the first mention's form, not its own. The same rule holds for every other type (the first exact text of a value).
 
 ## For workflow authors
 ```yaml
@@ -58,7 +73,7 @@ Run the whole example, with a scripted model and no key, with `graphrt run pii-m
 ### Settings file
 `config_file` is a YAML file next to the workflow. The same keys can be written in the node itself, and the node wins.
 ```yaml
-detect: [email, phone, nik, npwp, card, account]   # default: all of them
+detect: [email, phone, nik, npwp, card, account, person, address]   # default: all of them
 allow: ["support@acme.co.id"]                       # exact values that may stay
 fields:                                             # structured input: the whole value of these keys is masked
   customer_name: PERSON
@@ -69,8 +84,48 @@ patterns:                                           # your own patterns; name be
   - { name: EMPLOYEE_ID, regex: "EMP-\\d{6}" }
   - { name: PLATE, regex: "[A-Z]{1,2} \\d{1,4} [A-Z]{1,3}", flags: "i" }
 ```
+`person` and `address` are on by default. To switch a type off, list the ones you want in `detect` (for example
+`detect: [email, phone, nik, npwp, card, account]` is the 0.1 behaviour).
+
 Patterns may not use back-references or lookaround, repeat a group that already repeats (`(a+)+`), or match the
 empty text; they are at most 200 characters. Custom rules win over built-in detectors when both match the same text.
+
+### Names and addresses
+Names and addresses have no fixed shape, so they are found from the words around them, **on this computer, with no
+model and no download**. Both are on by default and are switched off per type with `detect` (leave `person` or
+`address` out of the list), in the node or in `config_file`. `allow` keeps a value that was found by mistake.
+
+**Person names** are found in two ways:
+- after a title or label: `Bapak`, `Ibu`, `Pak`, `Bu`, `Sdr`, `Tuan`, `Mas`, `Mbak`, `Dr`, `Hj`, `Yth.`, `Dear`, `Mr`, `Mrs`
+  (written with a capital letter), `a.n.`, `atas nama`, `nama:`, `nama lengkap:`, `penerima:`, `nama saya`,
+  `my name is`. The name is the capitalised (or ALL CAPS) words after it, up to 4, up to a comma, a number or a stop
+  word (`Ibu Kota` and `Bapak Presiden` are not names). After a label, a lower-case word is also taken when it is a
+  common given name;
+- two or more capitalised words in a row that include a common Indonesian given name from a list of about 300
+  (`Budi Santoso`, `Siti Aminah`). The list leaves out names that are also everyday words.
+
+**Addresses** are found as a chain of Indonesian address parts that follow each other: `Jl.`/`Jalan`/`Gg.`/`Gang`/`Lr.`
+with a street name, `No.`, `Blok`, `Kav.`, `RT/RW`, `Kel.`/`Desa`, `Kec.`, `Kab.`/`Kota`/`Prov.` and a 5-digit postal
+code, so `Jl. Melati No. 5, RT 03/RW 04, Kel. Sukamaju, Kec. Cibeunying, Kota Bandung 40123` is one `[ADDRESS_1]`. A
+chain counts only when it has a street, an RT/RW, a kelurahan/kecamatan/desa or a `kode pos`; `Kota Bandung` or `No. 5`
+alone is not an address. Also the rest of the line after a label: `Alamat:`, `Alamat pengiriman:`, `Domisili:`,
+`Address:`. It stops at a new line, `;`, the end of the sentence, or a field word such as `telp` or `email`.
+
+**What this finds and what it does not (precision and recall).** The rules are tuned for recall on text that follows
+Indonesian conventions, and they accept a few false alarms:
+- Found: a title or label followed by a name; a given name followed by a family name; addresses written with the usual
+  abbreviations, in any capitalisation after a label.
+- Missed: a bare name with no title, label or given-name pair (`Hubungi Sutrisno`); a lower-case title (`pak budi`);
+  names that are not in the list and not after a cue (`Kevin Tanuwijaya` alone); an address with no `Jl.`/`RT`/`Kel.`
+  part (`Perumahan Griya Asri, Bekasi` with no label); a street written without a marker (`di Sudirman 5`).
+- False alarms: a capitalised phrase that starts with a given name (`Budi Daya Ikan`, a company `Dewi Sri Tour`), a
+  brand or place named after a person, an `RT 3` in a text that is not an address.
+- The written test cases (35, all invented) are found exactly. They were written by the author of the rules, so that
+  says the rules do what they were written to do; it is **not** a measure of accuracy on your data. Read the first runs
+  and add what is missed to `terms`.
+
+Because a miss here means a name reaches the model, keep the `guard` before the model, and for data where every name
+matters (a legal text, a medical record) give `terms` or flag the fields instead of relying on the cues.
 
 ### Structured data
 Give `structured:` (an object or list, or its JSON text) instead of `text:`. Every text inside is scanned, and keys
@@ -90,16 +145,20 @@ named in `fields` are masked whole (numbers too; they come back as text). Keys o
   node.
 
 ## Limits
-- Detection is by shape. Names, addresses and free-form identifiers need `terms`, `fields` or `patterns`.
+- Detection is by shape and by the words around a value. Names and addresses are found only by the cues above (see
+  [Names and addresses](#names-and-addresses)); free-form identifiers need `terms`, `fields` or `patterns`.
 - A phone number or NIK-like number that is not laid out like one (a typo, a missing digit) is not found.
 - A bank account number is found only after a word that says what it is (*rekening*, *account no*, ...).
-- A token is exact: `0812-3456-7890` and `+62 812 3456 7890` are two tokens, restored each as written.
+- Phone numbers are compared by their digits, so every writing of one number shares a token, and `unmask` puts back the
+  first form seen (see [Phone numbers](#phone-numbers-one-number-one-token)). Other values are exact text: `Budi Santoso` and
+  `BUDI SANTOSO` are two tokens, each restored as written.
 - A 16-digit number laid out like a NIK is a `NIK` even when it is a card; one that is not laid out like a NIK and passes
   the card checksum is a `CARD`.
 - If the input already contains text shaped like a token (`[EMAIL_1]`), `unmask` cannot tell it from a real one;
   `mask` reports `token_lookalikes_in_input`.
 - A model may change a token it was given (`[EMAIL_1]` to `[email_1]` is handled; a changed number is not) or invent one;
   see `unknown_tokens` and `strict`.
+- Names found by a cue keep a token separate from the same name in another form (`Budi` and `Budi Santoso` are two).
 - Up to 5 MB of text and 100 000 different values per run; 200 runs at once per plugin process.
 
 ## Installation
@@ -124,10 +183,10 @@ Free. Nothing is sent anywhere.
 
 ## Quick start
 ```bash
-graphrt run pii-mask/example-offline.yaml --plugins . --input "complaint=Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890). Mohon bantu."
+graphrt run pii-mask/example-offline.yaml --plugins . --input "complaint=Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890), tiket TKT-123456. Kirim ke Jl. Melati No. 5, RT 03/RW 04, Kel. Sukamaju, Kota Bandung 40123 a.n. Dewi Lestari. Telp lain +62 812 3456 7890. Mohon bantu."
 graphrt run pii-mask/example.yaml --plugins . --providers pii-mask/providers/providers.replay.yaml
 ```
-The first needs no model: it masks, checks and restores a text. The second sends the masked text to a model that is
+The first needs no model: it masks, checks and restores a text (the two phone numbers share `[PHONE_1]`; the person and the address are found without a list). The second sends the masked text to a model that is
 replayed from a committed recording, so it needs no key and costs nothing.
 
 ## Agent policy

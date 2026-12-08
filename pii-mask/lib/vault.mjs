@@ -41,10 +41,12 @@ export class Vault {
    *
    * @param type - Token type such as EMAIL (string)
    * @param value - The original text (string)
+   * @param sameAs - What counts as "the same value" when it is not the exact text, e.g. a normalised phone number;
+   *   the first original text seen for it is the one `unmask` restores (string, defaults to `value`)
    * @returns Token such as `[EMAIL_1]` (string)
    */
-  tokenFor(type, value) {
-    const key = `${type}\u0000${value}`;
+  tokenFor(type, value, sameAs = value) {
+    const key = `${type}\u0000${sameAs}`;
     const known = this.#tokenByKey.get(key);
     if (known) return known;
     if (this.#valueByToken.size >= MAX_ENTRIES_PER_VAULT) throw invalidInput(`More than ${MAX_ENTRIES_PER_VAULT} different personal values in one run; split the input`);

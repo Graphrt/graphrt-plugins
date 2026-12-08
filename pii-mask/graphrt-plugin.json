@@ -1,7 +1,7 @@
 {
   "name": "pii-mask",
-  "version": "0.1.0",
-  "description": "Replace personal data (emails, phone numbers, NIK, NPWP, cards, bank accounts and your own fields) with tokens before a model sees it, restore it afterwards, and stop a run when personal data is still in a model's input; all local, no model",
+  "version": "0.2.0",
+  "description": "Replace personal data (emails, phone numbers, NIK, NPWP, cards, bank accounts, person names, addresses and your own fields) with tokens before a model sees it, restore it afterwards, and stop a run when personal data is still in a model's input; all local, no model",
   "min_graphrt_version": "0.8.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -24,7 +24,7 @@
     {
       "kind": "pii-mask.mask",
       "title": "Mask personal data",
-      "description": "Replaces personal data in a text or a record with tokens like [EMAIL_1], on this computer and without a model: emails, phone numbers (Indonesian and international), NIK, NPWP, card numbers, bank account numbers, plus the fields, words and patterns you list. The same value always gets the same token in one run. The token map stays in memory and is not an output; pass `vault` on to the restore step. Returns `masked`, `vault` and `counts`",
+      "description": "Replaces personal data in a text or a record with tokens like [EMAIL_1], on this computer and without a model: emails, phone numbers (Indonesian and international, one token however it is written), NIK, NPWP, card numbers, bank account numbers, person names and street addresses (found from the words around them, no model), plus the fields, words and patterns you list. The same value always gets the same token in one run. The token map stays in memory and is not an output; pass `vault` on to the restore step. Returns `masked`, `vault` and `counts`",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -56,7 +56,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account (default: all)"
+            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account, person, address (default: all)"
           },
           "allow": {
             "type": "array",
@@ -172,7 +172,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account (default: all)"
+            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account, person, address (default: all)"
           },
           "allow": {
             "type": "array",

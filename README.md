@@ -86,7 +86,7 @@ operation.
 | [tiktok-api](tiktok-api/) | experimental | medium | TikTok profile, videos and publishing, plus comments and DMs via the Business API | 19 |
 | [state-store](state-store/) | stable | none | Local state for polling workflows: seen-id sets with TTL (`filter_unseen`), JSON key/values and atomic counters | 11 |
 | [text-compare](text-compare/) | beta | none | Compare a written narrative with a reference text, entry by entry, with no model, and render a Markdown report of checks | 2 |
-| [pii-mask](pii-mask/) | beta | none | Replace personal data (emails, phones, NIK, NPWP, cards, bank accounts, your own fields) with tokens before a model sees it, restore it after, and fail a run that still leaks; all local | 3 |
+| [pii-mask](pii-mask/) | beta | none | Replace personal data (emails, phones, NIK, NPWP, cards, bank accounts, person names, addresses, your own fields) with tokens before a model sees it, restore it after, and fail a run that still leaks; all local | 3 |
 | [collab-webhooks](collab-webhooks/) | beta | none | A collaboration server service: posts workspace events (a project changed, a version saved, someone joined) to a webhook such as Slack or Teams, signed with HMAC-SHA256 | 1 |
 | [computer-control](computer-control/) | experimental | medium | Control macOS apps (incl. WhatsApp Desktop) via the Accessibility tree: read UI, click, type, keys, clipboard, screenshots — limited to an app allowlist | 17 |
 | [whatsapp-web](whatsapp-web/) | experimental | **high** | Your personal WhatsApp in the background via a headless WhatsApp Web session: read chats, send messages and files (rate limited) | 7 |

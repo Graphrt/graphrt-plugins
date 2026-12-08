@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDetector, luhnValid, nikShaped } from "../lib/detectors.mjs";
+import { createDetector, luhnValid, nikShaped, normalizePhone } from "../lib/detectors.mjs";
 import { parseSettings } from "../lib/config.mjs";
 
 // Invented values only. The card is the well-known test number, the NIK is laid out like one but belongs to nobody.
@@ -42,7 +42,7 @@ test("NIK, NPWP, cards and accounts", () => {
   assert.deepEqual(detect("NIK 3171015407900001."), [["NIK", "3171015407900001"]]);
   assert.deepEqual(detect("NPWP 01.234.567.8-901.000 dan 012345678901000"), [["NPWP", "01.234.567.8-901.000"], ["NPWP", "012345678901000"]]);
   assert.deepEqual(detect(`Kartu ${CARD} exp 12/30`), [["CARD", CARD]]);
-  assert.deepEqual(detect("No. rekening: 1234567890 a.n. Budi"), [["ACCOUNT", "1234567890"]]);
+  assert.deepEqual(detect("No. rekening: 1234567890 a.n. Budi"), [["ACCOUNT", "1234567890"], ["PERSON", "Budi"]]);
   assert.deepEqual(detect("Account No 987-654-3210"), [["ACCOUNT", "987-654-3210"]]);
   assert.deepEqual(detect("nomor 1234567890 saja"), []);
 });
@@ -60,7 +60,7 @@ test("detect narrows the built-in detectors; allow keeps exact values", () => {
 
 test("terms and patterns are yours, win over built-ins, and respect word edges", () => {
   const settings = { terms: { PERSON: ["Budi Santoso"] }, patterns: [{ name: "employee id", regex: "EMP-\\d{6}" }] };
-  assert.deepEqual(detect("budi santoso (EMP-123456) tidak Budi Santosoputra", settings), [["PERSON", "budi santoso"], ["EMPLOYEE_ID", "EMP-123456"]]);
+  assert.deepEqual(detect("budi santoso (EMP-123456) tidak Budi Santosoputra", { ...settings, detect: ["email"] }), [["PERSON", "budi santoso"], ["EMPLOYEE_ID", "EMP-123456"]]);
   assert.deepEqual(detect("EMP-1234567890123456", { patterns: [{ name: "emp", regex: "EMP-\\d+" }] }), [["EMP", "EMP-1234567890123456"]]);
 });
 
@@ -78,4 +78,14 @@ test("a long run of digits and spaces is scanned fast", () => {
   const started = Date.now();
   createDetector(parseSettings({})).scan(`${"1 ".repeat(20000)}x`);
   assert.ok(Date.now() - started < 2000);
+});
+
+test("every way of writing one phone number has one normalised form", () => {
+  const same = ["0812-3456-7890", "+62 812 3456 7890", "6281234567890", "081234567890", "+62 (0)812 3456 7890", "0062 812-3456-7890", "62-812-3456-7890"];
+  assert.deepEqual([...new Set(same.map(normalizePhone))], ["+6281234567890"]);
+  assert.notEqual(normalizePhone("08123456789"), normalizePhone("081234567890")); // one digit shorter: another number
+  assert.equal(normalizePhone("(021) 555 1234"), normalizePhone("+62 21 5551234"));
+  assert.equal(normalizePhone("+65 9123 4567"), "+6591234567");
+  assert.equal(normalizePhone("0065 9123 4567"), "+6591234567");
+  assert.notEqual(normalizePhone("+65 9123 4567"), normalizePhone("+62 9123 4567"));
 });

@@ -4,9 +4,10 @@
  * a small cost, a leaked one is not.
  */
 import { invalidInput } from "./errors.mjs";
+import { scanAddresses, scanPeople } from "./people-address.mjs";
 
-export const BUILTIN_TYPES = Object.freeze(["email", "phone", "nik", "npwp", "card", "account"]);
-const TYPE_LABEL = Object.freeze({ email: "EMAIL", phone: "PHONE", nik: "NIK", npwp: "NPWP", card: "CARD", account: "ACCOUNT" });
+export const BUILTIN_TYPES = Object.freeze(["email", "phone", "nik", "npwp", "card", "account", "person", "address"]);
+const TYPE_LABEL = Object.freeze({ email: "EMAIL", phone: "PHONE", nik: "NIK", npwp: "NPWP", card: "CARD", account: "ACCOUNT", person: "PERSON", address: "ADDRESS" });
 export const TYPE_NAME_PATTERN = /^[A-Z][A-Z0-9_]{0,23}$/;
 const MAX_PATTERN_LENGTH = 200;
 const MAX_FINDINGS = 50_000;
@@ -54,6 +55,27 @@ function indonesianPhone(digits) {
   if (national === null || national.startsWith("0")) return false;
   if (national.startsWith("8")) return national.length >= 9 && national.length <= 12;
   return /^[1-79]/.test(national) && national.length >= 8 && national.length <= 11;
+}
+
+/**
+ * The one form shared by every way of writing the same phone number, so that `0812-3456-7890`, `+62 812 3456 7890`
+ * and `6281234567890` get one token. An Indonesian number (a leading 0, 62 or +62, with or without the 0 kept after
+ * the country code) becomes `+62` and the number without its leading 0; another country keeps its country code
+ * (`00` is the same as `+`). Spaces, dots, dashes and brackets never matter.
+ *
+ * @param raw - The phone number as written (string)
+ * @returns Canonical form such as `+6281234567890` (string)
+ */
+export function normalizePhone(raw) {
+  const digits = digitsOf(raw);
+  const plain = raw.trim();
+  if (plain.startsWith("+") || plain.startsWith("00")) {
+    const international = plain.startsWith("00") ? digits.slice(2) : digits;
+    return international.startsWith("62") ? `+62${international.slice(2).replace(/^0/, "")}` : `+${international}`;
+  }
+  if (digits.startsWith("62")) return `+62${digits.slice(2).replace(/^0/, "")}`;
+  if (digits.startsWith("0")) return `+62${digits.slice(1)}`;
+  return `+${digits}`;
 }
 
 // Each scanner returns `{start, end}` spans of the text it recognises. `group` narrows a span to a capture group.
@@ -123,11 +145,13 @@ const SCANNERS = {
     const length = digitsOf(text.slice(span.start, span.end)).length;
     return length >= 6 && length <= 20;
   }),
-  phone: (text) => [...matches(PHONE_CANDIDATE, text)].flatMap((span) => phoneSpans(text, span)),
+  phone: (text) => [...matches(PHONE_CANDIDATE, text)].flatMap((span) => phoneSpans(text, span)).map((span) => ({ ...span, key: normalizePhone(text.slice(span.start, span.end)) })),
+  address: (text) => scanAddresses(text).map((span) => ({ ...span, trim: true })),
+  person: (text) => scanPeople(text),
 };
 
 // Order is the priority when two detectors claim the same characters: the more specific one wins.
-const BUILTIN_ORDER = ["nik", "card", "npwp", "email", "account", "phone"];
+const BUILTIN_ORDER = ["nik", "card", "npwp", "email", "account", "phone", "address", "person"];
 
 /**
  * Checks a user-written regular expression before it is compiled. Patterns come from a workflow author's own file,
@@ -156,6 +180,24 @@ export function compileUserPattern(source, flags, label) {
   return regex;
 }
 
+// The parts of `span` that no kept finding covers (`covered` marks the kept characters), without the blanks and
+// punctuation at their edges.
+function freePieces(text, span, covered) {
+  const pieces = [];
+  let from = span.start;
+  for (let index = span.start; index <= span.end; index += 1) {
+    if (index < span.end && covered[index] === 0) continue;
+    if (index > from) {
+      const part = text.slice(from, index);
+      const start = from + /^[\s,.;:]*/.exec(part)[0].length;
+      const end = index - /[\s,.;:]*$/.exec(part)[0].length;
+      if (end - start >= 3) pieces.push({ ...span, start, end });
+    }
+    from = index + 1;
+  }
+  return pieces;
+}
+
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
@@ -182,14 +224,19 @@ export function createDetector(settings) {
       for (const name of builtin) {
         for (const span of SCANNERS[name](text)) candidates.push({ ...span, type: TYPE_LABEL[name] });
       }
-      // `candidates` is in priority order; keep a span only when it does not overlap one already kept.
+      // `candidates` is in priority order; keep a span only when it does not overlap one already kept. An address
+      // may be a whole line after "Alamat:", so it keeps the parts around a phone number or email in it.
       const kept = [];
+      const covered = new Uint8Array(text.length);
       for (const candidate of candidates) {
         if (candidate.end <= candidate.start) continue;
-        if (allow.has(text.slice(candidate.start, candidate.end).toLowerCase())) continue;
-        if (kept.some((other) => candidate.start < other.end && other.start < candidate.end)) continue;
-        kept.push(candidate);
-        if (kept.length > MAX_FINDINGS) throw invalidInput(`More than ${MAX_FINDINGS} personal values in one text; split the input`);
+        const pieces = candidate.trim ? freePieces(text, candidate, covered) : covered.subarray(candidate.start, candidate.end).some(Boolean) ? [] : [candidate];
+        for (const piece of pieces) {
+          if (allow.has(text.slice(piece.start, piece.end).toLowerCase())) continue;
+          covered.fill(1, piece.start, piece.end);
+          kept.push(piece);
+          if (kept.length > MAX_FINDINGS) throw invalidInput(`More than ${MAX_FINDINGS} personal values in one text; split the input`);
+        }
       }
       return kept.sort((a, b) => a.start - b.start);
     },
