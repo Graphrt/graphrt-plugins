@@ -19,6 +19,8 @@ import { readPacked, writePacked } from "../lib/release-split.mjs";
 import { AUTO_SUBMISSION, HUMAN_SUBMISSION, NOW, PLUGIN, bucketFor, fakeMirror, setup, tarballOf, updateFor } from "./support/auto-update-world.mjs";
 
 const quiet = () => {};
+/** A pull request as `gh pr list --json` shows the App's own, in this repository. */
+const appPullRequest = (id, overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${id}`, author: { login: "app/graphrt-plugins-autoupdate" }, isCrossRepository: false, createdAt: new Date(NOW - 3600_000).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
 
 /** The repository (a clone of a bare `origin` with the reviewed source, the registry, the state and an empty file), the upload and the bucket. */
 function world({ uploadChange = (files) => tarballOf(files), bucketOptions = {} } = {}) {
@@ -50,7 +52,7 @@ function fakeGh(state = {}) {
     calls.push(args);
     const text = args.join(" ");
     if (args[0] === "pr" && args[1] === "list" && text.includes("--head")) return state.existingUrl ?? "";
-    if (args[0] === "pr" && args[1] === "list") return JSON.stringify(state.openBranches ?? []);
+    if (args[0] === "pr" && args[1] === "list") return JSON.stringify(args[args.indexOf("--state") + 1] === "closed" ? state.closed ?? [] : state.openBranches ?? []);
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
     if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues);
     if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1] }); return ""; }
@@ -113,7 +115,7 @@ test("the whole path: opener, required check, merge, build job, signing job, aut
     assert.match(github.issues[0].title, /^Automatic update: acme-crm 1\.0\.1$/);
     assert.match(github.issues[0].body, /@bima-catalystlabs/);
     // A second run does not open a second pull request: the branch is claimed.
-    const again = fakeGh({ openBranches: [{ headRefName: branch }] });
+    const again = fakeGh({ openBranches: [appPullRequest(AUTO_SUBMISSION)] });
     const second = await opener(w, { mode: "1", gh: again.gh, git });
     assert.equal(second.chosen, null);
     assert.match(second.rejected[0].why, /already holds it/);
@@ -243,7 +245,7 @@ test("a limit holds a candidate back: the history of the App's pull requests of 
   try {
     const github = fakeGh();
     const history = (args) => {
-      if (args[0] === "pr" && args[1] === "list" && args.includes("--author")) return JSON.stringify([{ number: 5, createdAt: new Date(NOW - 3600_000).toISOString() }]);
+      if (args[0] === "pr" && args[1] === "list" && args.some((arg) => String(arg).startsWith("created:>="))) return JSON.stringify([{ number: 5, createdAt: new Date(NOW - 3600_000).toISOString() }]);
       if (args[0] === "api" && /pulls\/5/.test(args[1])) return JSON.stringify({ base: "b", head: "h" });
       if (args[0] === "api" && /ref=h/.test(args[1])) return Buffer.from(JSON.stringify({ schema: 1, updates: { [PLUGIN]: { "1.0.0": { publisher_slug: "acme" } } } })).toString("base64");
       if (args[0] === "api" && /ref=b/.test(args[1])) return Buffer.from(JSON.stringify({ schema: 1, updates: {} })).toString("base64");
@@ -252,7 +254,7 @@ test("a limit holds a candidate back: the history of the App's pull requests of 
     const result = await opener(w, { mode: "shadow", gh: history });
     assert.equal(result.chosen, null);
     assert.match(result.held[0].why, /plugin acme-crm: 2 in 24 hours/);
-    const unreadable = await opener(w, { mode: "1", gh: (args) => { if (args.includes("--author")) throw new Error("rate limit"); return github.gh(args); }, git: () => assert.fail("nothing is opened when the count cannot be read") });
+    const unreadable = await opener(w, { mode: "1", gh: (args) => { if (args.some((arg) => String(arg).startsWith("created:>="))) throw new Error("rate limit"); return github.gh(args); }, git: () => assert.fail("nothing is opened when the count cannot be read") });
     assert.equal(unreadable.limitsKnown, false);
     assert.equal(unreadable.opened, null);
   } finally {

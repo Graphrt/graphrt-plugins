@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { AUTO_UPDATES_FILE_NAME, AUTO_UPDATE_LIMITS, MINIMUM_SCAN_VERSIONS } from "./auto-update-constants.mjs";
 import { updatesUsedLast24h } from "./auto-update-check.mjs";
+import { claimListArguments, claimsFromPullRequests, declinedFromPullRequests } from "./auto-update-claims.mjs";
 import { approvedSourceDirectory, readAutoUpdatesFile } from "./auto-update-registry.mjs";
 import { readAllSubmissionRecords } from "./auto-update-release.mjs";
 import { autoUpdateReason, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseStableVersion, publisherWasRecentlyRejected, readApprovedSource } from "./auto-update.mjs";
@@ -26,6 +27,7 @@ import { inert } from "./scan-report.mjs";
 
 export const AUTOUPDATE_APP_AUTHOR = "app/graphrt-plugins-autoupdate";
 export const BRANCH_PREFIX = "auto-update/";
+export const ALERT_LABEL = "auto-update-alert";
 export const PUBLISHED_LABEL = "auto-update-published";
 const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const OWNER_MENTION = "@bima-catalystlabs";
@@ -51,11 +53,12 @@ export function modeOf(value) {
  * @param input.state - The marketplace state with the automatic yanks (object)
  * @param input.entries - The entries of the file on `main` (object[])
  * @param input.claimed - Submission ids that an open pull request of the opener already holds (Set)
+ * @param input.declined - Submission ids whose pull request of the opener was closed without merging: the people have them (Set)
  * @param input.submissionRecords - Every submission record, from `readAllSubmissionRecords` (object[]|null)
  * @param input.pendingItems - The actionable records `{key, record}` from `readSubmissionRecords` (object[])
  * @returns `{eligible, rejected}`: `eligible` is `[{submission, plugin, version, entry}]`; `rejected` is `[{id, plugin, version, why}]` (object)
  */
-export function findCandidates({ store, root, registry, state, entries, claimed, submissionRecords, pendingItems, workDirectory, now }) {
+export function findCandidates({ store, root, registry, state, entries, claimed, declined = new Set(), submissionRecords, pendingItems, workDirectory, now }) {
   const eligible = [];
   const rejected = [];
   const pending = pendingItems.map((item) => item.record).filter((record) => record.status === "pending");
@@ -66,6 +69,7 @@ export function findCandidates({ store, root, registry, state, entries, claimed,
       const human = Object.hasOwn(registry, record.name) ? registry[record.name] : null;
       if (!human || !isSubmissionEntry(human)) { skip("not an update of an approved marketplace plugin (the registry has no entry of it)"); continue; }
       if (claimed.has(record.id)) { skip("a pull request of the opener already holds it"); continue; }
+      if (declined.has(record.id)) { skip("its pull request was closed without merging: the review queue of people has it"); continue; }
       if (entries.some((entry) => entry.submission === record.id || (entry.plugin === record.name && entry.version === record.version))) { skip("it is already in community-auto-updates.json"); continue; }
       const gate = evaluateScanGate(store, record, workDirectory, new Date(now));
       if (!gate.ok) { skip(`the scan gate: ${gate.problem}`); continue; }
@@ -148,7 +152,7 @@ export function renderPullRequest(candidate, { alerts = [], history = 0 } = {}) 
     "- the required check `auto-update-verify` recomputes what the repository proves (the base, the publisher, the version step, the limits)",
     ...alerts.map((alert) => `- limit alert: ${inert(alert, 120)}`),
     "",
-    "Close this pull request to stop it: the submission then goes to a person through the normal review queue once the entry expires.",
+    "**To stop it, close this pull request**: the opener does not open it again, and the review queue of people takes the submission. If this pull request is still open after 72 hours the opener closes it itself and the same happens (an `auto-update-alert` issue says so). To stop a version that is already published, yank it in `marketplace-state.json`.",
   ].join("\n");
   return { title, body };
 }
@@ -234,15 +238,17 @@ export async function runOpener({ root, environment, store, readPendingItems, gh
   const state = readMarketplaceState(join(root, "marketplace-state.json"), join(root, "marketplace-auto-yanks.json"), new Set(), null);
   const { entries } = readAutoUpdatesFile(join(root, AUTO_UPDATES_FILE_NAME), { knownPlugins: new Set(Object.keys(registry)), officialNames: new Set() });
   let claimed = new Set();
+  let declined = new Set();
+  let stale = [];
   try {
-    const open = JSON.parse(gh(["pr", "list", "-R", repository, "--state", "open", "--search", `head:${BRANCH_PREFIX}`, "--json", "headRefName", "--limit", "100"]) || "[]");
-    claimed = new Set(open.map((item) => String(item.headRefName).slice(BRANCH_PREFIX.length)).filter((id) => SUBMISSION_ID.test(id)));
+    ({ claimed, stale } = claimsFromPullRequests(JSON.parse(gh(claimListArguments({ state: "open" })) || "[]"), { now }));
+    declined = declinedFromPullRequests(JSON.parse(gh(claimListArguments({ state: "closed" })) || "[]"));
   } catch (error) {
-    if (mode === "on") throw new Error(`the open pull requests of the opener cannot be listed: ${error.message}`);
-    log(`the open pull requests of the opener cannot be listed (${error.message}); shadow goes on`);
+    if (mode === "on") throw new Error(`the pull requests of the opener cannot be listed: ${error.message}`);
+    log(`the pull requests of the opener cannot be listed (${error.message}); shadow goes on`);
   }
   const submissionRecords = readAllSubmissionRecords(store, workDirectory);
-  const { eligible, rejected } = findCandidates({ store, root, registry, state, entries, claimed, submissionRecords, pendingItems: readPendingItems(), workDirectory, now });
+  const { eligible, rejected } = findCandidates({ store, root, registry, state, entries, claimed, declined, submissionRecords, pendingItems: readPendingItems(), workDirectory, now });
   let history = [];
   let limitsKnown = true;
   try {
@@ -253,7 +259,15 @@ export async function runOpener({ root, environment, store, readPendingItems, gh
   }
   const { chosen, held } = planOpening({ candidates: eligible, history, entries, registry, now });
   let opened = null;
-  if (mode === "on" && chosen && limitsKnown) opened = openPullRequest({ chosen, root, gh, git, repository, workDirectory, log });
+  let queueFailed = false;
+  let swept = [];
+  // A pull request of the opener that has not merged in 72 hours is closed, and its submission goes to the people: nothing eligible is held for ever.
+  if (mode === "on") swept = sweepStalePullRequests({ stale, gh, repository, log });
+  if (mode === "on" && chosen && limitsKnown) {
+    const result = openPullRequest({ chosen, root, gh, git, repository, workDirectory, log });
+    opened = result.url;
+    queueFailed = !result.queued;
+  }
   // The issue of a version the release has published (the release marked its submission `auto_published`): said once, when it changes.
   if (mode === "on" && Array.isArray(submissionRecords)) {
     for (const entry of entries) {
@@ -268,7 +282,15 @@ export async function runOpener({ root, environment, store, readPendingItems, gh
   const summary = renderOpenerSummary({ mode, generatedAt: isoSeconds(now), eligible, rejected, chosen, held, opened, limitsKnown });
   log(summary);
   if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, summary);
-  return { mode, eligible, rejected, chosen, held, opened, limitsKnown, summary };
+  const failed = queueFailed || swept.length > 0 || (mode === "on" && !limitsKnown && eligible.length > 0);
+  if (queueFailed) annotate(environment, `the pull request ${opened} is open but is not in the merge queue: it holds its submission for at most 72 hours`);
+  for (const item of swept) annotate(environment, `the pull request ${item.url} did not merge in 72 hours and was closed: its submission goes to the review queue of people`);
+  return { mode, eligible, rejected, chosen, held, opened, queueFailed, swept, limitsKnown, summary, exitCode: failed ? 1 : 0 };
+}
+
+/** An error annotation of the run, so that a held submission is seen and not only logged. */
+function annotate(environment, message) {
+  if (environment.GITHUB_ACTIONS === "true") console.log(`::error title=automatic update::${String(message).replace(/[\r\n%:]/g, " ").slice(0, 300)}`);
 }
 
 /** Opens the pull request of one candidate, queues it, and raises its issue. Idempotent: a branch with an open pull request is left alone. */
@@ -292,14 +314,43 @@ export function openPullRequest({ chosen, root, gh, git, repository, workDirecto
     try {
       gh(["label", "create", "auto-update", "-R", repository, "--description", "An automatic version-only update", "--color", "0E8A16", "--force"]);
       gh(["pr", "edit", url, "--add-label", "auto-update"]);
+    } catch (error) {
+      log(`the pull request ${url} is open but could not be labelled (${error.message})`);
+    }
+    let queued = true;
+    try {
       // The App queues its own pull request: the required checks run, the merge queue merges, no person is asked.
       gh(["pr", "merge", url, "--squash", "--auto"]);
     } catch (error) {
-      log(`the pull request ${url} is open but could not be labelled or queued (${error.message})`);
+      queued = false;
+      log(`the pull request ${url} is open but could not be queued (${error.message}); it holds its submission for at most 72 hours, then it is closed`);
     }
-    raiseUpdateIssue(gh, { repository, entry: { plugin: chosen.plugin, version: chosen.version, base_version: chosen.baseVersion, ...chosen.entry }, state: "pull request opened", pullRequestUrl: url });
-    return url;
+    raiseUpdateIssue(gh, { repository, entry: { plugin: chosen.plugin, version: chosen.version, base_version: chosen.baseVersion, ...chosen.entry }, state: queued ? "pull request opened" : "pull request opened, NOT in the merge queue", pullRequestUrl: url });
+    return { url, queued };
   } finally {
     git(["checkout", "-q", "-f", "main"]);
   }
+}
+
+/**
+ * Closes the opener's own pull requests that are older than the claim (72 hours) and says so in an issue: their submissions go back to the review queue of
+ * people (a pull request closed without merging is not opened again). The pull request that cannot merge (a check that fails, a merge queue that is stuck)
+ * is therefore held for a bounded time, never for ever, and someone is told.
+ *
+ * @returns The pull requests closed (object[])
+ */
+export function sweepStalePullRequests({ stale, gh, repository, log = console.error }) {
+  const closed = [];
+  for (const item of stale) {
+    try {
+      gh(["pr", "close", String(item.number), "-R", repository, "--comment", "This automatic update did not merge within 72 hours. It is closed and the submission goes to the review queue of people."]);
+      gh(["label", "create", ALERT_LABEL, "-R", repository, "--description", "An automatic update that needs a person", "--color", "B60205", "--force"]);
+      gh(["issue", "create", "-R", repository, "--title", `Automatic update held too long: submission ${plain(item.id, 30)}`, "--label", ALERT_LABEL,
+        "--body", `${OWNER_MENTION}: the pull request ${item.url} of the automatic update path did not merge within 72 hours and was closed. The submission \`${item.id}\` is now in the review queue of people.`]);
+      closed.push(item);
+    } catch (error) {
+      log(`the old pull request ${item.url} could not be closed (${error.message})`);
+    }
+  }
+  return closed;
 }

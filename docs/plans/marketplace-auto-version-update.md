@@ -250,28 +250,59 @@ yank and an automatic version never stop the signing, the derived tarball is bui
 and the opener, the claim of the review queue, the `auto_published` write and the rehearsal (P3e). **Mode 1 cannot run until the owner makes the things
 below**: that is on purpose.
 
-**What the owner does, in this order** (none of it before the plan's section 6 is met for mode 1; mode `shadow` needs steps 1 and 2 only):
+**The hole to close before any App with "Contents: write" exists (found by the review of PR 213; it is already there today).** The environment
+`catalog-release`, which holds the signing key, accepts runs from the branch `main` **and from any tag matching `*-v*`**, and the repository has **no ruleset
+for tags** (the one ruleset is for `main`). Anyone who can write to the repository, and so any GitHub App with Contents write (the review queue's App today,
+this one tomorrow), can push a branch whose `scripts/` are hostile, then push a tag such as `x-v1.0.0` on it: `release.yml` runs **on the tag's commit**, in
+`catalog-release`, with the key. The App's narrower rights do not help (Contents write is what pushing a branch needs, and a GitHub App cannot be limited to
+some refs). **So the fix is on the side of what a tag can do, not on the App:** step 0 below, done first.
 
-1. **AWS, the read-only role (landing-page stack, L1).** `gha-autoupdate-graphrt-plugins`, assumable from the environment `marketplace-auto-update` of
-   `Graphrt/graphrt-plugins` on `main` only (OIDC subject `repo:Graphrt/graphrt-plugins:environment:marketplace-auto-update`). It reads `publish/uploads/`,
-   `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` of the marketplace bucket and **writes nothing**: no signing key, no
-   head, no catalog, no delete.
-2. **GitHub environment** `marketplace-auto-update` in the repository: deployment branches `main` only, no reviewers, **not** `catalog-release`.
+**What the owner does, in this order** (mode `shadow` needs steps 0 to 3 only; mode `1` needs all of them, and the plan's section 6):
+
+0. **Close the tag path to the signing key (before any App with Contents write, and worth doing now for the review queue's App).**
+   1. Settings, Environments, `catalog-release`, Deployment branches and tags: **remove the tag rule `*-v*`**, keep `main`. Releases keep coming from a merge to
+      `main` and from `workflow_dispatch` on `main` (the two paths the workflow documents as normal); a tag pushed by a person starts a run that stops at the
+      environment gate (red, nothing signed). Tags the release job creates itself with its token do not start workflows. Through the API (an administrator):
+      `gh api -X DELETE repos/Graphrt/graphrt-plugins/environments/catalog-release/deployment-branch-policies/69172192` (the id of the `*-v*` rule on
+      2026-12-08; list them with `gh api repos/Graphrt/graphrt-plugins/environments/catalog-release/deployment-branch-policies`). To undo it, add the rule again.
+   2. **A ruleset for the release tags**, so that tags cannot be forged, moved or deleted by anyone with write access (and so that the App could not create one
+      even if the environment rule came back). Through the API, an administrator (it is a repository setting, so I did not apply it; the body is
+      `docs/plans/ruleset-release-tags.json`):
+      `gh api -X POST repos/Graphrt/graphrt-plugins/rulesets --input docs/plans/ruleset-release-tags.json`. It restricts creation, update and deletion of
+      `refs/tags/*-v*` and `refs/tags/skill-*`; **bypass: the repository role Admin and the GitHub Actions app** (the release job creates the tags of its releases
+      with its token; without that bypass the next release fails at `gh release create`, visibly, and nothing is half published: it resumes). **The GitHub Apps of
+      the review queue, the yank path and this path are not bypass actors.** Undo: `gh api -X DELETE repos/Graphrt/graphrt-plugins/rulesets/<id>`.
+      Step 1 is what makes the Actions bypass safe: a tag made by a workflow of a branch can no longer start a run that holds the key.
+   3. Check: `gh api repos/Graphrt/graphrt-plugins/environments/catalog-release/deployment-branch-policies` lists only `main`; the next release from `main` runs and
+      creates its tags.
+1. **AWS, the read-only role (landing-page stack, L1).** `gha-autoupdate-graphrt-plugins`, assumable **only** from the environment `marketplace-auto-update` of
+   `Graphrt/graphrt-plugins` on `main`: the trust policy requires `sub = repo:Graphrt/graphrt-plugins:environment:marketplace-auto-update` **and**
+   `job_workflow_ref = Graphrt/graphrt-plugins/.github/workflows/marketplace-autoupdate.yml@refs/heads/main`, with no wildcard (a `workflow_dispatch` from another
+   branch can then not get it). It reads `publish/uploads/`, `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` of the
+   marketplace bucket and **writes nothing**: no signing key, no head, no catalog, no delete.
+2. **GitHub environment** `marketplace-auto-update` in the repository: deployment branches `main` only (no tags), no reviewers, **not** `catalog-release`.
 3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`** (Settings, Secrets and variables, Actions, Variables). The workflow `marketplace-autoupdate.yml`
    then runs every 15 minutes, reads, and writes **only the job summary** (what it would open, and why it holds back the rest). Look at it for as long as the
-   plan's section 6 says. Unset or `0` is off again at any time.
-4. **The GitHub App** `graphrt-plugins-autoupdate` (only for mode 1):
+   plan's section 6 says. Unset or `0` is off again at any time. The review queue's workflow reads the same variable (it leaves alone, in mode 1, the
+   submissions this path holds, for at most 72 hours).
+4. **The GitHub App** `graphrt-plugins-autoupdate` (only for mode 1, **and only after step 0**):
    1. GitHub, organisation Graphrt, Settings, Developer settings, GitHub Apps, **New GitHub App**. Name `graphrt-plugins-autoupdate`. Homepage: this repository.
       Webhook: **off**. Where it can be installed: **only on this account**.
    2. Repository permissions: **Contents: Read and write** (it pushes the branch `auto-update/<submission id>`), **Pull requests: Read and write** (opens the
-      pull request and adds it to the merge queue), **Issues: Read and write** (the issue per publication), Metadata: Read (automatic). **Everything else: No
-      access** (no Actions, Workflows, Administration, Secrets, Environments, Checks). Organisation permissions: none. Events: none.
+      pull request, closes its own old ones and adds it to the merge queue), **Issues: Read and write** (the issue per publication, the alarm), Metadata: Read
+      (automatic). **Everything else: No access** (no Actions, Workflows, Administration, Secrets, Environments, Checks). Organisation permissions: none. Events: none.
+      **Because Contents write cannot be narrowed to some refs, what protects the repository is step 0 (a tag cannot reach the key) and the ruleset of
+      `main` (a branch cannot merge without the required checks and the merge queue); the App is not a bypass actor of either.**
    3. Install it on **Graphrt/graphrt-plugins only**. Generate a private key.
    4. In the environment `marketplace-auto-update`: the variable `AUTOUPDATE_APP_CLIENT_ID` and the secret `AUTOUPDATE_APP_PRIVATE_KEY`.
    5. Repository settings: allow auto-merge (the App queues its own pull request). In the ruleset of `main`: add `auto-update-verify` to the required checks
-      (only after the PR that adds it is merged and the plan's section 6 is met); **do not add the App to the bypass list**; keep the merge queue.
-   6. Create the labels `auto-update` and `auto-update-published` (the workflow creates them if they are missing).
-5. **Set `MARKETPLACE_AUTOUPDATE` to `1`** only after section 6 of this plan, in a pull request or a note that says so.
+      (only after the PR that adds it is merged and the plan's section 6 is met); **do not add the App to the bypass list**; keep the merge queue. **Before
+      mode 1, try the check with one pull request of the App and one of a person in the same merge queue group**: a group holds up to three pull requests and
+      the check reads the files of the whole group, so it fails closed for a group that mixes them, which would delay the person's pull request.
+   6. The labels `auto-update`, `auto-update-published` and `auto-update-alert` (the workflow creates them if they are missing).
+5. **Set `MARKETPLACE_AUTOUPDATE` to `1`** only after section 6 of this plan, in a pull request or a note that says so. If the opener cannot queue a pull
+   request, or one does not merge within 72 hours, the run is red, an `auto-update-alert` issue names the owner, the opener closes its pull request and the
+   submission goes to the review queue of people.
 
 **One App for two paths, or two?** The yank path (P4) will need an App of its own too, with the same permissions. One App for both would be one key to keep,
 one installation and one set of secrets, and nothing more. **Two is what I recommend**: (a) a stolen key then reaches one path, each guarded by its own

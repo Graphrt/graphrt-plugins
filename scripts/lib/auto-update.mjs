@@ -301,6 +301,54 @@ function safePath(path) {
   return path.replace(/[^\x20-\x7e]/g, "?").slice(0, 120);
 }
 
+/**
+ * Whether a tarball that the build job made is what the approved source gives: every file of it outside `node_modules` is a file of the source with
+ * the version rewritten, with the same bytes and executable bit (the packer drops tests and dotfiles, so the source may have more), and the manifest is the
+ * rewritten manifest apart from `checksums`, which the packer writes. A pure check, with no code run: the job that signs uses it so that it trusts the
+ * build job's tarball for its digest and no further.
+ *
+ * @param input.tarballEntries - The entries of the tarball (readTarGz) (object[])
+ * @param input.derivedFiles - `rewriteVersions(approvedFiles, ...)` (Map)
+ * @returns Fixed sentences, empty when it holds (string[])
+ */
+export function tarballDifferences({ tarballEntries, pluginName, derivedFiles }) {
+  const problems = [];
+  const note = (text) => { if (problems.length < MAX_LISTED_DIFFERENCES) problems.push(text); };
+  const prefix = `${pluginName}/`;
+  const dependencies = `${pluginName}/node_modules`;
+  for (const item of tarballEntries) {
+    if (item.path === pluginName || item.path === dependencies || item.path.startsWith(`${dependencies}/`)) continue;
+    if (!item.path.startsWith(prefix)) { note("an entry outside the plugin's directory"); continue; }
+    if (item.type === "directory") continue;
+    if (item.type !== "file") { note(`not a regular file or directory: ${safePath(item.path)}`); continue; }
+    const relative = item.path.slice(prefix.length);
+    const source = derivedFiles.get(relative);
+    if (!source) { note(`not in the approved source: ${safePath(relative)}`); continue; }
+    if (relative === MANIFEST_NAME) {
+      try {
+        const left = JSON.parse(item.content.toString("utf8"));
+        const right = JSON.parse(source.content.toString("utf8"));
+        delete left.checksums;
+        delete right.checksums;
+        if (JSON.stringify(sortedKeys(left)) !== JSON.stringify(sortedKeys(right))) note(`differs: ${MANIFEST_NAME}`);
+      } catch {
+        note(`differs: ${MANIFEST_NAME}`);
+      }
+      continue;
+    }
+    if (!Buffer.from(item.content).equals(source.content)) note(`differs: ${safePath(relative)}`);
+    else if (((item.mode & 0o111) !== 0) !== source.executable) note(`the executable bit differs: ${safePath(relative)}`);
+  }
+  return problems;
+}
+
+/** The same value with the keys of every object in order, so that two documents are compared by what they say and not by the order they say it in. */
+function sortedKeys(value) {
+  if (Array.isArray(value)) return value.map(sortedKeys);
+  if (isObject(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortedKeys(value[key])]));
+  return value;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Conditions that come from the scan record and the repository
 // ---------------------------------------------------------------------------------------------------------------------------------------------

@@ -89,7 +89,7 @@ import {
 } from "./lib/release-plan.mjs";
 import { compareGraphrtVersions } from "../shared/lib/operations.mjs";
 import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-plugins.mjs";
-import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary } from "./lib/community-ingest.mjs";
+import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary, submissionTarballUrl } from "./lib/community-ingest.mjs";
 import { runTestSuite } from "./lib/plugin-test-runner.mjs";
 import { readPacked, readTested, writePacked, writeTested } from "./lib/release-split.mjs";
 import { findSkillCatalogRegressions } from "./lib/skill-package.mjs";
@@ -716,6 +716,16 @@ function publishPlugins(options, targetCommit) {
   return { released, skipped };
 }
 
+/** Whether the marketplace already serves the tarball of a community version (its public blob): a plain request, no credential, and any doubt is "no". */
+async function isPublicBlob(plugin, version) {
+  try {
+    const response = await fetch(submissionTarballUrl(tarballNameFor(plugin, version)), { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10_000) });
+    return response.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 function logCatalogSummary(catalogFiles, uploadPlan, { catalogDirectory, dryRun, skillCount }) {
   const v1Note = catalogFiles.v1WithoutSchemas ? " (without node schemas)" : "";
   console.error(`catalog: index.json ${statSync(catalogFiles.indexPath).size} bytes${v1Note}; ${CATALOG_V2_INDEX_NAME} ${statSync(catalogFiles.indexV2Path).size} bytes; ${skillCount} agent skill(s) listed`);
@@ -769,6 +779,7 @@ async function main() {
       derived = await buildDerivedTarballs({
         root: REPO_ROOT, registry: readCommunityPlugins(), state: readMarketplaceState(), now: Date.now(), switchOn: process.env.MARKETPLACE_AUTOUPDATE === "1",
         officialNames: new Set(listPluginNames()), outputDirectory: options.outputDirectory, workDirectory: join(options.outputDirectory, "auto-updates"),
+        isPublished: isPublicBlob,
       });
     } catch (error) {
       console.error(`auto-update: no automatic version is built (${String(error.message).slice(0, 120)})`);

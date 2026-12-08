@@ -6,29 +6,27 @@
  * Usage: node scripts/marketplace-autoupdate.mjs
  * Environment: MARKETPLACE_AUTOUPDATE, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, GH_TOKEN (the App's token, mode 1 only), MARKETPLACE_BUCKET, AWS credentials (read only).
  */
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "./plugins.mjs";
+import { gitCredentialEnvironment, makeCommand } from "./lib/auto-update-commands.mjs";
 import { modeOf, runOpener } from "./lib/auto-update-opener.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store } from "./lib/marketplace-publish.mjs";
 import { readSubmissionRecords } from "./lib/marketplace-submissions.mjs";
 
 const COMMAND_TIMEOUT_MS = 2 * 60 * 1000;
 
-function command(name, argumentList, { cwd = REPO_ROOT } = {}) {
-  const result = spawnSync(name, argumentList, { cwd, encoding: "utf8", timeout: COMMAND_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 32 * 1024 * 1024 });
-  if (result.error || result.status !== 0) throw new Error(`${name} ${argumentList.slice(0, 2).join(" ")} failed: ${(result.stderr || result.error?.message || "").trim().split("\n")[0].slice(0, 200)}`);
-  return result.stdout;
-}
-
-/** `git` with the App's token as the credential of the push (the checkout keeps none), only in mode 1. */
-function git(argumentList) {
-  const token = process.env.GH_TOKEN;
-  const auth = token && argumentList.includes("push") ? ["-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`] : [];
-  return command("git", [...auth, ...argumentList]);
+/** `git` and `gh` with the App's token kept out of every argument, URL and message (scripts/lib/auto-update-commands.mjs). */
+export function makeRunners(environment = process.env, { spawn } = {}) {
+  const token = environment.GH_TOKEN ?? "";
+  const command = makeCommand({ secrets: [token], timeoutMs: COMMAND_TIMEOUT_MS, cwd: REPO_ROOT, ...(spawn ? { spawn } : {}) });
+  return {
+    gh: (args) => command("gh", args),
+    // Only a push authenticates, and only in mode 1 (the checkout keeps no credential): the token is in the environment of that one command.
+    git: (args) => command("git", args, args.includes("push") && token ? { environment: gitCredentialEnvironment(token) } : {}),
+  };
 }
 
 export async function main(environment = process.env) {
@@ -42,9 +40,9 @@ export async function main(environment = process.env) {
     const result = await runOpener({
       root: REPO_ROOT, environment, store, workDirectory,
       readPendingItems: () => readSubmissionRecords(store, workDirectory),
-      gh: (args) => command("gh", args), git,
+      ...makeRunners(environment),
     });
-    return result.mode === "on" && result.chosen && !result.opened ? 1 : 0;
+    return result.exitCode ?? 0;
   } finally {
     rmSync(workDirectory, { recursive: true, force: true });
   }
