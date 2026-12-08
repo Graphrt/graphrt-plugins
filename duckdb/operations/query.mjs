@@ -11,6 +11,7 @@ const MAX_QUERIES = 100;
 const MAX_INLINE_SQL_LENGTH = 200000;
 
 const PRIVACY_PROPERTIES = {
+  keep_columns: { type: "array", items: { type: "string" }, description: "Only these columns reach the SQL (an allowlist, the other columns of the file are never read into a query): list the columns the queries use, for a Parquet export or any file with many columns, so personal data in the others is never seen" },
   hash_columns: { type: "array", items: { type: "string" }, description: "Columns with personal data (email, phone, order id) the SQL sees only as a one-way MD5 hash: still countable and joinable, never readable" },
   drop_columns: { type: "array", items: { type: "string" }, description: "Columns left out of the table, so the SQL cannot read them" },
 };

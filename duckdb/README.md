@@ -22,6 +22,9 @@ Each call gets a fresh in-memory database that may read only the allowed directo
     example to pick last month's deck of a folder.
   - `hash_columns` and `drop_columns` per table: columns with personal data (email, phone, order id) are seen by the
     SQL only as a one-way MD5 hash (still countable and joinable) or not at all.
+  - `keep_columns` per table: an allowlist. Only the columns it names reach the SQL (hashed when also in
+    `hash_columns`); list the columns the queries use for a Parquet export or any file with many columns, so personal
+    data in the others is never read into a query.
   - `optional: true` with `columns`: a monthly export that is not there yet becomes an empty table instead of an error.
   - `sql` or `file` (a `.sql` file): optional CREATE statements (macros, views, tables in memory), then one SELECT.
     Values go in `params` and the SQL reads them as `$name`.
@@ -94,7 +97,8 @@ A spreadsheet read with `excel-csv`, joined with a CSV export, the SQL in projec
   gets a clear `not_found`.
 - **No writes:** a SQL text may hold only CREATE statements (macros, views, tables in memory) followed by one SELECT.
   COPY, ATTACH, INSERT, SET, PRAGMA, INSTALL and LOAD are refused. Extensions are never installed or loaded.
-- **Personal data:** `hash_columns` replaces a column by its MD5 before the SQL sees it, `drop_columns` removes it.
+- **Personal data:** `hash_columns` replaces a column by its MD5 before the SQL sees it, `drop_columns` removes it,
+  `keep_columns` keeps only the columns it lists.
   Check what leaves a node with `text-check` (`detect: email`, `detect: phone`) before a model sees it.
 - **Workflow nodes only:** the operation is not an agent tool. The project folder default applies to nodes only.
 - **Caps:** `max_rows` per result (default 1000, at most 100000), `DUCKDB_MAX_RESULT_BYTES` for a call,
@@ -112,6 +116,14 @@ A spreadsheet read with `excel-csv`, joined with a CSV export, the SQL in projec
 
 ## Changelog
 All notable changes to this plugin. Versions match the `duckdb-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.1.0] - Unreleased
+
+#### Added
+- `keep_columns` per table (file or rows): an allowlist of the columns the SQL may read. A column of the file that is
+  not listed is never read into a query, so a wide export (a Parquet file with customer columns) is read for what the
+  report needs and nothing else. A column in both `keep_columns` and `drop_columns`, or hashed and not kept, is
+  refused. No `min_graphrt_version` change: it is an ordinary config field.
 
 ### [1.0.0] - Unreleased
 

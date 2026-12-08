@@ -96,3 +96,33 @@ test("a cancelled call stops the query", async () => {
     await assert.rejects(pending, (error) => error.kind === "cancelled");
   });
 });
+
+test("keep_columns is an allowlist: the other columns never reach the SQL, and a hash applies to a kept column", async () => {
+  await withProject({}, async ({ query }) => {
+    const kept = await query({
+      tables: { sales: { path: "data/sales.csv", keep_columns: ["store", "customer_email", "amount"], hash_columns: ["customer_email"] } },
+      sql: "SELECT count(DISTINCT customer_email) AS customers, sum(amount) AS revenue FROM sales",
+    });
+    assert.equal(kept.row.customers, 4);
+    assert.equal(kept.row.revenue, 475.5);
+    await assert.rejects(
+      query({ tables: { sales: { path: "data/sales.csv", keep_columns: ["store", "amount"] } }, sql: "SELECT customer_email FROM sales" }),
+      (error) => error.kind === "invalid_input" && /customer_email/.test(error.message),
+    );
+    const rows = await query({ tables: { sheet: { rows: [{ store: "Kemang", note: "x@y.test", amount: 3 }], keep_columns: ["store", "amount"] } }, sql: "SELECT * FROM sheet" });
+    assert.deepEqual(rows.columns.map((column) => column.name), ["store", "amount"]);
+  });
+});
+
+test("keep_columns refuses a kept column that is also dropped and a hash of a column it does not keep", async () => {
+  await withProject({}, async ({ query }) => {
+    await assert.rejects(
+      query({ tables: { sales: { path: "data/sales.csv", keep_columns: ["store"], drop_columns: ["store"] } }, sql: "SELECT 1" }),
+      (error) => error.kind === "invalid_input" && /both `keep_columns` and `drop_columns`/.test(error.message),
+    );
+    await assert.rejects(
+      query({ tables: { sales: { path: "data/sales.csv", keep_columns: ["store"], hash_columns: ["customer_email"] } }, sql: "SELECT 1" }),
+      (error) => error.kind === "invalid_input" && /does not keep/.test(error.message),
+    );
+  });
+});
