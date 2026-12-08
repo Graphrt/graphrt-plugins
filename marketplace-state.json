@@ -5,6 +5,92 @@
       "yanked": {
         "0.2.1-beta.1": "Test of the marketplace yank path; use 0.2.0"
       }
+    },
+    "computer-control": {
+      "yanked": {
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "fonnte": {
+      "yanked": {
+        "0.2.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "google-maps-scraper": {
+      "yanked": {
+        "0.3.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.2": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "lazada": {
+      "yanked": {
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "qontak": {
+      "yanked": {
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "shopee-api": {
+      "yanked": {
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "short-video": {
+      "yanked": {
+        "0.3.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.3.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "social-publisher": {
+      "yanked": {
+        "0.1.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "three-render": {
+      "yanked": {
+        "0.2.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "tiktok-api": {
+      "yanked": {
+        "0.4.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.3.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "tiktok-shop-api": {
+      "yanked": {
+        "0.2.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "wablas": {
+      "yanked": {
+        "0.2.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.1.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
+    },
+    "whatsapp-web": {
+      "yanked": {
+        "0.3.2": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.3.1": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it",
+        "0.2.0": "Experimental plugin, not offered as production; use the pre-release (beta channel) if you want to try it"
+      }
     }
   },
   "skills": {}

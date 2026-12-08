@@ -62,7 +62,7 @@ const AGENT_POLICY = {
 
 const basePluginDefinition = {
   name: "tiktok-api",
-  version: "0.4.0",
+  version: "0.4.1-experimental.1",
   description: "TikTok profile, videos and Content Posting (Open API), plus comments and DMs (Business API), via the official TikTok APIs",
   toolUserToken: { credentialEnv: ["TIKTOK_BUSINESS_ACCESS_TOKEN", "TIKTOK_BUSINESS_ID", "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"] },
   tokenEnv: "TIKTOK_ACCESS_TOKEN",

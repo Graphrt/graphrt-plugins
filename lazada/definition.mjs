@@ -18,7 +18,7 @@ import { writeOperations } from "./operations/writes.mjs";
 
 const baseDefinition = {
   name: "lazada",
-  version: "0.2.0",
+  version: "0.2.1-experimental.1",
   description: "Lazada seller via the Lazada Open Platform (signed, regional): products, orders and order items; price, stock and fulfilment node only",
   tokenEnv: "LAZADA_ACCESS_TOKEN",
   extraEnv: ["LAZADA_APP_KEY", "LAZADA_APP_SECRET", "LAZADA_REGION"],

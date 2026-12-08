@@ -182,6 +182,11 @@ From the repo root: `npm run sync` after changing `definition.mjs`, `operations/
 ## Changelog
 All notable changes to this plugin. Versions match the `tiktok-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.4.1-experimental.1] - Unreleased
+
+#### Changed
+- Held back from production: this plugin is `experimental` (unofficial access, scraping or unverified signing), so it is released as a pre-release (beta channel) only. Earlier 0.x versions are withdrawn from the marketplace's stable channel; copies already installed keep working.
+
 ### [Unreleased]
 Manifest version 0.4.0, not released yet.
 

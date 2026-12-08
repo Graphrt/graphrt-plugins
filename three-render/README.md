@@ -196,6 +196,11 @@ piece a failure instead of a skip).
 ## Changelog
 All notable changes to this plugin. Versions match the `three-render-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.2.2-experimental.1] - Unreleased
+
+#### Changed
+- Held back from production: this plugin is `experimental` (unofficial access, scraping or unverified signing), so it is released as a pre-release (beta channel) only. Earlier 0.x versions are withdrawn from the marketplace's stable channel; copies already installed keep working.
+
 ### [0.2.1] - Unreleased
 
 #### Changed

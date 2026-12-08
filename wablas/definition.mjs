@@ -133,7 +133,7 @@ function authorizeWablas({ headers, credential, environment }) {
 
 const restDefinition = defineRestPlugin({
   name: "wablas",
-  version: "0.2.1",
+  version: "0.2.2-experimental.1",
   description: "Wablas WhatsApp gateway (Indonesia): send text, images, documents and videos to one number, message reports, cancel, device info; agent sends need an opt-in and an E.164 recipient allowlist",
   apiName: "Wablas API",
   baseUrl: buildWablasBaseUrl,

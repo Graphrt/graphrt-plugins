@@ -37,7 +37,7 @@ const requireAllowedBuyer = requireToolSend({
 
 const basePluginDefinition = {
   name: "shopee-api",
-  version: "0.2.0",
+  version: "0.2.1-experimental.1",
   description: "Shopee seller shop via the Shopee Open Platform v2: products, stock and prices, orders, shipping and seller chat",
   tokenEnv: "SHOPEE_ACCESS_TOKEN",
   extraEnv: ["SHOPEE_PARTNER_ID", "SHOPEE_PARTNER_KEY", "SHOPEE_SHOP_ID", "SHOPEE_REFRESH_TOKEN", "SHOPEE_ENV", SEND_OPT_IN_ENV, RECIPIENT_ALLOWLIST_ENV],
