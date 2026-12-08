@@ -73,3 +73,13 @@ test("names whose pointers the state moves are known", () => {
   const moved = namesMovedByState({ plugins: { a: { yanked: { "1.0.0": "x" } }, b: { deprecated: "y" }, c: { beta: "2.0.0-rc.1" } }, skills: {} });
   assert.deepEqual([...moved].sort(), ["plugin/a", "plugin/c"]);
 });
+
+test("yanked official versions are left out of the static catalog, community ones and other versions are not", async () => {
+  const { withholdYankedFromStaticCatalog } = await import("../lib/marketplace-state.mjs");
+  const entry = (name, version, source = "official") => ({ catalogEntry: { name, version, source } });
+  const state = { plugins: { a: { yanked: { "0.2.1": "held back" } }, c: { yanked: { "1.0.0": "x" } } } };
+  const { kept, withheld } = withholdYankedFromStaticCatalog([entry("a", "0.2.1"), entry("a", "0.2.2"), entry("b", "1.0.0"), entry("c", "1.0.0", "community")], state, "community");
+  assert.deepEqual(withheld, ["a@0.2.1"]);
+  assert.deepEqual(kept.map(({ catalogEntry }) => `${catalogEntry.name}@${catalogEntry.version}`), ["a@0.2.2", "b@1.0.0", "c@1.0.0"]);
+  assert.deepEqual(withholdYankedFromStaticCatalog([entry("a", "0.2.1")], { plugins: {} }).withheld, []);
+});

@@ -161,7 +161,8 @@ jobs:
               echo "every plugin and skill version on this commit is released; nothing to publish"
               # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head.
               if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json 2>/dev/null; then
-                echo "marketplace-state.json changed; the marketplace head is re-signed"
+                echo "marketplace-state.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
+                node scripts/publish-plugins.mjs
                 echo "state_changed=true" >> "$GITHUB_OUTPUT"
               fi
               exit 0

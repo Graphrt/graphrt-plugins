@@ -14,6 +14,7 @@ import { REPO_ROOT } from "./plugins.mjs";
 import { listPluginNames, RELEASE_REPOSITORY } from "./lib/plugin-package.mjs";
 import { channelForVersion, marketplaceBaseUrl } from "./lib/marketplace.mjs";
 import { readPluginStatuses } from "./lib/plugin-status.mjs";
+import { readMarketplaceState } from "./lib/marketplace-state.mjs";
 
 const releasesOutput = spawnSync("gh", ["api", `repos/${RELEASE_REPOSITORY}/releases`, "--paginate", "--jq", ".[] | [.tag_name, .prerelease, .draft] | @tsv"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 if (releasesOutput.status !== 0) throw new Error(`gh api failed: ${releasesOutput.stderr}`);
@@ -35,6 +36,10 @@ async function listChannel(channel) {
 const marketplace = { stable: await listChannel("stable"), beta: await listChannel("beta") };
 
 const statuses = readPluginStatuses();
+// The static catalog (older CLI and Desktop) must not list a version that marketplace-state.json yanks.
+const state = readMarketplaceState();
+const staticCatalog = await (await fetch(`https://github.com/${RELEASE_REPOSITORY}/releases/download/catalog/index-v2.json`)).json();
+const staticVersions = new Map((staticCatalog.plugins ?? []).map((entry) => [entry.name, entry.version]));
 const rows = [];
 const problems = [];
 for (const name of listPluginNames()) {
@@ -49,6 +54,8 @@ for (const name of listPluginNames()) {
   else if (release.draft) rowProblems.push("release is a draft");
   else if (release.prerelease !== (channel === "beta")) rowProblems.push(`GitHub ${release.prerelease ? "Pre-release" : "release"} but version is ${channel}`);
   if (served !== version) rowProblems.push(`marketplace ${channel} serves ${served ?? "nothing"}`);
+  const staticVersion = staticVersions.get(name);
+  if (staticVersion && state.plugins?.[name]?.yanked?.[staticVersion]) rowProblems.push(`the static catalog still lists yanked ${staticVersion}`);
   if (channel === "stable" && /^1\./.test(version) && status === "experimental") rowProblems.push("1.x but experimental");
   rows.push({ name, version, status, github: release ? (release.prerelease ? "pre" : "stable") : "-", marketplace: served ?? "-", ok: rowProblems.length === 0 });
   for (const problem of rowProblems) problems.push(`${name}@${version}: ${problem}`);

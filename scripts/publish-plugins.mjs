@@ -65,6 +65,7 @@ import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
+import { readMarketplaceState, withholdYankedFromStaticCatalog } from "./lib/marketplace-state.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
 import {
   findPublishedTarballs,
@@ -665,7 +666,10 @@ async function main() {
   const targetCommit = runCommand("git", ["rev-parse", "--verify", `${options.target}^{commit}`]).stdout.trim();
   const published = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);
   const { skipped } = published;
-  const { stable: released, prereleases } = splitPrereleases(published.released, options.outputDirectory);
+  const { stable: unfiltered, prereleases } = splitPrereleases(published.released, options.outputDirectory);
+  // Yanked versions (marketplace-state.json) are not listed in the static catalog either.
+  const { kept: released, withheld } = withholdYankedFromStaticCatalog(unfiltered, readMarketplaceState(), COMMUNITY_SOURCE);
+  for (const entry of withheld) console.error(`${entry} is yanked in marketplace-state.json; it is not listed in the static catalog`);
   const community = await collectCommunityPlugins(options, targetCommit);
   released.push(...community.released);
   skipped.push(...community.skipped);
