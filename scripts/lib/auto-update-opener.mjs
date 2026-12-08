@@ -29,6 +29,8 @@ export const AUTOUPDATE_APP_AUTHOR = "app/graphrt-plugins-autoupdate";
 export const BRANCH_PREFIX = "auto-update/";
 export const ALERT_LABEL = "auto-update-alert";
 export const PUBLISHED_LABEL = "auto-update-published";
+// How long after the end of its validity a published version still gets its issue raised again when its state changes.
+const ISSUE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const OWNER_MENTION = "@bima-catalystlabs";
 const SUBMISSION_ID = /^[0-9]{8}-[0-9a-f]{12}$/;
@@ -171,7 +173,22 @@ export function fingerprintOfIssue(parts) {
  * @param gh - `(args[]) => string` (function)
  * @returns `"created"`, `"updated"` or `"unchanged"` (string)
  */
-export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl = null, alert = false }) {
+/**
+ * The issues that carry one of the two labels of the opener, open or closed, newest first (the author is checked by the caller): two list calls, one per label, and no
+ * search. At most 200 per label: an issue that old belongs to a version published long ago, which the loop of `runOpener` no longer asks about.
+ *
+ * @param gh - `(args[]) => string` (function)
+ * @returns The issues with `number, title, body, labels, author, state` (object[])
+ */
+export function listOwnIssues(gh, repository) {
+  const seen = new Map();
+  for (const label of [PUBLISHED_LABEL, ALERT_LABEL]) {
+    for (const issue of JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--label", label, "--json", "number,title,body,labels,author,state", "--limit", "200"]) || "[]")) seen.set(issue.number, issue);
+  }
+  return [...seen.values()];
+}
+
+export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl = null, alert = false, issues = null }) {
   const title = `Automatic update: ${plain(entry.plugin)} ${plain(entry.version, 20)}`;
   const label = alert ? ALERT_LABEL : PUBLISHED_LABEL;
   const fingerprint = fingerprintOfIssue({ plugin: entry.plugin, version: entry.version, state, pullRequestUrl, upload: entry.upload_sha256 });
@@ -189,11 +206,11 @@ export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl 
     `<!-- auto-update-fingerprint:${fingerprint} -->`,
   ].join("\n");
   // Found by its title, whatever its label is now, but only among the issues **the opener's own identity created** and that carry one of its two labels: an issue
-  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The search qualifier
-  // `author:app/<slug>` is the server's first cut (`--author app/<slug>` finds nothing for an App: measured with gh 2.104.0); the check below is the one that counts.
-  const own = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--search", `author:${AUTOUPDATE_APP_AUTHOR} "${title}" in:title`, "--json", "number,title,body,labels,author,state", "--limit", "30"]) || "[]")
-    .filter((issue) => issue.title === title && issue.author?.is_bot === true && issue.author?.login === AUTOUPDATE_APP_AUTHOR
-      && (issue.labels ?? []).some((item) => item?.name === PUBLISHED_LABEL || item?.name === ALERT_LABEL));
+  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The lists are by label and
+  // not by search: the search index of GitHub lags behind the creation of an issue (a second issue for the same state), the label lists do not, and `--author app/<slug>`
+  // finds nothing for an App (measured with gh 2.104.0). The check on the author is made here, on `author` as the API gives it.
+  const own = (issues ?? listOwnIssues(gh, repository)).filter((issue) => issue.title === title && issue.author?.is_bot === true && issue.author?.login === AUTOUPDATE_APP_AUTHOR
+    && (issue.labels ?? []).some((item) => item?.name === PUBLISHED_LABEL || item?.name === ALERT_LABEL));
   const open = own.filter((issue) => issue.state === "OPEN");
   // A closed issue of its own stays closed while the state it describes has not changed (a person read it and closed it); a new state is a new issue, so that it is seen.
   const found = open[0] ?? own.find((issue) => issue.body?.includes(`auto-update-fingerprint:${fingerprint}`)) ?? null;
@@ -280,11 +297,16 @@ export async function runOpener({ root, environment, store, readPendingItems, gh
     queueFailed = !result.queued;
   }
   // The issue of a version the release has published (the release marked its submission `auto_published`): said once, when it changes.
+  // Only the versions of the last two weeks: the file only grows, and the issue of an old version was said long ago; the labels' lists are read once for the whole loop.
   if (mode === "on" && Array.isArray(submissionRecords)) {
+    let known = null;
     for (const entry of entries) {
       if (!submissionRecords.some((record) => record.id === entry.submission && record.status === "auto_published")) continue;
+      const validUntil = Date.parse(entry.valid_until);
+      if (Number.isFinite(validUntil) && validUntil < now - ISSUE_WINDOW_MS) continue;
       try {
-        raiseUpdateIssue(gh, { repository, entry: { ...entry, publisher_slug: entry.publisher_slug }, state: "published" });
+        known ??= listOwnIssues(gh, repository);
+        raiseUpdateIssue(gh, { repository, entry: { ...entry, publisher_slug: entry.publisher_slug }, state: "published", issues: known });
       } catch (error) {
         log(`the issue of ${entry.plugin} ${entry.version} could not be updated (${error.message})`);
       }

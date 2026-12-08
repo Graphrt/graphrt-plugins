@@ -212,6 +212,12 @@ test("the whole path: opener, required check, merge, build job, signing job, aut
     await opener(w, { mode: "1", gh: published.gh, git });
     assert.equal(github.issues.length, 1, "still one issue for the version");
     assert.match(github.issues[0].body, /state: \*\*published\*\*/);
+    assert.equal(published.calls.filter((args) => args[0] === "issue" && args[1] === "list").length, 2, "L-2: the issues are listed once per label for the whole loop, not searched once per entry");
+
+    // L-2: a version published long ago is not asked about again: far in the future of its validity, the run does not touch the issues at all.
+    const later = fakeGh({ issues: github.issues });
+    await runOpener({ root: w.root, environment: { MARKETPLACE_AUTOUPDATE: "1", GITHUB_REPOSITORY: "Graphrt/graphrt-plugins" }, store: w.store, workDirectory: join(w.root, ".work3"), readPendingItems: () => readSubmissionRecords(w.store, join(w.root, ".work3")), gh: later.gh, git, now: NOW + 60 * 86_400_000, log: () => {} });
+    assert.equal(later.calls.filter((args) => args[0] === "issue").length, 0, "no issue call for a version past the window");
   } finally {
     w.cleanUp();
   }

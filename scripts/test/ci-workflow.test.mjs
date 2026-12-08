@@ -123,3 +123,8 @@ test("the tag listing that tells a first run from a deleted catalog reads every 
   const publishScript = readFileSync(join(REPO_ROOT, "scripts", "publish-plugins.mjs"), "utf8");
   assert.match(publishScript, /matching-refs\/tags\/`, "--paginate", "--jq"/);
 });
+
+test("R-4: a community plugin left out because the catalog is full does not stop the release, but the run is red (the exit code of a refused release)", () => {
+  const publishScript = readFileSync(join(REPO_ROOT, "scripts", "publish-plugins.mjs"), "utf8");
+  assert.match(publishScript, /if \(sizeLeftOut\.length > 0\) \{[^]*?process\.exitCode = REFUSED_RELEASE_EXIT_CODE;/);
+});

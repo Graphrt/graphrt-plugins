@@ -97,3 +97,18 @@ test("community entries are dropped to keep index-v2.json under its limit too", 
   assert.equal(dropped.length, 2);
   assert.ok(dropped.every(({ reason }) => /index-v2.json would exceed/.test(reason)));
 });
+
+test("N-3: what the size rule leaves out is handed to whoever signs, so that it can be told from a loss", () => {
+  const officials = ["currency-rates", "open-meteo"].map(officialItem);
+  const communities = [communityItem("small-one", { nodeCount: 2, descriptionLength: 10, schemaLength: 100 }), communityItem("large-one", { nodeCount: 8, descriptionLength: 10, schemaLength: 6000 })];
+  const maxV1Bytes = Buffer.byteLength(JSON.stringify({ plugins: officials.map(({ catalogEntry }) => catalogEntry) })) + 20_000;
+  const catalogDirectory = mkdtempSync(join(tmpdir(), "catalog-size-budget-test-"));
+  try {
+    let received = null;
+    writeCatalogFiles(catalogDirectory, [...officials, ...communities], { maxV1Bytes, signIndexes: (indexes, details) => { received = { names: indexes[0].catalog.plugins.map(({ name }) => name), dropped: details.dropped.map(({ name }) => name) }; return []; } });
+    assert.deepEqual(received.dropped, ["large-one"]);
+    assert.ok(!received.names.includes("large-one"));
+  } finally {
+    rmSync(catalogDirectory, { recursive: true, force: true });
+  }
+});
