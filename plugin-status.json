@@ -128,6 +128,11 @@
     "reason": "Local only; its example workflow produced a real invoice PDF from real files during the build (PR #94).",
     "tos_risk": "none"
   },
+  "docusign": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against DocuSign's published OpenAPI description. Not yet run against a real DocuSign account (needs a free developer sandbox account).",
+    "tos_risk": "none"
+  },
   "dropbox": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

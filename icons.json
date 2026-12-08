@@ -149,6 +149,12 @@
     "version": "1.78.0",
     "color": "#64748B"
   },
+  "docusign": {
+    "source": "lucide",
+    "slug": "signature",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "dropbox": {
     "source": "simple-icons",
     "slug": "dropbox",
