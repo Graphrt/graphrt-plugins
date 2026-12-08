@@ -138,6 +138,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "dropbox-sign": {
+    "status": "beta",
+    "reason": "Official API; reviewed and unit-tested against Dropbox Sign's published OpenAPI description and its example responses. Not yet run against a real Dropbox Sign account (needs a free account in test mode).",
+    "tos_risk": "none"
+  },
   "duckdb": {
     "status": "stable",
     "reason": "Local only; the tests run the real DuckDB engine on temporary files (2026-12-01).",
