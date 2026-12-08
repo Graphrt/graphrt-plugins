@@ -89,7 +89,7 @@ import {
 } from "./lib/release-plan.mjs";
 import { compareGraphrtVersions } from "../shared/lib/operations.mjs";
 import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-plugins.mjs";
-import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary } from "./lib/community-ingest.mjs";
+import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary, submissionTarballUrl } from "./lib/community-ingest.mjs";
 import { runTestSuite } from "./lib/plugin-test-runner.mjs";
 import { readPacked, readTested, writePacked, writeTested } from "./lib/release-split.mjs";
 import { findSkillCatalogRegressions } from "./lib/skill-package.mjs";
@@ -600,7 +600,7 @@ async function collectCommunityPlugins(options, targetCommit) {
   } catch (error) {
     console.error(`auto-update: the automatic updates are not used (${String(error.message).slice(0, 120)})`);
   }
-  return ingestCommunityPlugins(registry, {
+  const ingested = await ingestCommunityPlugins(registry, {
     derived,
     // The tarballs the build job made for them (verified by sha256 with packed.json); with `--from-packed` this job builds none.
     derivedTarballs: options.derivedTarballs,
@@ -617,6 +617,17 @@ async function collectCommunityPlugins(options, targetCommit) {
     ...submissionContext,
     findPublishedCatalogSha256: createPublishedCatalogLookup(options.outputDirectory),
   });
+  // The versions this run lists that were published automatically: the workflow marks their submissions `auto_published` once the marketplace upload
+  // is done and checked (scripts/marketplace-auto-published.mjs), never before.
+  const automatic = ingested.released.filter((item) => item.catalogEntry?.approval === "auto").flatMap((item) => {
+    const chosen = derived.get(item.catalogEntry.name);
+    return chosen && chosen.update.version === item.catalogEntry.version ? [{ submission: chosen.update.submission, plugin: item.catalogEntry.name, version: item.catalogEntry.version, baseVersion: chosen.update.base_version }] : [];
+  });
+  if (automatic.length > 0 && !options.dryRun) {
+    mkdirSync(options.outputDirectory, { recursive: true });
+    writeFileSync(join(options.outputDirectory, "auto-published.json"), `${JSON.stringify(automatic, null, 2)}\n`);
+  }
+  return ingested;
 }
 
 function marketplaceSubmissionAccess(options) {
@@ -705,6 +716,16 @@ function publishPlugins(options, targetCommit) {
   return { released, skipped };
 }
 
+/** Whether the marketplace already serves the tarball of a community version (its public blob): a plain request, no credential, and any doubt is "no". */
+async function isPublicBlob(plugin, version) {
+  try {
+    const response = await fetch(submissionTarballUrl(tarballNameFor(plugin, version)), { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10_000) });
+    return response.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 function logCatalogSummary(catalogFiles, uploadPlan, { catalogDirectory, dryRun, skillCount }) {
   const v1Note = catalogFiles.v1WithoutSchemas ? " (without node schemas)" : "";
   console.error(`catalog: index.json ${statSync(catalogFiles.indexPath).size} bytes${v1Note}; ${CATALOG_V2_INDEX_NAME} ${statSync(catalogFiles.indexV2Path).size} bytes; ${skillCount} agent skill(s) listed`);
@@ -758,6 +779,7 @@ async function main() {
       derived = await buildDerivedTarballs({
         root: REPO_ROOT, registry: readCommunityPlugins(), state: readMarketplaceState(), now: Date.now(), switchOn: process.env.MARKETPLACE_AUTOUPDATE === "1",
         officialNames: new Set(listPluginNames()), outputDirectory: options.outputDirectory, workDirectory: join(options.outputDirectory, "auto-updates"),
+        isPublished: isPublicBlob,
       });
     } catch (error) {
       console.error(`auto-update: no automatic version is built (${String(error.message).slice(0, 120)})`);

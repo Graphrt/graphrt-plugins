@@ -1,0 +1,62 @@
+# The opener of the automatic version-only update (scripts/marketplace-autoupdate.mjs, docs/plans/marketplace-auto-version-update.md): every 15 minutes it
+# looks at the marketplace's pending submissions, verifies every condition itself (the scan record, the publisher's history, the repository and the
+# bytes of the upload against the approved source), and for an eligible one opens a pull request that adds one entry to community-auto-updates.json.
+#
+# The repository variable MARKETPLACE_AUTOUPDATE is the switch: unset or 0 (the default) the job does not even start; `shadow` writes the job summary
+# with what it would open and opens nothing (it needs only the read-only AWS role); `1` opens the pull requests, which needs the GitHub App of the owner
+# (plan, section 7: the owner creates it; until then `1` fails at the token step on purpose).
+#
+# It runs in its own environment, `marketplace-auto-update` (never `catalog-release`, so it cannot reach the signing key), with a read-only role.
+name: Marketplace automatic updates
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC for the read-only role of the marketplace bucket
+
+concurrency:
+  group: marketplace-autoupdate
+  cancel-in-progress: false
+
+jobs:
+  autoupdate:
+    if: vars.MARKETPLACE_AUTOUPDATE == 'shadow' || vars.MARKETPLACE_AUTOUPDATE == '1'
+    runs-on: ubuntu-latest
+    environment: marketplace-auto-update
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6.0.0
+        with:
+          role-to-assume: arn:aws:iam::389831884942:role/gha-autoupdate-graphrt-plugins
+          aws-region: ap-southeast-1
+      # Mode 1 only. A GitHub App of its own (not the review queue's, which unpacks untrusted archives, and not a bypass actor of the ruleset): Contents,
+      # Pull requests and Issues read and write on this repository, nothing else. Its client id is the variable AUTOUPDATE_APP_CLIENT_ID, its private key the
+      # secret AUTOUPDATE_APP_PRIVATE_KEY of the environment marketplace-auto-update.
+      - name: Token of the automatic update GitHub App
+        id: app-token
+        if: vars.MARKETPLACE_AUTOUPDATE == '1'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AUTOUPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOUPDATE_APP_PRIVATE_KEY }}
+          repositories: graphrt-plugins
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Look at the pending submissions
+        env:
+          MARKETPLACE_AUTOUPDATE: ${{ vars.MARKETPLACE_AUTOUPDATE }}
+          # Without the App (shadow) `gh` reads with the workflow's own read-only token and writes nothing.
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: node scripts/marketplace-autoupdate.mjs

@@ -50,4 +50,7 @@ jobs:
       - name: Move the review queue along
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          # The switch of the automatic version-only update: with `1` the queue leaves alone the submissions that path holds (a repository variable is not an
+          # environment variable until a workflow says so). Unset or 0: the queue is exactly what it was.
+          MARKETPLACE_AUTOUPDATE: ${{ vars.MARKETPLACE_AUTOUPDATE }}
         run: node scripts/marketplace-submissions.mjs

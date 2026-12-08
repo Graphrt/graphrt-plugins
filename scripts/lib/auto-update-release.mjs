@@ -12,7 +12,7 @@ import { AUTO_UPDATES_FILE_NAME, AUTO_UPDATE_LIMITS, MINIMUM_SCAN_VERSIONS } fro
 import { approvedSourceDirectory, readAutoUpdatesFile, selectAutoUpdates } from "./auto-update-registry.mjs";
 import { judgeCandidate, publisherWasRecentlyRejected } from "./auto-update.mjs";
 import { communityReleaseTagFor, versionFromTag } from "./community-plugins.mjs";
-import { SUBMISSION_RECORDS_PREFIX } from "./marketplace-submissions.mjs";
+import { SUBMISSION_RECORDS_PREFIX, writeRecord } from "./marketplace-submissions.mjs";
 import { publishedBaseline } from "./scan-compare.mjs";
 import { loadScanRecord } from "./scan-gate.mjs";
 
@@ -123,4 +123,42 @@ export function prepareAutoUpdates({ root, registry, state, now, switchOn, store
     log(`auto-update: the automatic updates are not used (${String(error.message).slice(0, 120)})`);
     return none;
   }
+}
+
+/**
+ * Marks the submissions of the versions the release has **published** as `auto_published` (a status the marketplace knows from 0.7.0; the review queue
+ * skips it). It is called after the marketplace upload and its check passed, never before: a version that did not go out leaves its submission
+ * `pending`, and a person reads it by the normal review. It never throws.
+ *
+ * @param input.items - `[{submission, plugin, version, baseVersion}]` (object[])
+ * @returns `{marked, skipped}` with fixed sentences (object)
+ */
+export function markAutoPublished({ store, items, workDirectory, now, log = console.error }) {
+  const marked = [];
+  const skipped = [];
+  try {
+    mkdirSync(workDirectory, { recursive: true });
+  } catch {
+    // The loop below says why each submission could not be marked.
+  }
+  for (const item of Array.isArray(items) ? items : []) {
+    try {
+      const key = `${SUBMISSION_RECORDS_PREFIX}${item.submission}.json`;
+      const stored = store.get(key, join(workDirectory, `mark-${item.submission}.json`));
+      if (!stored) { skipped.push({ ...item, why: "the submission is not in the marketplace" }); continue; }
+      const record = JSON.parse(stored.bytes.toString("utf8"));
+      if (!isObject(record) || record.id !== item.submission || record.name !== item.plugin || record.version !== item.version) { skipped.push({ ...item, why: "the submission is not the one released" }); continue; }
+      if (record.status === "auto_published") { skipped.push({ ...item, why: "already marked" }); continue; }
+      if (record.status !== "pending") { skipped.push({ ...item, why: `its status is ${String(record.status).slice(0, 30)}, a person has it` }); continue; }
+      writeRecord(store, key, {
+        ...record, status: "auto_published", note: `Published automatically from the reviewed version ${item.baseVersion}; no person reviewed this version.`,
+        updated_at: new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      }, stored.etag, workDirectory);
+      marked.push(item);
+    } catch (error) {
+      skipped.push({ ...item, why: `could not be marked (${String(error.message).split("\n")[0].slice(0, 100)})` });
+    }
+  }
+  for (const item of skipped) log(`auto-update: submission ${String(item.submission).slice(0, 30)} is not marked: ${item.why}`);
+  return { marked, skipped };
 }

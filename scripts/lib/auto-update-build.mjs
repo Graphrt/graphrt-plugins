@@ -13,9 +13,10 @@ import { sha256Hex, tarballNameFor } from "./plugin-package.mjs";
 
 /**
  * @param input.switchOn - `MARKETPLACE_AUTOUPDATE === "1"` (boolean)
+ * @param input.isPublished - `async (plugin, version) => boolean`: the version's tarball is already public (the marketplace's blobs, readable with no credential), so it is not built again (function)
  * @returns `[{plugin, version, baseVersion, tarballName, tarballPath, sha256, sizeBytes}]` (Promise<object[]>)
  */
-export async function buildDerivedTarballs({ root, registry, state, now, switchOn, officialNames, outputDirectory, workDirectory, log = console.error }) {
+export async function buildDerivedTarballs({ root, registry, state, now, switchOn, officialNames, outputDirectory, workDirectory, isPublished = async () => false, log = console.error }) {
   const built = [];
   try {
     if (!switchOn) return built;
@@ -25,6 +26,8 @@ export async function buildDerivedTarballs({ root, registry, state, now, switchO
     const { derived } = selectAutoUpdates({ registry, entries, state, now, switchOn: true, isReleased: () => false });
     for (const [plugin, { update }] of derived) {
       try {
+        // A version that is out already is reused from its mirror by the job that signs: building it again is a lot of `npm ci` for nothing.
+        if (await isPublished(plugin, update.version).catch(() => false)) { log(`auto-update: ${plugin} ${update.version} is already published; it is not built again`); continue; }
         const { repackBytes } = await deriveRepack(plugin, update.base_version, update.version, { root, workDirectory });
         const tarballName = tarballNameFor(plugin, update.version);
         mkdirSync(join(outputDirectory, "derived"), { recursive: true });

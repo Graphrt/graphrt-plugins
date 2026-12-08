@@ -24,6 +24,8 @@ export const AUTO_UPDATE_LIMITS = Object.freeze({
   /** The age of the scan record when the pull request is opened, and when the release uses it. */
   recordMaxAgeToOpenMs: 72 * HOUR_MS,
   recordMaxAgeToReleaseMs: 7 * DAY_MS,
+  /** How long an open pull request of the opener holds its submission: after it the submission is back in the queue of people (and the opener closes the pull request). */
+  claimMaxAgeMs: 72 * HOUR_MS,
   /** A rejection or suspension of the publisher this recent makes it flagged. */
   publisherFlagWindowMs: 30 * DAY_MS,
   /** The alarm starts at this share of a limit. */

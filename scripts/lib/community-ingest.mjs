@@ -22,7 +22,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { NotEligible, compareUploadToSource, readApprovedSource, rewriteVersions } from "./auto-update.mjs";
+import { NotEligible, compareUploadToSource, readApprovedSource, rewriteVersions, tarballDifferences } from "./auto-update.mjs";
 import { approvedSourceDirectory } from "./auto-update-registry.mjs";
 import { buildIsolatedEnvironment } from "./isolated-environment.mjs";
 import { buildCatalogV2Entry, buildPluginDetail, renderPluginDetail } from "./catalog-v2.mjs";
@@ -470,7 +470,12 @@ async function buildFromDerivedSource(pluginName, registryEntry, autoUpdate, con
   // holds the signing key, runs no `npm ci` and no packer for it. Without a prebuilt one (a local run) it is built here, the same way.
   const prebuilt = context.derivedTarballs?.get(`${pluginName}@${version}`);
   if (prebuilt) {
+    // Trusted for its digest and no further: it must be a canonical repack (a mirror is never modified, so one that is not could never be listed again), and
+    // what is in it must be what the approved source gives (a pure comparison, no code run).
+    if (!withRejection(pluginName, () => isCanonicalTarGz(prebuilt.bytes, { mtimeSeconds: COMMUNITY_REPACK_MTIME_SECONDS, maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }))) reject(pluginName, "the tarball of the build job is not a canonical repack");
     const archiveEntries = withRejection(pluginName, () => readTarGz(prebuilt.bytes, { maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }));
+    const differences = tarballDifferences({ tarballEntries: archiveEntries, pluginName, derivedFiles: rewriteVersions(approvedFiles, { from: autoUpdate.base_version, to: version }) });
+    if (differences.length > 0) reject(pluginName, `the tarball of the build job is not the approved source with the version rewritten (${differences.slice(0, 5).join("; ")})`);
     return { archiveEntries, repackBytes: prebuilt.bytes };
   }
   if (context.requirePrebuiltDerived) reject(pluginName, "the build job made no tarball for this version");

@@ -20,6 +20,7 @@ import { REPO_ROOT } from "./plugins.mjs";
 import { COMMUNITY_PLUGINS_FILE_NAME, SUBMISSIONS_DIRECTORY_NAME } from "./lib/community-plugins.mjs";
 import { rebuildSubmittedPlugin } from "./lib/community-rebuild.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store } from "./lib/marketplace-publish.mjs";
+import { claimListArguments, claimsFromEntries, claimsFromPullRequests } from "./lib/auto-update-claims.mjs";
 import { consistencyProblems, publishedBaseline, readComparison } from "./lib/scan-compare.mjs";
 import { evaluateScanGate, printableId } from "./lib/scan-gate.mjs";
 import { readMarketplaceState } from "./lib/marketplace-state.mjs";
@@ -244,6 +245,33 @@ export function clearTimeouts(store, id, workDirectory) {
   return true;
 }
 
+/**
+ * The submissions the automatic update path holds: the review queue does not open a draft pull request for them, so that one submission is not both
+ * published automatically and put in front of a person. A claim is (a) an entry of `community-auto-updates.json` on `main` that has not expired yet
+ * (the release publishes it, or skips it and, once the entry expires, the queue takes the submission back for a person), or (b) an open pull request
+ * of the opener's own App **in this repository** (not a fork) whose branch is `auto-update/<submission id>`, younger than 72 hours (scripts/lib/auto-update-claims.mjs:
+ * a claim holds for a bounded time, then the submission is back with the people). It is read only when the switch is `1`: with it off the queue is the queue it was.
+ * What cannot be read is no claim (the queue then behaves as it did), and said.
+ *
+ * @returns Submission ids (Set<string>)
+ */
+export function autoUpdateClaims(runCommand, { now = new Date() } = {}) {
+  const claimed = new Set();
+  try {
+    const shown = runCommand("git", ["show", "origin/main:community-auto-updates.json"], { allowFailure: true });
+    if (shown.status === 0) for (const id of claimsFromEntries(JSON.parse(shown.stdout), { now: now.getTime() })) claimed.add(id);
+  } catch (error) {
+    console.error(`the automatic updates of main cannot be read (${String(error.message).slice(0, 80)}); no submission is held for them`);
+  }
+  try {
+    const listed = runCommand("gh", claimListArguments(), { allowFailure: true });
+    if (listed.status === 0) for (const id of claimsFromPullRequests(JSON.parse(listed.stdout || "[]"), { now: now.getTime() }).claimed) claimed.add(id);
+  } catch (error) {
+    console.error(`the open pull requests of the opener cannot be read (${String(error.message).slice(0, 80)})`);
+  }
+  return claimed;
+}
+
 /** A submission that waits this long for a scan record is an error, not a note: nobody else will see that it is stuck. */
 export const WAITING_ERROR_AFTER_HOURS = 24;
 
@@ -260,11 +288,12 @@ export const WAITING_ERROR_AFTER_HOURS = 24;
  *
  * @returns The number of submissions that failed (number)
  */
-export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date(), clock = Date.now, budgetMs = SUBMISSION_BUDGET_MS, roundBudgetMs = ROUND_BUDGET_MS, openOptions = {} }) {
+export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date(), clock = Date.now, budgetMs = SUBMISSION_BUDGET_MS, roundBudgetMs = ROUND_BUDGET_MS, openOptions = {}, autoUpdateSwitch = process.env.MARKETPLACE_AUTOUPDATE }) {
   let failures = 0;
   const roundStart = clock();
   runCommand("git", ["fetch", "-q", "origin", "main"]);
   const items = readSubmissionRecords(store, workDirectory);
+  const held = autoUpdateSwitch === "1" ? autoUpdateClaims(runCommand, { now }) : new Set();
   // An object that cannot be used is marked and skipped, the others go on, and the run ends as failed so it is seen.
   for (const { key, why } of items.unreadable) {
     failures += 1;
@@ -288,6 +317,8 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
         const id = printableId(item.record);
         console.error(`submission ${id}: parked after ${timeoutCount(item.record)} timeouts in a row, tried again ${PARK_COOLDOWN_HOURS} hours after the last one`);
         if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${id} is parked::${timeoutCount(item.record)} timeouts in a row; tried again ${PARK_COOLDOWN_HOURS} hours after the last one, or clear it with --clear-timeouts`);
+      } else if (item.record.status === "pending" && held.has(item.record.id)) {
+        console.error(`submission ${printableId(item.record)}: held by the automatic update path; no draft pull request is opened for it`);
       } else if (item.record.status === "pending") {
         const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now, ...openOptions });
         if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
