@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createExistingReleaseGuard } from "../lib/existing-releases.mjs";
-import { existingReleaseVerdict, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
+import { droppedSignedEntries, existingReleaseVerdict, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
 
 const sha = (letter) => letter.repeat(64);
 const catalog = signedShaIndex({
@@ -94,4 +94,24 @@ test("with no live catalog yet, only this run's build is listed", () => {
   assert.equal(guard.check({ kind: "plugin", name: "a", version: "1.0.0", artifacts: artifact("a", "a"), local: { "a.tar.gz": sha("a") } }).ok, true);
   assert.equal(guard.check({ kind: "plugin", name: "a", version: "1.0.0", artifacts: artifact("a", "f") }).ok, false);
   assert.equal(guard.fallback({ kind: "plugin", name: "a", refusedVersion: "1.0.0", describe: () => assert.fail("not asked") }), null);
+});
+
+test("F-2: a refusal of a signed plugin with no verified version to keep would make the catalog lose it, and that is found; a refusal of something never signed loses nothing", () => {
+  const refusals = [{ kind: "plugin", name: "alpha", version: "1.0.0" }, { kind: "plugin", name: "fresh", version: "1.0.0" }, { kind: "skill", name: "polite", version: "1.0.0" }];
+  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(), signed: catalog }), ["plugin alpha", "skill polite"]);
+  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(["plugin:alpha", "skill:polite"]), signed: catalog }), [], "kept at a verified version: nothing is lost");
+  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(), signed: null }), [], "no reference, nothing signed");
+  const beta = signedShaIndex({ plugins: [], skills: [] }, new Map([["alpha@1.1.0-beta.1", new Set([sha("b")])]]));
+  assert.deepEqual(droppedSignedEntries({ refusals: [refusals[0]], listed: new Set(), signed: beta }), ["plugin alpha"], "a plugin only the marketplace head lists is signed too");
+});
+
+test("the guard reports what its refusals would lose without reading anything new", () => {
+  let loads = 0;
+  const guard = createExistingReleaseGuard({ loadSigned: () => { loads += 1; return catalog; }, log: () => {}, annotate: () => {} });
+  assert.deepEqual(guard.droppedSigned(new Set()), []);
+  assert.equal(loads, 0, "no refusal: the catalog is not read");
+  guard.check({ kind: "plugin", name: "alpha", version: "1.0.0", artifacts: artifact("alpha", "f") });
+  assert.deepEqual(guard.droppedSigned(new Set()), ["plugin alpha"]);
+  assert.deepEqual(guard.droppedSigned(new Set(["plugin:alpha"])), []);
+  assert.equal(loads, 1);
 });

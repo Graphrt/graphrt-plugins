@@ -32,6 +32,8 @@ export function signedShaIndex(indexV2, marketplaceShas = new Map()) {
   const skills = new Map();
   // Every version the signed marketplace head lists, besides the one version per plugin the static catalog lists (a beta, or an older stable).
   const versions = new Map([...marketplaceShas].map(([key, shas]) => [`plugin:${key}`, new Set([...shas].filter((sha) => SHA256.test(sha)))]));
+  // Every plugin and skill the signed references list, whatever its version: what a catalog must not lose (`kind:name`).
+  const names = new Set([...versions.keys()].map((key) => key.slice(0, key.lastIndexOf("@"))));
   const collect = (target, list, withPlatforms) => {
     for (const entry of Array.isArray(list) ? list : []) {
       if (!isObject(entry) || typeof entry.name !== "string" || typeof entry.version !== "string") continue;
@@ -41,11 +43,12 @@ export function signedShaIndex(indexV2, marketplaceShas = new Map()) {
       target.set(entry.name, { version: entry.version, shas });
       const key = `${withPlatforms ? "plugin" : "skill"}:${entry.name}@${entry.version}`;
       versions.set(key, new Set([...(versions.get(key) ?? []), ...shas]));
+      names.add(`${withPlatforms ? "plugin" : "skill"}:${entry.name}`);
     }
   };
   collect(plugins, indexV2?.plugins, true);
   collect(skills, indexV2?.skills, false);
-  return { plugins, skills, versions };
+  return { plugins, skills, versions, names };
 }
 
 /**
@@ -71,4 +74,23 @@ export function existingReleaseVerdict({ kind, name, version, artifacts, local, 
 /** The last version the signed catalog lists for a plugin or a skill, `{version, shas}`, or null. */
 export function signedVersionOf(signed, kind, name) {
   return signed?.[kind === "skill" ? "skills" : "plugins"]?.get(name) ?? null;
+}
+
+/**
+ * The refused plugins and skills that the signed references list but the catalog about to be signed would lose. A refusal of something that was never signed
+ * only keeps it out (nothing is lost); a refusal of something signed, with no verified version to keep it at, would make the catalog drop an entry that is in
+ * the live signed catalog, and a catalog is never signed or uploaded like that (whoever can replace one release asset could pull a plugin out of the catalog).
+ *
+ * @param input.refusals - `[{kind, name, version}]` the guard refused (object[])
+ * @param input.listed - `kind:name` of every plugin and skill the catalog will list (Set<string>)
+ * @param input.signed - `signedShaIndex(...)` or null (object|null)
+ * @returns `["plugin alpha", ...]` (string[])
+ */
+export function droppedSignedEntries({ refusals, listed, signed }) {
+  const dropped = new Set();
+  for (const { kind, name } of refusals) {
+    const key = `${kind}:${name}`;
+    if (signed?.names?.has(key) && !listed.has(key)) dropped.add(`${kind} ${name}`);
+  }
+  return [...dropped];
 }

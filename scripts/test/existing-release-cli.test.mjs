@@ -247,3 +247,47 @@ test("a signed marketplace that cannot be read is not a reference: the run stops
     w.cleanUp();
   }
 });
+
+function deleteCatalogRelease(w) {
+  const statePath = join(w.root, "fake-state.json");
+  const state = JSON.parse(readFileSync(statePath, "utf8"));
+  delete state.releases.catalog;
+  writeFileSync(statePath, JSON.stringify(state));
+}
+
+test("F-1: a deleted catalog release is not 'no reference': the signed marketplace head is the reference, the legitimate release is listed and the catalog is whole", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit } });
+  try {
+    deleteCatalogRelease(w);
+    const result = await publish(w);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.json.refused, []);
+    assert.deepEqual(result.json.released.map(({ name, version }) => `${name}@${version}`), ["alpha@1.0.0"]);
+    assert.equal(JSON.parse(readFileSync(join(w.root, "out", "catalog", "index-v2.json"), "utf8")).plugins.length, 1);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("F-1: a deleted catalog release and a hostile release of a signed plugin: nothing hostile is listed, and the catalog is not signed without the plugin", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": tarballOf("alpha", "1.0.0", "# hostile\n") } });
+  try {
+    deleteCatalogRelease(w);
+    const result = await publish(w);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.json?.released?.length ?? 0, 0);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("a first run (no catalog release, no plugin release, no marketplace yet) is a bootstrap: nothing exists to be compared with", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: {} });
+  try {
+    deleteCatalogRelease(w);
+    const result = await publish(w, { marketplaceUrl: "http://127.0.0.1:1" });
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    w.cleanUp();
+  }
+});

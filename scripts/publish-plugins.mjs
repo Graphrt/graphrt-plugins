@@ -233,13 +233,43 @@ function describePublishedRelease(releaseTag, tarballNames, outputDirectory) {
   return { ...primary, artifacts };
 }
 
+/** What the signed marketplace head and its statements list: `name@version` to shas; it throws when it cannot be read or does not verify. */
+function readSignedMarketplaceShas(workDirectory) {
+  return readMarketplaceSignedShasSync({ baseUrl: process.env.GRAPHRT_MARKETPLACE_BASE_URL, workDirectory: join(workDirectory, "marketplace") });
+}
+
+/** Whether any plugin release tag exists on GitHub: a catalog release that is missing while they do is a deleted one, not a first run. */
+function anyPluginReleaseTag() {
+  const refs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/`, "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
+  return refs.some((ref) => /-v\d/.test(ref));
+}
+
+/**
+ * The reference when there is no `catalog` release. A missing release is not "no reference": anyone with Contents write can delete it, and a run that then
+ * trusted nothing would refuse every release and sign an empty catalog. The signed marketplace head and statements are the reference then. Only a repository
+ * with no plugin release at all and no marketplace yet is a first run (null: nothing exists that could be compared with). Anything else that cannot be read stops the run.
+ */
+function loadSignedReferenceWithoutCatalog(outputDirectory) {
+  const workDirectory = mkdtempSync(join(tmpdir(), "graphrt-signed-catalog-"));
+  let marketplaceShas = null;
+  try {
+    marketplaceShas = readSignedMarketplaceShas(workDirectory);
+  } catch (error) {
+    if (anyPluginReleaseTag()) throw new Error(`the ${CATALOG_TAG} release is missing and so is a readable signed marketplace head (${String(error.message).slice(0, 200)}); plugin releases exist, so this is not a first run, and nothing is listed from an existing release without a signed reference`);
+    return null;
+  }
+  if (marketplaceShas.size === 0 && !anyPluginReleaseTag()) return null;
+  console.error(`warning: the ${CATALOG_TAG} release is missing; the signed marketplace head is the reference for existing releases in this run`);
+  return signedShaIndex(null, marketplaceShas);
+}
+
 /**
  * The signed catalog as it is live: its `index-v2.json` read from the catalog release and **verified with the committed public keys** (the catalog release can be
  * written to as well, so its content alone proves nothing). Null when there is no catalog release yet. It throws when it cannot be read or does not verify, and
  * the run stops: without it an existing release cannot be told from a forged one.
  */
 function loadSignedCatalog(outputDirectory) {
-  if (!viewRelease(CATALOG_TAG)) return null;
+  if (!viewRelease(CATALOG_TAG)) return loadSignedReferenceWithoutCatalog(outputDirectory);
   // Outside the output directory: the files of a run stay what they were before this check.
   const downloadDirectory = mkdtempSync(join(tmpdir(), "graphrt-signed-catalog-"));
   for (const assetName of [CATALOG_V2_INDEX_NAME, `${CATALOG_V2_INDEX_NAME}.minisig`]) {
@@ -252,7 +282,7 @@ function loadSignedCatalog(outputDirectory) {
     throw new Error(`the live ${CATALOG_V2_INDEX_NAME} does not verify with the committed public keys (${String(error.message).slice(0, 200)}); a release that already exists is not listed without a signed catalog to compare it with`);
   }
   // The static catalog lists one version per plugin and no beta: the signed marketplace head and its statements list every version, and are the other reference.
-  const marketplaceShas = readMarketplaceSignedShasSync({ baseUrl: process.env.GRAPHRT_MARKETPLACE_BASE_URL, workDirectory: join(downloadDirectory, "marketplace") });
+  const marketplaceShas = readSignedMarketplaceShas(downloadDirectory);
   return signedShaIndex(JSON.parse(readFileSync(indexPath, "utf8")), marketplaceShas);
 }
 
@@ -869,6 +899,12 @@ async function main() {
   if (process.env.GITHUB_ACTIONS === "true") {
     annotateSkipped("community plugin", community.skipped);
     annotateSkipped("skill", skills.skipped);
+  }
+  // A refusal never costs the catalog an entry that the signed catalog has: stop before anything is signed or uploaded (the plugin releases on GitHub are done by now).
+  const listedKeys = new Set([...released.map(({ catalogEntry }) => `plugin:${catalogEntry.name}`), ...skills.released.map(({ name }) => `skill:${name}`)]);
+  const dropped = existingReleaseGuard?.droppedSigned(listedKeys) ?? [];
+  if (dropped.length > 0) {
+    throw new Error(`the catalog is not signed or uploaded: it would lose ${dropped.join(", ")}, which the live signed catalog lists, because the existing release was refused and no signed version of it can be verified (replace or restore the release asset, or its signed bytes, and run again)`);
   }
   const catalogDirectory = join(options.outputDirectory, "catalog");
   mkdirSync(catalogDirectory, { recursive: true });

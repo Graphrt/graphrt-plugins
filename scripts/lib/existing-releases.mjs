@@ -5,7 +5,7 @@
  * Nothing here touches the network: the signed catalog is loaded by a function that is passed in (it is only called when a release is not simply the build of
  * this run, so the normal run does not even read it), and so is the description of a version.
  */
-import { existingReleaseVerdict, signedVersionOf } from "./signed-catalog.mjs";
+import { droppedSignedEntries, existingReleaseVerdict, signedVersionOf } from "./signed-catalog.mjs";
 
 /**
  * @param options.loadSigned - `() => signedShaIndex|null`: reads the live catalog and **verifies its signature**; it throws when it cannot, and then the run stops (function)
@@ -32,6 +32,17 @@ export function createExistingReleaseGuard({ loadSigned, log = console.error, an
   return {
     refusals,
     refuse,
+
+    /**
+     * What this run's refusals would make the catalog lose: signed plugins and skills with no verified version left in it. Reads nothing new (a refusal means
+     * the signed reference was loaded already).
+     *
+     * @param listed - `kind:name` of what the catalog will list (Set<string>)
+     * @returns `["plugin alpha", ...]` (string[])
+     */
+    droppedSigned(listed) {
+      return refusals.length === 0 ? [] : droppedSignedEntries({ refusals, listed, signed: signedIndex() });
+    },
 
     /** The same verdict as `check`, registering nothing: for a read that has another way to be right. */
     peek({ kind, name, version, artifacts, local = null }) {
