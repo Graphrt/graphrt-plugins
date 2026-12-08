@@ -15,12 +15,14 @@ import { MANIFEST_FILE_NAME, listPluginNames } from "./lib/plugin-package.mjs";
 import {
   APP_REQUIREMENTS_FILE_NAME, describeAppRequirement, findDeclaredRequirementProblems, findUnaccountedManifestFeatures, readDeclaredRequirements,
 } from "./lib/app-requirements.mjs";
+import { PLUGIN_HOSTS_FILE_NAME, findPluginHostProblems, readPluginHosts } from "./lib/plugin-hosts.mjs";
 
 const pluginNames = listPluginNames();
 const declaredRequirements = readDeclaredRequirements();
 const manifests = pluginNames.map((pluginName) => JSON.parse(readFileSync(join(REPO_ROOT, pluginName, MANIFEST_FILE_NAME), "utf8")));
 const problems = [
   ...findDeclaredRequirementProblems(declaredRequirements, pluginNames).map((problem) => `${APP_REQUIREMENTS_FILE_NAME}: ${problem}`),
+  ...findPluginHostProblems(readPluginHosts(), pluginNames).map((problem) => `${PLUGIN_HOSTS_FILE_NAME}: ${problem}`),
   ...manifests.flatMap((manifest) => findUnaccountedManifestFeatures(manifest)),
 ];
 if (problems.length > 0) {

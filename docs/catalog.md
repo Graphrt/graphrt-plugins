@@ -9,6 +9,7 @@ see the [README](../README.md#install). Maintainers publish with `npm run publis
 - [Native plugins](#native-plugins)
 - [The catalog release](#the-catalog-release)
 - [Installing from the catalog](#installing-from-the-catalog)
+- [Desktop only plugins](#desktop-only-plugins)
 - [Minimum app version](#minimum-app-version)
 - [Minimum graphrt version](#minimum-graphrt-version)
 
@@ -233,6 +234,20 @@ graphrt plugin install ./open-meteo
 ```
 
 For a native plugin, download the tarball of your platform, for example `duckdb-0.1.1-darwin-arm64.tar.gz`.
+
+## Desktop only plugins
+Graphrt Studio runs agents on a server, so a plugin that needs the user's own computer cannot work there: local
+files and folders, the microphone, a browser or phone session linked to the computer, a model server on it. The
+catalog marks such a plugin on its entry in `index-v2.json` and `index.json` with `"desktop_only": true` and
+`"desktop_only_reason"`, one plain sentence a host can show next to it. A plugin without the field runs on every
+host. A host that serves agents from a server (Studio) should hide the plugin or show it as unavailable with the
+reason, and the builder there should not choose it. Hosts that do not know the field ignore it.
+
+The marks are written by hand in [`plugin-hosts.json`](../plugin-hosts.json) (plugin name to `desktop_only: true`
+and `reason`, at most 160 characters, no semicolons or arrows) and checked by `scripts/check-app-requirements.mjs`
+(part of `npm run check`): an unknown plugin, an unknown field or a missing reason fails. Like `min_app_version`,
+the mark is a catalog field and not a manifest key, because released Desktops refuse an unknown manifest key.
+Community plugins never get the mark from this file.
 
 ## Minimum app version
 Some plugins need a newer Graphrt Desktop than others: one that starts agents on events needs an app that can
