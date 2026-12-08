@@ -2,7 +2,8 @@
 // and a real minisign key: a forged release for the next version, a replaced asset of a signed version, a release that is what the signed catalog lists, a catalog
 // whose signature does not verify, and the normal run.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { sha256Hex } from "../lib/plugin-package.mjs";
 import { createTarGz } from "../lib/tar-archive.mjs";
+import { writeMarketplaceFiles } from "../lib/marketplace.mjs";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const REAL_MANIFEST = JSON.parse(readFileSync(join(REPO, "garment-segment", "graphrt-plugin.json"), "utf8"));
@@ -61,7 +63,7 @@ function tarballOf(name, version, readme = `# ${name} ${version}\n`) {
  * @param input.signedVersion - The version the live signed catalog lists for alpha (string)
  * @param input.releases - `{tag: bytes}` of the GitHub releases that exist (object)
  */
-function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog = true }) {
+function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog = true, signedBetas = {} }) {
   const root = mkdtempSync(join(tmpdir(), "existing-release-cli-"));
   cpSync(join(REPO, "scripts"), join(root, "scripts"), { recursive: true, filter: (source) => !source.includes(`${join(REPO, "scripts")}/test`) });
   cpSync(join(REPO, "shared"), join(root, "shared"), { recursive: true, filter: (source) => !source.includes("node_modules") });
@@ -93,6 +95,10 @@ function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog 
   if (signCatalog) execFileSync("minisign", ["-S", "-s", key, "-m", join(catalogDir, "index-v2.json"), "-x", join(catalogDir, "index-v2.json.minisig")], { stdio: "ignore" });
   else writeFileSync(join(catalogDir, "index-v2.json.minisig"), "untrusted comment: forged\nRWQ0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000==\ntrusted comment: x\nAAAA\n");
   put("catalog", { "index-v2.json": readFileSync(join(catalogDir, "index-v2.json")), "index-v2.json.minisig": readFileSync(join(catalogDir, "index-v2.json.minisig")), "index.json": readFileSync(join(catalogDir, "index.json")) });
+  // The signed marketplace head and statements the release script reads next to the static catalog: the signed version and, for every `signedBetas` entry, a signed beta.
+  const betaEntries = Object.entries(signedBetas).map(([version, bytes]) => ({ name: "alpha", version, sha256: sha256Hex(bytes), size_bytes: bytes.length, tarball_url: `https://github.com/Graphrt/graphrt-plugins/releases/download/alpha-v${version}/alpha-${version}.tar.gz`, source: "official" }));
+  const marketplaceDir = join(root, "marketplace-out");
+  writeMarketplaceFiles(marketplaceDir, { indexV2: JSON.parse(v2), catalogDirectory: catalogDir, prereleasePlugins: betaEntries, keyPath: key, publicKeyPath: join(root, "catalog-signing.pub"), log: () => {} });
   writeFileSync(join(root, "fake-state.json"), JSON.stringify(state));
   mkdirSync(join(root, "bin"));
   writeFileSync(join(root, "bin", "gh"), FAKE_GH);
@@ -101,25 +107,49 @@ function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog 
   git("init", "-q");
   git("add", "-A");
   git("commit", "-q", "-m", "x");
-  return { root, cleanUp: () => rmSync(root, { recursive: true, force: true }) };
+  return { root, marketplaceDir, cleanUp: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-function publish(w) {
-  const result = spawnSync(process.execPath, ["scripts/publish-plugins.mjs", "--catalog-only", "--dry-run", "--out", join(w.root, "out")], {
-    cwd: w.root, encoding: "utf8", env: { ...process.env, PATH: `${join(w.root, "bin")}:${process.env.PATH}`, FAKE_GH_STATE: join(w.root, "fake-state.json"), GITHUB_ACTIONS: "true", GRAPHRT_RELEASED_VERSION: "99.0.0" },
+/** Serves the signed marketplace files of the world the way the marketplace does: `/v1/head` and `/v1/plugins/<name>/<version>`, each a `{head|statement, signature}` envelope. */
+function serveMarketplace(directory) {
+  const envelope = (field, file) => JSON.stringify({ [field]: readFileSync(file, "utf8"), signature: readFileSync(`${file}.minisig`, "utf8") });
+  const server = createServer((request, response) => {
+    const parts = new URL(request.url, "http://x").pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    try {
+      if (parts.join("/") === "v1/head") response.end(envelope("head", join(directory, "head.json")));
+      else if (parts[0] === "v1" && parts[1] === "plugins" && parts.length === 4) response.end(envelope("statement", join(directory, "statements", "plugin", parts[2], `${parts[3]}.json`)));
+      else { response.statusCode = 404; response.end(); }
+    } catch { response.statusCode = 404; response.end(); }
   });
-  let json = null;
-  try { json = JSON.parse(result.stdout.slice(result.stdout.indexOf("{\n"))); } catch { json = null; }
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr, json };
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() })));
+}
+
+async function publish(w, { marketplaceUrl } = {}) {
+  const marketplace = marketplaceUrl === undefined ? await serveMarketplace(w.marketplaceDir) : null;
+  try {
+    const child = spawn(process.execPath, ["scripts/publish-plugins.mjs", "--catalog-only", "--dry-run", "--out", join(w.root, "out")], {
+      cwd: w.root, env: { ...process.env, PATH: `${join(w.root, "bin")}:${process.env.PATH}`, FAKE_GH_STATE: join(w.root, "fake-state.json"), GITHUB_ACTIONS: "true", GRAPHRT_RELEASED_VERSION: "99.0.0", GRAPHRT_MARKETPLACE_BASE_URL: marketplaceUrl ?? marketplace.url },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    const status = await new Promise((resolve) => child.on("close", resolve));
+    let json = null;
+    try { json = JSON.parse(stdout.slice(stdout.indexOf("{\n"))); } catch { json = null; }
+    return { status, stdout, stderr, json };
+  } finally {
+    marketplace?.close();
+  }
 }
 
 const skip = hasMinisign ? false : "minisign is not installed";
 const legit = tarballOf("alpha", "1.0.0");
 
-test("the normal run: the release is what the signed catalog lists, so it is listed and the run is green", { skip }, () => {
+test("the normal run: the release is what the signed catalog lists, so it is listed and the run is green", { skip }, async () => {
   const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit } });
   try {
-    const result = publish(w);
+    const result = await publish(w);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.json.released.map(({ name, version }) => `${name}@${version}`), ["alpha@1.0.0"]);
     assert.deepEqual(result.json.refused, []);
@@ -128,11 +158,11 @@ test("the normal run: the release is what the signed catalog lists, so it is lis
   }
 });
 
-test("a release forged for the next version is refused, the plugin stays at its signed version, and the run ends red with an error that says why", { skip }, () => {
+test("a release forged for the next version is refused, the plugin stays at its signed version, and the run ends red with an error that says why", { skip }, async () => {
   const forged = tarballOf("alpha", "1.1.0", "# hostile\n");
   const w = world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0": forged } });
   try {
-    const result = publish(w);
+    const result = await publish(w);
     assert.equal(result.status, 3, `${result.stderr}\n${result.stdout}`);
     assert.ok(result.json, `${result.stdout.slice(0, 300)}`);
     assert.deepEqual(result.json.released.map(({ name, version, sha256 }) => `${name}@${version}:${sha256}`), [`alpha@1.0.0:${sha256Hex(legit)}`], "the catalog keeps the signed version, with the signed bytes");
@@ -144,11 +174,11 @@ test("a release forged for the next version is refused, the plugin stays at its 
   }
 });
 
-test("the asset of a signed version replaced by someone is refused, and nothing legitimate is left to list: the catalog is not uploaded", { skip }, () => {
+test("the asset of a signed version replaced by someone is refused, and nothing legitimate is left to list: the catalog is not uploaded", { skip }, async () => {
   const replaced = tarballOf("alpha", "1.0.0", "# replaced\n");
   const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": replaced } });
   try {
-    const result = publish(w);
+    const result = await publish(w);
     assert.notEqual(result.status, 0, "a catalog that would drop a signed plugin is refused, not uploaded");
     assert.match(result.stderr, /refused/);
     assert.match(result.stderr, /alpha: missing from the rebuilt catalog|would change published plugins|never signed/);
@@ -158,11 +188,11 @@ test("the asset of a signed version replaced by someone is refused, and nothing 
   }
 });
 
-test("a catalog release whose signature does not verify is not a reference: nothing is listed from an existing release and the run stops", { skip }, () => {
+test("a catalog release whose signature does not verify is not a reference: nothing is listed from an existing release and the run stops", { skip }, async () => {
   const forged = tarballOf("alpha", "1.1.0", "# hostile\n");
   const w = world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0": forged }, signCatalog: false });
   try {
-    const result = publish(w);
+    const result = await publish(w);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /does not verify with the committed public keys/);
   } finally {
@@ -170,12 +200,49 @@ test("a catalog release whose signature does not verify is not a reference: noth
   }
 });
 
-test("a forged release of a plugin the signed catalog has never listed is refused too", { skip }, () => {
+test("a forged release of a plugin the signed catalog has never listed is refused too", { skip }, async () => {
   const w = world({ repoVersion: "1.0.0", signedVersion: "0.9.0", signedBytes: legit, releases: { "alpha-v1.0.0": tarballOf("alpha", "1.0.0", "# x\n") } });
   try {
-    const result = publish(w);
+    const result = await publish(w);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /alpha 1\.0\.0: refused/);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("a beta the signed marketplace head lists is listed (the static catalog has no betas), and the run is green", { skip }, async () => {
+  const beta = tarballOf("alpha", "1.1.0-beta.1");
+  const w = world({ repoVersion: "1.1.0-beta.1", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0-beta.1": beta }, signedBetas: { "1.1.0-beta.1": beta } });
+  try {
+    const result = await publish(w);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.json.refused, []);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("a beta release whose bytes are not the ones the signed head lists is refused and the run ends red", { skip }, async () => {
+  const beta = tarballOf("alpha", "1.1.0-beta.1");
+  const forged = tarballOf("alpha", "1.1.0-beta.1", "# hostile\n");
+  const w = world({ repoVersion: "1.1.0-beta.1", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0-beta.1": forged }, signedBetas: { "1.1.0-beta.1": beta } });
+  try {
+    const result = await publish(w);
+    assert.equal(result.status, 3, result.stderr);
+    assert.deepEqual(result.json.refused.map(({ name, version }) => `${name}@${version}`), ["alpha@1.1.0-beta.1"]);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("a signed marketplace that cannot be read is not a reference: the run stops instead of listing an existing release on trust", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit } });
+  try {
+    const result = await publish(w, { marketplaceUrl: "http://127.0.0.1:1" });
+    // The release is this run's own build only when it equals the packed artifact; --catalog-only has none, so the reference is needed.
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /signed marketplace head cannot be read/);
   } finally {
     w.cleanUp();
   }

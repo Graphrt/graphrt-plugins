@@ -24,11 +24,14 @@ export class UntrustedReleaseError extends Error {}
  * It never throws: what is not shaped like a catalog lists nothing.
  *
  * @param indexV2 - The parsed, signature-verified `index-v2.json` (object|null)
- * @returns `{plugins, skills}`: Maps of name to `{version, shas: Set}` (object)
+ * @param marketplaceShas - From `readMarketplaceSignedShas`: `name@version` to shas, for every version of the signed marketplace head (Map)
+ * @returns `{plugins, skills, versions}`: Maps of name to `{version, shas: Set}` for the current versions, and of `kind:name@version` to the shas of every signed version (object)
  */
-export function signedShaIndex(indexV2) {
+export function signedShaIndex(indexV2, marketplaceShas = new Map()) {
   const plugins = new Map();
   const skills = new Map();
+  // Every version the signed marketplace head lists, besides the one version per plugin the static catalog lists (a beta, or an older stable).
+  const versions = new Map([...marketplaceShas].map(([key, shas]) => [`plugin:${key}`, new Set([...shas].filter((sha) => SHA256.test(sha)))]));
   const collect = (target, list, withPlatforms) => {
     for (const entry of Array.isArray(list) ? list : []) {
       if (!isObject(entry) || typeof entry.name !== "string" || typeof entry.version !== "string") continue;
@@ -36,11 +39,13 @@ export function signedShaIndex(indexV2) {
       if (SHA256.test(entry.sha256 ?? "")) shas.add(entry.sha256);
       if (withPlatforms && isObject(entry.platforms)) for (const platform of Object.values(entry.platforms)) if (SHA256.test(platform?.sha256 ?? "")) shas.add(platform.sha256);
       target.set(entry.name, { version: entry.version, shas });
+      const key = `${withPlatforms ? "plugin" : "skill"}:${entry.name}@${entry.version}`;
+      versions.set(key, new Set([...(versions.get(key) ?? []), ...shas]));
     }
   };
   collect(plugins, indexV2?.plugins, true);
   collect(skills, indexV2?.skills, false);
-  return { plugins, skills };
+  return { plugins, skills, versions };
 }
 
 /**
@@ -57,8 +62,8 @@ export function existingReleaseVerdict({ kind, name, version, artifacts, local, 
   if (!Array.isArray(artifacts) || artifacts.length === 0) return { ok: false, why: `${kind} ${name} ${version}: the existing GitHub release holds no tarball to check` };
   const equalsBuild = isObject(local) && artifacts.every(({ tarballName, sha256 }) => Object.hasOwn(local, tarballName) && local[tarballName] === sha256);
   if (equalsBuild) return { ok: true, via: "build" };
-  const listed = signed?.[kind === "skill" ? "skills" : "plugins"]?.get(name);
-  if (listed && listed.version === version && artifacts.every(({ sha256 }) => listed.shas.has(sha256))) return { ok: true, via: "signed" };
+  const listed = signed?.versions?.get(`${kind === "skill" ? "skill" : "plugin"}:${name}@${version}`);
+  if (listed && artifacts.every(({ sha256 }) => listed.has(sha256))) return { ok: true, via: "signed" };
   const wording = isObject(local) ? "differs from this run's build and is not what the signed catalog lists" : "is not what the signed catalog lists";
   return { ok: false, why: `${kind} ${name} ${version}: the existing GitHub release ${wording} (its tarball was not made by this run and was never signed)` };
 }

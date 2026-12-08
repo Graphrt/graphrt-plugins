@@ -58,7 +58,8 @@
  * graphrt run with an isolated environment (no GH_TOKEN, a temporary HOME).
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { REPO_ROOT, findSharedPlugins } from "./plugins.mjs";
 import { DETAIL_STAGING_DIRECTORY_NAME, ICON_STAGING_DIRECTORY_NAME, PRERELEASES_FILE_NAME, packPlugins, writeCatalogFiles } from "./pack-plugins.mjs";
@@ -72,6 +73,7 @@ import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { acceptedPublicKeyPaths, signCatalogIndexes, verifyFileSignature } from "./lib/catalog-signing.mjs";
 import { createExistingReleaseGuard } from "./lib/existing-releases.mjs";
 import { signedShaIndex } from "./lib/signed-catalog.mjs";
+import { readMarketplaceSignedShasSync } from "./lib/marketplace-signed-shas.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
 import { buildDerivedTarballs } from "./lib/auto-update-build.mjs";
 import { prepareAutoUpdates } from "./lib/auto-update-release.mjs";
@@ -238,8 +240,8 @@ function describePublishedRelease(releaseTag, tarballNames, outputDirectory) {
  */
 function loadSignedCatalog(outputDirectory) {
   if (!viewRelease(CATALOG_TAG)) return null;
-  const downloadDirectory = join(outputDirectory, "published", `${CATALOG_TAG}-signed`);
-  mkdirSync(downloadDirectory, { recursive: true });
+  // Outside the output directory: the files of a run stay what they were before this check.
+  const downloadDirectory = mkdtempSync(join(tmpdir(), "graphrt-signed-catalog-"));
   for (const assetName of [CATALOG_V2_INDEX_NAME, `${CATALOG_V2_INDEX_NAME}.minisig`]) {
     runGhIdempotent(["release", "download", CATALOG_TAG, "-R", RELEASE_REPOSITORY, "-p", assetName, "-D", downloadDirectory, "--clobber"]);
   }
@@ -249,7 +251,9 @@ function loadSignedCatalog(outputDirectory) {
   } catch (error) {
     throw new Error(`the live ${CATALOG_V2_INDEX_NAME} does not verify with the committed public keys (${String(error.message).slice(0, 200)}); a release that already exists is not listed without a signed catalog to compare it with`);
   }
-  return signedShaIndex(JSON.parse(readFileSync(indexPath, "utf8")));
+  // The static catalog lists one version per plugin and no beta: the signed marketplace head and its statements list every version, and are the other reference.
+  const marketplaceShas = readMarketplaceSignedShasSync({ baseUrl: process.env.GRAPHRT_MARKETPLACE_BASE_URL, workDirectory: join(downloadDirectory, "marketplace") });
+  return signedShaIndex(JSON.parse(readFileSync(indexPath, "utf8")), marketplaceShas);
 }
 
 /** The guard in front of every read of an existing GitHub release (F1): a release is listed only when it is this run's build or already in the signed catalog. */
