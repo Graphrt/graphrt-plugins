@@ -19,7 +19,10 @@ import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "./plugins.mjs";
 import { COMMUNITY_PLUGINS_FILE_NAME, SUBMISSIONS_DIRECTORY_NAME } from "./lib/community-plugins.mjs";
 import { rebuildSubmittedPlugin } from "./lib/community-rebuild.mjs";
-import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
+import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store } from "./lib/marketplace-publish.mjs";
+import { COMPARE_PROGRAM_VARIABLE, compareWithEngine } from "./lib/scan-compare.mjs";
+import { evaluateScanGate, loadBaselineRecord } from "./lib/scan-gate.mjs";
+import { VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, renderScanReport } from "./lib/scan-report.mjs";
 import {
   PUBLISHER_RECORDS_PREFIX, readPublisherRecord, readSubmissionRecords, recordAfterReview, registryEntryForSubmission, reviewPullRequest,
   writeRecord, writeReviewSource,
@@ -40,9 +43,24 @@ function rejectSubmission(store, item, reason, workDirectory, dryRun) {
   writeRecord(store, item.key, { ...item.record, status: "rejected", note: reason.slice(0, 500), updated_at: isoNow() }, item.etag, workDirectory);
 }
 
+/** Puts a label on a pull request; the review does not depend on it, so a failure is only said. */
+function labelPullRequest(url, label, description) {
+  run("gh", ["label", "create", label, "--description", description, "--color", "0E8A16", "--force"], { allowFailure: true });
+  const result = run("gh", ["pr", "edit", url, "--add-label", label], { allowFailure: true });
+  if (result.status !== 0) console.error(`could not label ${url} with ${label}: ${result.stderr.trim().split("\n")[0]}`);
+}
+
 /** Opens the review pull request of one `pending` submission. */
 function openReview(store, item, { workDirectory, dryRun }) {
   const { record } = item;
+  // The gate: a submission without a complete scan record for its archive, or whose scan rejected it, is not opened.
+  // It stays `pending` (a record that arrives later opens it on a later run); a rejection was already made by the marketplace.
+  const gate = evaluateScanGate(store, record, workDirectory);
+  if (!gate.ok) {
+    console.error(`submission ${record.id}: not opened: ${gate.problem}`);
+    if (!gate.rejected && process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${record.id} waits for a scan::${gate.problem}`);
+    return;
+  }
   const publisher = readPublisherRecord(store, record.publisher, workDirectory)?.record;
   if (!publisher) return rejectSubmission(store, item, `the publisher \`${record.publisher}\` is not registered`, workDirectory, dryRun);
   const branch = `submission/${record.id}`;
@@ -50,12 +68,21 @@ function openReview(store, item, { workDirectory, dryRun }) {
   try {
     let written;
     try {
-      written = writeReviewSource(readSubmissionUpload(store, record.id, workDirectory), record, REPO_ROOT);
+      written = writeReviewSource(gate.uploadBytes, record, REPO_ROOT);
     } catch (error) {
       return rejectSubmission(store, item, error.message, workDirectory, dryRun);
     }
     const registryPath = join(REPO_ROOT, COMMUNITY_PLUGINS_FILE_NAME);
     const registry = JSON.parse(readFileSync(registryPath, "utf8"));
+    // The last published version of this plugin is the entry as it is on main, before this submission replaces it.
+    const baseline = loadBaselineRecord(store, registry[record.name], workDirectory);
+    const comparison = compareWithEngine({
+      program: process.env[COMPARE_PROGRAM_VARIABLE]?.trim(), baselineRecord: baseline.record, baselineSha256: baseline.sha256, record: gate.record, workDirectory,
+    });
+    const scanReport = renderScanReport({
+      record: gate.record, baselineRecord: baseline.record ?? null, baselineVersion: baseline.version ?? null,
+      baselineProblem: baseline.problem ?? null, comparison,
+    });
     registry[record.name] = registryEntryForSubmission(record, publisher, written.manifest);
     const sorted = Object.fromEntries(Object.keys(registry).sort().map((name) => [name, registry[name]]));
     writeFileSync(registryPath, `${JSON.stringify(sorted, null, 2)}\n`);
@@ -66,7 +93,7 @@ function openReview(store, item, { workDirectory, dryRun }) {
     } catch (error) {
       return rejectSubmission(store, item, `it cannot be built from its source: ${error.message}`, workDirectory, dryRun);
     }
-    const pullRequest = reviewPullRequest(record, publisher, written);
+    const pullRequest = reviewPullRequest(record, publisher, written, scanReport.markdown);
     if (dryRun) {
       console.error(`submission ${record.id}: would open "${pullRequest.title}"`);
       return;
@@ -78,6 +105,7 @@ function openReview(store, item, { workDirectory, dryRun }) {
     const bodyPath = join(workDirectory, `${record.id}-body.md`);
     writeFileSync(bodyPath, pullRequest.body);
     const url = existing || run("gh", ["pr", "create", "--draft", "--base", "main", "--head", branch, "--title", pullRequest.title, "--body-file", bodyPath]).stdout.trim();
+    if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION);
     writeRecord(store, item.key, { ...record, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
     console.error(`submission ${record.id}: in review at ${url}`);
   } finally {

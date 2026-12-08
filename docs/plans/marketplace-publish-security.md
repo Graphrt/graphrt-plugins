@@ -1,6 +1,6 @@
 # Rencana: scan keamanan otomatis untuk kiriman plugin marketplace
 
-Status: DISETUJUI owner pada 2026-12-07 dengan 4 keputusan final di [bagian 14.1](#141-keputusan-owner-final-2026-12-07). Tahap 1 (riset dan desain). Belum ada kode, deploy, atau perubahan AWS dan setting repo dari dokumen ini. Pekerjaan fase 0 dan L2 dikerjakan di PR terpisah.
+Status: DISETUJUI owner pada 2026-12-07 dengan 4 keputusan final di [bagian 14.1](#141-keputusan-owner-final-2026-12-07). Pada 2026-12-08 owner menambah satu keputusan: jalur otomatis hanya untuk update yang cuma menaikkan nomor versi, update yang mengubah kode tetap dibaca manusia ([bagian 14.1](#141-keputusan-owner-final-2026-12-07), keputusan 5). Tahap 1 (riset dan desain). Belum ada kode, deploy, atau perubahan AWS dan setting repo dari dokumen ini. Pekerjaan fase 0 dan L2 dikerjakan di PR terpisah.
 
 Dibuat 2026-12-07. Dibaca bersama [marketplace-service.md](marketplace-service.md) (rencana layanan) dan [../community-plugins.md](../community-plugins.md) (alur plugin komunitas). Semua fakta tentang kode di bawah dicek di Graphrt/graphrt-marketplace (0.4.0), Graphrt/graphrt (main, 803b33d) dan repo ini. Yang tidak bisa saya cek ditandai "belum diverifikasi".
 
@@ -16,7 +16,7 @@ Dibuat 2026-12-07. Dibaca bersama [marketplace-service.md](marketplace-service.m
 |------------|--------|
 | Ada temuan `block` (malware, secret nyata, zip slip, dependensi berbahaya, dsb) | Ditolak otomatis dalam hitungan menit. Publisher melihat kode temuan, file dan baris di `graphrt plugin publish --status` |
 | Ada temuan `review`, atau kiriman pertama, atau izin bertambah, atau publisher belum disahkan, atau scan tidak lengkap | Draft PR seperti sekarang, laporan scan menempel di PR, manusia memutuskan |
-| Bersih, publisher sudah disahkan, izin tidak bertambah, feed segar | Terbit otomatis setelah masa tunggu 60 menit dan pemeriksaan ulang di CI |
+| Bersih, publisher sudah disahkan, izin tidak bertambah, feed segar, **dan update itu hanya menaikkan nomor versi** (`compare` di crate scan: manifest dan `package.json` hanya berubah di `version`, tidak ada berkas lain yang berubah) | Terbit otomatis setelah masa tunggu 60 menit dan pemeriksaan ulang di CI. Update yang mengubah kode, dependensi atau berkas lain **tidak pernah** masuk jalur ini: ia draft PR dan dibaca manusia (keputusan 5) |
 
 **Kunci tanda tangan tidak pernah lewat jalur baru.** Tanda tangan tetap hanya terjadi di job `Publish` environment `catalog-release` saat push ke `main`. Job itu menolak menandatangani entri kiriman marketplace kecuali rekaman scan di S3 cocok dengan sha256 tarball, dan pemeriksaan inti dijalankan ulang di CI dari source yang dibangun. Scanner yang dibobol hanya bisa memalsukan rekaman, dan itu ditangkap oleh pemeriksaan ulang (bagian [Rantai kepercayaan](#8-rantai-kepercayaan)).
 
@@ -24,7 +24,7 @@ Dibuat 2026-12-07. Dibaca bersama [marketplace-service.md](marketplace-service.m
 
 **Fase dan biaya.** Fase 0 crate dan `graphrt plugin check`. Fase 1 scanner, status baru, laporan di PR, mode bayangan (hitung keputusan otomatis tapi tetap semua direview manusia). Fase 2 terbit otomatis, scan ulang, auto yank, audit log, rate limit. Fase 3 reputasi dependensi, AST, sandbox dinamis, kill switch di klien. Perkiraan biaya AWS fase 1-2: sekitar **USD 1 sampai 4 per bulan** (kebanyakan di dalam free tier Lambda), tanpa NAT dan tanpa WAF.
 
-**Batas jujur.** Analisis statis JavaScript tidak bisa membuktikan kode aman. Scan menangkap serangan murahan, massal dan yang sudah dikenal, bukan penyerang yang gigih. Karena itu jalur otomatis sengaja sempit dan manusia tetap memegang kiriman pertama dan setiap kenaikan izin. Penutup sebenarnya adalah sandbox runtime untuk plugin proses (di luar dokumen ini, lihat keputusan 4).
+**Batas jujur.** Analisis statis JavaScript tidak bisa membuktikan kode aman. Scan menangkap serangan murahan, massal dan yang sudah dikenal, bukan penyerang yang gigih. Karena itu jalur otomatis sengaja sempit dan manusia tetap memegang kiriman pertama, setiap kenaikan izin dan setiap perubahan kode (keputusan 5: uji ke 161 plugin resmi menunjukkan 0 perubahan kode yang bisa dibuktikan aman secara statis, dan plugin jalan tanpa sandbox). Penutup sebenarnya adalah sandbox runtime untuk plugin proses (di luar dokumen ini, lihat keputusan 4).
 
 **Keputusan owner, final 2026-12-07** (detail di bagian 14.1):
 1. Perubahan role deploy di akun AWS (ECR, VPC tanpa egress, role scanner) lewat PR landing-page, diterapkan sekali dengan tangan: **disetujui**.
@@ -321,7 +321,8 @@ Urutan evaluasi, berhenti pada yang pertama cocok.
 | 4 | Izin bertambah (4.1) | **Review manusia**, tabel perbandingan izin di PR |
 | 5 | Ada temuan `review` | **Review manusia** |
 | 6 | Diff kode terhadap versi terbit terakhir: lebih dari 40 persen byte source berubah atau lebih dari 25 berkas baru | **Review manusia** (ambang awal, disetel di mode bayangan) |
-| 7 | Semua syarat 4.2 dipenuhi, tidak ada temuan `block` atau `review`, izin tidak bertambah, feed segar | **Terbit otomatis** setelah penahanan 60 menit, lapisan 8 hijau, merge queue |
+| 7 | Semua syarat 4.2 dipenuhi, tidak ada temuan `block` atau `review`, izin tidak bertambah, feed segar, **dan `compare` menyatakan update hanya menaikkan versi** (tidak ada berkas kode, dependensi, lockfile atau dokumen yang berubah, ditambah atau dihapus) | **Terbit otomatis** setelah penahanan 60 menit, lapisan 8 hijau, merge queue |
+| 8 | Update yang mengubah kode, bahkan yang lolos aturan 1 sampai 6 dan yang dinilai `compare` aman untuk plugin tanpa sink dinamis | **Review manusia.** Keputusan owner 2026-12-08: kode yang berubah dibaca orang, tidak diterbitkan otomatis |
 
 Reviewer manusia **tidak bisa** meng-merge kiriman yang punya temuan `block`. Gerbang `submission-scan-gate` (cek wajib di ruleset) gagal untuk PR itu. Pengecualian hanya lewat waiver (4.4) yang mengubah `block` menjadi `review`, sehingga tetap butuh manusia dan tidak pernah auto. Reviewer manusia boleh meng-override `review` dengan merge (itulah review).
 
@@ -351,7 +352,7 @@ SQS -> scanner Lambda (container, VPC tanpa egress, role: baca upload dan feed, 
 
 tiap 15 menit marketplace-submissions.yml:
    pending           -> draft PR, laporan scan menempel (komentar dan berkas submissions/<n>/<v>/scan.json)
-   auto_eligible dan scanned_at + 60 menit lewat -> PR berlabel auto, job submission-scan-gate (tanpa kredensial) 
+   auto_eligible, hanya naik versi, dan scanned_at + 60 menit lewat -> PR berlabel auto, job submission-scan-gate (tanpa kredensial) 
                         -> hijau -> merge queue -> push ke main -> release.yml menandatangani
 
 feeds Lambda (ada egress, tanpa akses upload), harian: ClamAV DB, OSV npm, daftar nama, waiver, aturan
@@ -565,6 +566,7 @@ Korpus dibuat oleh kode uji **saat uji berjalan** (bangun tar dan lockfile di me
 | Update menambah dependensi langsung | `deps.new_direct` |
 | Update tanpa perubahan izin, tapi diff 60 persen dan berkas baru 30 | aturan 6 |
 | Kiriman pertama yang bersih, publisher `pending` | aturan 3 |
+| Update patch dari publisher disahkan, kode sedikit berubah, izin sama, dependensi naik patch | aturan 8: kode berubah, dibaca manusia (sebelum 2026-12-08 dokumen ini menjadikannya auto) |
 | Scanner dipaksa timeout, atau feed berumur 3 hari | aturan 2, gagal tertutup |
 | Bundel minified besar, obfuskasi heksadesimal tanpa decoder | `code.obfuscated` |
 
@@ -572,8 +574,8 @@ Korpus dibuat oleh kode uji **saat uji berjalan** (bangun tar dan lockfile di me
 
 | Kasus | Syarat |
 |-------|--------|
-| Update patch dari publisher disahkan, kode sedikit berubah, izin sama, dependensi naik patch | auto setelah 60 menit |
-| Salinan 10 plugin first party (misalnya `open-meteo`, `meta-api`, `bmkg`, `qr-code`, `libur-nasional`) disajikan sebagai kiriman pihak ketiga versi kedua | auto, **tanpa** temuan `block` sama sekali |
+| Update dari publisher disahkan yang hanya menaikkan `version` di manifest (dan `package.json`), tanpa berkas lain berubah | auto setelah 60 menit |
+| Salinan 10 plugin first party (misalnya `open-meteo`, `meta-api`, `bmkg`, `qr-code`, `libur-nasional`) disajikan sebagai kiriman pihak ketiga versi kedua dengan hanya nomor versi yang berbeda | auto, **tanpa** temuan `block` sama sekali |
 | Plugin dengan placeholder `AKIAIOSFODNN7EXAMPLE` di README dan `sk-xxxxxxxx` di contoh | `info`, tidak menahan |
 | Plugin yang memakai `child_process` untuk memanggil `ffmpeg` sejak versi pertama dan tidak berubah | kemampuan tetap, tidak naik |
 
@@ -582,7 +584,7 @@ Korpus dibuat oleh kode uji **saat uji berjalan** (bangun tar dan lockfile di me
 1. **Regresi tanpa block**: seluruh plugin official yang sekarang terbit (sekitar 155) dijalankan dengan profil `publish`. Target **nol temuan `block`**. Temuan `review` dicatat per aturan untuk menyetel.
 2. **Recall**: sampel nyata paket npm berbahaya (dataset publik, misalnya DataDog malicious-software-packages-dataset dan entri OSV `MAL-*`) dijalankan **di VM sekali pakai tanpa jaringan**, tidak disimpan di repo. Hasil recall dilaporkan, tidak dijanjikan. Aturan yang menangkap kelas baru ditambah ke korpus sintetis.
 3. **Waktu**: p50 dan p95 per lapisan, total scanner, dan ukuran memori puncak. Target p95 scanner < 90 detik di 64 MiB.
-4. **Mode bayangan** (2 sampai 4 minggu setelah fase 1): untuk setiap kiriman nyata hitung "apakah akan terbit otomatis", tapi tetap semua ke manusia. Bandingkan dengan keputusan manusia. Syarat membuka jalur otomatis: 0 kasus di mana manusia menolak atau meminta perubahan atas kiriman yang akan di-auto, dan false positive `block` < 2 persen dari kiriman bersih (bila volume kiriman terlalu kecil untuk statistik, syarat jadi "tidak ada selisih" atas seluruh sampel plus korpus sintetis).
+4. **Mode bayangan** (2 sampai 4 minggu setelah fase 1): untuk setiap kiriman nyata hitung "apakah akan terbit otomatis", tapi tetap semua ke manusia. Bandingkan dengan keputusan manusia. Hanya kiriman yang menaikkan versi yang dihitung. Syarat membuka jalur otomatis: 0 kasus di mana manusia menolak atau meminta perubahan atas kiriman yang akan di-auto, dan false positive `block` < 2 persen dari kiriman bersih (bila volume kiriman terlalu kecil untuk statistik, syarat jadi "tidak ada selisih" atas seluruh sampel plus korpus sintetis).
 5. **Uji bypass** (pada fase 2): uji integrasi di CI bahwa (a) PR dengan `reviewed_by: auto` buatan tangan ditolak oleh release, (b) rekaman scan berbeda sha256 ditolak, (c) rekaman `rejected` yang di-merge manusia gagal di `submission-scan-gate` dan di release, (d) PR bot yang menghapus yank gagal `bot-diff-guard`, (e) rekaman dipalsukan `clean` tetapi pemeriksaan inti di release menemukan `block` sehingga entri dilewati.
 
 ## 13. Fase dan urutan PR
@@ -596,10 +598,10 @@ Maksimum 3 sampai 4 PR terbuka per repo. `->` berarti harus di-merge dulu. Semua
 | 0 | graphrt-builder-desktop | (tanpa PR) | Cek apakah Desktop memberi trust otomatis pada plugin katalog, hasilnya masuk dokumen ini |
 | 1 | graphrt-landing-page | L2 `feat(ci): roles for the marketplace scanner and feeds` | Role scanner dan feeds, izin ECR, VPC, SQS. Diterapkan satu kali dengan tangan (keputusan 1) |
 | 1 | graphrt-marketplace | M5 `feat(scan): scanner function, feeds, scan records, submission states` -> G4, L2 | Lambda container, SQS, bucket audit, ClamAV dan OSV, status `scanning`, objek `scan`, rate limit dasar. Mode bayangan, belum ada auto |
-| 1 | graphrt-plugins | P1 `feat(submissions): scan report in the review PR, scan gate` -> M5 | Hanya kiriman yang sudah di-scan jadi PR. Laporan di PR. Cek wajib `submission-scan-gate` (lapisan 8 tanpa kredensial). `npm ci` pindah ke job tanpa kredensial. Release memeriksa rekaman (8.2 butir 1 sampai 3, 6) |
+| 1 | graphrt-plugins | P1 `feat(submissions): scan report in the review PR, scan gate` -> M5 | Hanya kiriman yang sudah di-scan jadi PR. Laporan di PR. Cek wajib `submission-scan-gate` (lapisan 8 tanpa kredensial). `npm ci` pindah ke job tanpa kredensial. Release memeriksa rekaman (8.2 butir 1 sampai 3, 6). **Dikerjakan di PR pertama P1** (`scripts/lib/scan-gate.mjs`, `scan-report.mjs`): antrean review hanya membuka PR untuk kiriman yang punya rekaman scan lengkap dengan sha256 arsip yang sama dan bukan `block`, laporan scan di badan PR dan label `version-bump-only`. Sisanya (cek wajib CI, `npm ci` tanpa kredensial, pemeriksaan di release) belum |
 | 1 | graphrt | G6 `feat(cli): show scan findings, preflight on publish` -> M5 | `--status` dan preflight |
 | 1 | graphrt-plugins | P2 `ci: first-party plugin scan, capability baseline` -> G5 | Bagian 9. Satu job di `ci-ok` |
-| 2 | graphrt-plugins | P3 `feat(release): re-run core checks at signing, auto-publish lane` -> P1 | 8.2 butir 4 dan 5, label dan penahanan, CODEOWNERS dan daftar `maintainers`. Jalur otomatis dimatikan di balik variabel `MARKETPLACE_AUTOPUBLISH=1` |
+| 2 | graphrt-plugins | P3 `feat(release): re-run core checks at signing, auto-publish lane` -> P1 | 8.2 butir 4 dan 5, label dan penahanan (hanya untuk label `version-bump-only`, keputusan 5), CODEOWNERS dan daftar `maintainers`. Jalur otomatis dimatikan di balik variabel `MARKETPLACE_AUTOPUBLISH=1` |
 | 2 | graphrt-marketplace | M6 `feat(scan): rescan, name similarity, account limits, audit log` -> M5 | Bagian 6 dan 7 |
 | 2 | graphrt-plugins | P4 `feat(marketplace): auto yank from rescan findings` -> M6 | `marketplace-rescan.yml`, `bot-diff-guard` |
 | 2 | graphrt-plugins | P5 `ci(release): build and sign in separate jobs` | Bagian 8.3. Koordinasi dengan lane infra |
@@ -628,6 +630,15 @@ Owner menyetujui desain ini dan menjawab empat keputusan di bawah pada 2026-12-0
 | 2 | Setting repo graphrt-plugins: CODEOWNERS dan review wajib untuk path scan, release, workflow, `scan-waivers.json`, `maintainers`, `community-plugins.json`, plus hak GitHub App merge PR berlabel auto lewat merge queue | **Disetujui.** Path yang dikunci: aturan dan kode scan, `release.yml`, `marketplace-submissions.yml`, `marketplace-rescan.yml`, `scan-waivers.json`, `maintainers`, `CODEOWNERS`, `marketplace-state.json`. Perubahan setting repo dilakukan owner bersamaan dengan P1, sebelum P3 membuka jalur otomatis. Rantai di bagian 8 bergantung padanya |
 | 3 | Kill switch: yank otomatis tanpa manusia untuk kelas malware, `MAL-*` dan secret `block`, dan Desktop menonaktifkan otomatis plugin terpasang yang di-yank dengan `security:` **khusus kelas malware** | **Disetujui.** Auto yank masuk P4 (fase 2). Auto nonaktif di Desktop masuk fase 3 dan butuh rilis Desktop. Secret bocor dan kerentanan dependensi biasa tetap hanya yank atau catatan, tidak menonaktifkan plugin di mesin pengguna. Yank `security:` perlu penanda kelas (`malware` atau lainnya) di alasan yank agar Desktop bisa membedakan |
 | 4 | Sikap terhadap sandbox runtime proses plugin (izin `network` dan `files` tak ditegakkan) | **Opsi (a).** Risiko sisa diterima. Sandbox runtime **bukan syarat** untuk membuka jalur otomatis, dan risetnya (Landlock dan seccomp, sandbox-exec, AppContainer, opsi WASM untuk pihak ketiga) berjalan terpisah di repo graphrt dengan jadwal sendiri. Syarat pembuka jalur otomatis tinggal bagian 12.2 butir 4 dan 5. Studio tetap mengusulkan opt-in admin tenant untuk plugin komunitas (usulan, di luar dokumen ini) |
+
+**Keputusan 5, owner, 2026-12-08: update yang mengubah kode tetap direview manusia.** Jalur otomatis nanti hanya untuk update yang cuma menaikkan nomor versi. Sebabnya: uji `compare` (crate `graphrt-plugin-scan`, Graphrt/graphrt#305) ke 161 plugin resmi menunjukkan 0 perubahan kode yang bisa dibuktikan aman secara statis (157 plugin Node semuanya punya sink dinamis: perintah, tujuan, path atau modul yang diisi dari nilai bukan literal, jadi konstanta di berkas mana pun bisa mengisinya), sedangkan versi naik saja lolos 157 dari 157. Plugin proses juga jalan tanpa sandbox (bagian 2.1), jadi satu perubahan kode yang lolos pemindai pola sudah cukup. Akibat pada rencana:
+
+| Bagian | Akibat |
+|--------|--------|
+| Ringkasan, 4.3 aturan 7 dan 8, 12.1, 12.2 butir 4, 13 (P3) | Jalur otomatis hanya untuk update yang `compare` nyatakan eligible **dan** yang berkas berbedanya cuma `graphrt-plugin.json` dan `package.json` (hanya field `version`). Perubahan kode, dependensi, lockfile atau dokumen tetap ke manusia walau lolos semua aturan lain |
+| Laporan PR (P1) | Kiriman yang hanya menaikkan versi diberi label `version-bump-only` di draft PR. Itu penanda untuk pembaca, bukan jalur terbit: PR tetap draft dan manusia yang merge. Label tidak diberikan bila `compare` tidak bisa dijalankan, tidak setuju dengan daftar berkas dari rekaman scan, atau rekaman tidak punya data per berkas (gagal tertutup) |
+| Mode bayangan (12.2 butir 4) | Hanya kiriman yang menaikkan versi dihitung sebagai "akan terbit otomatis" |
+| Yang tidak berubah | Kiriman pertama, kenaikan izin dan temuan `review` tetap ke manusia seperti sebelumnya. Aturan 6 (diff besar) menjadi tidak relevan untuk auto karena kode berubah sudah ke manusia, dan tetap dipakai untuk memberi tahu reviewer |
 
 ### 14.2 Keputusan yang saya ambil (silakan koreksi)
 

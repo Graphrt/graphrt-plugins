@@ -119,8 +119,14 @@ export function registryEntryForSubmission(record, publisher, manifest) {
   };
 }
 
-/** Title and body of the review pull request. */
-export function reviewPullRequest(record, publisher, written) {
+/**
+ * Title and body of the review pull request.
+ *
+ * @param scanReport - The markdown of the scan report (scan-report.mjs), put right under the first line so the
+ *   reviewer reads it first. The review queue always passes one (it does not open a pull request without a scan);
+ *   null leaves the body as it was before the scan existed (string|null)
+ */
+export function reviewPullRequest(record, publisher, written, scanReport = null) {
   const firstReview = publisher.status !== "approved";
   const permissions = written.manifest.permissions ?? {};
   return {
@@ -128,6 +134,7 @@ export function reviewPullRequest(record, publisher, written) {
     body: [
       `Marketplace submission \`${record.id}\`: **${record.name}** ${record.version} from publisher \`${record.publisher}\` (${publisher.display_name}).`,
       "",
+      ...(scanReport ? [scanReport.trimEnd(), ""] : []),
       firstReview ? `**First submission of this publisher.** Merging also approves the publisher \`${record.publisher}\` (shown to users as "${publisher.display_name}").` : `Publisher \`${record.publisher}\` was approved before.`,
       "",
       `- Upload sha256: \`${record.sha256}\` (${record.size_bytes} bytes)`,
