@@ -31,7 +31,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 import { AUTO_UPDATES_FILE_NAME } from "./auto-update-constants.mjs";
-import { derivedYanks, readAutoUpdatesFile } from "./auto-update-registry.mjs";
+import { derivedVersionsOf, derivedYanks, readAutoUpdatesFile } from "./auto-update-registry.mjs";
 import { AUTO_YANKS_PATH, isMalwareReason, readAutoYanks, reportIgnored, securityReasonProblem } from "./auto-yanks.mjs";
 import { listPluginNames } from "./plugin-package.mjs";
 import { CHANNELS, channelForVersion, compareSemver } from "./marketplace.mjs";
@@ -84,13 +84,15 @@ function withAutoYanks(state, autoYanksPath, officialNames, autoUpdatesPath = nu
   mergeYanks(auto);
   // A version that was derived (published automatically) from a base that is yanked as malware is yanked too: they share the base's lockfile. Read
   // with the same never-throwing reader the release uses; a missing or empty file adds nothing and leaves the state the same object.
+  let derivedVersions = null;
   if (autoUpdatesPath) {
     const { entries, problems } = readAutoUpdatesFile(autoUpdatesPath, { knownPlugins: new Set(Object.keys(plugins)), officialNames });
     for (const problem of problems) reportIgnored([problem]);
     mergeYanks(derivedYanks({ entries, state: { plugins } }));
+    if (entries.length > 0) derivedVersions = derivedVersionsOf(entries);
   }
-  if (Object.keys(merged).length === 0) return state;
-  return { ...state, plugins, autoYanked: merged };
+  if (Object.keys(merged).length === 0 && !derivedVersions) return state;
+  return { ...state, plugins, ...(Object.keys(merged).length > 0 ? { autoYanked: merged } : {}), ...(derivedVersions ? { derivedVersions } : {}) };
 }
 
 const isReason = (value) => typeof value === "string" && value.trim() !== "" && value.length <= MAX_REASON_LENGTH && !/[\u0000-\u001f]/.test(value);
@@ -175,10 +177,17 @@ export function applyMarketplaceState(head, state) {
     const stateSection = state?.[section] ?? {};
     // An automatic yank that names a plugin or version the head does not pin is dropped (annotated), not an error that stops the signing.
     const autoSection = section === "plugins" ? state?.autoYanked ?? {} : {};
+    // The versions of `community-auto-updates.json`: published automatically, so they may be gone from the head (their base was yanked, or they were
+    // yanked themselves and the catalog lists the base again). A yank or a pin that names one is let go (annotated), never a reason to stop the signing.
+    const derivedSection = section === "plugins" ? state?.derivedVersions ?? {} : {};
+    const isDerived = (name, version) => Object.hasOwn(derivedSection, name) && derivedSection[name].includes(version);
+    const isAutoYanked = (name, version) => Object.hasOwn(autoSection, name) && Object.hasOwn(autoSection[name], version);
     for (const name of Object.keys(stateSection)) {
       if (Object.hasOwn(headSection, name)) continue;
-      if (autoSection[name] && !state.plugins[name].deprecated && !state.plugins[name].stable && !state.plugins[name].beta && Object.keys(state.plugins[name].yanked).every((version) => autoSection[name][version] === state.plugins[name].yanked[version])) {
-        for (const version of Object.keys(state.plugins[name].yanked)) dropped.push(`${name}@${version}`);
+      // A plugin the automatic path withheld (its listed version is yanked as malware) is not in the head at all: whatever else the state says about
+      // it (a person's yank of its other version, a pin, a deprecation) has nothing to apply to, and the yank wins.
+      if (Object.hasOwn(autoSection, name)) {
+        for (const version of Object.keys(state.plugins[name].yanked ?? {})) dropped.push(`${name}@${version}`);
         continue;
       }
       problems.push(`${section}.${name}: not in the marketplace`);
@@ -188,7 +197,7 @@ export function applyMarketplaceState(head, state) {
       const yanked = { ...(stateEntry.yanked ?? {}) };
       for (const version of Object.keys(yanked)) {
         if (headEntry.statements?.[version]) continue;
-        if (autoSection[name]?.[version] === yanked[version]) {
+        if (isAutoYanked(name, version) || isDerived(name, version)) {
           delete yanked[version];
           dropped.push(`${name}@${version}`);
         } else problems.push(`${section}.${name}.yanked: ${version} is not published`);
@@ -199,7 +208,7 @@ export function applyMarketplaceState(head, state) {
         if (override !== undefined && override !== null) {
           // A person's pin on a version that the automatic path yanked as malware: the yank wins and the pin is let go (annotated), so the
           // head is still signed; the pointer falls to the newest version that is not yanked. A pin on a version a person yanked is still an error.
-          if (yanked[override] && autoSection[name]?.[override] === yanked[override]) {
+          if ((yanked[override] && autoSection[name]?.[override] === yanked[override]) || (isDerived(name, override) && (!headEntry.statements?.[override] || yanked[override]))) {
             pinsDropped.push(`${name} ${channel} pin ${override}`);
           } else {
             if (!headEntry.statements?.[override]) problems.push(`${section}.${name}.${channel}: ${override} is not published`);

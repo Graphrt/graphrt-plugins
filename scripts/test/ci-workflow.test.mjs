@@ -96,7 +96,8 @@ test("the marketplace upload sits behind MARKETPLACE_PUBLISH, after the static c
   assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && steps\.publish\.outputs\.published == 'true'/);
   assert.match(workflowText, /node scripts\/marketplace-publish\.mjs compare --seq "\$SEQ"/);
   assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && \(github\.event_name == 'schedule' \|\| steps\.publish\.outputs\.state_changed == 'true'\)\n\s+env:[\s\S]*?marketplace-publish\.mjs refresh/);
-  assert.match(workflowText, /git diff --quiet "\$BEFORE_SHA" HEAD -- marketplace-state\.json/, "a merged state change re-signs the head");
+  assert.match(workflowText, /git diff --quiet "\$BEFORE_SHA" HEAD -- marketplace-state\.json community-auto-updates\.json/, "a merged state change, or a merged automatic version, re-signs the head");
+  assert.match(workflowText, /- "community-auto-updates\.json"/, "a merge of the file triggers the release");
   assert.match(workflowText, /if \[ "\$STATE_CHANGED" = "true" \]; then\n\s+echo "state_changed=true" >> "\$GITHUB_OUTPUT"/, "a state-only run does not publish to the marketplace, it only re-signs");
   assert.match(workflowText, /- "marketplace-state\.json"/);
   const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Publish to the marketplace"));

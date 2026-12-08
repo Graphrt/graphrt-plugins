@@ -466,13 +466,33 @@ async function buildFromDerivedSource(pluginName, registryEntry, autoUpdate, con
   const approvedFiles = withRejection(pluginName, () => readApprovedSource(approvedSourceDirectory(root, pluginName, autoUpdate.base_version)), "the approved source cannot be read");
   const comparison = compareUploadToSource({ uploadEntries: upload.archiveEntries, pluginName, approvedFiles, from: autoUpdate.base_version, to: version });
   if (!comparison.ok) reject(pluginName, `the upload is not the approved source ${autoUpdate.base_version} with the version rewritten (${comparison.problems.slice(0, 10).join("; ")})`);
-  const derivedFiles = withRejection(pluginName, () => rewriteVersions(approvedFiles, { from: autoUpdate.base_version, to: version }));
-  mkdirSync(context.workDirectory, { recursive: true });
-  const sourceDirectory = mkdtempSync(join(context.workDirectory, `derived-${pluginName}-`));
+  // The tarball of the derived version was built by the job without credentials (`--pack-only`) and arrives verified by its sha256; this job, which
+  // holds the signing key, runs no `npm ci` and no packer for it. Without a prebuilt one (a local run) it is built here, the same way.
+  const prebuilt = context.derivedTarballs?.get(`${pluginName}@${version}`);
+  if (prebuilt) {
+    const archiveEntries = withRejection(pluginName, () => readTarGz(prebuilt.bytes, { maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }));
+    return { archiveEntries, repackBytes: prebuilt.bytes };
+  }
+  if (context.requirePrebuiltDerived) reject(pluginName, "the build job made no tarball for this version");
+  return deriveRepack(pluginName, autoUpdate.base_version, version, { root, workDirectory: context.workDirectory, rebuild: context.rebuildDerived });
+}
+
+/**
+ * The tarball of a version published automatically: the approved source with the version rewritten, written to a directory, packed with this repo's
+ * packer (`npm ci --omit=dev --ignore-scripts` from the lockfile, git-tracked files) and repacked canonically. **No upload is read here**; it runs in
+ * the build job, which holds no credential.
+ *
+ * @returns `{archiveEntries, repackBytes}` (object)
+ */
+export async function deriveRepack(pluginName, baseVersion, version, { root = REPO_ROOT, workDirectory, rebuild = null }) {
+  const approvedFiles = withRejection(pluginName, () => readApprovedSource(approvedSourceDirectory(root, pluginName, baseVersion)), "the approved source cannot be read");
+  const derivedFiles = withRejection(pluginName, () => rewriteVersions(approvedFiles, { from: baseVersion, to: version }));
+  mkdirSync(workDirectory, { recursive: true });
+  const sourceDirectory = mkdtempSync(join(workDirectory, `derived-${pluginName}-`));
   try {
-    withRejection(pluginName, () => writeDerivedSource(derivedFiles, sourceDirectory, context.workDirectory), "the derived source cannot be written");
-    const rebuild = context.rebuildDerived ?? ((name) => rebuildSubmittedPlugin({ pluginName: name, sourceDirectory, workDirectory: context.workDirectory, maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }));
-    const rebuiltEntries = await withRejectionAsync(pluginName, async () => rebuild(pluginName, sourceDirectory), `rebuild from the approved source ${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${autoUpdate.base_version} failed`);
+    withRejection(pluginName, () => writeDerivedSource(derivedFiles, sourceDirectory, workDirectory), "the derived source cannot be written");
+    const rebuildSource = rebuild ?? ((name) => rebuildSubmittedPlugin({ pluginName: name, sourceDirectory, workDirectory, maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }));
+    const rebuiltEntries = await withRejectionAsync(pluginName, async () => rebuildSource(pluginName, sourceDirectory), `rebuild from the approved source ${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${baseVersion} failed`);
     const repackBytes = withRejection(pluginName, () => createTarGz(toWritableEntries(rebuiltEntries), { mtimeSeconds: COMMUNITY_REPACK_MTIME_SECONDS }));
     return { archiveEntries: rebuiltEntries, repackBytes };
   } finally {

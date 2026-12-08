@@ -91,6 +91,8 @@ export function selectAutoUpdates({ registry, entries, state, now, switchOn, isR
     for (const update of ordered) {
       const problem = baseProblem(registry, state, update);
       if (problem) { skipped.push({ plugin, version: update.version, why: problem }); continue; }
+      // A yank of the derived version itself withdraws that version only: the approved base is what the catalog lists again.
+      if (yankedIn(state, plugin, update.version) !== undefined) { skipped.push({ plugin, version: update.version, why: "its own version is yanked" }); continue; }
       const lower = [humanVersion, ...updates.filter((other) => compareParsed(parseStableVersion(other.version), parseStableVersion(update.version)) < 0).map((other) => other.version)]
         .map(parseStableVersion).filter(Boolean);
       const newest = lower.reduce((best, version) => (compareParsed(version, best) > 0 ? version : best), lower[0]);
@@ -112,22 +114,31 @@ export function selectAutoUpdates({ registry, entries, state, now, switchOn, isR
   return { derived, skipped };
 }
 
-/** The reason of the yank of a version derived from a base that is yanked as malware. */
-export function derivedYankReason(baseVersion) {
-  return `${MALWARE_PREFIX}derived from ${baseVersion}, which is yanked as malware`;
+/** The reason of the yank of a version derived from a base that is yanked: of the malware class when the base's reason is. */
+export function derivedYankReason(baseVersion, baseReason = null) {
+  return isMalwareReason(baseReason) ? `${MALWARE_PREFIX}derived from ${baseVersion}, which is yanked as malware` : `derived from ${baseVersion}, which is yanked`;
 }
 
 /**
- * The yanks that follow a base yanked as malware: every version of the file that was derived from it (they share its lockfile). Pure: it reads the
- * state and the entries, and never needs the registry (an entry for a plugin the state does not yank is not touched).
+ * The yanks that follow a yanked base: **a yank of the base pulls the base and every version derived from it** (they share its source and its
+ * lockfile), and a yank of a derived version pulls only that version (nothing here, and `selectAutoUpdates` lists the base again). Of the malware class
+ * when the base's reason is. Pure: it reads the state and the entries, and needs no registry.
  *
- * @returns `{plugin: {version: reason}}` as a null-prototype-free plain object built with own keys only (object)
+ * @returns `{plugin: {version: reason}}`, built with own keys of known plugin names only (object)
  */
 export function derivedYanks({ entries, state }) {
   const yanks = {};
   for (const update of Array.isArray(entries) ? entries : []) {
-    if (!isMalwareReason(yankedIn(state, update.plugin, update.base_version))) continue;
-    yanks[update.plugin] = { ...(Object.hasOwn(yanks, update.plugin) ? yanks[update.plugin] : {}), [update.version]: derivedYankReason(update.base_version) };
+    const baseReason = yankedIn(state, update.plugin, update.base_version);
+    if (baseReason === undefined) continue;
+    yanks[update.plugin] = { ...(Object.hasOwn(yanks, update.plugin) ? yanks[update.plugin] : {}), [update.version]: derivedYankReason(update.base_version, baseReason) };
   }
   return yanks;
+}
+
+/** `{plugin: [versions]}` of the keys of the file: the versions `applyMarketplaceState` may drop from a yank or a pin instead of stopping the signing. */
+export function derivedVersionsOf(entries) {
+  const versions = {};
+  for (const update of Array.isArray(entries) ? entries : []) versions[update.plugin] = [...(Object.hasOwn(versions, update.plugin) ? versions[update.plugin] : []), update.version];
+  return versions;
 }

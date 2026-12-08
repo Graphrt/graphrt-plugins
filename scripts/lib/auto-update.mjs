@@ -344,8 +344,10 @@ function engineIsReadable(record) {
 export function scanIsNewEnough(record, minimums) {
   const rulesetMinimum = minimums?.ruleset;
   const scannerMinimum = parseStableVersion(minimums?.scanner);
+  const revs = minimums?.engineRevs;
   if (!Number.isInteger(rulesetMinimum) || rulesetMinimum < 0 || !scannerMinimum) return false;
-  if (!engineIsReadable(record)) return false;
+  if (!Array.isArray(revs) || revs.length === 0 || !revs.every((rev) => typeof rev === "string" && /^[0-9a-f]{7,64}$/.test(rev))) return false;
+  if (!engineIsReadable(record) || !revs.includes(record.engine.rev)) return false;
   const ruleset = parseRuleset(record?.report?.ruleset);
   const scanner = parseScanner(record?.scanner);
   return ruleset !== null && scanner !== null && ruleset >= rulesetMinimum && compareParsed(scanner, scannerMinimum) >= 0;
@@ -397,7 +399,7 @@ function judgeInputProblems(input) {
   need("sourceDirectoryPresent", (value) => typeof value === "boolean");
   need("now", isFiniteNumber);
   need("maxRecordAgeMs", (value) => isFiniteNumber(value) && value > 0);
-  need("minimums", (value) => isObject(value) && Object.hasOwn(value, "ruleset") && Object.hasOwn(value, "scanner"));
+  need("minimums", (value) => isObject(value) && Object.hasOwn(value, "ruleset") && Object.hasOwn(value, "scanner") && Object.hasOwn(value, "engineRevs"));
   return problems;
 }
 
@@ -419,7 +421,7 @@ function judgeInputProblems(input) {
  * @param input.sourceDirectoryPresent - `submissions/<name>/<base version>/` exists (boolean)
  * @param input.now - The time, in milliseconds (number)
  * @param input.maxRecordAgeMs - The oldest the record may be (number)
- * @param input.minimums - `{ruleset, scanner}`, `MINIMUM_SCAN_VERSIONS` of the constants (object)
+ * @param input.minimums - `{ruleset, scanner, engineRevs}`, `MINIMUM_SCAN_VERSIONS` of the constants (object)
  * @returns `{eligible, failed}` where each failure is `{condition, why}` with a fixed sentence; condition 0 is a bad input (object)
  */
 export function judgeCandidate(input) {
