@@ -13,9 +13,8 @@
  * and the run ends red.
  */
 
-import { compareGraphrtVersions } from "../../shared/lib/operations.mjs";
-
 const SHA256 = /^[0-9a-f]{64}$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** A release the job would not list, and why. */
@@ -83,7 +82,7 @@ export function signedShaIndex(indexV2, marketplace = {}) {
   for (const [kind, target] of [["plugin", plugins], ["skill", skills]]) {
     for (const [name, entry] of target) {
       const pointed = headStable.get(`${kind}:${name}`);
-      if (typeof pointed === "string" && versions.has(`${kind}:${name}@${pointed}`) && compareGraphrtVersions(pointed, entry.version) > 0) target.set(name, { version: pointed, assets: Object.fromEntries(versions.get(`${kind}:${name}@${pointed}`)) });
+      if (typeof pointed === "string" && versions.has(`${kind}:${name}@${pointed}`) && (compareVersions(pointed, entry.version) ?? 0) > 0) target.set(name, { version: pointed, assets: Object.fromEntries(versions.get(`${kind}:${name}@${pointed}`)) });
     }
     for (const [key, pointed] of headStable) {
       const [headKind, ...rest] = key.split(":");
@@ -130,7 +129,7 @@ export function signedVersionOf(signed, kind, name) {
  * @param input.listed - `kind:name` of every plugin and skill the catalog will list (Set<string>)
  * @param input.inRepository - `kind:name` of the plugins and skills this repository has (official, community registry, skills): one it does not have any more was removed by a commit (Set<string>)
  * @param input.onPurpose - `kind:name` left out by a decision that is visible elsewhere: yanked or malware versions, skipped entries (Set<string>)
- * @param input.isYanked - `(kind, name, version) => boolean`: the version is yanked in `marketplace-state.json`; a plugin whose every stable signed version is yanked is left out on purpose, with or without a release to read (function)
+ * @param input.isYanked - `(kind, name, version) => boolean`: the version is yanked in `marketplace-state.json`; a plugin whose **current** signed version is yanked is left out on purpose, with or without a release to read (function)
  * @param input.isPrerelease - Whether a version is a pre-release (function)
  * @returns `["plugin alpha", ...]` (string[])
  */
@@ -147,7 +146,9 @@ export function lostSignedEntries({ signed, listed, inRepository, onPurpose, isY
     const [kind, ...rest] = nameKey.split(":");
     const name = rest.join(":");
     if (!inRepository.has(nameKey) || listed.has(nameKey) || onPurpose.has(nameKey)) continue;
-    if (versions.every((version) => isYanked(kind, name, version))) continue;
+    // On purpose only when the version the signed references have **now** is the one that was yanked; a yank of an older version does not take the plugin out of the catalog.
+    const current = signedVersionOf(signed, kind, name)?.version ?? versions.reduce((newest, version) => ((compareVersions(version, newest) ?? 0) > 0 ? version : newest));
+    if (isYanked(kind, name, current)) continue;
     lost.push(`${kind} ${name}`);
   }
   return lost.sort();
@@ -162,7 +163,7 @@ export function lostSignedEntries({ signed, listed, inRepository, onPurpose, isY
  * @param input.signed - `signedShaIndex(...)` or null (object|null)
  * @param input.indexV2 - The final `index-v2.json` about to be signed (object)
  * @param input.isYanked - `(kind, name, version) => boolean` (function)
- * @param input.isPinned - `(kind, name) => boolean`: a person pinned the stable channel of it in `marketplace-state.json` (function)
+ * @param input.isPinned - `(kind, name, version) => boolean`: a person pinned the stable channel of it to **that version** in `marketplace-state.json` (function)
  * @returns `["plugin alpha 1.1.0 -> 1.0.0", ...]` (string[])
  */
 export function rolledBackEntries({ signed, indexV2, isYanked = () => false, isPinned = () => false }) {
@@ -171,10 +172,44 @@ export function rolledBackEntries({ signed, indexV2, isYanked = () => false, isP
     for (const entry of Array.isArray(list) ? list : []) {
       if (!isObject(entry) || typeof entry.name !== "string" || typeof entry.version !== "string") continue;
       const reference = signed?.[kind === "skill" ? "skills" : "plugins"]?.get(entry.name);
-      if (!reference || compareGraphrtVersions(entry.version, reference.version) >= 0) continue;
-      if (isYanked(kind, entry.name, reference.version) || isPinned(kind, entry.name)) continue;
+      // An order that cannot be proved (a version that is not semver) is not a proved rollback, and it never throws.
+      if (!reference || (compareVersions(entry.version, reference.version) ?? 0) >= 0) continue;
+      if (isYanked(kind, entry.name, reference.version) || isPinned(kind, entry.name, entry.version)) continue;
       rolledBack.push(`${kind} ${entry.name} ${reference.version} -> ${entry.version}`);
     }
   }
   return rolledBack.sort();
+}
+
+/**
+ * Orders two versions as semver does (pre-releases before their release, build metadata ignored, numbers of any size), and **never throws**: the catalog holds
+ * pre-releases and build versions that are valid (a skill's `metadata.version` accepts both, a community plugin's pre-release stays in the static catalog), and a
+ * comparison that threw would stop every release for one bump of one version.
+ *
+ * @param left - Version (string)
+ * @param right - Version (string)
+ * @returns Negative when left is older, 0 when equal, positive when newer, or `null` when either is not a semver version (an order that cannot be proved) (number|null)
+ */
+export function compareVersions(left, right) {
+  const [leftMatch, rightMatch] = [left, right].map((version) => (typeof version === "string" ? SEMVER.exec(version) : null));
+  if (!leftMatch || !rightMatch) return null;
+  for (let part = 1; part <= 3; part += 1) {
+    const difference = BigInt(leftMatch[part]) - BigInt(rightMatch[part]);
+    if (difference !== 0n) return difference < 0n ? -1 : 1;
+  }
+  const [leftPre, rightPre] = [leftMatch[4], rightMatch[4]];
+  if (leftPre === undefined || rightPre === undefined) return (leftPre === undefined ? 0 : -1) - (rightPre === undefined ? 0 : -1);
+  const [leftIds, rightIds] = [leftPre.split("."), rightPre.split(".")];
+  for (let index = 0; index < Math.max(leftIds.length, rightIds.length); index += 1) {
+    const [leftId, rightId] = [leftIds[index], rightIds[index]];
+    if (leftId === undefined) return -1;
+    if (rightId === undefined) return 1;
+    const [leftNumeric, rightNumeric] = [/^\d+$/.test(leftId), /^\d+$/.test(rightId)];
+    if (leftNumeric && rightNumeric) {
+      const difference = BigInt(leftId) - BigInt(rightId);
+      if (difference !== 0n) return difference < 0n ? -1 : 1;
+    } else if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+    else if (leftId !== rightId) return leftId < rightId ? -1 : 1;
+  }
+  return 0;
 }

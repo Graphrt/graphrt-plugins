@@ -464,5 +464,5 @@ jobs:
       - name: Fail the run when a release was refused
         if: always() && steps.publish.outputs.refused == 'true'
         run: |
-          echo "::error::an existing GitHub release was refused or is gone: its tarball was never signed and is not this run's build, or the signed catalog lists a plugin the run could not keep. See the annotations of the Publish step and docs/plans/owner-steps-automatic-paths.md (a publish that stops is the symptom of a tampered release)."
+          echo "::error::an existing GitHub release was refused or is gone (its tarball was never signed and is not this run's build), the signed catalog lists a plugin the run could not keep, or a community plugin was left out because the catalog is full. See the annotations of the Publish step and docs/plans/owner-steps-automatic-paths.md (a publish that stops is the symptom of a tampered release)."
           exit 1

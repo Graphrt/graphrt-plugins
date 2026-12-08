@@ -53,7 +53,7 @@ export function createExistingReleaseGuard({ loadSigned, log = console.error, an
      *
      * @param input.indexV2 - The final `index-v2.json` (object)
      * @param input.isYanked - `(kind, name, version) => boolean` (function)
-     * @param input.isPinned - `(kind, name) => boolean` (function)
+     * @param input.isPinned - `(kind, name, version) => boolean` (function)
      * @returns `["plugin alpha 1.1.0 -> 1.0.0", ...]` (string[])
      */
     rolledBack({ indexV2, isYanked, isPinned }) {

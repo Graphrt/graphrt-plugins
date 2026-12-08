@@ -908,11 +908,12 @@ async function main() {
   // The catalog never loses a plugin or skill of the signed references, whatever the reason (a refused release, a deleted one, a replaced asset, a community plugin or a skill
   // dropped on the way): checked on the final index, right before it is signed, so that nothing is signed or uploaded. The plugin releases on GitHub are done by now; the
   // exit code tells the workflow to leave the catalog alone but still apply a yank to the head.
-  const withheldNames = [...withheld, ...communityListed.withheld];
+  const sizeLeftOut = [];
   const signIndexes = (indexes, { dropped = [] } = {}) => {
-    const { lost, rolledBack } = findCatalogLoss({ outputDirectory: options.outputDirectory, indexV2: indexes[0].catalog, withheld: withheldNames, heldByTests, sizeDropped: dropped.map(({ name }) => name) });
+    const { lost, rolledBack } = findCatalogLoss({ outputDirectory: options.outputDirectory, indexV2: indexes[0].catalog, heldByTests, sizeDropped: dropped.map(({ name }) => name) });
     if (lost.length > 0 || rolledBack.length > 0) throw new CatalogLossError(lost, rolledBack);
     // What the size rule left out is a decision of the rule (the largest community entries go first, from sizes that are signed): it is seen, it does not freeze the release.
+    sizeLeftOut.push(...dropped.map(({ name }) => name));
     for (const { name, reason } of dropped) console.log(`::error title=community plugin ${name}::${`left out of the signed catalog: ${reason}`.replace(/[\r\n%]/g, " ")}`);
     return signCatalogIndexes(indexes, { dryRun: options.dryRun });
   };
@@ -944,6 +945,12 @@ async function main() {
     console.error(`${refused.length} existing GitHub release(s) were refused (never signed, not this run's build): ${refused.map(({ kind, name, version }) => `${kind} ${name} ${version}`).join(", ")}`);
     process.exitCode = REFUSED_RELEASE_EXIT_CODE;
   }
+  // What the size rule left out is a decision of the rule and does not stop the release, but a plugin that is gone from the catalog for lack of room is seen: the run is red (the
+  // same exit code as a refused release: everything else went out, the last step of release.yml fails the run).
+  if (sizeLeftOut.length > 0) {
+    console.error(`${sizeLeftOut.length} community plugin(s) were left out of the catalog because it is full: ${sizeLeftOut.join(", ")}`);
+    process.exitCode = REFUSED_RELEASE_EXIT_CODE;
+  }
 }
 
 const REFUSED_RELEASE_EXIT_CODE = 3;
@@ -960,18 +967,19 @@ class CatalogLossError extends Error {
 
 /**
  * What the catalog about to be signed would lose from the signed references (scripts/lib/signed-catalog.mjs `lostSignedEntries`), minus what was left out on purpose:
- * a yanked or malware version, a plugin whose tests fail, and what this repository no longer has.
+ * a plugin whose current signed version is yanked (state, malware yanks included: not by name, so that an old yank frees nothing), a plugin whose tests fail, what the size
+ * rule leaves out, and what this repository no longer has.
  *
  * @param input.indexV2 - The final `index-v2.json` about to be signed (object)
  * @returns `{lost, rolledBack}`: `["plugin alpha", ...]` and `["plugin alpha 1.1.0 -> 1.0.0", ...]` (object)
  */
-function findCatalogLoss({ outputDirectory, indexV2, withheld, heldByTests, sizeDropped = [] }) {
+function findCatalogLoss({ outputDirectory, indexV2, heldByTests, sizeDropped = [] }) {
   const listed = new Set([...(indexV2.plugins ?? []).map(({ name }) => `plugin:${name}`), ...(indexV2.skills ?? []).map(({ name }) => `skill:${name}`)]);
   const inRepository = new Set([...listPluginNames().map((name) => `plugin:${name}`), ...Object.keys(readCommunityPlugins()).map((name) => `plugin:${name}`), ...listSkillNames().map((name) => `skill:${name}`)]);
-  const onPurpose = new Set([...withheld.map((entry) => `plugin:${entry.slice(0, entry.lastIndexOf("@"))}`), ...heldByTests.map((name) => `plugin:${name}`), ...sizeDropped.map((name) => `plugin:${name}`)]);
+  const onPurpose = new Set([...heldByTests.map((name) => `plugin:${name}`), ...sizeDropped.map((name) => `plugin:${name}`)]);
   const state = readMarketplaceState();
   const isYanked = (kind, name, version) => kind === "plugin" && Boolean(state?.plugins?.[name]?.yanked?.[version]);
-  const isPinned = (kind, name) => kind === "plugin" && Boolean(state?.plugins?.[name]?.stable);
+  const isPinned = (kind, name, version) => kind === "plugin" && state?.plugins?.[name]?.stable === version;
   const guard = releaseGuard(outputDirectory);
   return { lost: guard.lostSigned({ listed, inRepository, onPurpose, isYanked, isPrerelease: isPrereleaseVersion }), rolledBack: guard.rolledBack({ indexV2, isYanked, isPinned }) };
 }

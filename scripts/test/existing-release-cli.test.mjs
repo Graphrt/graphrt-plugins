@@ -437,3 +437,36 @@ test("N-4: deleting the newest release makes the run fall back to an older signe
     yanked.cleanUp();
   }
 });
+
+test("R-2: the newest release deleted while only an OLD version is yanked: the catalog is not signed (exit 4), it does not silently drop the plugin", { skip }, async () => {
+  const v110 = tarballOf("alpha", "1.1.0");
+  const w = world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, headStable: { version: "1.1.0", bytes: v110 }, releases: { "alpha-v1.0.0": legit } });
+  try {
+    writeFileSync(join(w.root, "marketplace-state.json"), `${JSON.stringify({ plugins: { alpha: { yanked: { "1.0.0": "an old yank" } } }, skills: {} })}\n`);
+    const result = await publishNormal(w);
+    assert.equal(result.status, 4, result.stderr);
+    assert.equal(existsSync(join(w.root, "dist", "catalog", "index-v2.json.minisig")), false, "nothing was signed");
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("R-3: a pin of the newest version, with the newest release deleted, does not excuse the rollback (exit 4); a pin to the version that is listed does", { skip }, async () => {
+  const v110 = tarballOf("alpha", "1.1.0");
+  const make = () => world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, headStable: { version: "1.1.0", bytes: v110 }, releases: { "alpha-v1.0.0": legit } });
+  const pinnedNewest = make();
+  try {
+    writeFileSync(join(pinnedNewest.root, "marketplace-state.json"), `${JSON.stringify({ plugins: { alpha: { stable: "1.1.0" } }, skills: {} })}\n`);
+    assert.equal((await publishNormal(pinnedNewest)).status, 4);
+  } finally {
+    pinnedNewest.cleanUp();
+  }
+  const pinnedListed = make();
+  try {
+    writeFileSync(join(pinnedListed.root, "marketplace-state.json"), `${JSON.stringify({ plugins: { alpha: { stable: "1.0.0" } }, skills: {} })}\n`);
+    const result = await publishNormal(pinnedListed);
+    assert.notEqual(result.status, 4, result.stderr);
+  } finally {
+    pinnedListed.cleanUp();
+  }
+});

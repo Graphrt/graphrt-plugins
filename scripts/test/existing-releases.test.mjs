@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createExistingReleaseGuard } from "../lib/existing-releases.mjs";
-import { existingReleaseVerdict, lostSignedEntries, rolledBackEntries, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
+import { compareVersions, existingReleaseVerdict, lostSignedEntries, rolledBackEntries, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
 
 const sha = (letter) => letter.repeat(64);
 const url = (assetName) => `https://github.com/Graphrt/graphrt-plugins/releases/download/x-v1/${assetName}`;
@@ -165,4 +165,54 @@ test("the skills of the signed head are a reference as the plugins' are: the ver
   const signed = signedShaIndex(index, marketplace);
   assert.equal(signedVersionOf(signed, "skill", "polite").version, "1.1.0");
   assert.equal(existingReleaseVerdict({ kind: "skill", name: "polite", version: "1.1.0", artifacts: [{ tarballName: "polite-1.1.0.tar.gz", sha256: sha("6") }], local: null, signed }).ok, true);
+});
+
+test("R-1: versions are ordered as semver does, pre-releases and build metadata and huge numbers included, and nothing throws", () => {
+  const order = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.1.0", "1.10.0", "2.0.0", "9007199254740992.0.0", "9007199254740993.0.0", "99999999999999999999.0.0"];
+  for (let low = 0; low < order.length; low += 1) {
+    for (let high = low + 1; high < order.length; high += 1) {
+      assert.ok(compareVersions(order[low], order[high]) < 0, `${order[low]} < ${order[high]}`);
+      assert.ok(compareVersions(order[high], order[low]) > 0, `${order[high]} > ${order[low]}`);
+    }
+    assert.equal(compareVersions(order[low], order[low]), 0);
+  }
+  assert.equal(compareVersions("1.0.0+build.5", "1.0.0+other"), 0, "build metadata does not order");
+  assert.equal(compareVersions("1.0.0+build", "1.0.0"), 0);
+  for (const bad of ["v1.0.0", "01.0.0", "1.0", "1.0.0 ", "", "x", "1.0.0-", "1.0.0-01", null, undefined, 7, {}]) {
+    assert.equal(compareVersions(bad, "1.0.0"), null, `${JSON.stringify(bad)} cannot be ordered, and does not throw`);
+    assert.equal(compareVersions("1.0.0", bad), null);
+  }
+});
+
+test("R-1: a skill or a community plugin at a pre-release or build version is listed without a stop, and a real downgrade of one is still found", () => {
+  const index = { plugins: [{ name: "comm", version: "1.0.0-beta.1", sha256: sha("c"), tarball_url: url("comm-1.0.0-beta.1.tar.gz") }], skills: [{ name: "sk", version: "1.0.0", sha256: sha("5"), tarball_url: url("sk-1.0.0.tar.gz") }] };
+  const marketplace = { assets: new Map(), stable: new Map([["skill:sk", "1.1.0-beta.1"]]) };
+  const signed = signedShaIndex(index, marketplace);
+  assert.equal(signedVersionOf(signed, "skill", "sk").version, "1.0.0", "a pointer to a version nobody has signed here is not taken, and nothing throws");
+  const final = (comm, sk) => ({ plugins: [{ name: "comm", version: comm }], skills: [{ name: "sk", version: sk }] });
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0-beta.1", "1.1.0-beta.1") }), [], "a skill bumped to a pre-release, a community plugin again at its pre-release");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0-beta.1", "1.0.0+build.7") }), [], "build metadata is not a downgrade");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0-alpha.9", "1.0.0") }), ["plugin comm 1.0.0-beta.1 -> 1.0.0-alpha.9"], "a downgrade between pre-releases is found");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("not a version", "also not") }), [], "a version that cannot be read is not a proved rollback and does not stop the run");
+  const odd = signedShaIndex({ plugins: [], skills: [{ name: "sk", version: "1.1.0-beta.1", sha256: sha("5"), tarball_url: url("sk.tar.gz") }] }, { assets: new Map([["skill:sk@1.0.0", { "sk-1.0.0.tar.gz": sha("6") }]]), stable: new Map([["skill:sk", "1.0.0"]]) });
+  assert.equal(signedVersionOf(odd, "skill", "sk").version, "1.1.0-beta.1", "the signed head's older stable pointer does not pull a newer pre-release back");
+});
+
+test("R-2: a yank of an old version frees nothing: only the yank of the version the signed references have now takes a plugin out of the catalog on purpose", () => {
+  const index = { plugins: [{ name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha-1.0.0.tar.gz") }], skills: [] };
+  const marketplace = { assets: new Map([["plugin:alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", "1.1.0"]]) };
+  const signed = signedShaIndex(index, marketplace);
+  const lost = (isYanked) => lostSignedEntries({ signed, listed: new Set(), inRepository: new Set(["plugin:alpha"]), onPurpose: new Set(), isYanked, isPrerelease: (version) => version.includes("-") });
+  assert.deepEqual(lost((kind, name, version) => version === "1.0.0"), ["plugin alpha"], "the old version is yanked, the current one is not");
+  assert.deepEqual(lost((kind, name, version) => version === "1.1.0"), [], "the current version is yanked on purpose");
+  assert.deepEqual(lost(() => false), ["plugin alpha"]);
+});
+
+test("R-3: a pin excuses only the version that is pinned", () => {
+  const index = { plugins: [{ name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha-1.0.0.tar.gz") }], skills: [] };
+  const signed = signedShaIndex(index, { assets: new Map([["plugin:alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", "1.1.0"]]) });
+  const final = { plugins: [{ name: "alpha", version: "1.0.0" }], skills: [] };
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final, isPinned: (kind, name, version) => version === "1.0.0" }), [], "pinned to the version that is listed");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final, isPinned: (kind, name, version) => version === "1.1.0" }), ["plugin alpha 1.1.0 -> 1.0.0"], "a pin to the newest version excuses nothing below it");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final, isPinned: () => false }), ["plugin alpha 1.1.0 -> 1.0.0"]);
 });
