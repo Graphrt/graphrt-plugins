@@ -2,6 +2,7 @@
   "name": "typeform",
   "version": "1.0.0-beta.1",
   "description": "Typeform: list and read forms, responses (with filters and paging), insights and workspaces; form creation behind an opt-in, deletes node only (US and EU data centers)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,8 @@
       "TYPEFORM_BASE_URL",
       "TYPEFORM_TOOL_ALLOW_CREATE",
       "TYPEFORM_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

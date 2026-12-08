@@ -2,7 +2,7 @@
   "name": "jira",
   "version": "1.0.0-beta.1",
   "description": "Jira Cloud REST API v3: JQL search, issues (create, update, assign, transition), comments, projects and issue types",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,8 @@
       "JIRA_EMAIL",
       "JIRA_SITE_URL",
       "JIRA_TOOL_ALLOW_WRITE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

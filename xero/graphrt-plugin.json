@@ -2,7 +2,7 @@
   "name": "xero",
   "version": "1.0.0-beta.1",
   "description": "Xero accounting: invoices and bills, contacts, chart of accounts, payments, bank transactions, items and profit and loss, balance sheet, trial balance and aged receivables reports; creating invoices and contacts needs an opt-in for agents",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,7 +18,12 @@
       "XERO_CLIENT_ID",
       "XERO_CLIENT_SECRET",
       "XERO_TOOL_ALLOW_WRITE"
-    ]
+    ],
+    "domains": [
+      "api.xero.com",
+      "identity.xero.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

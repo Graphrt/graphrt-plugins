@@ -2,6 +2,7 @@
   "name": "pipedrive",
   "version": "1.0.0-beta.1",
   "description": "Pipedrive CRM (API v2/v1, API token): persons, organizations, deals and activities (list, get, search, create, update), pipelines, stages and notes; deletes are node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,8 @@
       "PIPEDRIVE_COMPANY_DOMAIN",
       "PIPEDRIVE_TOOL_API_EXTRA_PATHS",
       "PIPEDRIVE_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

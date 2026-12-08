@@ -2,7 +2,7 @@
   "name": "tiktok-ads",
   "version": "1.0.0-beta.1",
   "description": "TikTok ads (API for Business v1.3): advertiser info, campaigns, ad groups, ads, integrated reports, Instant Form leads (opt-in); agent enable/disable and capped budget changes after opt-in, creates and deletes node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,11 @@
       "TIKTOK_ADS_LEADS_DIR",
       "TIKTOK_ADS_TOOL_ALLOW_WRITES",
       "TIKTOK_ADS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "business-api.tiktok.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

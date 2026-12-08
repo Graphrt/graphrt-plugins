@@ -2,6 +2,7 @@
   "name": "open-meteo",
   "version": "1.0.0",
   "description": "Open-Meteo weather (no API key): forecasts with current, hourly and daily values, and place search for coordinates",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -11,7 +12,12 @@
   "permissions": {
     "network": true,
     "secrets": false,
-    "env": []
+    "env": [],
+    "domains": [
+      "api.open-meteo.com",
+      "geocoding-api.open-meteo.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

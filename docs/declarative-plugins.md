@@ -420,6 +420,31 @@ secrets needs a definition that offers node tokens (the manifest's `permissions.
 copies `services` into the manifest as it is. graphrt checks it when the plugin loads. See
 [`collab-webhooks/`](../collab-webhooks/) for a complete one.
 
+## Sandbox permissions
+
+A process plugin that declares what it uses runs confined when graphrt has a plugin sandbox (graphrt 0.13 and newer, Linux). The manifest keys are `permissions.domains` (the hosts it connects to), `permissions.fs` (folders it reads and writes) and `permissions.exec` (programs it starts). A REST plugin does not write them. `npm run sync` works them out from the spec (`scripts/lib/plugin-sandbox.mjs`) so the manifest never claims more than the plugin does:
+
+- `domains` is the host of `baseUrl`, of an operation's own `baseUrl` and of the OAuth `tokenUrl`, when they are fixed `https://` URLs. It is left out, and `network: true` keeps its old meaning (open network), when the plugin can reach hosts nobody can name in advance: a `baseUrl` that is a function (a shop domain, a region), `download` of result URLs, file inputs that may be https URLs (`multipart`, `fileBody`, `file: true`), `response.binary`.
+- `fs.read` and `fs.write` are `${ENV}` entries: the upload folders (`multipart.fileDirEnv`, `fileBody.fileDirEnv`) to read and the download folders (`download.saveTo.envDir`, `response.binary.envDir`) to write. graphrt grants the folder that variable has in its own environment, which is the one the person who runs the plugin chose. The variable is already in `permissions.env`.
+- `exec` is `false`.
+
+A plugin that is not a REST plugin, or that needs other hosts, folders or programs, states them in its definition, and that replaces what is worked out:
+
+```js
+export const pluginDefinition = {
+  name: "acme",
+  // The one API host this plugin calls, no other program.
+  sandbox: { domains: ["api.acme.com"], exec: false },
+  // sandbox: { fs: { read: ["${ACME_IN_DIR}"], write: ["${ACME_OUT_DIR}"] }, exec: ["ffmpeg"] }
+};
+```
+
+Declare only what someone checked the plugin does. A plugin with no declaration still runs (graphrt `warn` says that it has every access of the user) and `--plugin-sandbox enforce` refuses it, which is the right answer for a plugin nobody looked at. A manifest that declares anything gets `min_graphrt_version` 0.13.0, because an older graphrt refuses the keys.
+
+A host the plugin calls besides its API (a token endpoint, a live host next to a sandbox one) goes in `sandboxDomains` of the definition. `scripts/test/plugin-sandbox-hosts.test.mjs` fails when the code of a plugin names an `https://` host that its `domains` do not allow.
+
+`node scripts/check-sandbox-runs.mjs --graphrt <binary>` starts every plugin that declares permissions with `--plugin-sandbox enforce` and checks that the process loads and answers (an error of the plugin's own counts: it ran). It does not call every host, the static test above covers those. `--network` also calls two public APIs that need no key, through the proxy. `--lower-min-version` is for a graphrt build from before the release. A plugin whose manifest is too small fails there, not in a person's workflow. Node must be 22.21 or newer (or 24) for plugins with `domains`: the proxy is reached through `HTTPS_PROXY`, which `fetch` honours only from that version.
+
 ## Load-time validation
 `defineRestPlugin` checks the spec when `definition.mjs` is imported (so `npm run sync` fails at once).
 - **Typos and names:** unknown keys (`requried`), unknown param locations, types and styles, invalid or duplicate

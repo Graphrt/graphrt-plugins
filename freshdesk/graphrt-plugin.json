@@ -2,7 +2,7 @@
   "name": "freshdesk",
   "version": "1.0.0-beta.1",
   "description": "Freshdesk: tickets, conversations, search, contacts, companies and agents; create and update tickets and private notes need an opt-in for agents, and a reply to the customer needs its own opt-in",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,8 @@
       "FRESHDESK_DOMAIN",
       "FRESHDESK_TOOL_ALLOW_WRITE",
       "FRESHDESK_TOOL_ALLOW_REPLY"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

@@ -2,7 +2,7 @@
   "name": "mailchimp",
   "version": "1.0.0-beta.1",
   "description": "Mailchimp Marketing API: audiences, members and tags (by email), member search, campaigns and reports; campaign sends and deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,8 @@
       "MAILCHIMP_API_KEY",
       "MAILCHIMP_SERVER_PREFIX",
       "MAILCHIMP_TOOL_ALLOW_MEMBER_WRITES"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

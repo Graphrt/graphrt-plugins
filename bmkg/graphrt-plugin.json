@@ -2,6 +2,7 @@
   "name": "bmkg",
   "version": "1.0.0",
   "description": "BMKG open data (no API key): latest, M5.0+ and felt earthquakes, 3-day village weather forecasts by adm4 code, nowcast weather warnings (credit BMKG as the source)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -11,7 +12,13 @@
   "permissions": {
     "network": true,
     "secrets": false,
-    "env": []
+    "env": [],
+    "domains": [
+      "api.bmkg.go.id",
+      "data.bmkg.go.id",
+      "www.bmkg.go.id"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

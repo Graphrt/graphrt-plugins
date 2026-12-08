@@ -2,7 +2,7 @@
   "name": "luma-ai",
   "version": "1.0.0-beta.1",
   "description": "Luma AI (Agents API): Ray 3.2 text/image to video, video edit and reframe, uni-1 images as polled jobs with downloads, credits and usage",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,14 @@
     "env": [
       "LUMA_API_KEY",
       "LUMA_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${LUMA_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

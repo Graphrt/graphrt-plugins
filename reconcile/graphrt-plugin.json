@@ -2,7 +2,7 @@
   "name": "reconcile",
   "version": "1.0.0",
   "description": "Bank reconciliation, offline: match bank statement rows to invoices or ledger rows by amount, date and reference, list what is unmatched, and find double-entered transactions",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -12,7 +12,8 @@
   "permissions": {
     "network": false,
     "secrets": false,
-    "env": []
+    "env": [],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

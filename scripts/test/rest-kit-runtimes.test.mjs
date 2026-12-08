@@ -15,7 +15,9 @@ for (const pluginName of REST_KIT_BUILDS) {
     const wasmManifest = readJson("wasm", pluginName, "graphrt-plugin.json");
     assert.deepEqual(wasmManifest.nodes, processManifest.nodes);
     assert.deepEqual(wasmManifest.tools, processManifest.tools);
-    assert.deepEqual(wasmManifest.permissions, processManifest.permissions);
+    // The sandbox keys (`domains`, `fs`, `exec`) are for process plugins: a WebAssembly build has none.
+    const { domains: _d, fs: _f, exec: _e, ...withoutSandbox } = processManifest.permissions;
+    assert.deepEqual(wasmManifest.permissions, withoutSandbox);
     const entry = buildCatalogEntry(processManifest, { sha256: "0", sizeBytes: 1 }, undefined, (name) => ({ assetName: `icon-${name}-0123456789ab.svg` }), readWasmRuntimes(REPO_ROOT, "o/r"));
     const [processRuntime, wasmRuntime] = entry.runtimes;
     assert.equal(processRuntime.default, true);

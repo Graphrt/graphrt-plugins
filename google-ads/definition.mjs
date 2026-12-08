@@ -160,7 +160,8 @@ const strippedDefinition = stripSecretFieldsForTools(guardedDefinition, ["access
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
 // Enabling a campaign or ad group, or raising a budget, makes the account spend money, so those are `pay` as well as `write`.
-export const pluginDefinition = withToolEffects(strippedDefinition, {
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...strippedDefinition, sandboxDomains: ["oauth2.googleapis.com"] }, {
   read: ["list_accessible_customers", "search", "search_stream", "get_campaign_performance", "get_keyword_performance", "get_search_terms", "api_request"],
   write: ["set_campaign_status", "set_ad_group_status", "set_campaign_budget_amount"],
   pay: ["set_campaign_status", "set_ad_group_status", "set_campaign_budget_amount"],

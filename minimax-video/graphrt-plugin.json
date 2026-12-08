@@ -2,7 +2,7 @@
   "name": "minimax-video",
   "version": "1.0.0-beta.1",
   "description": "MiniMax video: H3 text/image/reference to video (V2) and Hailuo 2.3 (V1) as polled tasks with downloads, task status and file retrieval",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,14 @@
       "MINIMAX_API_KEY",
       "MINIMAX_REGION",
       "MINIMAX_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${MINIMAX_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

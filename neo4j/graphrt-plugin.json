@@ -2,7 +2,7 @@
   "name": "neo4j",
   "version": "1.0.0-beta.1",
   "description": "Neo4j Cypher over the HTTP Query API v2: read queries (accessMode Read plus an agent statement guard), schema (labels, types, indexes, constraints), nodes by elementId; writes need an opt-in for agents, deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -19,7 +19,8 @@
       "NEO4J_DATABASE",
       "NEO4J_TOOL_ALLOWED_PROCEDURES",
       "NEO4J_TOOL_ALLOW_WRITES"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

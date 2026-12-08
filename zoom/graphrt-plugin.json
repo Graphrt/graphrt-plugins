@@ -2,6 +2,7 @@
   "name": "zoom",
   "version": "1.0.0-beta.1",
   "description": "Zoom: users, meetings (list, get, create, update; delete is node only), past meetings and participants, cloud recordings (Server-to-Server OAuth; start and download links hidden from agents)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +18,12 @@
       "ZOOM_CLIENT_ID",
       "ZOOM_TOOL_ALLOW_WRITE",
       "ZOOM_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.zoom.us",
+      "zoom.us"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

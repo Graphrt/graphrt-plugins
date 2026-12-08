@@ -2,7 +2,7 @@
   "name": "anthropic",
   "version": "1.0.0-beta.1",
   "description": "Anthropic Claude API: messages (non-streaming), token counting, models, files and message batches",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,14 @@
       "ANTHROPIC_API_KEY",
       "ANTHROPIC_TOOL_ALLOW_BATCH",
       "ANTHROPIC_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${ANTHROPIC_UPLOAD_DIR}"
+      ],
+      "write": []
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

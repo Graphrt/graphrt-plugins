@@ -2,7 +2,7 @@
   "name": "salesforce",
   "version": "1.0.0-beta.1",
   "description": "Salesforce REST API: SOQL queries with paging, SOSL search, records (get, create, update, upsert by external id), describe and limits; deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,8 @@
       "SALESFORCE_API_VERSION",
       "SALESFORCE_TOOL_ALLOW_WRITE",
       "SALESFORCE_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

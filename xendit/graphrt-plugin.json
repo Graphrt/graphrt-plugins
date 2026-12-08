@@ -2,7 +2,7 @@
   "name": "xendit",
   "version": "1.0.0-beta.1",
   "description": "Xendit: invoices (hosted payment pages), payment requests, balance, transactions; refunds, payouts and expiry node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,7 +18,11 @@
       "XENDIT_TOOL_ALLOWED_CURRENCIES",
       "XENDIT_TOOL_API_EXTRA_PATHS",
       "XENDIT_TOOL_ALLOW_INVOICES"
-    ]
+    ],
+    "domains": [
+      "api.xendit.co"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

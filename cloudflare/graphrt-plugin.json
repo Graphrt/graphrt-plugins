@@ -2,7 +2,7 @@
   "name": "cloudflare",
   "version": "1.0.0",
   "description": "Cloudflare API v4: accounts, zones, DNS records (list, create, update; delete node only), cache purge (node only) and Workers",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "CLOUDFLARE_TOOL_DNS_ALLOWED_NAMES",
       "CLOUDFLARE_TOOL_API_EXTRA_PATHS",
       "CLOUDFLARE_TOOL_ALLOW_WRITE"
-    ]
+    ],
+    "domains": [
+      "api.cloudflare.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

@@ -2,7 +2,7 @@
   "name": "google-imagen",
   "version": "1.0.0-beta.1",
   "description": "Google image generation via the Gemini API (Nano Banana models; Imagen is shut down): generate and edit images, saved to a local folder (paid per image)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,14 @@
       "GEMINI_API_KEY",
       "GOOGLE_IMAGEN_UPLOAD_DIR",
       "GOOGLE_IMAGEN_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${GOOGLE_IMAGEN_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 300000,

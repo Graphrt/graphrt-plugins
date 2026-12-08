@@ -8,6 +8,8 @@ import { forecastOperations } from "./operations/forecast-operations.mjs";
 export const pluginDefinition = withToolEffects(
   {
     name: "forecast",
+    // Declared for the plugin sandbox: pure computation, no network, no files, no other program.
+    sandbox: { exec: false },
     version: "1.0.0",
     description: "Sales and demand forecast from past numbers, offline: tests simple methods (moving average, trend, Holt, seasonal) on your own history and returns the best with a likely range and accuracy",
     localOnly: true,

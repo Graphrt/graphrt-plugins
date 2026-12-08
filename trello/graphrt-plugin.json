@@ -2,7 +2,7 @@
   "name": "trello",
   "version": "1.0.0-beta.1",
   "description": "Trello: boards, lists, cards, comments, checklists, labels and members; agent writes limited to allowed boards, deletes node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "TRELLO_API_KEY",
       "TRELLO_TOOL_BOARD_ALLOWLIST",
       "TRELLO_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.trello.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

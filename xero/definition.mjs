@@ -222,4 +222,5 @@ export const restDefinition = defineRestPlugin({
 
 const writeOperations = operations.filter((operation) => operation.toolPolicy).map((operation) => operation.name);
 const readOperations = operations.filter((operation) => !operation.toolPolicy).map((operation) => operation.name);
-export const pluginDefinition = withToolEffects(restDefinition, { read: [...readOperations, "api_request"], write: writeOperations });
+// Declared for the plugin sandbox besides the API host: identity.xero.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...restDefinition, sandboxDomains: ["identity.xero.com"] }, { read: [...readOperations, "api_request"], write: writeOperations });

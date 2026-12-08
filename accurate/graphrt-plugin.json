@@ -2,7 +2,7 @@
   "name": "accurate",
   "version": "1.0.0-beta.1",
   "description": "ACCURATE Online accounting (Indonesia): sales and purchase invoices, orders, customer payments, customers, suppliers, items and chart of accounts; saving customers and sales invoices needs an opt-in for agents",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,8 @@
       "ACCURATE_CLIENT_SECRET",
       "ACCURATE_REFRESH_TOKEN",
       "ACCURATE_TOOL_ALLOW_WRITE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

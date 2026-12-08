@@ -2,7 +2,7 @@
   "name": "todoist",
   "version": "1.0.0-beta.1",
   "description": "Todoist (API v1): projects, sections, tasks (filter, completed, create, quick add, update, move, complete, reopen), labels and comments; deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "TODOIST_API_TOKEN",
       "TODOIST_TOOL_ALLOW_COMMENT",
       "TODOIST_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.todoist.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

@@ -168,7 +168,8 @@ const basePluginDefinition = withGoogleCredentials(
 
 // What each tool does besides answering (manifest `effects`): reads only read; adding a site and submitting a
 // sitemap change data Search Console keeps (nothing reaches people or moves money, so no send/pay).
-export const pluginDefinition = withToolEffects(basePluginDefinition, {
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...basePluginDefinition, sandboxDomains: ["oauth2.googleapis.com"] }, {
   read: ["list_sites", "get_site", "query_search_analytics", "list_sitemaps", "get_sitemap", "inspect_url", "api_request"],
   write: ["add_site", "submit_sitemap"],
 });

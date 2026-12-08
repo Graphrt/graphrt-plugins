@@ -2,7 +2,7 @@
   "name": "github",
   "version": "1.0.0-beta.1",
   "description": "GitHub REST API: repositories, issues, pull requests, file contents, code and issue search, releases, Actions runs and notifications; a trigger that starts workflows on a new release",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,11 @@
       "GITHUB_TOOL_ALLOW_WRITE",
       "GITHUB_TOOL_ALLOW_CI",
       "GITHUB_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.github.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

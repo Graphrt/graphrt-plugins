@@ -200,4 +200,5 @@ export function decorateZoomDefinition(definition, { restrictApiRequest = true }
   };
 }
 
-export const pluginDefinition = decorateZoomDefinition(restDefinition);
+// Declared for the plugin sandbox besides the API host: zoom.us (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = { ...decorateZoomDefinition(restDefinition), sandboxDomains: ["zoom.us"] };

@@ -2,6 +2,7 @@
   "name": "shopify",
   "version": "1.0.0-beta.1",
   "description": "Shopify Admin GraphQL API: shop, products, orders, customers, locations, inventory levels; product writes opt-in, inventory, refunds and cancellations node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,8 @@
       "SHOPIFY_ACCESS_TOKEN",
       "SHOPIFY_SHOP_DOMAIN",
       "SHOPIFY_TOOL_ALLOW_PRODUCTS"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

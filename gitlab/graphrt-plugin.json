@@ -2,7 +2,7 @@
   "name": "gitlab",
   "version": "1.0.0-beta.1",
   "description": "GitLab REST API v4 (gitlab.com or self-hosted): projects, issues, merge requests, pipelines and repository files",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,8 @@
       "GITLAB_TOOL_ALLOW_WRITE",
       "GITLAB_TOOL_ALLOW_CI",
       "GITLAB_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

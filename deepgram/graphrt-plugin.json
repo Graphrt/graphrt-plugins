@@ -2,6 +2,7 @@
   "name": "deepgram",
   "version": "1.0.0-beta.1",
   "description": "Deepgram: pre-recorded transcription by URL or file, Aura text to speech saved as audio files, text intelligence, models and project usage",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,16 @@
       "DEEPGRAM_API_KEY",
       "DEEPGRAM_UPLOAD_DIR",
       "DEEPGRAM_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${DEEPGRAM_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${DEEPGRAM_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

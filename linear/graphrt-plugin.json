@@ -2,7 +2,7 @@
   "name": "linear",
   "version": "1.0.0-beta.1",
   "description": "Linear GraphQL API: issues (list, search, create, update), comments, projects, teams, workflow states and users",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "LINEAR_API_KEY",
       "LINEAR_TOOL_ALLOW_WRITE",
       "LINEAR_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.linear.app"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

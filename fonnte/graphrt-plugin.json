@@ -2,7 +2,7 @@
   "name": "fonnte",
   "version": "0.2.2-experimental.1",
   "description": "Fonnte WhatsApp gateway (Indonesia): send messages and files, validate numbers, device status and groups; agent sends need an opt-in and an E.164 recipient allowlist",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "FONNTE_TOKEN",
       "FONNTE_TOOL_RECIPIENT_ALLOWLIST",
       "FONNTE_TOOL_ALLOW_SEND"
-    ]
+    ],
+    "domains": [
+      "api.fonnte.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

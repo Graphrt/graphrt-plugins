@@ -2,7 +2,7 @@
   "name": "dropbox",
   "version": "1.0.0-beta.1",
   "description": "Dropbox: list, search and read metadata, download to a directory, upload up to 150 MB, folders, move/copy (agents: opt-in and a path allowlist); deletes and links node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,16 @@
       "DROPBOX_UPLOAD_DIR",
       "DROPBOX_TOOL_ALLOW_MOVE",
       "DROPBOX_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${DROPBOX_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${DROPBOX_DOWNLOAD_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

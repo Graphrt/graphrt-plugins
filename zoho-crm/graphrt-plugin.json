@@ -2,7 +2,7 @@
   "name": "zoho-crm",
   "version": "1.0.0-beta.1",
   "description": "Zoho CRM API v8 (any data center): list, get, search and COQL-query records, related records, insert, update and upsert, module and field metadata, users; deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,8 @@
       "ZOHO_CLIENT_SECRET",
       "ZOHO_REFRESH_TOKEN",
       "ZOHO_CRM_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

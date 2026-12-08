@@ -269,7 +269,8 @@ const basePluginDefinition = guardToolApiRequest(shapedDefinition, {
 });
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
-export const pluginDefinition = withToolEffects(basePluginDefinition, {
+// Declared for the plugin sandbox besides the API host: api-m.paypal.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...basePluginDefinition, sandboxDomains: ["api-m.paypal.com"] }, {
   read: [
     "get_order", "get_capture", "get_refund", "get_authorization", "list_invoices", "get_invoice", "get_balances",
     "list_transactions", "api_request",

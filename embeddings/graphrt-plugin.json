@@ -2,6 +2,7 @@
   "name": "embeddings",
   "version": "1.0.0-beta.1",
   "description": "Provider-agnostic text embeddings (OpenAI, Mistral, Gemini, Voyage, Ollama or any OpenAI-compatible host) and similarity ranking",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +18,8 @@
       "EMBEDDINGS_BASE_URL",
       "EMBEDDINGS_MODEL",
       "EMBEDDINGS_BATCH_SIZE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

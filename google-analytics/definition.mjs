@@ -119,4 +119,5 @@ export const reportDefinition = [
   ["batch_run_reports", wrapBatchReportOperation],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), withGoogleCredentials(restDefinition));
 // property_id may be 123456789 or properties/123456789 (lib/property-id.mjs); anything else is refused.
-export const pluginDefinition = { ...reportDefinition, operations: reportDefinition.operations.map(wrapPropertyIdOperation) };
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = { ...reportDefinition, sandboxDomains: ["oauth2.googleapis.com"], operations: reportDefinition.operations.map(wrapPropertyIdOperation) };

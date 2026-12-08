@@ -2,6 +2,7 @@
   "name": "airtable-api",
   "version": "1.0.0-beta.1",
   "description": "Airtable via the official Web API: bases and schemas, list/find/get records, create, update and upsert records",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,11 @@
       "AIRTABLE_BASE_ID",
       "AIRTABLE_TOOL_ALLOWED_BASES",
       "AIRTABLE_API_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.airtable.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

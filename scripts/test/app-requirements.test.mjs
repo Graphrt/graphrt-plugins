@@ -128,16 +128,25 @@ test("the repo's plugins: every feature in use is accounted for and the declared
   assert.deepEqual(pluginNames.flatMap((pluginName) => findUnaccountedManifestFeatures(repoManifest(pluginName))), []);
 });
 
+/** A repo manifest as it was before it declared sandbox permissions: these tests are about the other features. */
+function beforeSandbox(manifest, minGraphrtVersion) {
+  const { domains, fs, exec, ...permissions } = manifest.permissions ?? {};
+  const copy = { ...manifest, permissions };
+  if (minGraphrtVersion === undefined) delete copy.min_graphrt_version;
+  else copy.min_graphrt_version = minGraphrtVersion;
+  return copy;
+}
+
 test("catalog entries carry min_app_version in v1 and v2, and only when a plugin needs one", () => {
   const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
   const meetingNotes = repoManifest("meeting-notes");
   const meetingEntry = buildCatalogEntry(meetingNotes, tarball);
   assert.equal(meetingEntry.min_app_version, "0.2.0");
   assert.equal(buildCatalogV2Entry(meetingEntry, renderPluginDetail(buildPluginDetail(meetingNotes))).min_app_version, "0.2.0");
-  assert.equal(buildCatalogEntry(repoManifest("ui-render"), tarball).min_app_version, "0.2.0");
+  assert.equal(buildCatalogEntry(beforeSandbox(repoManifest("ui-render"), "0.7.0"), tarball).min_app_version, "0.3.0");
   assert.equal(buildCatalogEntry(repoManifest("upwork"), tarball).min_app_version, "0.2.0");
 
-  const plain = repoManifest("open-meteo");
+  const plain = beforeSandbox(repoManifest("open-meteo"));
   const plainEntry = buildCatalogEntry(plain, tarball);
   assert.ok(!Object.hasOwn(plainEntry, "min_app_version"));
   assert.ok(!Object.hasOwn(buildCatalogV2Entry(plainEntry, renderPluginDetail(buildPluginDetail(plain))), "min_app_version"));
@@ -156,11 +165,10 @@ test("a community entry gets its version from its manifest, never from this repo
 
 test("a plugin with min_graphrt_version needs Desktop 0.3.0, and the catalog copies the field into v1 and v2", () => {
   const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
-  const slack = repoManifest("slack");
-  assert.equal(slack.min_graphrt_version, "0.7.0");
+  const slack = beforeSandbox(repoManifest("slack"), "0.7.0");
   const slackEntry = buildCatalogEntry(slack, tarball);
   assert.equal(slackEntry.min_app_version, "0.3.0");
   assert.equal(slackEntry.min_graphrt_version, "0.7.0");
   assert.equal(buildCatalogV2Entry(slackEntry, renderPluginDetail(buildPluginDetail(slack))).min_graphrt_version, "0.7.0");
-  assert.ok(!Object.hasOwn(buildCatalogEntry(repoManifest("open-meteo"), tarball), "min_graphrt_version"));
+  assert.ok(!Object.hasOwn(buildCatalogEntry(beforeSandbox(repoManifest("open-meteo")), tarball), "min_graphrt_version"));
 });

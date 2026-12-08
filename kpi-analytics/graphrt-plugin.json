@@ -2,7 +2,7 @@
   "name": "kpi-analytics",
   "version": "1.0.0",
   "description": "KPI maths for reports, offline: this period vs last, target status with traffic light and pace, series summary, unusual numbers, and ABC (Pareto) ranking",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -12,7 +12,8 @@
   "permissions": {
     "network": false,
     "secrets": false,
-    "env": []
+    "env": [],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 30000,

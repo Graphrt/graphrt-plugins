@@ -12,6 +12,8 @@ import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const basePluginDefinition = {
   name: "notion-api",
+  // Declared for the plugin sandbox (graphrt plugin-sandbox.md): the one API host this plugin calls, no other program.
+  sandbox: { domains: ["api.notion.com"], exec: false },
   version: "1.0.0-beta.1",
   description: "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
   toolUserToken: true,

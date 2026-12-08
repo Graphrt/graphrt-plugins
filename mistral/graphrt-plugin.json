@@ -2,6 +2,7 @@
   "name": "mistral",
   "version": "1.0.0-beta.1",
   "description": "Mistral AI API: chat and FIM completions (non-streaming), embeddings, moderation, OCR, models, files and batch jobs",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,16 @@
       "MISTRAL_UPLOAD_DIR",
       "MISTRAL_OUTPUT_DIR",
       "MISTRAL_TOOL_ALLOW_BATCH"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${MISTRAL_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${MISTRAL_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

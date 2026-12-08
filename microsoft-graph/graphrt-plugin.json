@@ -2,7 +2,7 @@
   "name": "microsoft-graph",
   "version": "1.0.0-beta.1",
   "description": "Microsoft Graph: Outlook mail (list, read, send, drafts, replies), calendar events and users; agent sends need an opt-in and an optional recipient allowlist",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,12 @@
       "MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS",
       "MICROSOFT_GRAPH_TOOL_ALLOW_SEND",
       "MICROSOFT_GRAPH_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "graph.microsoft.com",
+      "login.microsoftonline.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

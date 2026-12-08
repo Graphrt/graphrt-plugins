@@ -2,6 +2,7 @@
   "name": "replicate-video",
   "version": "1.0.0-beta.1",
   "description": "Replicate predictions for video models (Veo, Kling, Hailuo, Wan, ...): run and wait with downloads, prediction status, model discovery",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,14 @@
       "REPLICATE_API_TOKEN",
       "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
       "REPLICATE_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${REPLICATE_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

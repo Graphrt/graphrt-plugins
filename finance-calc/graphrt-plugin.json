@@ -2,7 +2,7 @@
   "name": "finance-calc",
   "version": "1.0.1",
   "description": "Business money maths, offline: loan installments (annuity, flat, declining), price and margin, break-even, NPV/IRR/payback, cash runway and growth rate",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -12,7 +12,8 @@
   "permissions": {
     "network": false,
     "secrets": false,
-    "env": []
+    "env": [],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 30000,

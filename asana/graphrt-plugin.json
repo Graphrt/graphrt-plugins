@@ -2,7 +2,7 @@
   "name": "asana",
   "version": "1.0.0-beta.1",
   "description": "Asana: workspaces, projects, sections, tasks (list, search, create, update, complete, subtasks) and comments with a personal access token; deletes node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,11 @@
     "env": [
       "ASANA_ACCESS_TOKEN",
       "ASANA_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "app.asana.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

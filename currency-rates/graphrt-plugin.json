@@ -2,6 +2,7 @@
   "name": "currency-rates",
   "version": "1.0.1",
   "description": "Exchange rates from Frankfurter (ECB and other central banks, no API key): latest, historical, time series, pair rates and conversion",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -11,7 +12,11 @@
   "permissions": {
     "network": true,
     "secrets": false,
-    "env": []
+    "env": [],
+    "domains": [
+      "api.frankfurter.dev"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

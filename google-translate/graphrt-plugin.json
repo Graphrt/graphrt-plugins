@@ -2,7 +2,7 @@
   "name": "google-translate",
   "version": "1.0.0-beta.1",
   "description": "Google Cloud Translation (Basic, v2) with an API key: translate text, detect language, list languages",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -14,7 +14,11 @@
     "secrets": true,
     "env": [
       "GOOGLE_TRANSLATE_API_KEY"
-    ]
+    ],
+    "domains": [
+      "translation.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

@@ -2,7 +2,7 @@
   "name": "resend",
   "version": "1.0.0-beta.1",
   "description": "Resend: send email (idempotent retries; agent sends need an opt-in and a recipient allowlist), batch sends, sent emails, scheduling and domains",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "RESEND_API_KEY",
       "RESEND_TOOL_RECIPIENT_ALLOWLIST",
       "RESEND_TOOL_ALLOW_SEND"
-    ]
+    ],
+    "domains": [
+      "api.resend.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

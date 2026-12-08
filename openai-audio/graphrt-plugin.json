@@ -2,6 +2,7 @@
   "name": "openai-audio",
   "version": "1.0.0-beta.1",
   "description": "OpenAI audio: text to speech saved as audio files, transcription and translation to English from files or URLs",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,16 @@
       "OPENAI_API_KEY",
       "OPENAI_AUDIO_OUTPUT_DIR",
       "OPENAI_AUDIO_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${OPENAI_AUDIO_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${OPENAI_AUDIO_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 300000,

@@ -2,6 +2,7 @@
   "name": "ollama",
   "version": "1.0.0-beta.1",
   "description": "Ollama on your own machine: generate, chat and embed (non-streaming), list, show, pull, copy and delete local models",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -14,7 +15,8 @@
     "env": [
       "OLLAMA_URL",
       "OLLAMA_API_KEY"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 1800000,

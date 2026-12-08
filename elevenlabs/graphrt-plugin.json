@@ -2,6 +2,7 @@
   "name": "elevenlabs",
   "version": "1.0.0-beta.1",
   "description": "ElevenLabs: text to speech and sound effects saved as audio files, speech to text, voices, models, history and usage",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,16 @@
       "ELEVENLABS_API_KEY",
       "ELEVENLABS_OUTPUT_DIR",
       "ELEVENLABS_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${ELEVENLABS_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${ELEVENLABS_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 450000,

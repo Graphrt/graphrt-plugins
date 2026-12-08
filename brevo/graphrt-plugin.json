@@ -2,7 +2,7 @@
   "name": "brevo",
   "version": "1.0.0-beta.1",
   "description": "Brevo: contacts and lists, transactional email (agent sends need an opt-in and an approved recipient list, `*` allows any), templates, delivery events and campaigns",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "BREVO_TOOL_RECIPIENT_ALLOWLIST",
       "BREVO_TOOL_ALLOW_CONTACT_WRITES",
       "BREVO_TOOL_ALLOW_SEND"
-    ]
+    ],
+    "domains": [
+      "api.brevo.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,
