@@ -1,0 +1,39 @@
+# Who has to approve a change to what (owner decision 2, docs/plans/marketplace-publish-security.md section 14.1, and section 3 of
+# docs/plans/marketplace-auto-yank.md). The paths below are the ones that decide what is signed, what is scanned, and who may merge:
+# the workflows, the scripts the credentialed workflows run (release.yml, marketplace-submissions.yml, marketplace-stats.yml) and
+# everything those scripts import or run before the key is used, the scan and gate code, the files that say what is yanked and what a
+# plugin may do, and the public key clients verify the catalog with.
+#
+# scripts/test/codeowners.test.mjs derives, from the credentialed workflows, every script they run and everything those import, and
+# fails when one of them is not covered here. Add a path here before a new script reaches a credentialed workflow.
+#
+# Not here, on purpose: plugin folders, submissions/, community-plugins.json, and marketplace-auto-yanks.json (it is guarded by the check
+# `auto-yank-verify`, so that the yank App can merge a yank without a person).
+#
+# The ruleset of `main` makes a code owner's review mandatory with zero other approvals: see the pull request that added this file.
+
+# Workflows, and this file.
+/.github/workflows/                    @bima-catalystlabs
+/.github/CODEOWNERS                    @bima-catalystlabs
+
+# Every script and library: the release job runs `npm run check:release` and `node --test scripts/test/*.test.mjs` in the same workspace
+# before the signing key is used, so any file under scripts/ can change what the later steps run (scan, gate, review queue, release,
+# signing, the yank path, the CLI installer).
+/scripts/                              @bima-catalystlabs
+
+# Code the scripts import or run: the shared libraries and the one WebAssembly spec exporter `check:release` runs, and the root package
+# files that define the npm scripts.
+/shared/lib/                           @bima-catalystlabs
+/wasm/crates/rest-kit/export-spec.mjs  @bima-catalystlabs
+/package.json                          @bima-catalystlabs
+/package-lock.json                     @bima-catalystlabs
+
+# What is yanked, what a plugin may do, which scan CLI runs, and who may cancel an automatic yank.
+/marketplace-state.json                @bima-catalystlabs
+/plugin-capabilities.json              @bima-catalystlabs
+/plugin-scan-cli.json                  @bima-catalystlabs
+/yank-suppressions.json                @bima-catalystlabs
+
+# The public keys the catalog is verified with (the active one and the previous one).
+/catalog-signing.pub                   @bima-catalystlabs
+/catalog-signing-previous.pub          @bima-catalystlabs
