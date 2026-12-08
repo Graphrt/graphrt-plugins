@@ -18,15 +18,15 @@
       "OPENAI_UPLOAD_DIR",
       "OPENAI_OUTPUT_DIR",
       "OPENAI_TOOL_ALLOW_BATCH",
-      "GRAPHRT_PLUGIN_OPENAI_UPLOAD_DIR",
-      "GRAPHRT_PLUGIN_OPENAI_OUTPUT_DIR"
+      "GRAPHRT_PLUGIN_OPENAI__UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_OPENAI__OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${GRAPHRT_PLUGIN_OPENAI_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_OPENAI__UPLOAD_DIR}"
       ],
       "write": [
-        "${GRAPHRT_PLUGIN_OPENAI_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_OPENAI__OUTPUT_DIR}"
       ]
     },
     "exec": false

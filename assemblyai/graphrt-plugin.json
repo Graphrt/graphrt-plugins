@@ -16,11 +16,11 @@
       "ASSEMBLYAI_API_KEY",
       "ASSEMBLYAI_REGION",
       "ASSEMBLYAI_UPLOAD_DIR",
-      "GRAPHRT_PLUGIN_ASSEMBLYAI_UPLOAD_DIR"
+      "GRAPHRT_PLUGIN_ASSEMBLYAI__UPLOAD_DIR"
     ],
     "fs": {
       "read": [
-        "${GRAPHRT_PLUGIN_ASSEMBLYAI_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_ASSEMBLYAI__UPLOAD_DIR}"
       ],
       "write": []
     },

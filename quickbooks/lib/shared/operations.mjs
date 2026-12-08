@@ -260,21 +260,30 @@ export function folderEnvNames(pluginDefinition) {
 }
 
 /**
- * The variable that grants a folder to the sandbox of graphrt: `GRAPHRT_PLUGIN_<PLUGIN>_<NAME>`, in the namespace
- * graphrt controls, so that only a person who sets that name on purpose gives the plugin a folder. The plugin reads
- * the variable it always read (`ACME_UPLOAD_DIR`) and `withFolderAliases` fills it from this one.
+ * The variable that grants a folder to the sandbox of graphrt: `GRAPHRT_PLUGIN_<PLUGIN>__<NAME>`, in the namespace
+ * graphrt controls, so that only a person who sets that name on purpose gives the plugin a folder. `<PLUGIN>` is the
+ * plugin name in capitals with each `-` as `_`, and the double `_` ends it, so the name of a plugin that begins with
+ * another's (`openai` and `openai-audio`) never reaches the other's folder. The plugin reads the variable it always
+ * read (`ACME_UPLOAD_DIR`) and `withFolderAliases` fills it from this one.
  *
- * @param pluginName - Plugin name (string)
- * @param envName - The variable the plugin reads (string)
+ * @param pluginName - Plugin name: lower case letters and digits, with single `-` (string)
+ * @param envName - The variable the plugin reads, ending in `_DIR` (string)
  * @returns The variable of the grant (string)
+ * @throws Error - When the name has a `_` or two `-` in a row (it would not map to one prefix), or the variable does not end in `_DIR`
  *
  * @example
- * folderGrantName("openai-audio", "OPENAI_AUDIO_UPLOAD_DIR"); // "GRAPHRT_PLUGIN_OPENAI_AUDIO_UPLOAD_DIR"
- * folderGrantName("luma-ai", "LUMA_OUTPUT_DIR"); // "GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR"
+ * folderGrantName("openai-audio", "OPENAI_AUDIO_UPLOAD_DIR"); // "GRAPHRT_PLUGIN_OPENAI_AUDIO__UPLOAD_DIR"
+ * folderGrantName("openai", "OPENAI_UPLOAD_DIR"); // "GRAPHRT_PLUGIN_OPENAI__UPLOAD_DIR"
+ * folderGrantName("luma-ai", "LUMA_OUTPUT_DIR"); // "GRAPHRT_PLUGIN_LUMA_AI__LUMA_OUTPUT_DIR"
  */
 export function folderGrantName(pluginName, envName) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(pluginName)) {
+    throw new Error(`${pluginName}: a plugin name with a \`_\` or two \`-\` in a row cannot have a folder variable (its name would not map to one prefix)`);
+  }
+  if (!envName.endsWith("_DIR") || envName.length <= "_DIR".length) throw new Error(`${pluginName}: folder variable ${envName} must end in _DIR`);
   const own = pluginName.toUpperCase().replaceAll("-", "_");
-  return `GRAPHRT_PLUGIN_${envName.startsWith(`${own}_`) ? envName : `${own}_${envName}`}`;
+  const what = envName.startsWith(`${own}_`) ? envName.slice(own.length + 1) : envName;
+  return `GRAPHRT_PLUGIN_${own}__${what}`;
 }
 
 /**

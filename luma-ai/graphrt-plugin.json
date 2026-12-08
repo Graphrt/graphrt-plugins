@@ -15,12 +15,12 @@
     "env": [
       "LUMA_API_KEY",
       "LUMA_OUTPUT_DIR",
-      "GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR"
+      "GRAPHRT_PLUGIN_LUMA_AI__LUMA_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_LUMA_AI__LUMA_OUTPUT_DIR}"
       ]
     },
     "exec": false

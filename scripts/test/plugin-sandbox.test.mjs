@@ -42,7 +42,7 @@ test("the folders of uploads and downloads are the ones the person's environment
       { ...op, name: "export", download: { saveTo: { urlPaths: ["[].url"], envDir: "ACME_REPORT_DIR" } } },
     ],
   });
-  assert.deepEqual(sandboxPermissionsFor(plugin).fs, { read: ["${GRAPHRT_PLUGIN_ACME_UPLOAD_DIR}"], write: ["${GRAPHRT_PLUGIN_ACME_REPORT_DIR}"] });
+  assert.deepEqual(sandboxPermissionsFor(plugin).fs, { read: ["${GRAPHRT_PLUGIN_ACME__UPLOAD_DIR}"], write: ["${GRAPHRT_PLUGIN_ACME__REPORT_DIR}"] });
 });
 
 test("OAuth adds the host of the token URL", () => {
@@ -101,13 +101,31 @@ test("no declared manifest reads or writes a file at a path it was not given", (
   assert.ok(REPO_ROOT.length > 0);
 });
 
-test("the grant of a folder is a variable in graphrt's namespace with the plugin's name", () => {
-  assert.equal(folderGrantName("acme", "ACME_UPLOAD_DIR"), "GRAPHRT_PLUGIN_ACME_UPLOAD_DIR");
-  assert.equal(folderGrantName("openai-audio", "OPENAI_AUDIO_UPLOAD_DIR"), "GRAPHRT_PLUGIN_OPENAI_AUDIO_UPLOAD_DIR");
-  assert.equal(folderGrantName("luma-ai", "LUMA_OUTPUT_DIR"), "GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR");
-  // A variable of another program never becomes a grant name that is not the plugin's: the plugin name is always in it.
-  assert.equal(folderGrantName("azure", "AZURE_CONFIG_DIR"), "GRAPHRT_PLUGIN_AZURE_CONFIG_DIR");
-  assert.equal(folderGrantName("acme", "NVM_DIR"), "GRAPHRT_PLUGIN_ACME_NVM_DIR");
+test("the grant of a folder is a variable in graphrt's namespace with the plugin's name and a double underscore", () => {
+  assert.equal(folderGrantName("acme", "ACME_UPLOAD_DIR"), "GRAPHRT_PLUGIN_ACME__UPLOAD_DIR");
+  assert.equal(folderGrantName("openai-audio", "OPENAI_AUDIO_UPLOAD_DIR"), "GRAPHRT_PLUGIN_OPENAI_AUDIO__UPLOAD_DIR");
+  assert.equal(folderGrantName("luma-ai", "LUMA_OUTPUT_DIR"), "GRAPHRT_PLUGIN_LUMA_AI__LUMA_OUTPUT_DIR");
+  // A variable of another program never becomes a grant that is not the plugin's: the plugin name is always in it.
+  assert.equal(folderGrantName("azure", "AZURE_CONFIG_DIR"), "GRAPHRT_PLUGIN_AZURE__CONFIG_DIR");
+  assert.equal(folderGrantName("acme", "NVM_DIR"), "GRAPHRT_PLUGIN_ACME__NVM_DIR");
+  // Names that would not map to one prefix, and a variable that is not a folder.
+  for (const name of ["my_plugin", "a--b", "-a", "a-", "Upper", ""]) assert.throws(() => folderGrantName(name, "X_DIR"), /cannot have a folder variable/, name);
+  assert.throws(() => folderGrantName("acme", "ACME_UPLOAD"), /must end in _DIR/);
+});
+
+test("a plugin whose name begins with another's has a grant that the other's does not begin with", () => {
+  // The pairs of the official plugins: with one `_` after the name, `openai` would read the folder of `openai-audio`.
+  const pairs = [["openai", "openai-audio"], ["openai", "openai-images"], ["dropbox", "dropbox-sign"], ["replicate", "replicate-video"], ["acme", "acme-files"]];
+  for (const [short, long] of pairs) {
+    const shortGrant = folderGrantName(short, `${short.toUpperCase()}_UPLOAD_DIR`);
+    const longGrant = folderGrantName(long, `${long.toUpperCase().replaceAll("-", "_")}_UPLOAD_DIR`);
+    const shortPrefix = shortGrant.slice(0, shortGrant.indexOf("__") + 2);
+    assert.ok(!longGrant.startsWith(shortPrefix), `${long} takes the prefix of ${short}`);
+    assert.notEqual(shortGrant, longGrant);
+    // The control: the single `_` shape of before did collide.
+    const oldLong = `GRAPHRT_PLUGIN_${long.toUpperCase().replaceAll("-", "_")}_UPLOAD_DIR`;
+    assert.ok(oldLong.startsWith(`GRAPHRT_PLUGIN_${short.toUpperCase()}_`), `${short} ${long}`);
+  }
 });
 
 test("the plugin reads the variable it always read, filled from the grant when it is not set", () => {
@@ -115,9 +133,9 @@ test("the plugin reads the variable it always read, filled from the grant when i
     operations: [{ name: "upload", title: "Upload", description: "Upload a file to the account", method: "POST", write: "unsafe", path: "/files", bodyMode: "multipart",
       multipart: { fileDirEnv: "ACME_UPLOAD_DIR" }, params: { file: { in: "body", type: "string", file: true, required: true } } }],
   });
-  assert.equal(withFolderAliases(plugin, { GRAPHRT_PLUGIN_ACME_UPLOAD_DIR: "/srv/in" }).ACME_UPLOAD_DIR, "/srv/in");
+  assert.equal(withFolderAliases(plugin, { GRAPHRT_PLUGIN_ACME__UPLOAD_DIR: "/srv/in" }).ACME_UPLOAD_DIR, "/srv/in");
   // The variable that was always used wins, and nothing is invented when neither is set.
-  assert.equal(withFolderAliases(plugin, { ACME_UPLOAD_DIR: "/old", GRAPHRT_PLUGIN_ACME_UPLOAD_DIR: "/srv/in" }).ACME_UPLOAD_DIR, "/old");
+  assert.equal(withFolderAliases(plugin, { ACME_UPLOAD_DIR: "/old", GRAPHRT_PLUGIN_ACME__UPLOAD_DIR: "/srv/in" }).ACME_UPLOAD_DIR, "/old");
   assert.equal(withFolderAliases(plugin, {}).ACME_UPLOAD_DIR, undefined);
   const environment = { A: "1" };
   assert.equal(withFolderAliases(rest(), environment), environment, "a plugin without folders gets its environment as it is");
@@ -126,7 +144,7 @@ test("the plugin reads the variable it always read, filled from the grant when i
 test("every folder variable of a manifest is in graphrt's namespace and names the plugin, as graphrt requires", () => {
   for (const directory of findSharedPlugins()) {
     const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
-    const own = `GRAPHRT_PLUGIN_${manifest.name.toUpperCase().replaceAll("-", "_")}_`;
+    const own = `GRAPHRT_PLUGIN_${manifest.name.toUpperCase().replaceAll("-", "_")}__`;
     for (const path of [...(manifest.permissions.fs?.read ?? []), ...(manifest.permissions.fs?.write ?? [])]) {
       const variable = /^\$\{([A-Z0-9_]+)\}/.exec(path)?.[1];
       assert.ok(variable?.startsWith(own) && variable.endsWith("_DIR"), `${manifest.name}: ${path}`);

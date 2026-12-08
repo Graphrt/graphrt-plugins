@@ -16,12 +16,12 @@
       "MINIMAX_API_KEY",
       "MINIMAX_REGION",
       "MINIMAX_OUTPUT_DIR",
-      "GRAPHRT_PLUGIN_MINIMAX_VIDEO_MINIMAX_OUTPUT_DIR"
+      "GRAPHRT_PLUGIN_MINIMAX_VIDEO__MINIMAX_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GRAPHRT_PLUGIN_MINIMAX_VIDEO_MINIMAX_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_MINIMAX_VIDEO__MINIMAX_OUTPUT_DIR}"
       ]
     },
     "exec": false

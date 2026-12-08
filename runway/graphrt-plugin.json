@@ -15,12 +15,12 @@
     "env": [
       "RUNWAY_API_KEY",
       "RUNWAY_OUTPUT_DIR",
-      "GRAPHRT_PLUGIN_RUNWAY_OUTPUT_DIR"
+      "GRAPHRT_PLUGIN_RUNWAY__OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GRAPHRT_PLUGIN_RUNWAY_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_RUNWAY__OUTPUT_DIR}"
       ]
     },
     "exec": false

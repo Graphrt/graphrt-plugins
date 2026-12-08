@@ -16,12 +16,12 @@
       "FAL_KEY",
       "FAL_AI_EXTRA_DOWNLOAD_HOSTS",
       "FAL_AI_OUTPUT_DIR",
-      "GRAPHRT_PLUGIN_FAL_AI_OUTPUT_DIR"
+      "GRAPHRT_PLUGIN_FAL_AI__OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GRAPHRT_PLUGIN_FAL_AI_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_FAL_AI__OUTPUT_DIR}"
       ]
     },
     "exec": false

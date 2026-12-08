@@ -10,7 +10,7 @@
  *   is open), while files and programs are still confined.
  * - Its folders are the ones its operations name: `multipart.fileDirEnv` and `fileBody.fileDirEnv` to read (uploads),
  *   `download.saveTo.envDir` and `response.binary.envDir` to write. graphrt grants the value of a variable in its own
- *   namespace, `GRAPHRT_PLUGIN_<PLUGIN>_<NAME>` (shared/lib/operations.mjs `folderGrantName`), which the person who runs
+ *   namespace, `GRAPHRT_PLUGIN_<PLUGIN>__<NAME>` with a double underscore after the plugin name (shared/lib/operations.mjs `folderGrantName`), which the person who runs
  *   the plugin sets on purpose. The plugin still reads the variable it always read, filled from the grant when unset.
  * - No official plugin starts another program except the ones that say so (`sandbox.exec` in their definition).
  * - `sandboxDomains: ["host"]` on the definition adds hosts the plugin calls besides its API (a token endpoint, the live

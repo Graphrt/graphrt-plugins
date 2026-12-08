@@ -16,11 +16,11 @@
       "ANTHROPIC_API_KEY",
       "ANTHROPIC_TOOL_ALLOW_BATCH",
       "ANTHROPIC_UPLOAD_DIR",
-      "GRAPHRT_PLUGIN_ANTHROPIC_UPLOAD_DIR"
+      "GRAPHRT_PLUGIN_ANTHROPIC__UPLOAD_DIR"
     ],
     "fs": {
       "read": [
-        "${GRAPHRT_PLUGIN_ANTHROPIC_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_ANTHROPIC__UPLOAD_DIR}"
       ],
       "write": []
     },
