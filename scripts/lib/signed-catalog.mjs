@@ -13,6 +13,8 @@
  * and the run ends red.
  */
 
+import { compareGraphrtVersions } from "../../shared/lib/operations.mjs";
+
 const SHA256 = /^[0-9a-f]{64}$/;
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -47,11 +49,14 @@ export function signedAssetsOf(entry, withPlatforms = true) {
  * an asset of one platform that carries the bytes of another is not what was signed. It never throws: what is not shaped like a catalog lists nothing.
  *
  * @param indexV2 - The parsed, signature-verified `index-v2.json` (object|null)
- * @param marketplaceAssets - From `readMarketplaceSignedShas`: `name@version` to `{assetName: sha256}`, for every version of the signed marketplace head (Map)
+ * @param marketplace - From `readMarketplaceSignedShas`: `{assets, stable}`: `name@version` to `{assetName: sha256}` for every version of the signed marketplace head, and `kind:name` to the version
+ *   the head points `stable` at (object)
  * @returns `{plugins, skills, versions, names}`: Maps of name to `{version, assets}` for the versions of the static catalog, `kind:name@version` to the `Map` of
  *   asset name to sha256 of every signed version, and the Set of `kind:name` of everything signed (object)
  */
-export function signedShaIndex(indexV2, marketplaceAssets = new Map()) {
+export function signedShaIndex(indexV2, marketplace = {}) {
+  const marketplaceAssets = marketplace instanceof Map ? marketplace : marketplace.assets ?? new Map();
+  const headStable = marketplace instanceof Map ? new Map() : marketplace.stable ?? new Map();
   const plugins = new Map();
   const skills = new Map();
   const versions = new Map();
@@ -73,6 +78,17 @@ export function signedShaIndex(indexV2, marketplaceAssets = new Map()) {
   };
   collect(plugins, indexV2?.plugins, "plugin");
   collect(skills, indexV2?.skills, "skill");
+  // The version a refused plugin falls back to: the static catalog can be replayed (an older `index-v2.json` is validly signed and has no expiry), the signed head
+  // cannot (it expires and its `seq` only grows), so a version that the head points `stable` at is never replaced by an older one of the static catalog.
+  for (const [name, entry] of plugins) {
+    const pointed = headStable.get(`plugin:${name}`);
+    if (typeof pointed === "string" && versions.has(`plugin:${name}@${pointed}`) && compareGraphrtVersions(pointed, entry.version) > 0) plugins.set(name, { version: pointed, assets: Object.fromEntries(versions.get(`plugin:${name}@${pointed}`)) });
+  }
+  for (const [key, pointed] of headStable) {
+    const [kind, ...rest] = key.split(":");
+    const name = rest.join(":");
+    if (kind === "plugin" && typeof pointed === "string" && !plugins.has(name) && versions.has(`plugin:${name}@${pointed}`)) plugins.set(name, { version: pointed, assets: Object.fromEntries(versions.get(`plugin:${name}@${pointed}`)) });
+  }
   return { plugins, skills, versions, names };
 }
 

@@ -240,7 +240,7 @@ function readSignedMarketplaceShas(workDirectory) {
 
 /** Whether any plugin release tag exists on GitHub: a catalog release that is missing while they do is a deleted one, not a first run. */
 function anyPluginReleaseTag() {
-  const refs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/`, "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
+  const refs = runGhIdempotent(["api", `repos/${RELEASE_REPOSITORY}/git/matching-refs/tags/`, "--paginate", "--jq", ".[].ref"]).stdout.split("\n").filter(Boolean);
   return refs.some((ref) => /-v\d/.test(ref));
 }
 
@@ -258,7 +258,7 @@ function loadSignedReferenceWithoutCatalog(outputDirectory) {
     if (anyPluginReleaseTag()) throw new Error(`the ${CATALOG_TAG} release is missing and so is a readable signed marketplace head (${String(error.message).slice(0, 200)}); plugin releases exist, so this is not a first run, and nothing is listed from an existing release without a signed reference`);
     return null;
   }
-  if (marketplaceShas.size === 0 && !anyPluginReleaseTag()) return null;
+  if (marketplaceShas.assets.size === 0 && !anyPluginReleaseTag()) return null;
   console.error(`warning: the ${CATALOG_TAG} release is missing; the signed marketplace head is the reference for existing releases in this run`);
   return signedShaIndex(null, marketplaceShas);
 }
@@ -883,6 +883,9 @@ async function main() {
   }
   const published = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);
   const { skipped } = published;
+  // What the tests left out (a plugin whose tests fail): the only skips that are a decision of the repository. The skips of community plugins and skills are not on this
+  // list: a refused or tampered release ends there too, and that is a loss, not a decision.
+  const heldByTests = skipped.map(({ name }) => name);
   const { stable: unfiltered, prereleases } = splitPrereleases(published.released, options.outputDirectory);
   // Yanked versions (marketplace-state.json) are not listed in the static catalog either.
   const { kept: released, withheld } = withholdYankedFromStaticCatalog(unfiltered, readMarketplaceState(), COMMUNITY_SOURCE);
@@ -900,19 +903,27 @@ async function main() {
     annotateSkipped("community plugin", community.skipped);
     annotateSkipped("skill", skills.skipped);
   }
-  // The catalog never loses a plugin or skill of the signed references, whatever the reason (a refused release, a deleted one, a replaced asset): stop before anything
-  // is signed or uploaded. The plugin releases on GitHub are done by now; the exit code tells the workflow to leave the catalog alone but still apply a yank to the head.
-  const catalogLoss = findCatalogLoss({ outputDirectory: options.outputDirectory, released, skills, withheld: [...withheld, ...communityListed.withheld], skipped });
-  if (catalogLoss.length > 0) {
-    console.log(`::error title=the catalog is not signed or uploaded::it would lose ${catalogLoss.join(", ")}, which the signed catalog lists (an existing release was refused, replaced or deleted; restore it, or its signed bytes, and run again)`);
-    console.error(`publish-plugins: the catalog is not signed or uploaded: it would lose ${catalogLoss.join(", ")}`);
+  const catalogDirectory = join(options.outputDirectory, "catalog");
+  mkdirSync(catalogDirectory, { recursive: true });
+  // The catalog never loses a plugin or skill of the signed references, whatever the reason (a refused release, a deleted one, a replaced asset, a community plugin or a skill
+  // dropped on the way): checked on the final index, right before it is signed, so that nothing is signed or uploaded. The plugin releases on GitHub are done by now; the
+  // exit code tells the workflow to leave the catalog alone but still apply a yank to the head.
+  const withheldNames = [...withheld, ...communityListed.withheld];
+  const signIndexes = (indexes) => {
+    const catalogLoss = findCatalogLoss({ outputDirectory: options.outputDirectory, indexV2: indexes[0].catalog, withheld: withheldNames, heldByTests });
+    if (catalogLoss.length > 0) throw new CatalogLossError(catalogLoss);
+    return signCatalogIndexes(indexes, { dryRun: options.dryRun });
+  };
+  let catalogFiles;
+  try {
+    catalogFiles = writeCatalogFiles(catalogDirectory, released, { signIndexes, releasedSkills: skills.released, prereleasePlugins: prereleases });
+  } catch (error) {
+    if (!(error instanceof CatalogLossError)) throw error;
+    console.log(`::error title=the catalog is not signed or uploaded::it would lose ${error.lost.join(", ")}, which the signed catalog lists (an existing release was refused, replaced or deleted, or a community plugin or skill was dropped; restore it, or its signed bytes, or remove it from the repository by a commit, and run again)`);
+    console.error(`publish-plugins: the catalog is not signed or uploaded: it would lose ${error.lost.join(", ")}`);
     process.exitCode = CATALOG_LOSS_EXIT_CODE;
     return;
   }
-  const catalogDirectory = join(options.outputDirectory, "catalog");
-  mkdirSync(catalogDirectory, { recursive: true });
-  const signIndexes = (indexes) => signCatalogIndexes(indexes, { dryRun: options.dryRun });
-  const catalogFiles = writeCatalogFiles(catalogDirectory, released, { signIndexes, releasedSkills: skills.released, prereleasePlugins: prereleases });
   skipped.push(...catalogFiles.skipped);
   const droppedNames = new Set(catalogFiles.skipped.map(({ name }) => name));
   const listed = released.filter(({ catalogEntry }) => !droppedNames.has(catalogEntry.name));
@@ -936,17 +947,24 @@ const REFUSED_RELEASE_EXIT_CODE = 3;
 // The catalog would lose a signed plugin or skill: it is not signed or uploaded, the run ends red, and a yank of the same run still reaches the head (release.yml).
 const CATALOG_LOSS_EXIT_CODE = 4;
 
+class CatalogLossError extends Error {
+  constructor(lost) {
+    super(`the catalog would lose ${lost.join(", ")}`);
+    this.lost = lost;
+  }
+}
+
 /**
  * What the catalog about to be signed would lose from the signed references (scripts/lib/signed-catalog.mjs `lostSignedEntries`), minus what was left out on purpose:
- * a yanked or malware version, a skipped entry, and what this repository no longer has.
+ * a yanked or malware version, a plugin whose tests fail, and what this repository no longer has.
  *
+ * @param input.indexV2 - The final `index-v2.json` about to be signed (object)
  * @returns `["plugin alpha", ...]` (string[])
  */
-function findCatalogLoss({ outputDirectory, released, skills, withheld, skipped }) {
-  const listed = new Set([...released.map(({ catalogEntry }) => `plugin:${catalogEntry.name}`), ...skills.released.map(({ name }) => `skill:${name}`)]);
+function findCatalogLoss({ outputDirectory, indexV2, withheld, heldByTests }) {
+  const listed = new Set([...(indexV2.plugins ?? []).map(({ name }) => `plugin:${name}`), ...(indexV2.skills ?? []).map(({ name }) => `skill:${name}`)]);
   const inRepository = new Set([...listPluginNames().map((name) => `plugin:${name}`), ...Object.keys(readCommunityPlugins()).map((name) => `plugin:${name}`), ...listSkillNames().map((name) => `skill:${name}`)]);
-  const onPurpose = new Set(withheld.map((entry) => `plugin:${entry.slice(0, entry.lastIndexOf("@"))}`));
-  for (const { name, kind } of skipped) onPurpose.add(`${kind === "skill" ? "skill" : "plugin"}:${name}`);
+  const onPurpose = new Set([...withheld.map((entry) => `plugin:${entry.slice(0, entry.lastIndexOf("@"))}`), ...heldByTests.map((name) => `plugin:${name}`)]);
   const state = readMarketplaceState();
   const isYanked = (kind, name, version) => kind === "plugin" && Boolean(state?.plugins?.[name]?.yanked?.[version]);
   return releaseGuard(outputDirectory).lostSigned({ listed, inRepository, onPurpose, isYanked, isPrerelease: isPrereleaseVersion });

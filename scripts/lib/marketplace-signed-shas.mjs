@@ -29,7 +29,7 @@ async function readStatementWithRetry(ctx, head, name, version) {
 
 /**
 
- * @returns A Map of `name@version` to `{assetName: sha256}` of the tarballs its statement lists (the tarball's and the platforms') (Promise<Map>)
+ * @returns `{assets, stable}`: `assets` maps `name@version` to `{assetName: sha256}` of the tarballs its statement lists (the tarball's and the platforms'), `stable` maps `kind:name` to the version the signed head points `stable` at (or null) (Promise<object>)
  */
 export async function readMarketplaceSignedShas(options) {
   const ctx = createContext(options);
@@ -47,7 +47,9 @@ export async function readMarketplaceSignedShas(options) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, wanted.length) }, worker));
-  return shas;
+  const stable = {};
+  for (const [kind, section] of [["plugin", head.plugins], ["skill", head.skills]]) for (const [name, entry] of Object.entries(section ?? {})) stable[`${kind}:${name}`] = typeof entry?.stable === "string" ? entry.stable : null;
+  return { assets: shas, stable };
 }
 
 /**
@@ -56,7 +58,7 @@ export async function readMarketplaceSignedShas(options) {
  *
  * @param baseUrl - The marketplace base URL (string, default the live one)
  * @param workDirectory - Where the minisign check keeps its temporary files (string)
- * @returns `name@version` to `{assetName: sha256}`, from the signed head and statements (Map)
+ * @returns `{assets: Map, stable: Map}`: `name@version` to `{assetName: sha256}`, and `kind:name` to the version the signed head points `stable` at (object)
  * @throws Error - When the head or a statement cannot be read or does not verify
  */
 export function readMarketplaceSignedShasSync({ baseUrl, workDirectory }) {
@@ -65,13 +67,14 @@ export function readMarketplaceSignedShasSync({ baseUrl, workDirectory }) {
     env: { ...process.env, ...(baseUrl ? { GRAPHRT_MARKETPLACE_BASE_URL: baseUrl } : {}), GRAPHRT_SIGNED_SHAS_WORKDIR: workDirectory },
   });
   if (result.error || result.status !== 0) throw new Error(`the signed marketplace head cannot be read (${(result.error?.message ?? result.stderr ?? "").trim().slice(0, 300)})`);
-  return new Map(Object.entries(JSON.parse(result.stdout)));
+  const parsed = JSON.parse(result.stdout);
+  return { assets: new Map(Object.entries(parsed.assets ?? {})), stable: new Map(Object.entries(parsed.stable ?? {})) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const shas = await readMarketplaceSignedShas({ ...(process.env.GRAPHRT_MARKETPLACE_BASE_URL ? { baseUrl: process.env.GRAPHRT_MARKETPLACE_BASE_URL } : {}), workDirectory: process.env.GRAPHRT_SIGNED_SHAS_WORKDIR });
-    process.stdout.write(JSON.stringify(Object.fromEntries(shas)));
+    process.stdout.write(JSON.stringify({ assets: Object.fromEntries(shas.assets), stable: shas.stable }));
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

@@ -118,3 +118,8 @@ test("an existing release that was refused (exit code 3) does not stop the marke
   assert.match(publishScript, /const REFUSED_RELEASE_EXIT_CODE = 3;/);
   assert.match(publishScript, /const CATALOG_LOSS_EXIT_CODE = 4;/);
 });
+
+test("the tag listing that tells a first run from a deleted catalog reads every page of tags (F1 follow-up)", () => {
+  const publishScript = readFileSync(join(REPO_ROOT, "scripts", "publish-plugins.mjs"), "utf8");
+  assert.match(publishScript, /matching-refs\/tags\/`, "--paginate", "--jq"/);
+});
