@@ -66,9 +66,11 @@ jobs:
             base="$PR_BASE_SHA"; head="$PR_HEAD_SHA"; number="$PR_NUMBER"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
-          gh api "repos/$REPOSITORY/compare/$base...$head" --paginate --jq '.files[].filename' > "$data/changed.txt"
-          if [ "$(wc -l < "$data/changed.txt")" -ge 300 ]; then echo "too many files to read the change as data"; exit 1; fi
-          if ! grep -qx 'marketplace-auto-yanks.json' "$data/changed.txt"; then
+          # One JSON object per file: a renamed file has its NEW name in `filename` and the old one in `previous_filename`, and a removed one has the
+          # status `removed`, so all three are read (a rename of marketplace-auto-yanks.json would otherwise look like a change of another file).
+          gh api "repos/$REPOSITORY/compare/$base...$head" --paginate --jq '.files[] | {filename, previous_filename, status}' > "$data/changed.ndjson"
+          if [ "$(wc -l < "$data/changed.ndjson")" -ge 300 ]; then echo "too many files to read the change as data"; exit 1; fi
+          if ! grep -q 'marketplace-auto-yanks.json' "$data/changed.ndjson"; then
             echo "touches=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -83,6 +85,14 @@ jobs:
           fetch() { # ref path out
             if ! gh api "repos/$REPOSITORY/contents/$2?ref=$1" --jq '.content' 2>/dev/null | base64 -d > "$3"; then rm -f "$3"; fi
           }
+          # The mode of the file in the root tree of a commit (empty when it is not there): 100644 is a regular file; a symlink, an executable or a
+          # submodule is not. Read through the API, never by checking the commit out.
+          mode_of() { # commit
+            tree="$(gh api "repos/$REPOSITORY/git/commits/$1" --jq .tree.sha)"
+            gh api "repos/$REPOSITORY/git/trees/$tree" --jq '.tree[] | select(.path == "marketplace-auto-yanks.json") | .mode'
+          }
+          mode_of "$base" > "$data/base-mode.txt"
+          mode_of "$head" > "$data/new-mode.txt"
           fetch "$base" marketplace-auto-yanks.json "$data/base.json"
           fetch "$head" marketplace-auto-yanks.json "$data/new.json"
           fetch "$base" yank-suppressions.json "$data/base-suppressions.json"
@@ -90,9 +100,11 @@ jobs:
           created="$PR_CREATED_AT"
           if [ -z "$created" ]; then created="$(gh api "repos/$REPOSITORY/pulls/$number" --jq .created_at)"; fi
           echo "$created" > "$data/created-at.txt"
-          # An approving review of a person who can write to the repository (maintain or admin).
+          # An approving review of a person who can write to the repository (maintain or admin), **of the pull request's current head**: an
+          # approval of an earlier commit does not count.
+          pr_head="$(gh api "repos/$REPOSITORY/pulls/$number" --jq .head.sha)"
           approved=false
-          for login in $(gh api "repos/$REPOSITORY/pulls/$number/reviews" --paginate --jq '.[] | select(.state == "APPROVED") | .user.login' | sort -u); do
+          for login in $(gh api "repos/$REPOSITORY/pulls/$number/reviews" --paginate --jq ".[] | select(.state == \"APPROVED\" and .commit_id == \"$pr_head\") | .user.login" | sort -u); do
             permission="$(gh api "repos/$REPOSITORY/collaborators/$login/permission" --jq .permission 2>/dev/null || echo none)"
             if [ "$permission" = "admin" ] || [ "$permission" = "maintain" ]; then approved=true; fi
           done
@@ -108,6 +120,6 @@ jobs:
           NUMBER: ${{ steps.gather.outputs.number }}
         run: |
           data="$RUNNER_TEMP/yank-data"
-          node scripts/check-auto-yank.mjs --changed-files "$data/changed.txt" --base-file "$data/base.json" --new-file "$data/new.json" \
+          node scripts/check-auto-yank.mjs --changed-files "$data/changed.ndjson" --base-mode "$(cat "$data/base-mode.txt")" --new-mode "$(cat "$data/new-mode.txt")" --base-file "$data/base.json" --new-file "$data/new.json" \
             --base-suppressions "$data/base-suppressions.json" --new-suppressions "$data/new-suppressions.json" \
             --pull-request "$NUMBER" --pull-request-created-at "$(cat "$data/created-at.txt")" --approved "$(cat "$data/approved.txt")"

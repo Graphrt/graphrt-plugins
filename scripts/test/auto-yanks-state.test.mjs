@@ -124,3 +124,98 @@ test("a community version yanked as malware is not in the static catalog, one wi
     assert.deepEqual(withholdMalwareFromCommunity([community("acme", "1.0.0")], readMarketplaceState(statePath, auto)).withheld, ["acme@1.0.0"]);
   });
 });
+
+// ---- the review of PR 204: an automatic entry can never stop the signing ----
+
+test("a person's pin on a version the automatic path yanked as malware: the yank wins, the pin is let go with an error, the head is signed; a person's own yank on a pinned version is still an error", () => {
+  for (const channel of ["stable", "beta"]) {
+    const version = channel === "stable" ? "1.0.0" : "1.1.0-beta.1";
+    withFiles({ plugins: { acme: { [channel]: version } } }, { schema: 1, plugins: { acme: { [version]: REASON } } }, ({ state, auto, log }) => {
+      const published = head({ acme: entry(["1.0.0", "1.1.0", "1.1.0-beta.1", "1.2.0-beta.1"], "1.1.0", "1.2.0-beta.1") });
+      const applied = applyMarketplaceState(published, readMarketplaceState(state, auto));
+      assert.equal(applied.plugins.acme.yanked[version], REASON);
+      assert.notEqual(applied.plugins.acme[channel], version, `${channel} does not stay on the yanked version`);
+      assert.ok(log.some((line) => /pin .* is yanked as malware by the automatic path/.test(line)), channel);
+    });
+  }
+  // The pointer moves to the newest version of the channel that is not yanked, or to nothing.
+  withFiles({ plugins: { acme: { stable: "1.1.0" } } }, { schema: 1, plugins: { acme: { "1.1.0": REASON, "1.0.0": REASON } } }, ({ state, auto }) => {
+    assert.equal(applyMarketplaceState(head({ acme: entry(["1.0.0", "1.1.0"], "1.1.0") }), readMarketplaceState(state, auto)).plugins.acme.stable, null);
+  });
+  // A person's own yank on the pinned version still throws: the conflict is visible in that pull request.
+  withFiles({ plugins: { acme: { stable: "1.0.0", yanked: { "1.0.0": "a person says so" } } } }, { schema: 1, plugins: {} }, ({ state, auto }) => {
+    assert.throws(() => applyMarketplaceState(head({ acme: entry(["1.0.0"], "1.0.0") }), readMarketplaceState(state, auto)), /1\.0\.0 is yanked/);
+  });
+  // The person and the automatic path both yank the same version: the person's reason is kept, and so a pin on it is the person's conflict.
+  withFiles({ plugins: { acme: { stable: "1.0.0", yanked: { "1.0.0": "a person says so" } } } }, { schema: 1, plugins: { acme: { "1.0.0": REASON } } }, ({ state, auto }) => {
+    assert.throws(() => applyMarketplaceState(head({ acme: entry(["1.0.0"], "1.0.0") }), readMarketplaceState(state, auto)), /1\.0\.0 is yanked/);
+  });
+});
+
+test("whatever the automatic file says, the head is signed: a generated mix of names, versions, reasons and human pins never throws", () => {
+  let seed = 20261208;
+  const random = (count) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed % count;
+  };
+  const pick = (list) => list[random(list.length)];
+  const names = ["acme", "beta", "gamma", "ghost", "constructor", "__proto__", "toString", "hasOwnProperty", "Bad Name", "", "official-plugin", "x".repeat(80)];
+  const versions = ["1.0.0", "1.1.0", "2.0.0-beta.1", "9.9.9", "not-a-version", "", "1.0", "constructor", "__proto__"];
+  const reasons = [REASON, `${REASON} (+3 more)`, "free text", "", null, 5, [], {}, "security:malware: osv MAL-1 in a@1.0.0\nsecond line", `${REASON} and more`];
+  const published = head({ acme: entry(["1.0.0", "1.1.0", "2.0.0-beta.1"], "1.1.0", "2.0.0-beta.1"), beta: entry(["1.0.0", "2.0.0"], "2.0.0"), "official-plugin": entry(["1.0.0", "2.0.0"], "2.0.0") });
+  let yankedSomething = 0;
+  for (let round = 0; round < 3000; round += 1) {
+    const plugins = {};
+    for (let index = 0; index < 1 + random(6); index += 1) {
+      const name = pick(names);
+      // Own properties only (a name such as `constructor` or `__proto__` is a key like any other, as in JSON.parse).
+      if (!Object.hasOwn(plugins, name)) Object.defineProperty(plugins, name, { value: {}, enumerable: true, writable: true, configurable: true });
+      const entryOf = plugins[name];
+      entryOf[pick(versions)] = pick(reasons);
+      if (random(4) === 0) entryOf[pick(versions)] = pick(reasons);
+    }
+    const autoFile = pick([{ schema: 1, plugins }, { schema: 1, plugins }, { schema: 1, plugins }, { schema: 2, plugins }, { plugins }, [], "text", null]);
+    // A human state that is valid and has pins, a deprecation and yanks of its own on other versions.
+    const human = pick([
+      { plugins: {} },
+      { plugins: { acme: { stable: "1.0.0" } } },
+      { plugins: { acme: { stable: "1.1.0", beta: "2.0.0-beta.1" }, beta: { stable: "1.0.0" } } },
+      { plugins: { acme: { yanked: { "1.0.0": "a person says so" }, deprecated: "use beta" }, beta: { beta: null } } },
+      { plugins: { "official-plugin": { stable: "1.0.0" } } },
+    ]);
+    withFiles(human, autoFile === null ? undefined : typeof autoFile === "string" ? autoFile : JSON.stringify(autoFile), ({ state, auto }) => {
+      const merged = readMarketplaceState(state, auto, new Set(["official-plugin"]));
+      const applied = applyMarketplaceState(published, merged);
+      for (const name of ["acme", "beta"]) {
+        for (const channel of ["stable", "beta"]) {
+          const pointer = applied.plugins[name][channel];
+          assert.ok(pointer === null || !applied.plugins[name].yanked[pointer], `${name} ${channel} points at the yanked ${pointer}`);
+        }
+      }
+      assert.deepEqual(applied.plugins["official-plugin"].yanked, {}, "a first-party plugin is never yanked by the automatic file");
+      yankedSomething += Object.values(applied.plugins).filter((item) => Object.values(item.yanked).some((reason) => reason === REASON)).length;
+    });
+  }
+  assert.ok(yankedSomething > 100, "the generated files did yank, so the property was tried on real yanks");
+  assert.equal(Object.hasOwn(Object, "1.0.0"), false, "a name such as constructor never writes a property on a global object");
+  assert.equal(Object.hasOwn(Object.prototype, "1.0.0"), false);
+});
+
+test("the reader takes at most 1000 entries and summarises what it ignores; a byte order mark is dropped; a first-party name is refused", () => {
+  const many = Object.fromEntries(Array.from({ length: 1500 }, (_, index) => [`p${index}`, { "1.0.0": REASON }]));
+  withFiles({ plugins: {} }, { schema: 1, plugins: many }, ({ state, auto, log }) => {
+    const merged = readMarketplaceState(state, auto, new Set());
+    assert.equal(Object.keys(merged.plugins).length, 1000);
+    assert.ok(log.length <= 7, `${log.length} lines, not one per ignored entry`);
+    assert.ok(log.some((line) => /500 more entries ignored|more than 1000 entries/.test(line)));
+  });
+  withFiles({ plugins: {} }, `﻿${JSON.stringify({ schema: 1, plugins: { acme: { "1.0.0": REASON }, official: { "1.0.0": REASON } } })}`, ({ state, auto, log }) => {
+    const merged = readMarketplaceState(state, auto, new Set(["official"]));
+    assert.deepEqual(Object.keys(merged.plugins), ["acme"]);
+    assert.ok(log.some((line) => /official is a first-party plugin/.test(line)));
+  });
+  // The real reader, with the repository's own plugin names, refuses a first-party name too.
+  withFiles({ plugins: {} }, { schema: 1, plugins: { todoist: { "0.2.0": REASON } } }, ({ state, auto }) => {
+    assert.equal(readMarketplaceState(state, auto).plugins.todoist, undefined);
+  });
+});

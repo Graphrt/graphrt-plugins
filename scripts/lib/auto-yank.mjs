@@ -116,9 +116,15 @@ export async function readTarball(ctx, statement) {
   return { bytes, sha256: entry.sha256 };
 }
 
+/** JSON with a byte order mark in front is still JSON (npm reads it). */
+const parseJson = (buffer) => JSON.parse(buffer.toString("utf8").replace(/^\uFEFF/, ""));
+
 /**
- * The `name@version` of every npm package a tarball ships: from the `package.json` of each directory under `node_modules/` and from the
- * `package-lock.json` entries, the union of both. A name or version that is not of npm's shape is not asked about, and counted.
+ * The `name@version` of every npm package a tarball ships: from the `package.json` of each directory under `node_modules/` (what is
+ * installed) and from the `package-lock.json` entries that `npm ci --omit=dev` installs, the union of both. A lock entry that is
+ * `dev`, `optional`, `peer` or a link is not counted as installed: it is installed only if its directory is in the tarball, and then
+ * the installed tree has it. A name or version that is not of npm's shape, or a file that is not JSON, is not asked about and is counted in
+ * `skipped`, which the caller reports as "could not be checked" (a package that hides in a file that cannot be read must not look checked).
  *
  * @returns `{packages: string[], skipped: number}` (object)
  */
@@ -140,16 +146,17 @@ export function packagesOfTarball(bytes) {
       // node_modules/<name>/package.json or node_modules/@scope/<name>/package.json, and nothing deeper (a file inside a package is not one).
       if (!((rest.length === 2 && !rest[0].startsWith("@")) || (rest.length === 3 && rest[0].startsWith("@")))) continue;
       try {
-        const manifest = JSON.parse(entry.content.toString("utf8"));
+        const manifest = parseJson(entry.content);
         add(manifest.name, manifest.version);
       } catch {
         skipped += 1;
       }
     } else if (last === "package-lock.json" && parts.length === 2) {
       try {
-        const lock = JSON.parse(entry.content.toString("utf8"));
+        const lock = parseJson(entry.content);
         for (const [path, info] of Object.entries(lock.packages ?? {})) {
           if (path === "" || !path.includes("node_modules/")) continue;
+          if (info?.dev === true || info?.optional === true || info?.peer === true || info?.devOptional === true || info?.link === true) continue;
           add(info.name ?? path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length), info.version);
         }
       } catch {
@@ -190,25 +197,41 @@ async function osvVulnerability(ctx, id) {
   }
 }
 
+/** A package that was found clean is not asked about again for this long (the workflow only; the check always asks). */
+export const CLEAN_CACHE_MS = 30 * 60_000;
+
 /**
  * The `MAL-*` advisories that osv.dev has for these npm packages now: each one read as a record, not withdrawn, naming that package in the
- * npm ecosystem. Any failure throws SourceUnavailable (no action).
+ * npm ecosystem. Any failure throws SourceUnavailable (no action). With a `cacheDirectory` a package that was found clean less than
+ * CLEAN_CACHE_MS ago is not asked about again, so the volume of questions to osv.dev follows the number of distinct packages, not of
+ * versions times ticks; a package with an advisory is never cached.
  *
  * @returns `[{id, package, published}]` sorted (object[])
  */
-export async function malwareAdvisories(ctx, packages) {
+export async function malwareAdvisories(ctx, packages, { cacheDirectory = null } = {}) {
+  const cachePath = cacheDirectory ? join(cacheDirectory, "osv-clean.json") : null;
+  let clean = {};
+  if (cachePath && existsSync(cachePath)) {
+    try {
+      clean = JSON.parse(readFileSync(cachePath, "utf8"));
+    } catch {
+      clean = {};
+    }
+  }
+  const now = ctx.now.getTime();
+  const toAsk = packages.filter((spec) => !(Number.isFinite(clean[spec]) && now - clean[spec] >= 0 && now - clean[spec] < CLEAN_CACHE_MS));
   const hits = new Map();
-  for (let start = 0; start < packages.length; start += QUERY_CHUNK) {
-    const chunk = packages.slice(start, start + QUERY_CHUNK);
+  for (let start = 0; start < toAsk.length; start += QUERY_CHUNK) {
+    const chunk = toAsk.slice(start, start + QUERY_CHUNK);
     const queries = chunk.map((spec) => ({ package: { name: spec.slice(0, spec.lastIndexOf("@")), ecosystem: "npm" }, version: spec.slice(spec.lastIndexOf("@") + 1) }));
     const answer = await osvPost(ctx, { queries });
     if (!Array.isArray(answer?.results) || answer.results.length !== chunk.length) throw new SourceUnavailable("osv.dev: the answer does not match the question");
     answer.results.forEach((result, index) => {
-      for (const vulnerability of result?.vulns ?? []) {
-        if (typeof vulnerability?.id === "string" && vulnerability.id.startsWith("MAL-")) {
-          if (!hits.has(vulnerability.id)) hits.set(vulnerability.id, new Set());
-          hits.get(vulnerability.id).add(chunk[index]);
-        }
+      const ids = (result?.vulns ?? []).map((vulnerability) => vulnerability?.id).filter((id) => typeof id === "string" && id.startsWith("MAL-"));
+      if (ids.length === 0) clean[chunk[index]] = now;
+      for (const id of ids) {
+        if (!hits.has(id)) hits.set(id, new Set());
+        hits.get(id).add(chunk[index]);
       }
     });
   }
@@ -217,14 +240,24 @@ export async function malwareAdvisories(ctx, packages) {
     const record = await osvVulnerability(ctx, id);
     if (record?.id !== id) throw new SourceUnavailable("osv.dev: an advisory answer is about another id");
     // A withdrawn advisory is not evidence: the record says so with a `withdrawn` time.
-    if (record.withdrawn) continue;
+    if (record.withdrawn) {
+      for (const spec of specs) clean[spec] = now;
+      continue;
+    }
     const published = Date.parse(record.published);
     if (!Number.isFinite(published)) continue;
     for (const spec of [...specs].sort()) {
       const name = spec.slice(0, spec.lastIndexOf("@"));
       const names = (record.affected ?? []).filter((affected) => affected?.package?.ecosystem === "npm").map((affected) => affected.package.name);
       if (names.includes(name)) advisories.push({ id, package: spec, published: record.published });
+      else clean[spec] = now;
     }
+  }
+  if (cachePath) {
+    const fresh = Object.fromEntries(Object.entries(clean).filter(([, at]) => Number.isFinite(at) && now - at < CLEAN_CACHE_MS * 4));
+    for (const { package: spec } of advisories) delete fresh[spec];
+    mkdirSync(cacheDirectory, { recursive: true });
+    writeFileSync(cachePath, JSON.stringify(fresh));
   }
   return advisories;
 }
@@ -249,77 +282,119 @@ export function readSuppressions(filePath) {
 }
 
 /**
- * The evidence for one published third-party version: the packages from its tarball (checked against the signed statement), the live
- * advisories, the age gate and the suppressions. The package list is kept by tarball sha256 in `cacheDirectory` when one is given
- * (an immutable key): an optimisation of the workflow, never used by the check.
+ * The packages one published version ships: the statement verified and matched to the head, the tarball matched to the statement, the list
+ * read from the tarball. Kept by tarball sha256 in `cacheDirectory` when one is given (an immutable key): an optimisation of the workflow,
+ * never used by the check.
  *
- * @returns `{state: "candidate", evidence, sha256}`, `{state: "clean"|"waiting"|"suppressed", ...}` (object)
+ * @returns `{source, sha256, packages, skipped}` (object)
  * @throws SourceUnavailable - A source did not answer: no action
  * @throws Error - A signature, a hash or a limit that does not hold: the version cannot be checked
  */
-export async function evidenceFor(ctx, head, name, version, { suppressions = [], firstSeenAt = null, cacheDirectory = null, opening = false } = {}) {
+export async function packagesOfVersion(ctx, head, name, version, { cacheDirectory = null } = {}) {
   const statement = await readStatement(ctx, head, name, version);
   const entry = statement.entry ?? {};
-  let packages;
   const cachePath = cacheDirectory && SHA256.test(entry.sha256 ?? "") ? join(cacheDirectory, `${entry.sha256}.json`) : null;
+  let listed = null;
   if (cachePath && existsSync(cachePath)) {
-    packages = JSON.parse(readFileSync(cachePath, "utf8")).packages;
-  } else {
-    const tarball = await readTarball(ctx, statement);
-    packages = packagesOfTarball(tarball.bytes).packages;
-    if (cachePath) {
-      mkdirSync(cacheDirectory, { recursive: true });
-      writeFileSync(cachePath, JSON.stringify({ packages }));
+    try {
+      const cached = JSON.parse(readFileSync(cachePath, "utf8"));
+      if (Array.isArray(cached.packages)) listed = { packages: cached.packages, skipped: Number.isInteger(cached.skipped) ? cached.skipped : 0 };
+    } catch {
+      listed = null;
     }
   }
-  const advisories = await malwareAdvisories(ctx, packages);
-  if (advisories.length === 0) return { state: "clean", source: entry.source ?? null, packages: packages.length, sha256: entry.sha256 };
-  const live = advisories.filter((advisory) => !suppressions.some((item) => item.plugin === name && item.version === version && item.advisory === advisory.id));
-  if (live.length === 0) return { state: "suppressed", source: entry.source ?? null, sha256: entry.sha256 };
-  const old = live.filter((advisory) => advisoryIsOldEnough(advisory.published, ctx.now, firstSeenAt, { opening }));
-  if (old.length === 0) return { state: "waiting", source: entry.source ?? null, evidence: live, sha256: entry.sha256 };
-  return { state: "candidate", source: entry.source ?? null, evidence: old, reason: autoYankReason(old.map(({ id, package: spec }) => ({ id, package: spec }))), sha256: entry.sha256 };
+  if (!listed) {
+    const tarball = await readTarball(ctx, statement);
+    listed = packagesOfTarball(tarball.bytes);
+    if (cachePath) {
+      mkdirSync(cacheDirectory, { recursive: true });
+      writeFileSync(cachePath, JSON.stringify(listed));
+    }
+  }
+  return { source: entry.source ?? null, sha256: entry.sha256, packages: listed.packages, skipped: listed.skipped };
 }
 
 /**
- * The inventory of the head by origin, and the candidates. A version that cannot be checked is listed with its reason (coverage), not
- * skipped silently.
+ * What the advisories of a version's packages make of it: nothing (`clean`), only suppressed advisories (`suppressed`), advisories that are
+ * too young (`waiting`), or a `candidate` with its template reason. `partial` says how many entries of the tarball could not be read.
+ */
+export function judgeVersion(version, advisories, { name, suppressions = [], firstSeenAt = null, opening = false, now }) {
+  const base = { source: version.source, sha256: version.sha256, partial: version.skipped };
+  const own = new Set(version.packages);
+  const mine = advisories.filter((advisory) => own.has(advisory.package));
+  if (mine.length === 0) return { state: "clean", ...base, packages: version.packages.length };
+  const live = mine.filter((advisory) => !suppressions.some((item) => item.plugin === name && item.version === version.version && item.advisory === advisory.id));
+  if (live.length === 0) return { state: "suppressed", ...base };
+  const old = live.filter((advisory) => advisoryIsOldEnough(advisory.published, now, firstSeenAt, { opening }));
+  if (old.length === 0) return { state: "waiting", ...base, evidence: live };
+  return { state: "candidate", ...base, evidence: old, reason: autoYankReason(old.map(({ id, package: spec }) => ({ id, package: spec }))) };
+}
+
+/**
+ * The evidence for one published version, recomputed from nothing: the packages from its tarball, the live advisories (always asked, never
+ * from a cache), the age gate and the suppressions. This is what the check uses.
+ *
+ * @returns `{state, ...}` as judgeVersion (object)
+ * @throws SourceUnavailable - A source did not answer: no action
+ * @throws Error - A signature, a hash or a limit that does not hold
+ */
+export async function evidenceFor(ctx, head, name, version, { suppressions = [], firstSeenAt = null, opening = false } = {}) {
+  const listed = await packagesOfVersion(ctx, head, name, version);
+  const advisories = await malwareAdvisories(ctx, listed.packages);
+  return judgeVersion({ ...listed, version }, advisories, { name, suppressions, firstSeenAt, opening, now: ctx.now });
+}
+
+/**
+ * The inventory of the head by origin, and the candidates, in three phases: the packages of every version (statements, tarballs, a cache by
+ * sha256), one set of distinct packages asked about at osv.dev (a cache of what was clean a moment ago), then the judgement per version. A
+ * version that cannot be checked is listed with its reason (coverage), not skipped silently; one whose tarball has entries that could not
+ * be read is listed too, because a package could hide in them.
  *
  * @param options.alreadyYanked - `Set` of `name@version` that is yanked in the head or the state (Set<string>)
  * @returns `{inventory, candidates, alerts}` (object)
  */
-export async function scanHead(ctx, head, { suppressions = [], alreadyYanked = new Set(), cacheDirectory = null, official = (name) => false, log = () => {} } = {}) {
+export async function scanHead(ctx, head, { suppressions = [], alreadyYanked = new Set(), cacheDirectory = null, official = () => false, log = () => {} } = {}) {
   const inventory = { official: { published: 0, checked: 0 }, thirdParty: { published: 0, checked: 0 }, unchecked: [], notLookedAt: [] };
   const candidates = [];
   const alerts = [];
+  const listed = [];
   for (const [name, entry] of Object.entries(head.plugins ?? {}).sort((left, right) => (left[0] < right[0] ? -1 : 1))) {
     for (const version of Object.keys(entry.statements ?? {}).sort()) {
       const key = `${name}@${version}`;
       const isOfficial = official(name);
-      const bucket = isOfficial ? inventory.official : inventory.thirdParty;
-      bucket.published += 1;
-      let result;
+      (isOfficial ? inventory.official : inventory.thirdParty).published += 1;
       try {
-        result = await evidenceFor(ctx, head, name, version, { suppressions, cacheDirectory, opening: true });
+        listed.push({ ...(await packagesOfVersion(ctx, head, name, version, { cacheDirectory })), name, version, key, isOfficial });
       } catch (error) {
         if (error instanceof SourceUnavailable) {
           // A source is down: this version was not looked at this time, and nothing is yanked. It is not "checked" and not a gap either.
           inventory.notLookedAt.push(key);
           log(`${key}: ${error.message}`);
-        } else {
-          inventory.unchecked.push({ key, origin: isOfficial ? "official" : "third-party", why: error.message.slice(0, 200) });
-        }
-        continue;
+        } else inventory.unchecked.push({ key, origin: isOfficial ? "official" : "third-party", why: error.message.slice(0, 200) });
       }
-      bucket.checked += 1;
-      if (result.state === "waiting") log(`${key}: an advisory is too young to yank on (${result.evidence.map((item) => item.id).join(", ")})`);
-      if (result.state !== "candidate" || alreadyYanked.has(key)) continue;
-      if (isOfficial || result.source === "official") {
-        // First-party plugins are never yanked automatically: a person decides, so this is an alarm.
-        alerts.push({ key, kind: "first-party", reason: result.reason, evidence: result.evidence });
-      } else {
-        candidates.push({ plugin: name, version, reason: result.reason, evidence: result.evidence, sha256: result.sha256 });
-      }
+    }
+  }
+  let advisories;
+  try {
+    advisories = await malwareAdvisories(ctx, [...new Set(listed.flatMap((item) => item.packages))].sort(), { cacheDirectory });
+  } catch (error) {
+    if (!(error instanceof SourceUnavailable)) throw error;
+    log(error.message);
+    inventory.notLookedAt.push(...listed.map((item) => item.key));
+    return { inventory, candidates, alerts };
+  }
+  for (const item of listed) {
+    const bucket = item.isOfficial ? inventory.official : inventory.thirdParty;
+    const result = judgeVersion(item, advisories, { name: item.name, suppressions, opening: true, now: ctx.now });
+    if (item.skipped > 0) inventory.unchecked.push({ key: item.key, origin: item.isOfficial ? "official" : "third-party", why: `${item.skipped} entries of the tarball could not be read, so a package could be hidden in them` });
+    else bucket.checked += 1;
+    if (result.state === "waiting") log(`${item.key}: an advisory is too young to yank on (${result.evidence.map((entry) => entry.id).join(", ")})`);
+    if (result.state !== "candidate" || alreadyYanked.has(item.key)) continue;
+    if (item.isOfficial || result.source === "official") {
+      // First-party plugins are never yanked automatically: a person decides, so this is an alarm.
+      alerts.push({ key: item.key, kind: "first-party", reason: result.reason, evidence: result.evidence });
+    } else {
+      candidates.push({ plugin: item.name, version: item.version, reason: result.reason, evidence: result.evidence, sha256: result.sha256 });
     }
   }
   return { inventory, candidates, alerts };
@@ -416,5 +491,41 @@ export async function verifyAutoYankChange(ctx, input) {
       problems.push(`${key}: ${error instanceof SourceUnavailable ? "a source did not answer, so the evidence cannot be recomputed" : error.message.slice(0, 160)}`);
     }
   }
+  return problems;
+}
+
+const AUTO_YANKS_FILE = "marketplace-auto-yanks.json";
+const REGULAR_FILE_MODE = "100644";
+
+/**
+ * The paths a pull request changes, from the compare API (`[{filename, previous_filename, status}]`): both names of a renamed file.
+ *
+ * @returns Sorted unique paths (string[])
+ */
+export function pathsOfChanges(changes) {
+  return [...new Set(changes.flatMap((change) => [change.filename, change.previous_filename]).filter((path) => typeof path === "string"))].sort();
+}
+
+/**
+ * What a pull request may not do to `marketplace-auto-yanks.json` itself, whatever its content: rename it, move it, remove it, copy over it,
+ * or change its mode (a symlink, an executable). A file that is renamed or removed reads as "no yanks" after the merge, which would drop every
+ * automatic yank without a review, so the compare API's `previous_filename` and `status` are read, not only `filename`. The modes come from the
+ * root trees of the base and the head (`null`: the file is not there).
+ *
+ * @returns Sentences (string[])
+ */
+export function fileChangeProblems({ changes, baseMode = null, newMode = null }) {
+  const problems = [];
+  for (const change of changes) {
+    const involved = change.filename === AUTO_YANKS_FILE || change.previous_filename === AUTO_YANKS_FILE;
+    if (!involved) continue;
+    if (change.status === "renamed") problems.push(`${AUTO_YANKS_FILE} is renamed or moved (${String(change.previous_filename).slice(0, 80)} -> ${String(change.filename).slice(0, 80)}): refused`);
+    else if (change.status === "removed") problems.push(`${AUTO_YANKS_FILE} is removed: refused`);
+    else if (change.status === "copied") problems.push(`${AUTO_YANKS_FILE} is copied or copied over: refused`);
+    else if (change.status !== "added" && change.status !== "modified" && change.status !== "changed") problems.push(`${AUTO_YANKS_FILE} changes in a way this check does not read (${String(change.status).slice(0, 30)}): refused`);
+  }
+  if (newMode === null && baseMode !== null) problems.push(`${AUTO_YANKS_FILE} is not in the pull request any more: refused`);
+  if (newMode !== null && newMode !== REGULAR_FILE_MODE) problems.push(`${AUTO_YANKS_FILE} is not a regular file (mode ${String(newMode).slice(0, 10)}): refused`);
+  if (baseMode !== null && newMode !== null && baseMode !== newMode) problems.push(`the mode of ${AUTO_YANKS_FILE} changes (${baseMode} -> ${newMode}): refused`);
   return problems;
 }

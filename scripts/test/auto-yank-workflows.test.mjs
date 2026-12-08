@@ -43,7 +43,7 @@ test("the shadow workflow has no secret, no App, no AWS, opens no pull request, 
 test("the pull request that introduces the check is not failed by a script the base does not have yet, and nothing else is let through that way", () => {
   const text = read("auto-yank-verify.yml");
   const at = text.indexOf("if [ ! -f scripts/check-auto-yank.mjs ]");
-  assert.ok(at > text.indexOf("grep -qx 'marketplace-auto-yanks.json'"), "after the pull request is known to touch the file");
+  assert.ok(at > text.indexOf("grep -q 'marketplace-auto-yanks.json'"), "after the pull request is known to touch the file");
   const block = text.slice(at, text.indexOf("fi\n", at) + 3);
   assert.match(block, /touches=false/);
   assert.match(block, /::notice/);

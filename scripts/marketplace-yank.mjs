@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "./plugins.mjs";
 import { LIMITS, SourceUnavailable, createContext, planPullRequest, readHead, readSuppressions, scanHead } from "./lib/auto-yank.mjs";
-import { entriesUsedLast24h, raiseAlert, renderSummary } from "./lib/auto-yank-report.mjs";
+import { entriesUsedLast24h, fingerprintOf, raiseAlert, renderSummary } from "./lib/auto-yank-report.mjs";
 import { SUPPRESSIONS_FILE_NAME } from "./lib/auto-yanks.mjs";
 import { listFirstPartyPlugins } from "./lib/first-party-scan.mjs";
 import { readMarketplaceState } from "./lib/marketplace-state.mjs";
@@ -78,7 +78,7 @@ export async function run({ root = REPO_ROOT, environment = process.env, argumen
   const findings = scanned.candidates.length > 0 || scanned.alerts.length > 0 || thirdPartyUnchecked.length > 0;
   if (findings && !argumentList.includes("--no-issue")) {
     try {
-      const outcome = raiseAlert(gh, { repository: environment.GITHUB_REPOSITORY ?? "Graphrt/graphrt-plugins", body: summary, hasFindings: true });
+      const outcome = raiseAlert(gh, { repository: environment.GITHUB_REPOSITORY ?? "Graphrt/graphrt-plugins", body: summary, hasFindings: true, fingerprint: fingerprintOf({ candidates: scanned.candidates, alerts: scanned.alerts, unchecked: thirdPartyUnchecked }) });
       log(`alert issue: ${outcome}`);
     } catch (error) {
       log(`the alert issue could not be written (${error.message}); the red run is the alert`);

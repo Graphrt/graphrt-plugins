@@ -50,6 +50,9 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/auto-yank-cache
+          # Saved after every run, under a key of its own, because what is in it changes every run: the package lists by tarball sha256 and the
+          # packages found clean in the last 30 minutes (so osv.dev is asked about each distinct package at most every 30 minutes, not every
+          # version every 10). A few kilobytes per entry; the newest earlier one is restored, and GitHub drops the old ones.
           key: auto-yank-packages-${{ github.run_id }}
           restore-keys: auto-yank-packages-
 

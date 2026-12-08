@@ -70,49 +70,77 @@ export function securityReasonProblem(reason) {
   return "a reason that starts with `security:` has to start with `security:malware: ` or `security:other: ` and say something after it";
 }
 
+/** Most entries the reader takes; the rest are ignored with one sentence. 200 a day is the limit of the path, so this is 5 days of it. */
+export const MAX_AUTO_YANK_ENTRIES = 1000;
+const MAX_ANNOTATIONS = 5;
+
 /**
- * Checks a parsed `marketplace-auto-yanks.json` entry by entry.
+ * Checks a parsed `marketplace-auto-yanks.json` entry by entry. Names are plain keys of objects without a prototype (`constructor` and
+ * `__proto__` are names like any other), an entry for a first-party plugin is ignored (the check refuses it in a pull request, and this
+ * reader, which the job that holds the key runs, does too: a yank of an official plugin is a person's pull request), and at most
+ * MAX_AUTO_YANK_ENTRIES are taken. What is ignored is summarised: a few sentences and a count, not one line per entry.
  *
- * @returns `{plugins, ignored}`: the entries that are well formed (`{name: {version: reason}}`) and a sentence for each one that is not (object)
+ * @param officialNames - Names of the first-party plugins (Set<string>)
+ * @returns `{plugins, ignored}`: the entries that are well formed (`{name: {version: reason}}`) and sentences for what is not (object)
  */
-export function checkAutoYanks(parsed) {
+export function checkAutoYanks(parsed, { officialNames = new Set(), maxEntries = MAX_AUTO_YANK_ENTRIES } = {}) {
   const ignored = [];
-  const plugins = {};
+  const plugins = Object.create(null);
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || parsed.schema !== AUTO_YANKS_SCHEMA || parsed.plugins === null || typeof parsed.plugins !== "object" || Array.isArray(parsed.plugins)) {
     return { plugins, ignored: [`${AUTO_YANKS_FILE_NAME} is not {"schema": ${AUTO_YANKS_SCHEMA}, "plugins": {...}}: all of it is ignored`] };
   }
   for (const key of Object.keys(parsed)) if (key !== "schema" && key !== "plugins" && key !== "$comment") ignored.push(`${AUTO_YANKS_FILE_NAME}: unknown key \`${key.slice(0, 40)}\` ignored`);
+  let taken = 0;
+  let skipped = 0;
+  const notes = [];
+  const skip = (sentence) => {
+    skipped += 1;
+    if (notes.length < MAX_ANNOTATIONS) notes.push(sentence);
+  };
   for (const [name, versions] of Object.entries(parsed.plugins)) {
     if (!PLUGIN_NAME.test(name) || versions === null || typeof versions !== "object" || Array.isArray(versions)) {
-      ignored.push(`${AUTO_YANKS_FILE_NAME}: \`${name.slice(0, 40)}\` is not a plugin name with versions: ignored`);
+      skip(`${AUTO_YANKS_FILE_NAME}: \`${name.slice(0, 40)}\` is not a plugin name with versions: ignored`);
+      continue;
+    }
+    if (officialNames.has(name)) {
+      skip(`${AUTO_YANKS_FILE_NAME}: ${name} is a first-party plugin, which this path never yanks: ignored`);
       continue;
     }
     for (const [version, reason] of Object.entries(versions)) {
       if (!SEMVER.test(version) || parseAutoYankReason(reason) === null) {
-        ignored.push(`${AUTO_YANKS_FILE_NAME}: ${name.slice(0, 40)}@${version.slice(0, 40)} is not a version with a template reason: ignored`);
+        skip(`${AUTO_YANKS_FILE_NAME}: ${name.slice(0, 40)}@${version.slice(0, 40)} is not a version with a template reason: ignored`);
         continue;
       }
-      (plugins[name] ??= {})[version] = reason;
+      if (taken >= maxEntries) {
+        skip(`${AUTO_YANKS_FILE_NAME}: more than ${maxEntries} entries: the rest are ignored`);
+        continue;
+      }
+      if (!Object.hasOwn(plugins, name)) plugins[name] = Object.create(null);
+      plugins[name][version] = reason;
+      taken += 1;
     }
   }
+  ignored.push(...notes);
+  if (skipped > notes.length) ignored.push(`${AUTO_YANKS_FILE_NAME}: ${skipped - notes.length} more entries ignored`);
   return { plugins, ignored };
 }
 
 /**
  * Reads `marketplace-auto-yanks.json`. A file that does not exist is empty; one that is not JSON is ignored whole, with an error: the
- * release goes on without it (a yank that is not read is a yank that does not happen, never a head that is not signed).
+ * release goes on without it (a yank that is not read is a yank that does not happen, never a head that is not signed). A byte order
+ * mark in front of the JSON is dropped.
  *
  * @returns `{plugins, ignored}` (object)
  */
-export function readAutoYanks(filePath = AUTO_YANKS_PATH) {
-  if (!existsSync(filePath)) return { plugins: {}, ignored: [] };
+export function readAutoYanks(filePath = AUTO_YANKS_PATH, options = {}) {
+  if (!existsSync(filePath)) return { plugins: Object.create(null), ignored: [] };
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync(filePath, "utf8"));
+    parsed = JSON.parse(readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
   } catch {
-    return { plugins: {}, ignored: [`${AUTO_YANKS_FILE_NAME} is not JSON: all of it is ignored`] };
+    return { plugins: Object.create(null), ignored: [`${AUTO_YANKS_FILE_NAME} is not JSON: all of it is ignored`] };
   }
-  return checkAutoYanks(parsed);
+  return checkAutoYanks(parsed, options);
 }
 
 /** Reports what a reader ignored: to the log, and as an error annotation in a workflow run. */

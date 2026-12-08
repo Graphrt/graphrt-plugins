@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createTarGz } from "../lib/tar-archive.mjs";
 import { LIMITS, SourceUnavailable, advisoryIsOldEnough, createContext, evidenceFor, packagesOfTarball, planPullRequest, readHead, scanHead, verifyAutoYankChange } from "../lib/auto-yank.mjs";
 import { autoYankReason, checkAutoYanks, parseAutoYankReason, securityReasonProblem } from "../lib/auto-yanks.mjs";
-import { countAddedEntries, entriesUsedLast24h, raiseAlert, renderSummary } from "../lib/auto-yank-report.mjs";
+import { addedEntryCount, entriesUsedLast24h, fingerprintOf, raiseAlert, renderSummary } from "../lib/auto-yank-report.mjs";
 import { run as runShadow } from "../marketplace-yank.mjs";
 import { run as runCheck } from "../check-auto-yank.mjs";
 import { BASE, MINUTES, NOW, fakeMarketplace, tarballWith, testVerifier } from "./support/fake-marketplace.mjs";
@@ -149,18 +150,27 @@ test("limits and the queue: 50 in a pull request, 200 in 24 hours, the rest wait
   assert.equal(planPullRequest(candidates.slice(0, 2), { usedLast24h: 0 }).alert, false);
 });
 
-test("the used count reads the repository: pull requests of the App in 24 hours, closed ones too, and leaves out the one being checked", () => {
-  const patch = '@@ -1,4 +1,8 @@\n+    "acme": {\n+      "1.0.0": "security:malware: osv MAL-1 in a@1.0.0",\n+      "1.1.0": "security:malware: osv MAL-1 in a@1.0.0"\n+    }\n';
-  assert.equal(countAddedEntries(patch), 2);
-  assert.equal(countAddedEntries('+      "1.0.0": "an ordinary reason"'), 0);
+test("the used count reads the repository: the entries pull requests of the App added in 24 hours, closed ones too, counted from the JSON and not from patch lines", () => {
+  const file = (entries) => JSON.stringify({ schema: 1, plugins: entries });
+  const files = {
+    base11: file({}), head11: file({ acme: { "1.0.0": "security:malware: osv MAL-1 in a@1.0.0", "1.1.0": "security:malware: osv MAL-1 in a@1.0.0" } }),
+    base12: file({ acme: { "1.0.0": "x" } }), head12: JSON.stringify({ schema: 1, plugins: { acme: { "1.0.0": "x" }, beta: { "2.0.0": "r" } } }),
+    base13: file({}), head13: `\uFEFF${file({ gamma: { "3.0.0": "r" } })}`,
+  };
+  assert.equal(addedEntryCount(file({}), "{not json"), 0);
+  assert.equal(addedEntryCount(file({ a: { "1.0.0": "x" } }), file({ a: { "1.0.0": "x" }, b: { "1.0.0": "y" } })), 1);
+  assert.equal(addedEntryCount("", file({ a: { "1.0.0": "x", "1.1.0": "x" } })), 2, "a file written on one line counts every entry");
   const calls = [];
   const gh = (args) => {
     calls.push(args.join(" "));
     if (args[0] === "pr") return JSON.stringify([{ number: 11 }, { number: 12 }, { number: 13 }]);
-    return JSON.stringify([patch]);
+    const pull = /pulls\/(\d+)/.exec(args[1]);
+    if (pull) return JSON.stringify({ base: `base${pull[1]}`, head: `head${pull[1]}` });
+    const content = /ref=(base|head)(\d+)/.exec(args[1]);
+    return Buffer.from(files[`${content[1]}${content[2]}`]).toString("base64");
   };
-  assert.equal(entriesUsedLast24h(gh, { repository: "O/R", author: "app/x", now: NOW }), 6);
-  assert.equal(entriesUsedLast24h(gh, { repository: "O/R", author: "app/x", now: NOW, excludePullRequest: 12 }), 4);
+  assert.equal(entriesUsedLast24h(gh, { repository: "O/R", author: "app/x", now: NOW }), 4);
+  assert.equal(entriesUsedLast24h(gh, { repository: "O/R", author: "app/x", now: NOW, excludePullRequest: 11 }), 2);
   assert.match(calls[0], /--state all/, "closed pull requests are counted");
 });
 
@@ -275,9 +285,31 @@ test("the check script: a pull request that does not touch the file passes; a fo
     const quiet = () => {};
     const options = (changed, newFile) => ({
       root, log: quiet, gh, environment: {}, ctxOptions: { fetch: market().fetch, now: NOW, verifyEnvelope: testVerifier },
-      argumentList: ["--changed-files", write("changed.txt", changed.join("\n")), "--base-file", write("base.json", emptyFile), "--new-file", write("new.json", newFile), "--base-suppressions", write("bs.json", { suppressions: [] }), "--new-suppressions", write("ns.json", { suppressions: [] }), "--pull-request", "7", "--pull-request-created-at", MINUTES(60), "--approved", "false"],
+      argumentList: ["--changed-files", write("changed.ndjson", changed.map((filename) => JSON.stringify(typeof filename === "string" ? { filename, status: "modified" } : filename)).join("\n")), "--base-mode", "100644", "--new-mode", "100644", "--base-file", write("base.json", emptyFile), "--new-file", write("new.json", newFile), "--base-suppressions", write("bs.json", { suppressions: [] }), "--new-suppressions", write("ns.json", { suppressions: [] }), "--pull-request", "7", "--pull-request-created-at", MINUTES(60), "--approved", "false"],
     });
     assert.equal((await runCheck(options(["README.md"], emptyFile))).exitCode, 0);
+    // A rename, a removal, a copy, a symlink and a mode change of the file are refused, and a rename is seen by its OLD name.
+    const refused = async (change, modes = {}) => {
+      const run = options([change], emptyFile);
+      if (modes.newMode !== undefined) run.argumentList[run.argumentList.indexOf("--new-mode") + 1] = modes.newMode;
+      if (modes.baseMode !== undefined) run.argumentList[run.argumentList.indexOf("--base-mode") + 1] = modes.baseMode;
+      return runCheck(run);
+    };
+    const renamed = await refused({ filename: "yanks-moved.json", previous_filename: "marketplace-auto-yanks.json", status: "renamed" });
+    assert.equal(renamed.applicable, true, "the old name of a rename is a touch of the file");
+    assert.equal(renamed.exitCode, 1);
+    assert.match(renamed.problems.join("\n"), /renamed or moved/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "removed" })).problems.join("\n"), /is removed/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "copied", previous_filename: "other.json" })).problems.join("\n"), /copied/);
+    assert.match((await refused({ filename: "other.json", previous_filename: "marketplace-auto-yanks.json", status: "removed" })).problems.join("\n"), /is removed/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "modified" }, { newMode: "120000" })).problems.join("\n"), /not a regular file/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "modified" }, { newMode: "100755" })).problems.join("\n"), /not a regular file/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "modified" }, { baseMode: "100755", newMode: "100644" })).problems.join("\n"), /mode of marketplace-auto-yanks.json changes/);
+    assert.match((await refused({ filename: "marketplace-auto-yanks.json", status: "modified" }, { newMode: "" })).problems.join("\n"), /not in the pull request any more|not schema 1/);
+    // A list of changed files that cannot be read fails.
+    const garbled = options(["marketplace-auto-yanks.json"], emptyFile);
+    writeFileSync(garbled.argumentList[1], "not json\n");
+    assert.equal((await runCheck(garbled)).exitCode, 1);
     const accepted = await runCheck(options(["marketplace-auto-yanks.json"], fileWith({ "acme-crm": { "1.0.0": REASON } })));
     assert.deepEqual([accepted.exitCode, accepted.problems], [0, []]);
     const forged = await runCheck(options(["marketplace-auto-yanks.json"], fileWith({ "acme-crm": { "1.1.0": REASON }, "official-one": { "2.0.0": REASON } })));
@@ -299,13 +331,17 @@ test("the shadow run reports candidates in the summary and the artifact, raises 
     writeFileSync(join(root, "official-one", "graphrt-plugin.json"), "{}");
     writeFileSync(join(root, "marketplace-state.json"), '{"plugins": {}, "skills": {}}');
     const ghCalls = [];
-    let issues = "[]";
+    let issue = null;
     const gh = (args) => {
       ghCalls.push(args.join(" "));
       if (args[0] === "pr" && args[1] === "list") return "[]";
-      if (args[0] === "issue" && args[1] === "list") return issues;
+      if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issue ? [issue] : []);
       if (args[0] === "issue" && args[1] === "create") {
-        issues = JSON.stringify([{ number: 5, title: "Automatic yank: candidates (shadow mode)" }]);
+        issue = { number: 5, title: "Automatic yank: candidates (shadow mode)", body: args[args.indexOf("--body") + 1] };
+        return "";
+      }
+      if (args[0] === "issue" && args[1] === "edit") {
+        issue = { ...issue, body: args[args.indexOf("--body") + 1] };
         return "";
       }
       return "";
@@ -326,8 +362,13 @@ test("the shadow run reports candidates in the summary and the artifact, raises 
     assert.ok(ghCalls.some((call) => call.startsWith("issue create")));
     const second = await runShadow(options);
     assert.equal(second.exitCode, 1);
-    assert.ok(ghCalls.some((call) => call.startsWith("issue comment 5")), "the alert is updated, not duplicated");
-    assert.equal(ghCalls.filter((call) => call.startsWith("issue create")).length, 1);
+    assert.equal(ghCalls.filter((call) => call.startsWith("issue create")).length, 1, "one issue");
+    assert.ok(!ghCalls.some((call) => call.startsWith("issue comment") || call.startsWith("issue edit")), "the same findings are not commented again every run");
+    // The findings change (the advisory is new): the issue is edited and commented once.
+    const other = fakeMarketplace({ plugins: { "other-plug": { versions: { "1.0.0": { source: "community", packages: ["bad-pkg@1.0.0"] } } } }, advisories: { "MAL-2026-1": { published: MINUTES(300), affected: [{ name: "bad-pkg" }] } }, osvMatches: { "bad-pkg@1.0.0": ["MAL-2026-1"] } });
+    await runShadow({ ...options, ctxOptions: { fetch: other.fetch, now: NOW, verifyEnvelope: testVerifier } });
+    assert.equal(ghCalls.filter((call) => call.startsWith("issue comment 5")).length, 1, "a different candidate is one comment");
+    assert.equal(ghCalls.filter((call) => call.startsWith("issue edit 5")).length, 1);
     assert.ok(!ghCalls.some((call) => /^pr (create|merge|edit)|--add-label|api .*(git|contents|merge)/.test(call)), "shadow mode opens no pull request and changes nothing");
     // With MARKETPLACE_AUTOYANK=1 the version is still shadow.
     const on = await runShadow({ ...options, environment: { ...options.environment, MARKETPLACE_AUTOYANK: "1" } });
@@ -365,10 +406,105 @@ test("the alert issue is one issue, created once and then updated; a summary esc
     calls.push(args.join(" "));
     return args[1] === "list" ? "[]" : "";
   };
-  assert.equal(raiseAlert(gh, { repository: "O/R", body: "b", hasFindings: false }), "none");
-  assert.equal(raiseAlert(gh, { repository: "O/R", body: "b", hasFindings: true }), "created");
+  assert.equal(raiseAlert(gh, { repository: "O/R", body: "b", hasFindings: false, fingerprint: "0".repeat(16) }), "none");
+  assert.equal(raiseAlert(gh, { repository: "O/R", body: "b", hasFindings: true, fingerprint: "0".repeat(16) }), "created");
+  assert.ok(calls.some((call) => call.startsWith("label create")), "the label is created when there is none");
+  assert.equal(fingerprintOf({ candidates: [{ plugin: "a", version: "1", reason: "r" }], alerts: [], unchecked: [] }), fingerprintOf({ candidates: [{ plugin: "a", version: "1", reason: "r" }], alerts: [], unchecked: [] }));
+  assert.notEqual(fingerprintOf({ candidates: [{ plugin: "a", version: "1", reason: "r" }], alerts: [], unchecked: [] }), fingerprintOf({ candidates: [{ plugin: "a", version: "2", reason: "r" }], alerts: [], unchecked: [] }));
   const summary = renderSummary({ mode: "shadow", inventory: { official: { published: 0, checked: 0 }, thirdParty: { published: 1, checked: 0 }, unchecked: [{ key: "[x](http://e.co)@1.0.0", origin: "third-party", why: "@octocat fixes #1" }], notLookedAt: [] }, candidates: [{ plugin: "`a", version: "1", reason: "r" }], queued: [], alerts: [], usedLast24h: 0, generatedAt: "now", headSeq: 1 });
   assert.match(summary, /`\[x\]\(http:\/\/e\.co\)@1\.0\.0`/);
   assert.match(summary, /`@octocat fixes #1`/);
   assert.doesNotMatch(summary.replace(/`[^`\n]*`/g, ""), /octocat|e\.co/);
+});
+
+// ---- the review of PR 204 ----
+
+function tarballOf(entriesByPath) {
+  return createTarGz([{ path: "acme", type: "directory" }, ...Object.entries(entriesByPath).map(([path, content]) => ({ path: `acme/${path}`, type: "file", content: Buffer.from(content) }))], { mtimeSeconds: 1_700_000_000 });
+}
+
+test("a lock entry that is dev, optional, peer, devOptional or a link is not counted as installed; only the installed tree and the lock entries npm ci installs are", () => {
+  const lock = { lockfileVersion: 3, packages: {
+    "": { name: "acme" },
+    "node_modules/runtime": { version: "1.0.0" },
+    "node_modules/devtool": { version: "2.0.0", dev: true },
+    "node_modules/optionalnative": { version: "3.0.0", optional: true },
+    "node_modules/peerdep": { version: "4.0.0", peer: true },
+    "node_modules/devopt": { version: "5.0.0", devOptional: true },
+    "node_modules/linked": { version: "6.0.0", link: true },
+    "node_modules/runtime/node_modules/nested": { version: "7.0.0" },
+  } };
+  const { packages } = packagesOfTarball(tarballOf({ "package-lock.json": JSON.stringify(lock) }));
+  assert.deepEqual(packages, ["nested@7.0.0", "runtime@1.0.0"]);
+  // An optional package that IS installed (in the tarball) is counted, through the installed tree.
+  const installed = packagesOfTarball(tarballOf({ "package-lock.json": JSON.stringify(lock), "node_modules/optionalnative/package.json": JSON.stringify({ name: "optionalnative", version: "3.0.0" }) }));
+  assert.ok(installed.packages.includes("optionalnative@3.0.0"));
+  assert.ok(!installed.packages.includes("devtool@2.0.0"));
+});
+
+test("a dev-only package with a MAL advisory does not yank a plugin that does not ship it", async () => {
+  await withDirectory(async (directory) => {
+    const bytes = tarballOf({ "package-lock.json": JSON.stringify({ lockfileVersion: 3, packages: { "": {}, "node_modules/bad-pkg": { version: "1.0.0", dev: true }, "node_modules/zod": { version: "3.0.0" } } }) });
+    const fake = fakeMarketplace({
+      plugins: { "acme-crm": { versions: { "1.0.0": { source: "community", bytes } } } },
+      advisories: { "MAL-2026-1": { published: MINUTES(300), affected: [{ name: "bad-pkg" }] } }, osvMatches: { "bad-pkg@1.0.0": ["MAL-2026-1"] },
+    });
+    const ctx = contextFor(directory, fake);
+    const scanned = await scanHead(ctx, await readHead(ctx), { official });
+    assert.deepEqual(scanned.candidates, []);
+    assert.equal(scanned.inventory.thirdParty.checked, 1);
+  });
+});
+
+test("a byte order mark is dropped, and entries that cannot be read are reported as a coverage gap, not silently skipped", async () => {
+  const bom = (value) => `﻿${JSON.stringify(value)}`;
+  const { packages, skipped } = packagesOfTarball(tarballOf({ "node_modules/bad-pkg/package.json": bom({ name: "bad-pkg", version: "1.0.0" }) }));
+  assert.deepEqual([packages, skipped], [["bad-pkg@1.0.0"], 0], "the package behind a BOM is found");
+  const odd = packagesOfTarball(tarballOf({ "node_modules/a/package.json": "{not json", "node_modules/b/package.json": JSON.stringify({ name: "b b", version: "1.0.0" }), "node_modules/c/package.json": JSON.stringify({ name: "c" }) }));
+  assert.equal(odd.skipped, 3);
+  await withDirectory(async (directory) => {
+    const bytes = tarballOf({ "node_modules/a/package.json": "{not json", "node_modules/zod/package.json": JSON.stringify({ name: "zod", version: "3.0.0" }) });
+    const fake = fakeMarketplace({ plugins: { "acme-crm": { versions: { "1.0.0": { source: "community", bytes } } } } });
+    const ctx = contextFor(directory, fake);
+    const scanned = await scanHead(ctx, await readHead(ctx), { official });
+    assert.equal(scanned.inventory.thirdParty.checked, 0, "not counted as checked");
+    assert.equal(scanned.inventory.unchecked.length, 1);
+    assert.match(scanned.inventory.unchecked[0].why, /1 entries of the tarball could not be read/);
+  });
+});
+
+test("the questions to osv.dev follow the distinct packages, and a package found clean a moment ago is not asked about again", async () => {
+  await withDirectory(async (directory) => {
+    const many = { "acme-one": { versions: { "1.0.0": { source: "community", packages: ["zod@3.0.0", "left@1.0.0"] }, "1.1.0": { source: "community", packages: ["zod@3.0.0", "left@1.0.0"] } } }, "acme-two": { versions: { "1.0.0": { source: "community", packages: ["zod@3.0.0", "right@2.0.0"] } } } };
+    const fake = fakeMarketplace({ plugins: many });
+    const queried = () => fake.calls.filter((call) => call.method === "POST").length;
+    const ctx = contextFor(directory, fake);
+    const head = await readHead(ctx);
+    const cache = join(directory, "cache");
+    await scanHead(ctx, head, { official, cacheDirectory: cache });
+    assert.equal(queried(), 1, "three versions, three distinct packages, one batch");
+    const later = contextFor(directory, fake, { now: new Date(NOW.getTime() + 10 * 60_000) });
+    await scanHead(later, head, { official, cacheDirectory: cache });
+    assert.equal(queried(), 1, "ten minutes later nothing is asked again");
+    const muchLater = contextFor(directory, fake, { now: new Date(NOW.getTime() + 31 * 60_000) });
+    await scanHead(muchLater, head, { official, cacheDirectory: cache });
+    assert.equal(queried(), 2, "after 30 minutes it is asked again");
+    // The check never uses a cache: it asks every time.
+    await check(directory, fake, { newFile: fileWith({ "acme-one": { "1.0.0": REASON } }) });
+    assert.ok(queried() >= 3);
+  });
+});
+
+test("a package with an advisory is never cached as clean, so it is asked about at every tick", async () => {
+  await withDirectory(async (directory) => {
+    const fake = market();
+    const ctx = contextFor(directory, fake);
+    const head = await readHead(ctx);
+    const cache = join(directory, "cache");
+    const first = await scanHead(ctx, head, { official, cacheDirectory: cache });
+    const second = await scanHead(contextFor(directory, fake, { now: new Date(NOW.getTime() + 10 * 60_000) }), head, { official, cacheDirectory: cache });
+    assert.deepEqual(first.candidates.map((item) => item.plugin), ["acme-crm"]);
+    assert.deepEqual(second.candidates.map((item) => item.plugin), ["acme-crm"]);
+    assert.ok(!Object.keys(JSON.parse(readFileSync(join(cache, "osv-clean.json"), "utf8"))).includes("bad-pkg@1.0.0"));
+  });
 });

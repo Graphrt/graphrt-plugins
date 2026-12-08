@@ -300,6 +300,25 @@ age gate; limits as section 4; YARA out of version 1; the class is a prefix of t
   to matter with the first marketplace submission that is published.
 - **Templates.** The reason names the first advisory and package (sorted) and how many more there are, not three packages as section 7 said.
 
+
+**Changes made after the independent review of P4a (2026-12-08).**
+
+- **An automatic entry can never stop the signing.** A person's `stable` or `beta` pin on a version that the automatic path yanked as malware is let go (an error annotation) and the
+  pointer falls to the newest version of the channel that is not yanked, or to none: the yank wins. A person's own yank on a pinned version is still an error, in that person's pull
+  request. A test generates 3000 mixes of names (`constructor`, `__proto__`, first-party), versions, reasons, files that are not JSON and human pins, and the head is always built.
+- **The reader refuses what the check refuses**: an entry for a first-party plugin is ignored by the reader the key-holding job runs, at most 1000 entries are taken and what is ignored is
+  summarised, a byte order mark is dropped, and names are plain own keys (`constructor` writes nothing on a global object).
+- **`auto-yank-verify` reads the file, not only a name.** The compare API's `filename`, `previous_filename` and `status` are all read, so a rename or a move of
+  `marketplace-auto-yanks.json` (which would read as "no yanks" after the merge) is a touch of the file and is refused, as are its removal, a copy over it, and a change of its
+  mode (read from the root trees of the base and the head: a symlink or an executable); an approval counts only if it is of the pull request's current head commit.
+- **Packages**: a lock entry that is `dev`, `optional`, `peer`, `devOptional` or a link is not counted as installed (only the installed tree and the entries `npm ci --omit=dev`
+  installs are), so a dev-only package with an advisory cannot yank a plugin that does not ship it; entries that cannot be read (not JSON, not npm's shape) make the version a coverage
+  gap ("could not be checked"), not a checked one.
+- **Volume and noise**: one batch of distinct packages per run, and a package found clean is not asked about again for 30 minutes (the check never uses the cache); the alert issue is
+  commented only when the findings change (a fingerprint in its body), and its label is created when missing; the count of the last 24 hours parses the JSON of each pull request's file.
+- Not done (noted): the age gate reads `published`, not `modified`; the head's `seq` is not checked for rollback; for a merge queue group of several pull requests the number comes from
+  the group's last one.
+
 **Still not verified:** whether a `pull_request` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
 same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
 the load of a real third-party inventory (the cold run above made 402 tarball downloads and a few hundred osv requests without a refusal); whether a published
