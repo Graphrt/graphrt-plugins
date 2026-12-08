@@ -134,3 +134,12 @@ test("the guard loads the reference even when nothing was refused, and answers f
   assert.deepEqual(guard.lostSigned({ listed: everything, inRepository: everything, onPurpose: new Set(), isPrerelease: prerelease }), []);
   assert.equal(loads, 1);
 });
+
+test("S-1: the version a plugin falls back to is the one the signed head points `stable` at when that is newer than the static catalog's, and never an older one", () => {
+  const index = { plugins: [{ name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha-1.0.0.tar.gz") }], skills: [] };
+  const marketplace = (stable) => ({ assets: new Map([["alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", stable]]) });
+  assert.equal(signedVersionOf(signedShaIndex(index, marketplace("1.1.0")), "plugin", "alpha").version, "1.1.0", "the head is ahead of the replayed static catalog");
+  assert.equal(signedVersionOf(signedShaIndex(index, marketplace(null)), "plugin", "alpha").version, "1.0.0", "no pointer: the static catalog");
+  assert.equal(signedVersionOf(signedShaIndex(index, marketplace("0.9.0")), "plugin", "alpha").version, "1.0.0", "a pointer to a version nobody signed here, or an older one, never moves it back");
+  assert.equal(signedVersionOf(signedShaIndex(null, marketplace("1.1.0")), "plugin", "alpha").version, "1.1.0", "no static catalog at all (it was deleted): the head");
+});

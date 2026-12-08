@@ -64,7 +64,7 @@ function tarballOf(name, version, readme = `# ${name} ${version}\n`) {
  * @param input.signedVersion - The version the live signed catalog lists for alpha (string)
  * @param input.releases - `{tag: bytes}` of the GitHub releases that exist (object)
  */
-function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog = true, signedBetas = {} }) {
+function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog = true, signedBetas = {}, headStable = null }) {
   const root = mkdtempSync(join(tmpdir(), "existing-release-cli-"));
   cpSync(join(REPO, "scripts"), join(root, "scripts"), { recursive: true, filter: (source) => !source.includes(`${join(REPO, "scripts")}/test`) });
   cpSync(join(REPO, "shared"), join(root, "shared"), { recursive: true, filter: (source) => !source.includes("node_modules") });
@@ -99,7 +99,9 @@ function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog 
   // The signed marketplace head and statements the release script reads next to the static catalog: the signed version and, for every `signedBetas` entry, a signed beta.
   const betaEntries = Object.entries(signedBetas).map(([version, bytes]) => ({ name: "alpha", version, sha256: sha256Hex(bytes), size_bytes: bytes.length, tarball_url: `https://github.com/Graphrt/graphrt-plugins/releases/download/alpha-v${version}/alpha-${version}.tar.gz`, source: "official" }));
   const marketplaceDir = join(root, "marketplace-out");
-  writeMarketplaceFiles(marketplaceDir, { indexV2: JSON.parse(v2), catalogDirectory: catalogDir, prereleasePlugins: betaEntries, keyPath: key, publicKeyPath: join(root, "catalog-signing.pub"), log: () => {} });
+  // The signed head can be ahead of the static catalog (which can be replayed): `headStable` is `{version, bytes}` that the head points `stable` at.
+  const headIndex = headStable === null ? JSON.parse(v2) : { ...JSON.parse(v2), plugins: [{ ...entry, version: headStable.version, sha256: sha256Hex(headStable.bytes), size_bytes: headStable.bytes.length, tarball_url: `https://github.com/Graphrt/graphrt-plugins/releases/download/alpha-v${headStable.version}/alpha-${headStable.version}.tar.gz` }] };
+  writeMarketplaceFiles(marketplaceDir, { indexV2: headIndex, catalogDirectory: catalogDir, prereleasePlugins: betaEntries, keyPath: key, publicKeyPath: join(root, "catalog-signing.pub"), log: () => {} });
   writeFileSync(join(root, "fake-state.json"), JSON.stringify(state));
   mkdirSync(join(root, "bin"));
   writeFileSync(join(root, "bin", "gh"), FAKE_GH);
@@ -314,10 +316,10 @@ async function run(w, argumentList, { marketplaceUrl } = {}) {
 }
 
 /** The normal run of release.yml: test, pack (in the job without credentials), then publish from what was packed. `build` names the plugins this run builds. */
-async function publishNormal(w, { build = [] } = {}) {
+async function publishNormal(w, { build = [], failing = [] } = {}) {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.root, encoding: "utf8" }).trim();
   mkdirSync(join(w.root, "work"), { recursive: true });
-  writeTested(join(w.root, "work"), { commit, tested: build, passing: build, skipped: [] });
+  writeTested(join(w.root, "work"), { commit, tested: [...build, ...failing], passing: build, skipped: failing.map((name) => ({ name, reason: "tests failed" })) });
   const packed = await run(w, ["--pack-only", "--tested", join(w.root, "work", "tested.json"), "--out", join(w.root, "dist"), ...build]);
   assert.equal(packed.status, 0, packed.stderr);
   return run(w, ["--from-packed", join(w.root, "dist"), "--packed-sha256", packed.json.packedSha256, "--dry-run", "--out", join(w.root, "dist")]);
@@ -331,7 +333,7 @@ test("L-2, F-2 in the normal run: the asset of the signed version replaced, the 
     assert.match(result.stderr, /the catalog is not signed or uploaded: it would lose plugin alpha/);
     assert.match(result.stdout, /::error title=the catalog is not signed or uploaded/);
     assert.equal(result.json, null, "no result, no marketplace files");
-    assert.equal(existsSync(join(w.root, "dist", "catalog", "index-v2.json")), false, "nothing was signed");
+    assert.equal(existsSync(join(w.root, "dist", "catalog", "index-v2.json.minisig")), false, "nothing was signed");
   } finally {
     w.cleanUp();
   }
@@ -377,6 +379,29 @@ test("L-3: a plugin that the repository no longer has is not a loss (a commit re
     rmSync(join(w.root, "alpha"), { recursive: true });
     const result = await run(w, ["--catalog-only", "--dry-run", "--out", join(w.root, "out")]);
     assert.doesNotMatch(result.stderr, /would lose/);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("N-1: what the tests left out is on purpose, what a refusal or a deletion leaves out is not: the same missing plugin, held by its tests, does not stop the run", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: {} });
+  try {
+    const held = await publishNormal(w, { failing: ["alpha"] });
+    assert.equal(held.status, 0, held.stderr);
+    assert.doesNotMatch(held.stderr, /would lose/);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("S-1: a refused plugin falls back to the version the signed head points `stable` at, not to an older one of a static catalog that was replayed", { skip }, async () => {
+  const v110 = tarballOf("alpha", "1.1.0");
+  const w = world({ repoVersion: "1.2.0", signedVersion: "1.0.0", signedBytes: legit, headStable: { version: "1.1.0", bytes: v110 }, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0": v110, "alpha-v1.2.0": tarballOf("alpha", "1.2.0", "# hostile\n") } });
+  try {
+    const result = await publishNormal(w);
+    assert.equal(result.status, 3, result.stderr);
+    assert.deepEqual(result.json.released.map(({ name, version }) => `${name}@${version}`), ["alpha@1.1.0"], "stays at 1.1.0, not at the replayed 1.0.0");
   } finally {
     w.cleanUp();
   }
