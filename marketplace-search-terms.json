@@ -439,6 +439,29 @@
     "unggah laporan ke folder Dropbox"
    ]
   },
+  "dropbox-sign": {
+   "id": [
+    "tanda tangan elektronik",
+    "e-signature",
+    "kirim dokumen untuk ditandatangani",
+    "status tanda tangan",
+    "kontrak",
+    "perjanjian",
+    "hellosign"
+   ],
+   "en": [
+    "dropbox sign",
+    "hellosign",
+    "signature request",
+    "send for signature",
+    "signed document"
+   ],
+   "examples": [
+    "kirim perjanjian ini ke klien untuk ditandatangani lewat Dropbox Sign",
+    "siapa yang belum menandatangani",
+    "unduh dokumen yang sudah lengkap tanda tangannya"
+   ]
+  },
   "duckdb": {
    "id": [
     "olah csv",

@@ -1,0 +1,690 @@
+{
+  "name": "dropbox-sign",
+  "version": "1.0.0-beta.1",
+  "description": "Dropbox Sign (HelloSign) e-signature: send a file or a template for signature, list requests and templates, check status, download signed documents and cancel; sending and cancelling need opt-ins for agents, and recipients must be approved",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "DROPBOX_SIGN_API_KEY",
+      "DROPBOX_SIGN_ACCESS_TOKEN",
+      "DROPBOX_SIGN_UPLOAD_DIR",
+      "DROPBOX_SIGN_DOWNLOAD_DIR",
+      "DROPBOX_SIGN_TOOL_ALLOW_SEND",
+      "DROPBOX_SIGN_TOOL_ALLOW_CANCEL",
+      "DROPBOX_SIGN_TOOL_RECIPIENT_ALLOWLIST"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 120000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "dropbox-sign.get_account",
+      "title": "Who am I",
+      "description": "The Dropbox Sign account of this credential: email, remaining API signature requests and plan",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.list_signature_requests",
+      "title": "List signature requests",
+      "description": "Documents sent for signature with their status (complete, declined, waiting) and signers, newest first, 20 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text or fields, e.g. \"to_email_address:ada@example.com\" or \"complete:true\" or a title"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page_size`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.get_signature_request",
+      "title": "Signature request status",
+      "description": "One request with each signer's status (awaiting signature, signed, declined) and the dates",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.download_files",
+      "title": "Download the signed document",
+      "description": "Save the documents of a request as a PDF (all in one) or a zip in DROPBOX_SIGN_DOWNLOAD_DIR; the request must be complete to hold the signed version",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          },
+          "file_type": {
+            "type": "string",
+            "description": "pdf (default): one merged file; zip: one file per document",
+            "enum": [
+              "pdf",
+              "zip"
+            ]
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.list_templates",
+      "title": "List templates",
+      "description": "Your reusable templates with their ids and signer roles, 20 per page (up to 100)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text or fields"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page_size`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.get_template",
+      "title": "Get template",
+      "description": "One template with its signer roles (role names for send_with_template) and documents",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.send_for_signature",
+      "title": "Send a file for signature",
+      "description": "Send a file from DROPBOX_SIGN_UPLOAD_DIR to signers (in order, or all at once); Dropbox Sign emails them. Signers sign where the document has text tags or form fields, otherwise they add their signature on a page of their choice (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_SEND=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Absolute path of the file to sign, inside DROPBOX_SIGN_UPLOAD_DIR (pdf, docx, xlsx, pptx, png, jpg ...); to sign several documents, merge them first (pdf-tools)",
+            "minLength": 1
+          },
+          "signers": {
+            "type": "array",
+            "description": "Signers: [{\"name\": \"Ada Lovelace\", \"email_address\": \"ada@example.com\"}]; add \"order\": 0, 1, ... to make them sign one after the other",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "request_title": {
+            "type": "string",
+            "description": "Title of the request (shown in Dropbox Sign)"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "use_text_tags": {
+            "type": "boolean",
+            "description": "true: the document holds Dropbox Sign text tags such as [sig|req|signer1]"
+          },
+          "test_mode": {
+            "type": "boolean",
+            "description": "true: a test, not legally binding and free of charge (always use true on a free account); false: a real signature request",
+            "default": false
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "file_path",
+          "signers"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.send_with_template",
+      "title": "Send a template for signature",
+      "description": "Send a template to the people who fill its signer roles; Dropbox Sign emails them (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_SEND=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "template_ids": {
+            "type": "array",
+            "description": "Template id(s) from list_templates",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "description": "Who fills each role: [{\"role\": \"Client\", \"name\": \"Ada Lovelace\", \"email_address\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "ccs": {
+            "type": "array",
+            "description": "Copy recipients per cc role: [{\"role\": \"Manager\", \"email_address\": \"boss@example.com\"}]",
+            "maxItems": 20,
+            "items": {
+              "type": "object"
+            }
+          },
+          "request_title": {
+            "type": "string",
+            "description": "Title of the request (shown in Dropbox Sign)"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "test_mode": {
+            "type": "boolean",
+            "description": "true: a test, not legally binding and free of charge (always use true on a free account); false: a real signature request",
+            "default": false
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "template_ids",
+          "signers"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "dropbox-sign.cancel_signature_request",
+      "title": "Cancel a signature request",
+      "description": "Cancel a request that is not complete yet; the signers are told it was cancelled and can no longer sign. This cannot be undone (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_CANCEL=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_account",
+      "description": "The Dropbox Sign account of this credential: email, remaining API signature requests and plan",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_signature_requests",
+      "description": "Documents sent for signature with their status (complete, declined, waiting) and signers, newest first, 20 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text or fields, e.g. \"to_email_address:ada@example.com\" or \"complete:true\" or a title"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page_size`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_signature_request",
+      "description": "One request with each signer's status (awaiting signature, signed, declined) and the dates",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "download_files",
+      "description": "Save the documents of a request as a PDF (all in one) or a zip in DROPBOX_SIGN_DOWNLOAD_DIR; the request must be complete to hold the signed version",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          },
+          "file_type": {
+            "type": "string",
+            "description": "pdf (default): one merged file; zip: one file per document",
+            "enum": [
+              "pdf",
+              "zip"
+            ]
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_templates",
+      "description": "Your reusable templates with their ids and signer roles, 20 per page (up to 100)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text or fields"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `page_size`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_template",
+      "description": "One template with its signer roles (role names for send_with_template) and documents",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "send_for_signature",
+      "description": "Send a file from DROPBOX_SIGN_UPLOAD_DIR to signers (in order, or all at once); Dropbox Sign emails them. Signers sign where the document has text tags or form fields, otherwise they add their signature on a page of their choice (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_SEND=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Absolute path of the file to sign, inside DROPBOX_SIGN_UPLOAD_DIR (pdf, docx, xlsx, pptx, png, jpg ...); to sign several documents, merge them first (pdf-tools)",
+            "minLength": 1
+          },
+          "signers": {
+            "type": "array",
+            "description": "Signers: [{\"name\": \"Ada Lovelace\", \"email_address\": \"ada@example.com\"}]; add \"order\": 0, 1, ... to make them sign one after the other",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "request_title": {
+            "type": "string",
+            "description": "Title of the request (shown in Dropbox Sign)"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "use_text_tags": {
+            "type": "boolean",
+            "description": "true: the document holds Dropbox Sign text tags such as [sig|req|signer1]"
+          },
+          "test_mode": {
+            "type": "boolean",
+            "description": "true: a test, not legally binding and free of charge (always use true on a free account); false: a real signature request",
+            "default": false
+          }
+        },
+        "required": [
+          "file_path",
+          "signers"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "send_with_template",
+      "description": "Send a template to the people who fill its signer roles; Dropbox Sign emails them (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_SEND=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "template_ids": {
+            "type": "array",
+            "description": "Template id(s) from list_templates",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "description": "Who fills each role: [{\"role\": \"Client\", \"name\": \"Ada Lovelace\", \"email_address\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "ccs": {
+            "type": "array",
+            "description": "Copy recipients per cc role: [{\"role\": \"Manager\", \"email_address\": \"boss@example.com\"}]",
+            "maxItems": 20,
+            "items": {
+              "type": "object"
+            }
+          },
+          "request_title": {
+            "type": "string",
+            "description": "Title of the request (shown in Dropbox Sign)"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "test_mode": {
+            "type": "boolean",
+            "description": "true: a test, not legally binding and free of charge (always use true on a free account); false: a real signature request",
+            "default": false
+          }
+        },
+        "required": [
+          "template_ids",
+          "signers"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "cancel_signature_request",
+      "description": "Cancel a request that is not complete yet; the signers are told it was cancelled and can no longer sign. This cannot be undone (as an agent tool only when DROPBOX_SIGN_TOOL_ALLOW_CANCEL=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "signature_request_id": {
+            "type": "string",
+            "description": "Signature request id (from list_signature_requests)"
+          }
+        },
+        "required": [
+          "signature_request_id"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    }
+  ]
+}

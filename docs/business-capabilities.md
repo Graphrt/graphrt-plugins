@@ -112,9 +112,10 @@ vendor's published API description or reference.
 | `accurate` | beta | an ACCURATE Online trial database with a developer app and OAuth tokens |
 | `talenta` | beta | a Talenta sandbox company with a sandbox Mekari Developer application |
 | `docusign` | beta | a free DocuSign developer sandbox account with an integration key (RSA keypair), user consent and a test template |
+| `dropbox-sign` | beta | a free Dropbox Sign account with an API key (test mode) |
 
 ### E-signature
-The owner chose DocuSign first, then Dropbox Sign. DocuSign is built from its published OpenAPI description; sending and
+The owner chose DocuSign first, then Dropbox Sign. Both are built from their published OpenAPI descriptions; sending and
 cancelling are opt-ins for agents, and agent sends also need approved recipients.
 
 ### Jurnal (Mekari): postponed

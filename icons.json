@@ -161,6 +161,12 @@
     "version": "16.38.1",
     "color": "#0061FF"
   },
+  "dropbox-sign": {
+    "source": "lucide",
+    "slug": "pen-line",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "duckdb": {
     "source": "simple-icons",
     "slug": "duckdb",

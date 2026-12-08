@@ -26,6 +26,7 @@
   "document-templates": "Document Templates",
   "docusign": "DocuSign",
   "dropbox": "Dropbox",
+  "dropbox-sign": "Dropbox Sign",
   "duckdb": "DuckDB",
   "dynamodb": "Amazon DynamoDB",
   "elasticsearch": "Elasticsearch",

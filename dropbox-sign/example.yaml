@@ -1,0 +1,14 @@
+# List the signature requests that are not complete yet.
+#   DROPBOX_SIGN_API_KEY=... graphrt run dropbox-sign/example.yaml --plugins .
+version: "1"
+name: dropbox-sign-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: waiting, type: dropbox-sign.list_signature_requests, query: "complete:false", limit: 10 }
+    - id: answer
+      type: answer
+      answer: "{{#waiting.data#}}"
+  edges:
+    - { source: start, target: waiting }
+    - { source: waiting, target: answer }
