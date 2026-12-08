@@ -151,6 +151,17 @@ test("the head and index-v2.json must agree", () => {
   assert.match(compareHeadWithIndex(head, { ...index, plugins: [...index.plugins, pluginEntry("b", "1.0.0")] })[0], /plugin b: in index-v2.json/);
 });
 
+test("a plugin with only a pre-release is in the head's beta channel, not in index-v2.json", () => {
+  const stable = pluginEntry("a", "1.0.0");
+  const betaOnly = pluginEntry("b", "1.0.0-beta.1");
+  const nextBeta = pluginEntry("a", "1.1.0-beta.1");
+  const index = { plugins: [stable], skills: [] };
+  const head = buildHead([render("plugin", stable), render("plugin", betaOnly), render("plugin", nextBeta)], { generatedAt: NOW });
+  assert.match(compareHeadWithIndex(head, index).join("\n"), /plugin b: in the head, not in index-v2.json/);
+  assert.deepEqual(compareHeadWithIndex(head, index, { prereleasePlugins: [betaOnly, nextBeta] }), []);
+  assert.match(compareHeadWithIndex(head, index, { prereleasePlugins: [betaOnly, pluginEntry("a", "1.2.0-beta.1")] }).join("\n"), /the head's beta is 1\.1\.0-beta\.1/);
+});
+
 test("a signed document must match its trusted comment", () => {
   const rendered = render("plugin", pluginEntry("a", "1.0.0"));
   assert.equal(parseSignedDocument(rendered.bytes, rendered.trustedComment).name, "a");

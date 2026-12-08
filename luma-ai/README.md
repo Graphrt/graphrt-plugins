@@ -116,5 +116,16 @@ npm test          # from the repo root
 ```
 `test/contract.test.mjs` runs the generated contract suite plus Luma-specific error and job cases.
 
+## Changelog
+All notable changes to this plugin. Versions match the `luma-ai-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
+
+### [1.0.0-beta.1] - Unreleased
+
+#### Changed
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
+
+#### To reach stable
+A maintainer must run this plugin's read operations (for example `get_credits`, `get_usage`, `get_generation`) against a real account of the service, and its paid operations (`generate_video`, `generate_image`) on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+
 ## License
 Apache-2.0
