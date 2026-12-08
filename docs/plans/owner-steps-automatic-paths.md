@@ -1,0 +1,126 @@
+# Owner steps for the two automatic paths (version-only update, malware yank)
+
+Status: 2026-12-08. One short list, in order, for the owner. The designs are in [marketplace-auto-version-update.md](marketplace-auto-version-update.md) and
+[marketplace-auto-yank.md](marketplace-auto-yank.md); this page is only what you do. Nothing below is needed while the switches are off or in `shadow`,
+except what is marked.
+
+## Where each path stands
+
+| | Version-only update (`MARKETPLACE_AUTOUPDATE`) | Malware yank (`MARKETPLACE_AUTOYANK`) |
+|---|---|---|
+| Built | the reader, the check, the opener, the rehearsal (PR 210 to 213) | the reader, the check `auto-yank-verify`, the shadow report (PR 204) |
+| Today | **off** (variable unset): the job does not start | **shadow** (variable unset): it reads public data every 10 minutes and writes a summary and an alert issue |
+| Needs an App | only for `1` | only for `1`, **and `1` is not built yet** (the opener of the yank path is a later pull request; `1` behaves as shadow) |
+| Needs AWS | a read-only role, for `shadow` and `1` | nothing |
+| Environment | `marketplace-auto-update` | none (it reads public data) |
+
+## What stays from the review of the tag path
+
+**Done on 2026-12-08 (step 0.1):** the `*-v*` tag rule was removed from the environment `catalog-release`, which now accepts only `main`. A tag made by anyone
+or by any App can no longer start a run that holds the signing key. Releases come from a merge to `main`, from `workflow_dispatch` on `main`, and from the weekly
+run; a tag pushed by a person starts a run that stops at the environment gate (red, nothing signed).
+
+**Step 0.2 (a ruleset for release tags) is dropped.** GitHub refused it (422: *Actor GitHub Actions integration must be part of the ruleset source or owner
+organization*): the GitHub Actions app cannot be a bypass actor here, and without that bypass the release job could not create the tags of its own releases.
+After 0.1 a ruleset on tags would only protect tag *integrity*, and the one remaining risk is not about tags but about **releases** (next section), which a tag
+ruleset does not close anyway. Nothing was applied; there is no new ruleset in the repository.
+
+## The risk that remains, and the fix (F1)
+
+A GitHub App (or anyone) with **Contents: write** can create a GitHub release. The release job used to **list in the signed catalog a release that already exists,
+from the bytes of that release**, even when they differed from its local build. So a release `acme-v1.2.0` with a hostile tarball, made **before** the version
+bump of `acme` merges, would be signed into the catalog by the next run, with the key. **This is a risk today, with every switch off and without any new App**: the
+review queue's App (it unpacks untrusted archives) and every person with write access (apart from the admin account) have the right now. Step 0.1 does not stop it
+(no tag run is involved), and each new App would add one more identity that has it.
+
+**F1 is merged (PR 217):** the release job lists an existing release only if its tarball's sha256 **equals the local build's, or equals the sha256 that the signed
+catalog already lists for that name and version** (the signed `index-v2.json`, and the signed marketplace head and statements, which also list every beta and
+every older version; both are read and verified with the committed keys; a reference that cannot be read stops the run). Anything else is refused for that plugin
+(an error annotation, the plugin keeps its last signed version, the other plugins are released, the run ends red). A half-created release that is resumed equals the
+local build, so it still works. Clients check the sha256 of the signed statement when they download, so an asset replaced *after* signing fails at the client; F1 closes
+the window *before* signing.
+
+**PR 218 (the follow-up of F1, merged) and PR 219 (a second follow-up) are prerequisites for setting either switch to `1`.**
+PR 218: the catalog is never signed or uploaded when it would lose a plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank of the
+same run still reaches the head, and a platform tarball is signed by the name of its asset. The second follow-up (PR 219, from the second review of 218) closes what is left: **N-1** (a skill or community plugin whose release was refused is still counted as "skipped on purpose" and can drop out of the catalog without
+the stop), **S-1** (the version a refused plugin falls back to comes from the signed head, not from a static catalog that can be replayed) and the pagination of the tag
+listing that tells a first run from a deleted catalog. **Until both are merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated
+release App as the only bypass actor of a tag ruleset, moves a Contents-write App into the key job; not recommended.)
+
+## A publish that stops is the symptom of a tampered release
+
+This is what the release job does since PR 218 (merged). The `Publish` step of `release.yml` ends with exit code **3** (a release was refused: its tarball was never signed and is not this run's build) or **4** (the catalog would
+have lost a plugin or skill that the signed catalog lists). The run is **red** on purpose, with an error annotation that names the plugin. What happens meanwhile:
+
+- Exit 3: everything else was released; the marketplace is told; the plugin stays at its last signed version.
+- Exit 4: the static catalog is **not signed and not uploaded** (the live one stays as it is), nothing is published to the marketplace from this run, but a yank or
+  deprecation of the same run is still applied to the head (`Re-sign the marketplace head`), so a tampered release never holds a yank back. Plugin releases made by the
+  run are on GitHub already; the next good run lists them.
+- If the run stops with an error before this (exit 1: "the signed marketplace head cannot be read", "does not verify with the committed public keys"), a reference was not
+  available; nothing was listed from an existing release. Retry when the marketplace answers; a signature that does not verify is a reason to look, not to retry.
+
+**Treat a red publish with these messages as a tampered release until shown otherwise.** To recover:
+1. Read the annotation: it names the plugin (and version) and says whether the release was refused or is missing from the signed catalog.
+2. Open `https://github.com/Graphrt/graphrt-plugins/releases/tag/<plugin>-v<version>`. A release made by someone you do not know, or a tarball that is not the one
+   signed, is the incident: note who made it (the repository audit log, Settings, Audit log), and revoke what that identity can write.
+3. **Delete the hostile release and its tag** (`gh release delete <plugin>-v<version> --cleanup-tag`) when it is for a version that was never signed. For a signed version whose
+   asset was replaced, upload the signed tarball back (its sha256 is in the signed `index-v2.json` or in the statement
+   `https://plugins.graphrt.com/v1/plugins/<plugin>/<version>`; an installed copy or an earlier `dist` has the file) and check its sha256. Or delete the release and let the
+   next run build it again, **only if the new build has the same sha256 as the signed one** (build it first and compare: a statement of a published name and version
+   cannot change its sha256, and the next publish would refuse a build that differs).
+4. Run `release.yml` again with `workflow_dispatch` on `main`. It must end green; if the same plugin is named again, the release is still not the signed one.
+
+## The steps
+
+**1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Nothing else is needed for it until its opener exists.
+
+**2. Version-only update, `shadow`** (reads only, writes a job summary, opens nothing):
+1. **AWS, the read-only role** (role L1, a change of the landing-page repository, **not of this repository**; check first whether it exists:
+   `aws iam get-role --role-name gha-autoupdate-graphrt-plugins`; if it prints a role, compare its trust policy with the next line; if it does not, ask for L1):
+   `gha-autoupdate-graphrt-plugins`; trust policy requires
+   `sub = repo:Graphrt/graphrt-plugins:environment:marketplace-auto-update` **and**
+   `job_workflow_ref = Graphrt/graphrt-plugins/.github/workflows/marketplace-autoupdate.yml@refs/heads/main`, no wildcard. It reads `publish/uploads/`,
+   `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` and **writes nothing** (no signing key, head, catalog or delete).
+2. **GitHub environment** `marketplace-auto-update`: deployment branches `main` only (no tags), no reviewers, not `catalog-release`. Check:
+   `gh api repos/Graphrt/graphrt-plugins/environments/marketplace-auto-update/deployment-branch-policies --jq '.branch_policies[].name'` must print `main` and nothing else.
+   **Create the environment before the variable, always.** The job uses the environment as soon as the variable lets it start, and an environment that does not exist yet
+   is created by GitHub with no branch restriction.
+3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`.** Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
+   Unset or `0` turns it off again.
+
+**3. Before any App** (both paths): F1 (PR 217, merged), PR 218 **and PR 219 (N-1, S-1, tag pagination)** merged. Check that all three are in `main` before step 4.
+
+**4. Version-only update, `1`** (after step 3 and the plan's section 6):
+1. **The GitHub App `graphrt-plugins-autoupdate`** (the exact name: the opener recognises its pull requests and its issues by the login `app/graphrt-plugins-autoupdate`,
+   and counts the daily limit and sweeps the stale pull requests by it). **Create the App first, with exactly that name, before anything else of this step: the
+   name is a global slug that anyone can register while nobody has.** Create it (Settings, Developer settings, GitHub Apps, New), then check the slug, and do not rename the
+   App afterwards. The App is installable only on this account, so it is **private** and `gh api apps/graphrt-plugins-autoupdate` answers 404 even when everything is right:
+   do not use it. Check instead that `https://github.com/settings/apps/graphrt-plugins-autoupdate` opens the page of your App (the slug is the last part of that URL; it is
+   a 404 for anyone else's App), and, once the App has opened its first pull request, `gh pr view <number> --json author --jq .author.login` must print
+   `app/graphrt-plugins-autoupdate`. A different login means the name was taken or changed, and then every limit, sweep and issue lookup would silently stop applying.
+   Settings of the App: webhook off, installable only on this account. Repository permissions: **Contents: Read and write**,
+   **Pull requests: Read and write**, **Issues: Read and write**, Metadata: Read; **everything else No access** (no Workflows, Actions, Administration,
+   Secrets, Environments, Checks); no organisation permissions, no events. Install on `Graphrt/graphrt-plugins` only; generate a private key.
+2. In the environment `marketplace-auto-update`: the variable `AUTOUPDATE_APP_CLIENT_ID` and the secret `AUTOUPDATE_APP_PRIVATE_KEY`.
+3. Repository: allow auto-merge. In the ruleset of `main`: add `auto-update-verify` to the required checks; **the App is not a bypass actor**; keep the merge queue.
+4. **Try the merge queue with a mixed group** (one pull request of the App and one of a person, up to three in a group): the check reads the files of the whole
+   group and fails closed for a mixed one, which would delay the person's pull request. Look at it before `1`.
+5. **Set `MARKETPLACE_AUTOUPDATE` to `1`, last** (after the environment, the secrets and the App exist; see the note on the environment in step 2). If the opener cannot queue a pull request, or one does not merge in 72 hours, the run is red, an
+   `auto-update-alert` issue names you, the opener closes its pull request and the submission goes to the review queue of people.
+
+**5. Malware yank, `1`** (**later, when its opener exists**; this is the list that will apply, not something to do now): the GitHub App
+`graphrt-plugins-yank` with the same permissions as above (Contents, Pull requests, Issues read and write, nothing else); the environment `marketplace-yank`
+(`main` only, no reviewers, no signing key, no AWS) with the variable `YANK_APP_CLIENT_ID` and the secret `YANK_APP_PRIVATE_KEY`; allow auto-merge;
+`auto-yank-verify` as a required check, the App not a bypass actor; the labels `auto-yank` and `auto-yank-alert`; then `MARKETPLACE_AUTOYANK=1`.
+
+## One App for the two paths, or two?
+
+Two. One App would be one key and one installation to keep, and nothing else. With two: (a) a stolen key reaches one path, each guarded by its own required
+check, and revoking one leaves the other working; (b) the limits are counted from the pull requests by the App's author name, so with one App the counts of
+the two paths would mix; (c) the paths are decided and switched on at different times. The cost is a second App and its two secrets, made once. Neither App is
+a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can reach the signing key or put an unverified release into the catalog.
+
+## The order, in one line
+
+0.1 (done) → F1 (merged), PR 218 and PR 219 merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
+follows when its opener exists.

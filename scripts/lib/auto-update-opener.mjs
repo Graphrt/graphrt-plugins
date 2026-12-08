@@ -171,8 +171,9 @@ export function fingerprintOfIssue(parts) {
  * @param gh - `(args[]) => string` (function)
  * @returns `"created"`, `"updated"` or `"unchanged"` (string)
  */
-export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl = null }) {
+export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl = null, alert = false }) {
   const title = `Automatic update: ${plain(entry.plugin)} ${plain(entry.version, 20)}`;
+  const label = alert ? ALERT_LABEL : PUBLISHED_LABEL;
   const fingerprint = fingerprintOfIssue({ plugin: entry.plugin, version: entry.version, state, pullRequestUrl, upload: entry.upload_sha256 });
   const body = [
     `${OWNER_MENTION}: **${inert(entry.plugin, 64)} ${inert(entry.version, 20)}** is published without a person, from the reviewed ${inert(entry.base_version, 20)}.`,
@@ -181,20 +182,30 @@ export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl 
     `- publisher: \`${inert(entry.publisher_slug, 60)}\`, marketplace submission \`${inert(entry.submission, 30)}\``,
     `- upload sha256 \`${entry.upload_sha256}\`, scan record \`${entry.scan_sha256}\`, approved upload \`${entry.base_upload_sha256}\``,
     ...(pullRequestUrl ? [`- pull request: ${pullRequestUrl}`] : []),
+    ...(alert ? ["", "**This needs a person**: the pull request is not in the merge queue. It holds its submission for at most 72 hours; then the opener closes it and the submission goes to the review queue of people."] : []),
     "",
-    "To stop it: yank the version in `marketplace-state.json`, or set the repository variable `MARKETPLACE_AUTOUPDATE` to `0` (it stops what is not released yet).",
+    "To stop it: close the pull request (the submission then goes to the review queue of people), yank the published version in `marketplace-state.json`, or set the repository variable `MARKETPLACE_AUTOUPDATE` to `0` (it stops what is not released yet).",
     "",
     `<!-- auto-update-fingerprint:${fingerprint} -->`,
   ].join("\n");
-  const found = JSON.parse(gh(["issue", "list", "-R", repository, "--label", PUBLISHED_LABEL, "--state", "all", "--search", `"${title}" in:title`, "--json", "number,title,body", "--limit", "20"]) || "[]")
-    .find((issue) => issue.title === title);
+  // Found by its title, whatever its label is now, but only among the issues **the opener's own identity created** and that carry one of its two labels: an issue
+  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The search qualifier
+  // `author:app/<slug>` is the server's first cut (`--author app/<slug>` finds nothing for an App: measured with gh 2.104.0); the check below is the one that counts.
+  const own = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--search", `author:${AUTOUPDATE_APP_AUTHOR} "${title}" in:title`, "--json", "number,title,body,labels,author,state", "--limit", "30"]) || "[]")
+    .filter((issue) => issue.title === title && issue.author?.is_bot === true && issue.author?.login === AUTOUPDATE_APP_AUTHOR
+      && (issue.labels ?? []).some((item) => item?.name === PUBLISHED_LABEL || item?.name === ALERT_LABEL));
+  const open = own.filter((issue) => issue.state === "OPEN");
+  // A closed issue of its own stays closed while the state it describes has not changed (a person read it and closed it); a new state is a new issue, so that it is seen.
+  const found = open[0] ?? own.find((issue) => issue.body?.includes(`auto-update-fingerprint:${fingerprint}`)) ?? null;
   if (!found) {
-    gh(["label", "create", PUBLISHED_LABEL, "-R", repository, "--description", "A version published automatically from a reviewed one", "--color", "FBCA04", "--force"]);
-    gh(["issue", "create", "-R", repository, "--title", title, "--body", body, "--label", PUBLISHED_LABEL]);
+    gh(["label", "create", label, "-R", repository, "--description", alert ? "An automatic update that needs a person" : "A version published automatically from a reviewed one", "--color", alert ? "B60205" : "FBCA04", "--force"]);
+    gh(["issue", "create", "-R", repository, "--title", title, "--body", body, "--label", label]);
     return "created";
   }
   if (found.body?.includes(`auto-update-fingerprint:${fingerprint}`)) return "unchanged";
-  gh(["issue", "edit", String(found.number), "-R", repository, "--body", body]);
+  const other = alert ? PUBLISHED_LABEL : ALERT_LABEL;
+  gh(["label", "create", label, "-R", repository, "--description", alert ? "An automatic update that needs a person" : "A version published automatically from a reviewed one", "--color", alert ? "B60205" : "FBCA04", "--force"]);
+  gh(["issue", "edit", String(found.number), "-R", repository, "--body", body, "--add-label", label, "--remove-label", other]);
   gh(["issue", "comment", String(found.number), "-R", repository, "--body", `The state is now **${state}**.`]);
   return "updated";
 }
@@ -325,7 +336,8 @@ export function openPullRequest({ chosen, root, gh, git, repository, workDirecto
       queued = false;
       log(`the pull request ${url} is open but could not be queued (${error.message}); it holds its submission for at most 72 hours, then it is closed`);
     }
-    raiseUpdateIssue(gh, { repository, entry: { plugin: chosen.plugin, version: chosen.version, base_version: chosen.baseVersion, ...chosen.entry }, state: queued ? "pull request opened" : "pull request opened, NOT in the merge queue", pullRequestUrl: url });
+    // An alert from the start when it is not queued: the issue says it needs a person and carries the alert label, not the label of a publication.
+    raiseUpdateIssue(gh, { repository, entry: { plugin: chosen.plugin, version: chosen.version, base_version: chosen.baseVersion, ...chosen.entry }, state: queued ? "pull request opened" : "pull request opened, NOT in the merge queue", pullRequestUrl: url, alert: !queued });
     return { url, queued };
   } finally {
     git(["checkout", "-q", "-f", "main"]);

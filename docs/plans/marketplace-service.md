@@ -21,16 +21,17 @@ place where a plugin can be injected.
 
 ### How it is published
 
-- `scripts/publish-plugins.mjs` (run by `.github/workflows/release.yml` on a `<name>-v<version>` /
-  `skill-<name>-v<version>` tag push or a manual dispatch) tests, packs and verifies plugins, creates
+- `scripts/publish-plugins.mjs` (run by `.github/workflows/release.yml` on a merge to `main` that leaves a version without a
+  release, a manual dispatch on `main`, or the weekly run; **a pushed tag no longer publishes**: since 2026-12-08 the `catalog-release`
+  environment accepts only `main`, so a tag run stops at its gate) tests, packs and verifies plugins, creates
   `<name>-v<version>` releases, then **rebuilds the whole catalog** from what is published and re-uploads it:
   icons and detail files first (immutable, content addressed), then both `.minisig`, then both indexes, then
   `SHA256SUMS`.
 - Signing: `scripts/lib/catalog-signing.mjs` signs both indexes with minisign (prehashed Ed25519). The key is
   the `GRAPHRT_CATALOG_SIGNING_KEY` **repository** secret (no GitHub environment protects it today). The
   signature is verified against the committed `catalog-signing.pub` before upload (the backup key `2379D7AFFD403D09` since the rotation; the old key lives on as `catalog-signing-previous.pub`, only for reading what it signed).
-- Recent releases were mostly `workflow_dispatch` runs by hand, plus tag pushes. There is no publish on a
-  version bump merged to `main` yet.
+- (At the time of writing) recent releases were mostly `workflow_dispatch` runs by hand, plus tag pushes; there was no publish on a
+  version bump merged to `main` yet. Both changed since: a merge publishes, and a tag no longer does.
 
 ### Limits we are hitting
 
@@ -223,7 +224,7 @@ The current v1 / v2 indexes keep being signed exactly as today during the transi
   `2379D7AFFD403D09`; statements and heads signed by the old key stay valid and are read with
   `catalog-signing-previous.pub`), with the trusted-comment prefixes above as domain separation, so old and new
   formats share one trust root and no client needs a new key to start. Move the secret from a repository
-  secret to a GitHub **environment** secret (`catalog-release`, deployable only from `main` and release tags).
+  secret to a GitHub **environment** secret (`catalog-release`, deployable only from `main`; it also accepted release tags until 2026-12-08, when that rule was removed so that no tag can start a run that holds the key).
 - **Backup key** (offline, owner only): generated now, its public key added to `TRUSTED_CATALOG_PUBLIC_KEYS`
   in Desktop and in `graphrt_plugin::catalog_signature` in the next releases, secret key kept offline (paper /
   hardware). Used only to rotate after a compromise of the release key, so a rotation does not wait for every
@@ -275,7 +276,7 @@ Owner rule: every release and deploy runs from CI when a version is bumped, neve
   run in CI before every deploy. AWS access through the OIDC role `gha-deploy-graphrt-marketplace`; change sets
   run as `graphrt-marketplace-cfn-exec`, the Lambda as `graphrt-marketplace-api` (all in the
   `github-deploy-roles` stack, so the marketplace stack creates no IAM role).
-- **Catalog data** (graphrt-plugins `release.yml`): today a tag push or a manual dispatch. Add a trigger on
+- **Catalog data** (graphrt-plugins `release.yml`): at the time of writing a tag push or a manual dispatch (a tag push no longer publishes, see above). Add a trigger on
   push to `main` that publishes every plugin / skill version without a release (the dispatch mode already
   does this), so a merged version bump is released with no manual step. The same run writes statements, blobs
   and the head to the marketplace through a second, narrow OIDC role `gha-publish-graphrt-plugins`
@@ -375,7 +376,7 @@ Decided by the owner on 2026-12-02.
 | D6 | Head expiry | `expires_at` = 14 days, re-signed weekly by a scheduled workflow, alarm at 3 days left. If CI is broken for two weeks, new installs from the API stop (installed plugins keep running, the static index still works). |
 | D7 | Lambda language | Rust (shared types and verification with Desktop / CLI via `graphrt-plugin`). |
 | D8 | IaC | AWS SAM / CloudFormation (fits the current stacks and per-stack roles). |
-| D9 | Release trigger in graphrt-plugins | Publish on a version bump merged to `main` (plus tags), so no manual dispatch is needed, matching the CI-only rule. |
+| D9 | Release trigger in graphrt-plugins | Publish on a version bump merged to `main` (tags were also accepted; they no longer reach the signing key), so no manual dispatch is needed, matching the CI-only rule. |
 | D10 | Support window for static indexes | Keep publishing v1 and v2 unchanged until the API client has been in Desktop and CLI releases for 3 months; then freeze v1 (keep the file, stop adding); keep v2 as the API fallback indefinitely. |
 | D11 | Statistics privacy | Count downloads only (per plugin / version / platform / day), no IP or user id stored; CloudFront logs kept 7 days. Say so in the docs. |
 | D12 | Third-party publishers | Keep "Graphrt reviews and Graphrt signs" (as for community plugins today) when self-serve submission arrives; do not let publisher keys be trusted directly until there is a reason. |

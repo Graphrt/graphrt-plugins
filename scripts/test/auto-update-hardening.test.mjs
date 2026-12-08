@@ -9,7 +9,8 @@ import { buildDerivedTarballs } from "../lib/auto-update-build.mjs";
 import { claimListArguments, claimsFromEntries, claimsFromPullRequests, declinedFromPullRequests } from "../lib/auto-update-claims.mjs";
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
 import { gitCredentialEnvironment, makeCommand, redactSecrets, secretForms } from "../lib/auto-update-commands.mjs";
-import { BRANCH_PREFIX, runOpener, sweepStalePullRequests } from "../lib/auto-update-opener.mjs";
+import { BRANCH_PREFIX, raiseUpdateIssue, runOpener, sweepStalePullRequests } from "../lib/auto-update-opener.mjs";
+import { listIssues } from "./support/fake-gh-issues.mjs";
 import { rewriteVersions } from "../lib/auto-update.mjs";
 import { ingestCommunityPlugins } from "../lib/community-ingest.mjs";
 import { readSubmissionRecords } from "../lib/marketplace-submissions.mjs";
@@ -21,18 +22,22 @@ import { AUTO_SUBMISSION, NOW, PLUGIN, bucketFor, fakeMirror, setup, tarballOf, 
 const quiet = () => {};
 const ID = "20261208-0123456789cd";
 const hour = 3600_000;
-const appPullRequest = (overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${ID}`, author: { login: "app/graphrt-plugins-autoupdate" }, isCrossRepository: false, createdAt: new Date(NOW - hour).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
+const appPullRequest = (overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${ID}`, author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, isCrossRepository: false, createdAt: new Date(NOW - hour).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
 
 // ---- (2) the claim cannot be forged and does not last for ever ------------------------------------------------------------------------------
 
 test("only the App's own pull request in this repository holds a submission, and only for 72 hours", () => {
   const claims = (listed) => claimsFromPullRequests(listed, { now: NOW });
   assert.deepEqual([...claims([appPullRequest()]).claimed], [ID]);
-  assert.deepEqual([...claims([appPullRequest({ author: { login: "graphrt-plugins-autoupdate" } })]).claimed], [ID], "the login with or without the app/ qualifier");
+  assert.equal(claims([appPullRequest({ author: { login: "graphrt-plugins-autoupdate", is_bot: true } })]).claimed.size, 0, "a login without the app/ qualifier is a user account, not the App");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate" } })]).claimed.size, 0, "without the bot flag it is not the App");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate", is_bot: "true" } })]).claimed.size, 0, "the flag has to be true");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate", is_bot: false } })]).claimed.size, 0);
   const notClaims = {
     "a pull request from a fork": appPullRequest({ isCrossRepository: true }),
     "a fork with the field missing": (({ isCrossRepository, ...rest }) => rest)(appPullRequest()),
-    "another author": appPullRequest({ author: { login: "someone" } }),
+    "another author": appPullRequest({ author: { login: "someone", is_bot: false } }),
+    "another App": appPullRequest({ author: { login: "app/graphrt-plugins-yank", is_bot: true } }),
     "no author": appPullRequest({ author: null }),
     "an author that only looks like the App": appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate-evil" } }),
     "a branch that is not a submission id": appPullRequest({ headRefName: `${BRANCH_PREFIX}../x` }),
@@ -62,7 +67,8 @@ test("an entry of the file holds its submission until it expires, then the peopl
   assert.deepEqual([...declinedFromPullRequests([closed()])], [ID]);
   assert.equal(declinedFromPullRequests([closed({ mergedAt: "2026-12-08T11:00:00Z" })]).size, 0, "a merged one is not declined");
   assert.equal(declinedFromPullRequests([closed({ isCrossRepository: true })]).size, 0, "a fork cannot decline a submission");
-  assert.equal(declinedFromPullRequests([closed({ author: { login: "someone" } })]).size, 0);
+  assert.equal(declinedFromPullRequests([closed({ author: { login: "someone", is_bot: false } })]).size, 0);
+  assert.equal(declinedFromPullRequests([closed({ author: { login: "graphrt-plugins-autoupdate", is_bot: true } })]).size, 0, "a user account with the slug is not the App");
 });
 
 test("the review queue asks for the claims with the App as author, and a pull request from a fork holds nothing", () => {
@@ -95,8 +101,9 @@ function fakeGh(state = {}) {
     if (args[0] === "pr" && args[1] === "list") return JSON.stringify(args[args.indexOf("--state") + 1] === "closed" ? state.closed ?? [] : state.open ?? []);
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
     if (args[0] === "pr" && args[1] === "merge" && state.mergeFails) throw new Error("gh pr merge failed: not allowed");
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues);
-    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1] }); return ""; }
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, issues);
+    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, state: "OPEN" }); return ""; }
+    if (args[0] === "issue" && args[1] === "edit") { const issue = issues[Number(args[2]) - 1]; issue.body = args[args.indexOf("--body") + 1]; issue.labels = [{ name: args[args.indexOf("--add-label") + 1] }]; return ""; }
     return "";
   };
   return { gh, calls, issues };
@@ -137,6 +144,8 @@ test("a pull request that is not queued is an alarm, and the opener closes its o
     assert.equal(result.exitCode, 1, "the job is red");
     assert.ok(lines.some((line) => line.startsWith("::error title=automatic update::") && /not in the merge queue/.test(line)));
     assert.match(failing.issues[0].body, /NOT in the merge queue/);
+    assert.equal(failing.issues[0].labels[0].name, "auto-update-alert", "an alert from the start, not the label of a publication");
+    assert.match(failing.issues[0].body, /needs a person/);
     // 72 hours later it is still open: closed by the opener, an alarm issue, and the run is red; its submission is not claimed any more.
     const stale = fakeGh({ open: [appPullRequest({ createdAt: new Date(NOW - 80 * hour).toISOString() })] });
     const swept = await opener(w, { gh: stale.gh });
@@ -239,8 +248,11 @@ test("the token is never in an argument, a URL or a -c option; only the environm
   }
   const push = spawned.find((call) => call.name === "git" && call.args.includes("push"));
   assert.equal(push.env.AUTOUPDATE_PUSH_TOKEN, TOKEN);
-  assert.equal(push.env.GIT_CONFIG_KEY_0, "credential.https://github.com.helper");
-  assert.ok(!push.env.GIT_CONFIG_VALUE_0.includes(TOKEN), "the helper reads the variable, it does not hold the token");
+  assert.equal(push.env.GIT_CONFIG_COUNT, "2");
+  assert.equal(push.env.GIT_CONFIG_KEY_0, "credential.helper", "the machine's own helpers are cleared first");
+  assert.equal(push.env.GIT_CONFIG_VALUE_0, "");
+  assert.equal(push.env.GIT_CONFIG_KEY_1, "credential.https://github.com.helper");
+  assert.ok(!push.env.GIT_CONFIG_VALUE_1.includes(TOKEN), "the helper reads the variable, it does not hold the token");
   assert.equal(push.env.GIT_TERMINAL_PROMPT, "0");
   const fetchCall = spawned.find((call) => call.name === "git" && call.args.includes("fetch"));
   assert.equal(fetchCall.env.AUTOUPDATE_PUSH_TOKEN, undefined, "only a push authenticates");
@@ -307,4 +319,92 @@ test("the build job does not build a version that is already public", async () =
     rmSync(out, { recursive: true, force: true });
     w.cleanUp();
   }
+});
+
+// ---- (R1) the issue of a version is found only among the issues the opener's own identity made ------------------------------------------------
+
+const APP = { login: "app/graphrt-plugins-autoupdate", is_bot: true };
+const ISSUE_ENTRY = { plugin: "acme-crm", version: "1.0.1", base_version: "1.0.0", publisher_slug: "acme", submission: "20261208-aaaaaaaaaaaa", upload_sha256: "a".repeat(64), scan_sha256: "b".repeat(64), base_upload_sha256: "c".repeat(64) };
+const ISSUE_TITLE = "Automatic update: acme-crm 1.0.1";
+
+/** A `gh` that lists the given issues the way the real one does (scripts/test/support/fake-gh-issues.mjs) and records what is written. */
+function issueGh(existing) {
+  const writes = [];
+  const gh = (args) => {
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, existing);
+    writes.push(args.slice(0, 2).join(" "));
+    return "";
+  };
+  return { gh, writes };
+}
+const issueOf = (overrides) => ({ number: 41, title: ISSUE_TITLE, body: "someone's text", labels: [{ name: "auto-update-published" }], author: APP, state: "OPEN", ...overrides });
+const raise = (gh, extra = {}) => raiseUpdateIssue(gh, { repository: "Graphrt/graphrt-plugins", entry: ISSUE_ENTRY, state: "published", ...extra });
+
+test("R1: an issue of the same title that someone else made (and closed) is not the opener's: it is never edited or commented on, and a new issue is created", () => {
+  const decoys = {
+    "another person, closed, with the label": issueOf({ author: { login: "mallory", is_bot: false }, state: "CLOSED" }),
+    "another person, open, with the label": issueOf({ author: { login: "mallory", is_bot: false } }),
+    "another App": issueOf({ author: { login: "app/graphrt-plugins-yank", is_bot: true }, state: "CLOSED" }),
+    "the right login without the bot flag": issueOf({ author: { login: APP.login, is_bot: false }, state: "CLOSED" }),
+    "the right login with is_bot as a string": issueOf({ author: { login: APP.login, is_bot: "true" }, state: "CLOSED" }),
+    "a lookalike login": issueOf({ author: { login: "app/graphrt-plugins-autoupdate ", is_bot: true }, state: "CLOSED" }),
+    "the opener's identity but without either label": issueOf({ labels: [{ name: "bug" }], state: "CLOSED" }),
+  };
+  for (const [name, decoy] of Object.entries(decoys)) {
+    const { gh, writes } = issueGh([decoy]);
+    assert.equal(raise(gh), "created", name);
+    assert.deepEqual(writes, ["label create", "issue create"], `${name}: nothing is written to the other issue`);
+  }
+});
+
+test("R1: the opener's own issue is reused while it is open, left alone when closed and unchanged, and a new state after it was closed is a new issue", () => {
+  const first = issueGh([]);
+  assert.equal(raise(first.gh), "created");
+  const fingerprint = /auto-update-fingerprint:([0-9a-f]+)/;
+  let body = "";
+  const record = (args) => { if (args[1] === "create") body = args[args.indexOf("--body") + 1]; return ""; };
+  raise((args) => (args[0] === "issue" && args[1] === "list" ? "[]" : record(args)));
+  assert.match(body, fingerprint);
+
+  const open = issueGh([issueOf({ body: "an older state", state: "OPEN" })]);
+  assert.equal(raise(open.gh), "updated");
+  assert.deepEqual(open.writes, ["label create", "issue edit", "issue comment"]);
+
+  const same = issueGh([issueOf({ body, state: "CLOSED" })]);
+  assert.equal(raise(same.gh), "unchanged", "closed by a person, same state: not opened again, not noisy");
+  assert.deepEqual(same.writes, []);
+
+  const changed = issueGh([issueOf({ body: "an older state", state: "CLOSED" })]);
+  assert.equal(raise(changed.gh, { state: "pull request opened, NOT in the merge queue", alert: true }), "created", "closed, but this is a new state and it must be seen");
+  assert.deepEqual(changed.writes, ["label create", "issue create"]);
+});
+
+test("B-1: the opener finds its own issue the way the real gh does (an App's issue is not found by `--author app/<slug>`): the same call three times is one issue, not three", () => {
+  const issues = [];
+  const gh = (args) => {
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, issues);
+    if (args[0] === "issue" && args[1] === "create") issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: APP, state: "OPEN" });
+    return "";
+  };
+  assert.deepEqual([raise(gh), raise(gh), raise(gh)], ["created", "unchanged", "unchanged"]);
+  assert.equal(issues.length, 1);
+  // The fake itself is honest about what a lookup that finds nothing means.
+  assert.equal(listIssues(["issue", "list", "--state", "all", "--author", "app/graphrt-plugins-autoupdate"], issues), "[]", "the filter that does not work for an App");
+  assert.equal(JSON.parse(listIssues(["issue", "list", "--state", "all", "--search", 'author:app/graphrt-plugins-autoupdate "Automatic update: acme-crm 1.0.1" in:title'], issues)).length, 1, "the search qualifier that does");
+});
+
+test("B-1: another person's issues with the same title do not push the opener's own out of the list", () => {
+  const decoys = Array.from({ length: 40 }, (_, index) => issueOf({ number: 100 + index, author: { login: "mallory", is_bot: false }, state: "CLOSED" }));
+  const own = issueOf({ number: 7, body: "an older state" });
+  const { gh, writes } = issueGh([...decoys, own]);
+  assert.equal(raise(gh), "updated");
+  assert.deepEqual(writes, ["label create", "issue edit", "issue comment"]);
+});
+
+test("B-1: the lookup asks with the search qualifier of the author, not with `--author app/...`", () => {
+  let asked = null;
+  raise((args) => { if (args[0] === "issue" && args[1] === "list") asked = args; return args[0] === "issue" && args[1] === "list" ? "[]" : ""; });
+  assert.equal(asked.includes("--author"), false);
+  assert.match(asked[asked.indexOf("--search") + 1], /^author:app\/graphrt-plugins-autoupdate "Automatic update: acme-crm 1\.0\.1" in:title$/);
+  assert.equal(asked[asked.indexOf("--state") + 1], "all");
 });

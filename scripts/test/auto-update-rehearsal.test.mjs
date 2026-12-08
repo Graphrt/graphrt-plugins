@@ -1,5 +1,6 @@
 // The whole path, from a submission to a published version, on fixtures: a fake bucket (a directory), a real git repository with a local bare remote as
 // `origin`, a fake `gh`, the real 0.7.0 scan record, and the real packer. It never touches the public catalog, the marketplace or GitHub.
+import { listIssues } from "./support/fake-gh-issues.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,7 +21,7 @@ import { AUTO_SUBMISSION, HUMAN_SUBMISSION, NOW, PLUGIN, bucketFor, fakeMirror, 
 
 const quiet = () => {};
 /** A pull request as `gh pr list --json` shows the App's own, in this repository. */
-const appPullRequest = (id, overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${id}`, author: { login: "app/graphrt-plugins-autoupdate" }, isCrossRepository: false, createdAt: new Date(NOW - 3600_000).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
+const appPullRequest = (id, overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${id}`, author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, isCrossRepository: false, createdAt: new Date(NOW - 3600_000).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
 
 /** The repository (a clone of a bare `origin` with the reviewed source, the registry, the state and an empty file), the upload and the bucket. */
 function world({ uploadChange = (files) => tarballOf(files), bucketOptions = {} } = {}) {
@@ -54,8 +55,8 @@ function fakeGh(state = {}) {
     if (args[0] === "pr" && args[1] === "list" && text.includes("--head")) return state.existingUrl ?? "";
     if (args[0] === "pr" && args[1] === "list") return JSON.stringify(args[args.indexOf("--state") + 1] === "closed" ? state.closed ?? [] : state.openBranches ?? []);
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues);
-    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1] }); return ""; }
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, issues);
+    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, state: "OPEN" }); return ""; }
     if (args[0] === "issue" && args[1] === "edit") { issues[Number(args[2]) - 1].body = args[args.indexOf("--body") + 1]; return ""; }
     return "";
   };
