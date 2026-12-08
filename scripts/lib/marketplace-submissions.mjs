@@ -12,7 +12,7 @@
  * A merged pull request makes the submission `approved` (and its publisher, at its first review); a closed one
  * `rejected`. Graphrt signs what ships; a publisher's key is never trusted (D12).
  */
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { MANIFEST_FILE_NAME, sha256Hex } from "./plugin-package.mjs";
 import { SUBMISSIONS_DIRECTORY_NAME } from "./community-plugins.mjs";
@@ -26,35 +26,59 @@ const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 /** Review source above this many bytes is not committed: the reviewer asks the publisher to slim it down. */
 export const MAX_REVIEW_SOURCE_BYTES = 5 * 1024 * 1024;
 
+/** The statuses the review queue acts on. The others (uploading, scanning, approved, rejected) are never read twice. */
+const ACTIONABLE_STATUSES = ["pending", "in_review"];
+
+function checkedSubmission(key, bytes) {
+  let record;
+  try {
+    record = JSON.parse(bytes.toString("utf8"));
+  } catch {
+    return { why: "the object is not JSON" };
+  }
+  if (record === null || typeof record !== "object" || Array.isArray(record)) return { why: "the object is not a submission record" };
+  if (typeof record.id !== "string" || key !== `${SUBMISSION_RECORDS_PREFIX}${record.id}.json`) return { why: "the key of the object is not its submission id" };
+  return { record };
+}
+
 /**
- * Every submission record under the quarantine prefix: `{key, record, etag}`. An object that cannot be used (it cannot be read,
- * is not JSON, is not an object, or its key is not `<prefix><record.id>.json`) is skipped and listed in `unreadable` of the
- * returned array as `{key, why}` with a fixed sentence, so one broken object never stops the others.
+ * The submission records the queue acts on (`pending` and `in_review`): `{key, record, etag}`. All the records are fetched with one
+ * `sync` (one process, not one `get-object` of about 0.6 seconds per record, which at a few thousand records would use up the job
+ * before the first submission), and only the actionable ones are read again for their ETag, because a write has to be conditional.
+ * An object that cannot be used (not readable, not JSON, not an object, or its key is not `<prefix><record.id>.json`) is skipped and
+ * listed in `unreadable` of the returned array as `{key, why}` with a fixed sentence, so one broken object never stops the others.
  */
 export function readSubmissionRecords(store, workDirectory) {
-  mkdirSync(workDirectory, { recursive: true });
+  const downloaded = join(workDirectory, "submission-records");
+  rmSync(downloaded, { recursive: true, force: true });
+  mkdirSync(downloaded, { recursive: true });
+  store.download(SUBMISSION_RECORDS_PREFIX, downloaded, { only: "*.json" });
   const items = [];
   items.unreadable = [];
-  for (const key of store.list(SUBMISSION_RECORDS_PREFIX).filter((name) => name.endsWith(".json"))) {
-    const fail = (why) => items.unreadable.push({ key, why });
+  for (const entry of readdirSync(downloaded, { withFileTypes: true }).filter((dirent) => dirent.name.endsWith(".json")).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+    const key = `${SUBMISSION_RECORDS_PREFIX}${entry.name}`;
+    // A key like `x.json/inner.json` makes `x.json` a directory here: it is an object that is not a record, not a reason to stop.
+    if (!entry.isFile()) {
+      items.unreadable.push({ key, why: "the key has objects below it, it is not a record" });
+      continue;
+    }
+    const first = checkedSubmission(key, readFileSync(join(downloaded, entry.name)));
+    if (first.why) {
+      items.unreadable.push({ key, why: first.why });
+      continue;
+    }
+    if (!ACTIONABLE_STATUSES.includes(first.record.status)) continue;
     let stored;
     try {
       stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
     } catch {
-      fail("the object could not be read");
+      items.unreadable.push({ key, why: "the object could not be read" });
       continue;
     }
     if (!stored) continue;
-    let record;
-    try {
-      record = JSON.parse(stored.bytes.toString("utf8"));
-    } catch {
-      fail("the object is not JSON");
-      continue;
-    }
-    if (record === null || typeof record !== "object" || Array.isArray(record)) fail("the object is not a submission record");
-    else if (typeof record.id !== "string" || key !== `${SUBMISSION_RECORDS_PREFIX}${record.id}.json`) fail("the key of the object is not its submission id");
-    else items.push({ key, record, etag: stored.etag });
+    const again = checkedSubmission(key, stored.bytes);
+    if (again.why) items.unreadable.push({ key, why: again.why });
+    else items.push({ key, record: again.record, etag: stored.etag });
   }
   return items;
 }

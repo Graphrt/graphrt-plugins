@@ -79,11 +79,11 @@ export function readVerifiedEnvelope(envelopeBytes, field, { workDirectory, publ
  *
  * @param bucket - Bucket name (string)
  * @param options - `{awsBinary, timeoutMs}`; `timeoutMs` is the longest one AWS CLI call may run (number, default none)
- * @returns A store: `get(key)`, `put(key, path, options)`, `sync(directory, prefix, options)`, `download(prefix, directory)`
+ * @returns A store: `get(key)`, `put(key, path, options)`, `sync(directory, prefix, options)`, `download(prefix, directory, options)`
  */
 export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync, timeoutMs = undefined } = {}) {
-  const aws = (argumentList, { allowFailure = false } = {}) => {
-    const result = run(awsBinary, argumentList, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" } : {}) });
+  const aws = (argumentList, { allowFailure = false, timeoutFactor = 1 } = {}) => {
+    const result = run(awsBinary, argumentList, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(timeoutMs ? { timeout: timeoutMs * timeoutFactor, killSignal: "SIGKILL" } : {}) });
     if (result.error) throw new Error(`aws ${argumentList.slice(0, 2).join(" ")}: ${result.error.message}`);
     if (result.status !== 0 && !allowFailure) throw new Error(`aws ${argumentList.slice(0, 2).join(" ")} failed: ${(result.stderr || "").trim()}`);
     return result;
@@ -119,9 +119,10 @@ export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync, time
       if (contentType) argumentList.push("--content-type", contentType);
       aws(argumentList);
     },
-    download(prefix, directory) {
+    /** Copies everything under `prefix` into `directory`; `only` (a pattern such as `*.json`) limits it to those files. A sync is one process for many files, so it may run five times as long as one call. */
+    download(prefix, directory, { only = null } = {}) {
       mkdirSync(directory, { recursive: true });
-      aws(["s3", "sync", uri(prefix), directory, "--no-progress", "--only-show-errors"]);
+      aws(["s3", "sync", uri(prefix), directory, "--no-progress", "--only-show-errors", ...(only ? ["--exclude", "*", "--include", only] : [])], { timeoutFactor: 5 });
     },
     /** Keys under `prefix` (relative to `v1/`). */
     list(prefix) {
@@ -137,11 +138,11 @@ export function createDirectoryStore(root) {
   const etags = new Map();
   let writes = 0;
   const path = (key) => join(root, KEY_PREFIX, key);
-  const copyTree = (from, to) => {
+  const copyTree = (from, to, accept = () => true) => {
     if (!existsSync(from)) return;
     for (const entry of readdirSync(from, { withFileTypes: true })) {
-      if (entry.isDirectory()) copyTree(join(from, entry.name), join(to, entry.name));
-      else {
+      if (entry.isDirectory()) copyTree(join(from, entry.name), join(to, entry.name), accept);
+      else if (accept(entry.name)) {
         mkdirSync(to, { recursive: true });
         copyFileSync(join(from, entry.name), join(to, entry.name));
       }
@@ -165,8 +166,9 @@ export function createDirectoryStore(root) {
     sync(directory, prefix) {
       copyTree(directory, path(prefix));
     },
-    download(prefix, directory) {
-      copyTree(path(prefix), directory);
+    download(prefix, directory, { only = null } = {}) {
+      const suffix = only?.startsWith("*") ? only.slice(1) : null;
+      copyTree(path(prefix), directory, suffix ? (name) => name.endsWith(suffix) : () => true);
     },
     list(prefix) {
       const keys = [];

@@ -1,0 +1,7105 @@
+{
+  "$comment": "What each official plugin could do when this file was last written, by `graphrt plugin check --profile first-party` (docs/plugin-scan.md). CI fails a plugin that can do more than this until the file is rewritten in the same pull request: node scripts/check-first-party-scan.mjs --write-baseline",
+  "schema": 1,
+  "plugins": {
+    "accurate": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ACCURATE_ACCESS_TOKEN",
+          "ACCURATE_CLIENT_ID",
+          "ACCURATE_CLIENT_SECRET",
+          "ACCURATE_DATABASE_ID",
+          "ACCURATE_HOST",
+          "ACCURATE_REFRESH_TOKEN",
+          "ACCURATE_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "accurate.id",
+        "sp.page"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "airtable-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "AIRTABLE_API_TOOL_TOKEN_SOURCE",
+          "AIRTABLE_BASE_ID",
+          "AIRTABLE_TOKEN",
+          "AIRTABLE_TOOL_ALLOWED_BASES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "airtable.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "anthropic": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ANTHROPIC_API_KEY",
+          "ANTHROPIC_TOOL_ALLOW_BATCH",
+          "ANTHROPIC_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "anthropic.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "apollo": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "APOLLO_API_KEY",
+          "APOLLO_TOOL_ALLOW_BULK_ENRICHMENT",
+          "APOLLO_TOOL_ALLOW_CONTACT_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "apollo.io"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "asana": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ASANA_ACCESS_TOKEN",
+          "ASANA_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "asana.com",
+        "data.name"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "assemblyai": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ASSEMBLYAI_API_KEY",
+          "ASSEMBLYAI_REGION",
+          "ASSEMBLYAI_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "bigquery": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "BIGQUERY_LOCATION",
+          "BIGQUERY_MAX_BYTES_BILLED",
+          "BIGQUERY_MAX_RESULT_BYTES",
+          "BIGQUERY_PROJECT_ID",
+          "BIGQUERY_QUERY_TIMEOUT_MS",
+          "BIGQUERY_TOOL_ALLOW_WRITES",
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_CLOUD_PROJECT",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "bigquery.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "biteship": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "BITESHIP_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "biteship.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "bmkg": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "bmkg.go.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "bps": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "BPS_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "bps.go.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "brevo": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "BREVO_API_KEY",
+          "BREVO_TOOL_ALLOW_CONTACT_WRITES",
+          "BREVO_TOOL_ALLOW_SEND",
+          "BREVO_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "brevo.com",
+        "replyto.email",
+        "replyto.name",
+        "sender.email",
+        "sender.id",
+        "sender.name"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "business-templates": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "fs.read",
+        "fs.write"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "calendly": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "CALENDLY_ACCESS_TOKEN",
+          "CALENDLY_TOOL_ALLOW_BOOKING",
+          "CALENDLY_TOOL_ALLOW_SCHEDULING_LINK",
+          "CALENDLY_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "calendly.com",
+        "invitee.email",
+        "invitee.name"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "chroma": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "CHROMA_API_KEY",
+          "CHROMA_AUTH_HEADER",
+          "CHROMA_DATABASE",
+          "CHROMA_TENANT",
+          "CHROMA_TOOL_ALLOW_WRITES",
+          "CHROMA_TOOL_API_EXTRA_PATHS",
+          "CHROMA_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "clickhouse": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "CLICKHOUSE_PASSWORD",
+          "CLICKHOUSE_TOOL_ALLOW_WRITES",
+          "CLICKHOUSE_URL",
+          "CLICKHOUSE_USER"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "clickup": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "CLICKUP_API_TOKEN",
+          "CLICKUP_TOOL_ALLOW_WRITE",
+          "CLICKUP_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "clickup.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "cloudflare": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "CLOUDFLARE_API_TOKEN",
+          "CLOUDFLARE_TOOL_ALLOW_WRITE",
+          "CLOUDFLARE_TOOL_API_EXTRA_PATHS",
+          "CLOUDFLARE_TOOL_DNS_ALLOWED_NAMES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "account.id",
+        "account.name",
+        "cloudflare.com",
+        "plan.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "coingecko": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "COINGECKO_API_KEY",
+          "COINGECKO_API_PLAN"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "coingecko.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "collab-webhooks": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "COLLAB_WEBHOOK_SECRET",
+          "COLLAB_WEBHOOK_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "elsewhere.example",
+        "intranet.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "computer-control": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "COMPUTER_CONTROL_ALLOWED_APPS",
+          "COMPUTER_CONTROL_ALLOW_CLIPBOARD_READ",
+          "COMPUTER_CONTROL_ALLOW_FULL_SCREENSHOT",
+          "COMPUTER_CONTROL_SCREENSHOT_DIR",
+          "COMPUTER_CONTROL_TOOL_ALLOW_INPUT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "dynamic.require",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo",
+        "osacompile"
+      ]
+    },
+    "currency-rates": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "frankfurter.dev"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "deepgram": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DEEPGRAM_API_KEY",
+          "DEEPGRAM_OUTPUT_DIR",
+          "DEEPGRAM_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "deepgram.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "deepl": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DEEPL_API_KEY",
+          "DEEPL_API_URL",
+          "DEEPL_OUTPUT_DIR",
+          "DEEPL_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "deepl.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "discord": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DISCORD_BOT_TOKEN",
+          "DISCORD_TOOL_ALLOW_MASS_MENTIONS",
+          "DISCORD_TOOL_ALLOW_SEND"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "discord.com",
+        "github.com",
+        "user.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "document-templates": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "DOCUMENT_TEMPLATES_FONTS",
+          "DOCUMENT_TEMPLATES_INPUT_DIRS",
+          "DOCUMENT_TEMPLATES_MAX_FORM_FIELDS",
+          "DOCUMENT_TEMPLATES_MAX_INPUT_BYTES",
+          "DOCUMENT_TEMPLATES_MAX_MEMORY_MB",
+          "DOCUMENT_TEMPLATES_MAX_OUTPUT_BYTES",
+          "DOCUMENT_TEMPLATES_MAX_PAGES",
+          "DOCUMENT_TEMPLATES_OUTPUT_DIR",
+          "DOCUMENT_TEMPLATES_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example",
+        "microsoft.com",
+        "openxmlformats.org"
+      ],
+      "dependencies": {
+        "direct": {
+          "@neslinesli93/qpdf-wasm": "0",
+          "@pdf-lib/fontkit": "1",
+          "docxtemplater": "3",
+          "fontkit": "3",
+          "pdf-lib": "1",
+          "pdfmake": "0",
+          "pizzip": "3"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "docusign": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DOCUSIGN_ACCESS_TOKEN",
+          "DOCUSIGN_ACCOUNT_ID",
+          "DOCUSIGN_AUTH_SERVER",
+          "DOCUSIGN_BASE_URI",
+          "DOCUSIGN_DOWNLOAD_DIR",
+          "DOCUSIGN_INTEGRATION_KEY",
+          "DOCUSIGN_PRIVATE_KEY",
+          "DOCUSIGN_TOOL_ALLOW_SEND",
+          "DOCUSIGN_TOOL_ALLOW_VOID",
+          "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST",
+          "DOCUSIGN_UPLOAD_DIR",
+          "DOCUSIGN_USER_ID"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "docusign.net"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "dropbox": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DROPBOX_APP_KEY",
+          "DROPBOX_APP_SECRET",
+          "DROPBOX_DOWNLOAD_DIR",
+          "DROPBOX_REFRESH_TOKEN",
+          "DROPBOX_TOOL_ALLOW_MOVE",
+          "DROPBOX_TOOL_PATH_ALLOWLIST",
+          "DROPBOX_TOOL_TOKEN_SOURCE",
+          "DROPBOX_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "dropboxapi.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "dropbox-sign": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "DROPBOX_SIGN_ACCESS_TOKEN",
+          "DROPBOX_SIGN_API_KEY",
+          "DROPBOX_SIGN_DOWNLOAD_DIR",
+          "DROPBOX_SIGN_TOOL_ALLOW_CANCEL",
+          "DROPBOX_SIGN_TOOL_ALLOW_SEND",
+          "DROPBOX_SIGN_TOOL_RECIPIENT_ALLOWLIST",
+          "DROPBOX_SIGN_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "hellosign.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "duckdb": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "DUCKDB_ALLOWED_DIRS",
+          "DUCKDB_MAX_MEMORY_MB",
+          "DUCKDB_MAX_RESULT_BYTES",
+          "DUCKDB_THREADS",
+          "DUCKDB_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {
+          "@duckdb/node-api": "1"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "dynamodb": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "AWS_ACCESS_KEY_ID",
+          "AWS_DEFAULT_REGION",
+          "AWS_REGION",
+          "AWS_SECRET_ACCESS_KEY",
+          "AWS_SESSION_TOKEN",
+          "DYNAMODB_ALLOWED_TABLES",
+          "DYNAMODB_ENDPOINT",
+          "DYNAMODB_REGION",
+          "DYNAMODB_TIMEOUT_MS",
+          "DYNAMODB_TOOL_ALLOW_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "elasticsearch": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ELASTICSEARCH_API_KEY",
+          "ELASTICSEARCH_PASSWORD",
+          "ELASTICSEARCH_TOOL_ALLOW_ESQL",
+          "ELASTICSEARCH_TOOL_ALLOW_WRITES",
+          "ELASTICSEARCH_TOOL_API_EXTRA_PATHS",
+          "ELASTICSEARCH_URL",
+          "ELASTICSEARCH_USERNAME"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "elevenlabs": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ELEVENLABS_API_KEY",
+          "ELEVENLABS_OUTPUT_DIR",
+          "ELEVENLABS_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "elevenlabs.io"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "email": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "EMAIL_ALLOWED_FILE_DIRS",
+          "EMAIL_DAILY_SEND_LIMIT",
+          "EMAIL_FROM",
+          "EMAIL_IMAP_HOST",
+          "EMAIL_IMAP_PORT",
+          "EMAIL_IMAP_SECURE",
+          "EMAIL_IMAP_USER",
+          "EMAIL_PASSWORD",
+          "EMAIL_SMTP_HOST",
+          "EMAIL_SMTP_PORT",
+          "EMAIL_SMTP_SECURE",
+          "EMAIL_SMTP_USER",
+          "EMAIL_STATE_DIR",
+          "EMAIL_TOOL_ALLOWED_RECIPIENTS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "100.64.0.1",
+        "169.254.169.254",
+        "::ffff:127.0.0.1",
+        "contract.example",
+        "t.example",
+        "toko.id"
+      ],
+      "dependencies": {
+        "direct": {
+          "imapflow": "2",
+          "nodemailer": "10"
+        },
+        "install_scripts": [],
+        "bins": [
+          "pino"
+        ]
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "embeddings": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "EMBEDDINGS_API_KEY",
+          "EMBEDDINGS_BASE_URL",
+          "EMBEDDINGS_BATCH_SIZE",
+          "EMBEDDINGS_MODEL",
+          "EMBEDDINGS_PROVIDER"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "generativelanguage.googleapis.com",
+        "mistral.ai",
+        "openai.com",
+        "voyageai.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "excel-csv": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "EXCEL_CSV_INPUT_DIRS",
+          "EXCEL_CSV_MAX_CELLS",
+          "EXCEL_CSV_MAX_COLUMNS",
+          "EXCEL_CSV_MAX_INPUT_BYTES",
+          "EXCEL_CSV_MAX_MEMORY_MB",
+          "EXCEL_CSV_MAX_OUTPUT_BYTES",
+          "EXCEL_CSV_MAX_RESULT_BYTES",
+          "EXCEL_CSV_MAX_ROWS",
+          "EXCEL_CSV_MAX_UNZIPPED_BYTES",
+          "EXCEL_CSV_OUTPUT_DIR",
+          "EXCEL_CSV_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "csv-parse": "7",
+          "csv-stringify": "6",
+          "exceljs": "4"
+        },
+        "install_scripts": [],
+        "bins": [
+          "crc-32",
+          "uuid"
+        ]
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "fal-ai": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "FAL_AI_EXTRA_DOWNLOAD_HOSTS",
+          "FAL_AI_OUTPUT_DIR",
+          "FAL_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "fal.ai",
+        "fal.media",
+        "fal.run"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "ffmpeg": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "FFMPEG_BINARY",
+          "FFMPEG_INPUT_DIRS",
+          "FFMPEG_MAX_INPUT_BYTES",
+          "FFMPEG_MAX_INPUT_PIXELS",
+          "FFMPEG_MAX_INPUT_SECONDS",
+          "FFMPEG_MAX_OUTPUT_BYTES",
+          "FFMPEG_OUTPUT_DIR",
+          "FFMPEG_THREADS",
+          "FFMPEG_TIMEOUT_MS",
+          "FFPROBE_BINARY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "ffmpeg",
+        "ffprobe",
+        "mkfifo"
+      ]
+    },
+    "file-watcher": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "FILE_WATCHER_ALLOWED_DIRS",
+          "FILE_WATCHER_MAX_ENTRIES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "finance-calc": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "firestore": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "FIRESTORE_DATABASE",
+          "FIRESTORE_MAX_RESULT_BYTES",
+          "FIRESTORE_PROJECT_ID",
+          "FIRESTORE_TOOL_ALLOW_WRITES",
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_CLOUD_PROJECT",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "firestore.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "fonnte": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "FONNTE_TOKEN",
+          "FONNTE_TOOL_ALLOW_SEND",
+          "FONNTE_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "fonnte.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "forecast": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "freshdesk": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "FRESHDESK_API_KEY",
+          "FRESHDESK_DOMAIN",
+          "FRESHDESK_TOOL_ALLOW_REPLY",
+          "FRESHDESK_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "garment-segment": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "GARMENT_SEGMENT_MODEL_DIR",
+          "GARMENT_SEGMENT_OFFLINE",
+          "GARMENT_SEGMENT_THREADS"
+        ],
+        "files": [
+          "read",
+          "write"
+        ]
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "python",
+        "args": [
+          "-u",
+          "plugin.py"
+        ]
+      },
+      "observed": [],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "gemini": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GEMINI_API_KEY",
+          "GEMINI_TOOL_ALLOW_URL_CONTEXT",
+          "GEMINI_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "generativelanguage.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "github": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GITHUB_TOKEN",
+          "GITHUB_TOOL_ALLOWED_REPOS",
+          "GITHUB_TOOL_ALLOW_CI",
+          "GITHUB_TOOL_ALLOW_WRITE",
+          "GITHUB_TOOL_TOKEN_SOURCE",
+          "GITHUB_WATCH_PRERELEASES",
+          "GITHUB_WATCH_REPOS",
+          "GITHUB_WATCH_TAG_PREFIX"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "github.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "gitlab": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GITLAB_BASE_URL",
+          "GITLAB_TOKEN",
+          "GITLAB_TOOL_ALLOWED_PROJECTS",
+          "GITLAB_TOOL_ALLOW_CI",
+          "GITLAB_TOOL_ALLOW_WRITE",
+          "GITLAB_TOOL_API_EXTRA_PATHS",
+          "GITLAB_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "gitlab.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "gmail-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GMAIL_API_TOOL_TOKEN_SOURCE",
+          "GMAIL_ATTACHMENT_DIR",
+          "GMAIL_TOOL_ALLOW_SEND",
+          "GMAIL_TOOL_RECIPIENT_ALLOWLIST",
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "gmail.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-ads": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_ADS_DEVELOPER_TOKEN",
+          "GOOGLE_ADS_LOGIN_CUSTOMER_ID",
+          "GOOGLE_ADS_TOOL_ALLOW_LEADS",
+          "GOOGLE_ADS_TOOL_ALLOW_WRITES",
+          "GOOGLE_ADS_TOOL_API_EXTRA_PATHS",
+          "GOOGLE_ADS_TOOL_CUSTOMER_IDS",
+          "GOOGLE_ADS_TOOL_MAX_DAILY_BUDGET_MICROS",
+          "GOOGLE_ADS_TOOL_TOKEN_SOURCE",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "googleads.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-analytics": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_ANALYTICS_TOOL_TOKEN_SOURCE",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "analyticsadmin.googleapis.com",
+        "analyticsdata.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-business-profile-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_BUSINESS_PROFILE_API_TOOL_TOKEN_SOURCE",
+          "GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_EDIT",
+          "GOOGLE_BUSINESS_PROFILE_TOOL_ALLOW_SEND",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "businessprofileperformance.googleapis.com",
+        "mybusiness.googleapis.com",
+        "mybusinessaccountmanagement.googleapis.com",
+        "mybusinessbusinessinformation.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-calendar": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CALENDAR_TOOL_ALLOWED_IDS",
+          "GOOGLE_CALENDAR_TOOL_SEND_UPDATES",
+          "GOOGLE_CALENDAR_TOOL_TOKEN_SOURCE",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-docs": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_DOCS_TOOL_ALLOW_BATCH_UPDATE",
+          "GOOGLE_DOCS_TOOL_TOKEN_SOURCE",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "docs.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-drive": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_DRIVE_DOWNLOAD_DIR",
+          "GOOGLE_DRIVE_TOOL_FOLDER_ALLOWLIST",
+          "GOOGLE_DRIVE_TOOL_TOKEN_SOURCE",
+          "GOOGLE_DRIVE_UPLOAD_DIR",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-forms": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_FORMS_TOOL_ALLOW_EDIT",
+          "GOOGLE_FORMS_TOOL_ALLOW_PUBLISH",
+          "GOOGLE_FORMS_TOOL_TOKEN_SOURCE",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "forms.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-imagen": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GEMINI_API_KEY",
+          "GOOGLE_IMAGEN_OUTPUT_DIR",
+          "GOOGLE_IMAGEN_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "generativelanguage.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-maps-platform": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_MAPS_API_KEY",
+          "GOOGLE_MAPS_TOOL_ALLOW_EXPENSIVE_FIELDS",
+          "GOOGLE_MAPS_TOOL_MAX_MATRIX_ELEMENTS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "geocode.googleapis.com",
+        "places.googleapis.com",
+        "routes.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-maps-scraper": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.write",
+        "net.http"
+      ],
+      "domains": [
+        "google.com"
+      ],
+      "dependencies": {
+        "direct": {
+          "playwright": "1"
+        },
+        "install_scripts": [],
+        "bins": [
+          "playwright",
+          "playwright-core"
+        ]
+      },
+      "commands": []
+    },
+    "google-search-console": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SEARCH_CONSOLE_TOOL_ALLOW_WRITES",
+          "GOOGLE_SEARCH_CONSOLE_TOOL_TOKEN_SOURCE",
+          "GOOGLE_SERVICE_ACCOUNT_JSON"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "searchconsole.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-sheets": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON",
+          "GOOGLE_SHEETS_TOOL_ALLOW_OVERWRITE",
+          "GOOGLE_SHEETS_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "sheets.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-translate": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_TRANSLATE_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "translation.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-veo": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_CLOUD_LOCATION",
+          "GOOGLE_CLOUD_PROJECT",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_VEO_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "google-vision": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_VISION_API_KEY",
+          "GOOGLE_VISION_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "vision.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "groq": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GROQ_API_KEY",
+          "GROQ_OUTPUT_DIR",
+          "GROQ_TOOL_ALLOW_BATCH",
+          "GROQ_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "groq.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "hubspot": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "HUBSPOT_ACCESS_TOKEN",
+          "HUBSPOT_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "hubapi.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "hunter": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "HUNTER_API_KEY",
+          "HUNTER_TOOL_ALLOW_LEAD_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "0.id",
+        "hunter.io",
+        "meta.total"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "id-formats": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "id-tax": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "ideogram": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "IDEOGRAM_API_KEY",
+          "IDEOGRAM_OUTPUT_DIR",
+          "IDEOGRAM_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "ideogram.ai"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "image-matting": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "IMAGE_MATTING_MODEL_DIR",
+          "IMAGE_MATTING_OFFLINE",
+          "IMAGE_MATTING_THREADS"
+        ],
+        "files": [
+          "read",
+          "write"
+        ]
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "python",
+        "args": [
+          "-u",
+          "plugin.py"
+        ]
+      },
+      "observed": [],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "image-tools": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "IMAGE_TOOLS_INPUT_DIRS",
+          "IMAGE_TOOLS_MAX_INPUT_BYTES",
+          "IMAGE_TOOLS_MAX_INPUT_PIXELS",
+          "IMAGE_TOOLS_MAX_OUTPUT_BYTES",
+          "IMAGE_TOOLS_OUTPUT_DIR",
+          "IMAGE_TOOLS_TIMEOUT_SECONDS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {
+          "sharp": "0"
+        },
+        "install_scripts": [],
+        "bins": [
+          "semver"
+        ]
+      },
+      "commands": []
+    },
+    "jira": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "JIRA_API_TOKEN",
+          "JIRA_EMAIL",
+          "JIRA_SITE_URL",
+          "JIRA_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "atlassian.net",
+        "issuetype.name",
+        "priority.name",
+        "resolution.name",
+        "transition.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "kling": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "KLING_API_KEY",
+          "KLING_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "data.id",
+        "klingai.com",
+        "settings.audio"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "kpi-analytics": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "lazada": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "LAZADA_ACCESS_TOKEN",
+          "LAZADA_APP_KEY",
+          "LAZADA_APP_SECRET",
+          "LAZADA_REGION"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "lazada.co.id",
+        "lazada.co.th",
+        "lazada.com.my",
+        "lazada.com.ph",
+        "lazada.sg",
+        "lazada.vn"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "libur-nasional": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "LIBUR_NASIONAL_API_URL",
+          "LIBUR_NASIONAL_CACHE_TTL_SECONDS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "api-hari-libur.pages.dev"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "line-messaging": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "LINE_CHANNEL_ACCESS_TOKEN",
+          "LINE_CHANNEL_SECRET",
+          "LINE_TOOL_ALLOW_SEND",
+          "LINE_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "line.me"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "linear": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "LINEAR_API_KEY",
+          "LINEAR_TOOL_ALLOW_WRITE",
+          "LINEAR_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "data.team",
+        "linear.app"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "linkedin-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "LINKEDIN_ACCESS_TOKEN",
+          "LINKEDIN_API_TOOL_TOKEN_SOURCE",
+          "LINKEDIN_AUTHOR_URN",
+          "LINKEDIN_TOOL_ALLOW_ENGAGE",
+          "LINKEDIN_TOOL_ALLOW_POST",
+          "LINKEDIN_VERSION"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "linkedin.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "local-files": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "LOCAL_FILES_ALLOWED_DIRS",
+          "LOCAL_FILES_MAX_READ_BYTES",
+          "LOCAL_FILES_MAX_SEARCH_FILES",
+          "LOCAL_FILES_MAX_WRITE_BYTES",
+          "LOCAL_FILES_TOOL_ALLOW_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "luma-ai": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "LUMA_API_KEY",
+          "LUMA_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "lumalabs.ai"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "macos-notifications": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "MACOS_NOTIFICATIONS_TOOL_RATE_LIMIT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo",
+        "osacompile"
+      ]
+    },
+    "mailchimp": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MAILCHIMP_API_KEY",
+          "MAILCHIMP_SERVER_PREFIX",
+          "MAILCHIMP_TOOL_ALLOW_MEMBER_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "meeting-notes": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "MEETING_NOTES_AUTO_STOP_SECONDS",
+          "MEETING_NOTES_DIR",
+          "MEETING_NOTES_LANGUAGE",
+          "MEETING_NOTES_WHISPER_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example",
+        "github.com",
+        "huggingface.co"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo",
+        "pw-record"
+      ]
+    },
+    "meta-ads": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "META_ADS_ACCESS_TOKEN",
+          "META_ADS_TOOL_ACCOUNT_IDS",
+          "META_ADS_TOOL_ALLOW_LEADS",
+          "META_ADS_TOOL_ALLOW_WRITES",
+          "META_ADS_TOOL_API_EXTRA_PATHS",
+          "META_ADS_TOOL_MAX_DAILY_BUDGET",
+          "META_ADS_TOOL_TOKEN_SOURCE",
+          "META_GRAPH_VERSION"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "facebook.com",
+        "paging.next"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "meta-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "META_ACCESS_TOKEN",
+          "META_API_TOOL_TOKEN_SOURCE",
+          "META_GRAPH_VERSION",
+          "META_IG_USER_ID",
+          "META_PAGE_ID",
+          "META_TOOL_ALLOW_DM",
+          "META_TOOL_ALLOW_ENGAGE",
+          "META_TOOL_ALLOW_POST",
+          "META_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "facebook.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "microsoft-graph": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MICROSOFT_CLIENT_ID",
+          "MICROSOFT_CLIENT_SECRET",
+          "MICROSOFT_GRAPH_TOOL_ALLOW_SEND",
+          "MICROSOFT_GRAPH_TOOL_API_EXTRA_PATHS",
+          "MICROSOFT_GRAPH_TOOL_RECIPIENT_ALLOWLIST",
+          "MICROSOFT_GRAPH_TOOL_TOKEN_SOURCE",
+          "MICROSOFT_REFRESH_TOKEN",
+          "MICROSOFT_TENANT_ID"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "microsoft.com",
+        "microsoftonline.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "microsoft-teams": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MICROSOFT_CLIENT_ID",
+          "MICROSOFT_CLIENT_SECRET",
+          "MICROSOFT_REFRESH_TOKEN",
+          "MICROSOFT_TEAMS_TOOL_ALLOW_SEND",
+          "MICROSOFT_TEAMS_TOOL_API_EXTRA_PATHS",
+          "MICROSOFT_TEAMS_TOOL_TOKEN_SOURCE",
+          "MICROSOFT_TENANT_ID"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "microsoft.com",
+        "microsoftonline.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "midtrans": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MIDTRANS_ENV",
+          "MIDTRANS_SERVER_KEY",
+          "MIDTRANS_TOOL_ALLOW_PAYMENTS",
+          "MIDTRANS_TOOL_API_EXTRA_PATHS",
+          "MIDTRANS_TOOL_MAX_AMOUNT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "midtrans.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "minimax-video": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MINIMAX_API_KEY",
+          "MINIMAX_OUTPUT_DIR",
+          "MINIMAX_REGION"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "minimax.io",
+        "minimaxi.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "mistral": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MISTRAL_API_KEY",
+          "MISTRAL_OUTPUT_DIR",
+          "MISTRAL_TOOL_ALLOW_BATCH",
+          "MISTRAL_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "mistral.ai"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "mongodb": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MONGODB_DATABASE",
+          "MONGODB_IDLE_MINUTES",
+          "MONGODB_MAX_RESULT_BYTES",
+          "MONGODB_TOOL_ALLOWED_DATABASES",
+          "MONGODB_TOOL_ALLOW_WRITES",
+          "MONGODB_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "mongodb": "7"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo",
+        "mongod"
+      ]
+    },
+    "mysql": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MYSQL_CONNECT_TIMEOUT_MS",
+          "MYSQL_DATABASE",
+          "MYSQL_HOST",
+          "MYSQL_MAX_RESULT_BYTES",
+          "MYSQL_PASSWORD",
+          "MYSQL_POOL_MAX",
+          "MYSQL_PORT",
+          "MYSQL_SSL_MODE",
+          "MYSQL_STATEMENT_TIMEOUT_MS",
+          "MYSQL_TOOL_ALLOW_WRITES",
+          "MYSQL_URL",
+          "MYSQL_USER"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "mysql2": "3"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo"
+      ]
+    },
+    "neo4j": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "NEO4J_DATABASE",
+          "NEO4J_PASSWORD",
+          "NEO4J_TOOL_ALLOWED_PROCEDURES",
+          "NEO4J_TOOL_ALLOW_WRITES",
+          "NEO4J_URL",
+          "NEO4J_USERNAME"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "news-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "NEWSAPI_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "newsapi.org"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "notion-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "NOTION_API_TOOL_TOKEN_SOURCE",
+          "NOTION_TOKEN",
+          "NOTION_TOOL_ALLOW_COMMENT",
+          "NOTION_TOOL_ALLOW_PEOPLE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "notion.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "ocr-tesseract": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "OCR_TESSERACT_INPUT_DIRS",
+          "OCR_TESSERACT_MAX_INPUT_BYTES",
+          "OCR_TESSERACT_MAX_INPUT_PIXELS",
+          "OCR_TESSERACT_MAX_OUTPUT_BYTES",
+          "OCR_TESSERACT_OUTPUT_DIR",
+          "OCR_TESSERACT_TIMEOUT_MS",
+          "PDFTOPPM_BINARY",
+          "TESSERACT_BINARY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "magick",
+        "mkfifo",
+        "tesseract"
+      ]
+    },
+    "ollama": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "OLLAMA_API_KEY",
+          "OLLAMA_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "onedrive": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "MICROSOFT_CLIENT_ID",
+          "MICROSOFT_CLIENT_SECRET",
+          "MICROSOFT_REFRESH_TOKEN",
+          "MICROSOFT_TENANT_ID",
+          "ONEDRIVE_DOWNLOAD_DIR",
+          "ONEDRIVE_TOOL_API_EXTRA_PATHS",
+          "ONEDRIVE_TOOL_FOLDER_ALLOWLIST",
+          "ONEDRIVE_TOOL_TOKEN_SOURCE",
+          "ONEDRIVE_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "microsoft.com",
+        "microsoftonline.com",
+        "parentreference.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "open-meteo": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "open-meteo.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "openai": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "OPENAI_API_KEY",
+          "OPENAI_OUTPUT_DIR",
+          "OPENAI_TOOL_ALLOW_BATCH",
+          "OPENAI_TOOL_ALLOW_REMOTE_TOOLS",
+          "OPENAI_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "openai.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "openai-audio": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "OPENAI_API_KEY",
+          "OPENAI_AUDIO_OUTPUT_DIR",
+          "OPENAI_AUDIO_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "openai.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "openai-images": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "OPENAI_API_KEY",
+          "OPENAI_IMAGES_OUTPUT_DIR",
+          "OPENAI_IMAGES_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "openai.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "paypal": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "PAYPAL_CLIENT_ID",
+          "PAYPAL_CLIENT_SECRET",
+          "PAYPAL_ENV",
+          "PAYPAL_TOOL_ALLOWED_CURRENCIES",
+          "PAYPAL_TOOL_ALLOWED_RETURN_HOSTS",
+          "PAYPAL_TOOL_ALLOW_INVOICES",
+          "PAYPAL_TOOL_ALLOW_ORDERS",
+          "PAYPAL_TOOL_API_EXTRA_PATHS",
+          "PAYPAL_TOOL_MAX_AMOUNT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "paypal.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "pdf-tools": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "PDF_TOOLS_INPUT_DIRS",
+          "PDF_TOOLS_MAX_INPUT_BYTES",
+          "PDF_TOOLS_MAX_MEMORY_MB",
+          "PDF_TOOLS_MAX_OUTPUT_BYTES",
+          "PDF_TOOLS_MAX_PAGES",
+          "PDF_TOOLS_MAX_TOTAL_INPUT_BYTES",
+          "PDF_TOOLS_OUTPUT_DIR",
+          "PDF_TOOLS_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "@neslinesli93/qpdf-wasm": "0",
+          "pdf-lib": "1",
+          "pdfjs-dist": "6"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "pinecone": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "PINECONE_API_KEY",
+          "PINECONE_INDEX_HOST",
+          "PINECONE_TOOL_ALLOW_WRITES",
+          "PINECONE_TOOL_API_EXTRA_PATHS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "pagination.next",
+        "pinecone.io",
+        "query.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "pipedrive": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "PIPEDRIVE_API_TOKEN",
+          "PIPEDRIVE_COMPANY_DOMAIN",
+          "PIPEDRIVE_TOOL_API_EXTRA_PATHS",
+          "PIPEDRIVE_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "pipedrive.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "postgres": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "POSTGRES_ALLOW_SUPERUSER",
+          "POSTGRES_CONNECT_TIMEOUT_MS",
+          "POSTGRES_DATABASE",
+          "POSTGRES_HOST",
+          "POSTGRES_MAX_RESULT_BYTES",
+          "POSTGRES_PASSWORD",
+          "POSTGRES_POOL_MAX",
+          "POSTGRES_PORT",
+          "POSTGRES_SSLMODE",
+          "POSTGRES_STATEMENT_TIMEOUT_MS",
+          "POSTGRES_TOOL_ALLOW_WRITES",
+          "POSTGRES_URL",
+          "POSTGRES_USER"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "pg": "8",
+          "pg-cursor": "2"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo"
+      ]
+    },
+    "pptx-template": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "PPTX_TEMPLATE_INPUT_DIRS",
+          "PPTX_TEMPLATE_MAX_INPUT_BYTES",
+          "PPTX_TEMPLATE_MAX_MEMORY_MB",
+          "PPTX_TEMPLATE_MAX_OUTPUT_BYTES",
+          "PPTX_TEMPLATE_MAX_UNZIPPED_BYTES",
+          "PPTX_TEMPLATE_OUTPUT_DIR",
+          "PPTX_TEMPLATE_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example",
+        "openxmlformats.org"
+      ],
+      "dependencies": {
+        "direct": {
+          "@xmldom/xmldom": "0",
+          "pizzip": "3",
+          "yaml": "2"
+        },
+        "install_scripts": [],
+        "bins": [
+          "yaml"
+        ]
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "qdrant": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "QDRANT_API_KEY",
+          "QDRANT_TOOL_ALLOW_WRITES",
+          "QDRANT_TOOL_API_EXTRA_PATHS",
+          "QDRANT_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "qontak": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "QONTAK_AUTH_MODE",
+          "QONTAK_CHAT_TOKEN",
+          "QONTAK_CLIENT_ID",
+          "QONTAK_CLIENT_SECRET",
+          "QONTAK_CRM_TOKEN",
+          "QONTAK_CRM_USER_SSO_ID",
+          "QONTAK_TOOL_ALLOW_CRM_WRITES",
+          "QONTAK_TOOL_ALLOW_SEND",
+          "QONTAK_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "mekari.com",
+        "qontak.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "qr-code": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "QR_CODE_INPUT_DIRS",
+          "QR_CODE_MAX_INPUT_BYTES",
+          "QR_CODE_MAX_INPUT_PIXELS",
+          "QR_CODE_MAX_OUTPUT_BYTES",
+          "QR_CODE_MAX_OUTPUT_PIXELS",
+          "QR_CODE_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "qrcode": "1",
+          "zxing-wasm": "3"
+        },
+        "install_scripts": [],
+        "bins": [
+          "qrcode"
+        ]
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "quickbooks": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "QUICKBOOKS_ACCESS_TOKEN",
+          "QUICKBOOKS_CLIENT_ID",
+          "QUICKBOOKS_CLIENT_SECRET",
+          "QUICKBOOKS_ENVIRONMENT",
+          "QUICKBOOKS_REALM_ID",
+          "QUICKBOOKS_REFRESH_TOKEN",
+          "QUICKBOOKS_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "intuit.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "rajaongkir": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "RAJAONGKIR_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "komerce.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "reconcile": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "redis": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "REDIS_COMMAND_TIMEOUT_MS",
+          "REDIS_IDLE_MINUTES",
+          "REDIS_KEY_PREFIX",
+          "REDIS_MAX_RESULT_BYTES",
+          "REDIS_MAX_VALUE_BYTES",
+          "REDIS_TOOL_ALLOW_WRITES",
+          "REDIS_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "@ioredis/commands": "2",
+          "ioredis": "6"
+        },
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo",
+        "redis-server"
+      ]
+    },
+    "replicate": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "REPLICATE_API_TOKEN",
+          "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
+          "REPLICATE_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "replicate.com",
+        "replicate.delivery"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "replicate-video": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "REPLICATE_API_TOKEN",
+          "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
+          "REPLICATE_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "replicate.com",
+        "replicate.delivery"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "resend": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "RESEND_API_KEY",
+          "RESEND_TOOL_ALLOW_SEND",
+          "RESEND_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "resend.com",
+        "template.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "rss-reader": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "RSS_READER_MAX_FEED_BYTES",
+          "RSS_READER_TIMEOUT_MS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "jsonfeed.org"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "runway": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "RUNWAY_API_KEY",
+          "RUNWAY_OUTPUT_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "runwayml.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "s3": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "AWS_ACCESS_KEY_ID",
+          "AWS_DEFAULT_REGION",
+          "AWS_REGION",
+          "AWS_SECRET_ACCESS_KEY",
+          "AWS_SESSION_TOKEN",
+          "S3_ACCESS_KEY_ID",
+          "S3_ALLOWED_BUCKETS",
+          "S3_DOWNLOAD_DIR",
+          "S3_ENDPOINT",
+          "S3_EXPECTED_BUCKET_OWNER",
+          "S3_FORCE_PATH_STYLE",
+          "S3_MAX_DOWNLOAD_BYTES",
+          "S3_MAX_TEXT_BYTES",
+          "S3_MAX_UPLOAD_BYTES",
+          "S3_REGION",
+          "S3_SECRET_ACCESS_KEY",
+          "S3_SESSION_TOKEN",
+          "S3_TIMEOUT_MS",
+          "S3_TOOL_ALLOW_WRITES",
+          "S3_TRANSFER_TIMEOUT_MS",
+          "S3_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "salesforce": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SALESFORCE_API_VERSION",
+          "SALESFORCE_CLIENT_ID",
+          "SALESFORCE_CLIENT_SECRET",
+          "SALESFORCE_INSTANCE_URL",
+          "SALESFORCE_LOGIN_URL",
+          "SALESFORCE_REFRESH_TOKEN",
+          "SALESFORCE_TOOL_ALLOW_WRITE",
+          "SALESFORCE_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "salesforce.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "sendgrid": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SENDGRID_API_KEY",
+          "SENDGRID_REGION",
+          "SENDGRID_TOOL_ALLOW_SEND",
+          "SENDGRID_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "sendgrid.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "sentry": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SENTRY_AUTH_TOKEN",
+          "SENTRY_REGION",
+          "SENTRY_TOOL_ALLOW_WRITE",
+          "SENTRY_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "sftp": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "SFTP_CONNECT_TIMEOUT_MS",
+          "SFTP_HOST",
+          "SFTP_HOST_FINGERPRINT",
+          "SFTP_INPUT_DIRS",
+          "SFTP_MAX_INPUT_BYTES",
+          "SFTP_MAX_OUTPUT_BYTES",
+          "SFTP_MAX_READ_BYTES",
+          "SFTP_OPERATION_TIMEOUT_MS",
+          "SFTP_OUTPUT_DIR",
+          "SFTP_PASSWORD",
+          "SFTP_PORT",
+          "SFTP_PRIVATE_KEY",
+          "SFTP_PRIVATE_KEY_PASSPHRASE",
+          "SFTP_PRIVATE_KEY_PATH",
+          "SFTP_ROOT",
+          "SFTP_TOOL_ALLOW_WRITES",
+          "SFTP_USERNAME"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {
+          "ssh2": "1"
+        },
+        "install_scripts": [
+          "cpu-features",
+          "ssh2"
+        ],
+        "bins": []
+      },
+      "commands": []
+    },
+    "shell-exec": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "SHELL_EXEC_ALLOWED_DIRS",
+          "SHELL_EXEC_COMMANDS",
+          "SHELL_EXEC_MAX_OUTPUT_BYTES",
+          "SHELL_EXEC_TIMEOUT_MS",
+          "SHELL_EXEC_TOOL_RULES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "shipper": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SHIPPER_API_KEY",
+          "SHIPPER_ENVIRONMENT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "shipper.id"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "shopee-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SHOPEE_ACCESS_TOKEN",
+          "SHOPEE_ENV",
+          "SHOPEE_PARTNER_ID",
+          "SHOPEE_PARTNER_KEY",
+          "SHOPEE_REFRESH_TOKEN",
+          "SHOPEE_SHOP_ID",
+          "SHOPEE_TOOL_ALLOW_SEND",
+          "SHOPEE_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "shopee.sg",
+        "shopeemobile.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "shopify": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SHOPIFY_ACCESS_TOKEN",
+          "SHOPIFY_SHOP_DOMAIN",
+          "SHOPIFY_TOOL_ALLOW_PRODUCTS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "short-video": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "COMPOSIO_ACCOUNT_IDS",
+          "COMPOSIO_API_KEY",
+          "COMPOSIO_API_KEY_PATH",
+          "COMPOSIO_USER_ID",
+          "ELEVENLABS_API_KEY",
+          "OPENAI_API_KEY",
+          "OPENAI_API_KEY_PATH",
+          "SHORT_VIDEO_FFMPEG_BINARY",
+          "SHORT_VIDEO_INPUT_DIRS",
+          "SHORT_VIDEO_INSTAGRAM_USER_ID",
+          "SHORT_VIDEO_NICHES_DIR",
+          "SHORT_VIDEO_OUTPUT_DIR",
+          "SHORT_VIDEO_PUBLISHER",
+          "SHORT_VIDEO_PUBLISH_DRY_RUN",
+          "SHORT_VIDEO_TOOL_ALLOW_PUBLISH",
+          "SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE",
+          "SOCIAL_PUBLISHER_META_GRAPH_VERSION",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET_PATH",
+          "SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE",
+          "SOCIAL_PUBLISHER_TOKEN_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "acct.blob.core.windows.net",
+        "attacker.example",
+        "bucket.s3.amazonaws.com",
+        "composio-files.s3",
+        "composio-files.s3.us-east-1.amazonaws.com",
+        "composio.dev",
+        "contract.example",
+        "elevenlabs.io",
+        "evil.io",
+        "facebook.com",
+        "google.com",
+        "oauth2.googleapis.com",
+        "openai.com",
+        "tiktok.com",
+        "tiktokapis.com",
+        "www.googleapis.com",
+        "youtube.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "slack": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SLACK_BOT_TOKEN",
+          "SLACK_TOOL_ALLOW_SEND",
+          "SLACK_TOOL_TOKEN_SOURCE",
+          "SLACK_UPLOAD_DIR",
+          "SLACK_USER_TOKEN"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "slack.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "snowflake": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GRAPHRT_POLL_INTERVAL_MS",
+          "SNOWFLAKE_ACCOUNT",
+          "SNOWFLAKE_DATABASE",
+          "SNOWFLAKE_HOST",
+          "SNOWFLAKE_MAX_RESULT_BYTES",
+          "SNOWFLAKE_PRIVATE_KEY",
+          "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE",
+          "SNOWFLAKE_PRIVATE_KEY_PATH",
+          "SNOWFLAKE_ROLE",
+          "SNOWFLAKE_SCHEMA",
+          "SNOWFLAKE_STATEMENT_TIMEOUT_SECONDS",
+          "SNOWFLAKE_TOOL_ALLOW_WRITES",
+          "SNOWFLAKE_TOOL_ROLE",
+          "SNOWFLAKE_USER",
+          "SNOWFLAKE_WAIT_MS",
+          "SNOWFLAKE_WAREHOUSE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "social-publisher": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "SOCIAL_PUBLISHER_DRY_RUN",
+          "SOCIAL_PUBLISHER_GOOGLE_CLIENT_FILE",
+          "SOCIAL_PUBLISHER_INPUT_DIRS",
+          "SOCIAL_PUBLISHER_META_GRAPH_VERSION",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_KEY",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET",
+          "SOCIAL_PUBLISHER_TIKTOK_CLIENT_SECRET_PATH",
+          "SOCIAL_PUBLISHER_TIKTOK_PRIVATE_MODE",
+          "SOCIAL_PUBLISHER_TOKEN_DIR",
+          "SOCIAL_PUBLISHER_TOOL_ALLOW_PUBLISH"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "facebook.com",
+        "google.com",
+        "oauth2.googleapis.com",
+        "tiktok.com",
+        "tiktokapis.com",
+        "www.googleapis.com",
+        "youtube.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "sql-lint": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "python",
+        "args": [
+          "-u",
+          "plugin.py"
+        ]
+      },
+      "observed": [],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "sqlite": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "SQLITE_ALLOWED_DIRS",
+          "SQLITE_BUSY_TIMEOUT_MS",
+          "SQLITE_MAX_RESULT_BYTES",
+          "SQLITE_PATH",
+          "SQLITE_STATEMENT_TIMEOUT_MS",
+          "SQLITE_TOOL_ALLOW_WRITES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "stability-ai": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "STABILITY_AI_OUTPUT_DIR",
+          "STABILITY_AI_UPLOAD_DIR",
+          "STABILITY_API_KEY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "stability.ai"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "stable-audio": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "STABILITY_API_KEY",
+          "STABLE_AUDIO_OUTPUT_DIR",
+          "STABLE_AUDIO_UPLOAD_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "stability.ai"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "state-store": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "STATE_STORE_DIR"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "stripe": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "STRIPE_SECRET_KEY",
+          "STRIPE_TOOL_ALLOWED_CURRENCIES",
+          "STRIPE_TOOL_ALLOW_PAYMENT_INTENTS",
+          "STRIPE_TOOL_ALLOW_PAYMENT_LINKS",
+          "STRIPE_TOOL_ALLOW_WRITE",
+          "STRIPE_TOOL_API_EXTRA_PATHS",
+          "STRIPE_TOOL_MAX_AMOUNT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "stripe.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "supabase": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "SUPABASE_DOWNLOAD_DIR",
+          "SUPABASE_KEY",
+          "SUPABASE_TOOL_ALLOW_WRITES",
+          "SUPABASE_TOOL_API_EXTRA_PATHS",
+          "SUPABASE_TOOL_MAX_ROWS",
+          "SUPABASE_TOOL_MODE",
+          "SUPABASE_TOOL_RPC_ALLOWLIST",
+          "SUPABASE_TOOL_TIMEOUT_MS",
+          "SUPABASE_UPLOAD_DIR",
+          "SUPABASE_URL",
+          "SUPABASE_USER_JWT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "talenta": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TALENTA_CLIENT_ID",
+          "TALENTA_CLIENT_SECRET",
+          "TALENTA_ENVIRONMENT",
+          "TALENTA_TOOL_ALLOW_PERSONAL_DATA"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "mekari.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "telegram-bot": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TELEGRAM_BOT_TOKEN",
+          "TELEGRAM_TOOL_ALLOW_SEND",
+          "TELEGRAM_TOOL_RECIPIENT_ALLOWLIST",
+          "TELEGRAM_WEBHOOK_SECRET"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "telegram.org"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "threads-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "THREADS_ACCESS_TOKEN",
+          "THREADS_API_TOOL_TOKEN_SOURCE",
+          "THREADS_TOOL_ALLOW_ENGAGE",
+          "THREADS_TOOL_ALLOW_POST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "threads.net"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "three-render": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "THREE_RENDER_DISPLAY",
+          "THREE_RENDER_FFMPEG_BINARY",
+          "THREE_RENDER_FFPROBE_BINARY",
+          "THREE_RENDER_INPUT_DIRS",
+          "THREE_RENDER_OUTPUT_DIR",
+          "THREE_RENDER_TEMPLATES_DIR",
+          "THREE_RENDER_TIMEOUT_MS",
+          "THREE_RENDER_XVFB_BINARY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "gl": "10",
+          "three": "0"
+        },
+        "install_scripts": [
+          "gl"
+        ],
+        "bins": [
+          "prebuild-install",
+          "rc",
+          "semver"
+        ]
+      },
+      "commands": [
+        "*",
+        "ffmpeg",
+        "ffprobe",
+        "mkfifo"
+      ]
+    },
+    "tiktok-ads": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TIKTOK_ADS_ACCESS_TOKEN",
+          "TIKTOK_ADS_LEADS_DIR",
+          "TIKTOK_ADS_TOOL_ADVERTISER_IDS",
+          "TIKTOK_ADS_TOOL_ALLOW_LEADS",
+          "TIKTOK_ADS_TOOL_ALLOW_WRITES",
+          "TIKTOK_ADS_TOOL_API_EXTRA_PATHS",
+          "TIKTOK_ADS_TOOL_MAX_BUDGET",
+          "TIKTOK_ADS_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "tiktok.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "tiktok-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TIKTOK_ACCESS_TOKEN",
+          "TIKTOK_API_TOOL_TOKEN_SOURCE",
+          "TIKTOK_BUSINESS_ACCESS_TOKEN",
+          "TIKTOK_BUSINESS_ID",
+          "TIKTOK_CLIENT_KEY",
+          "TIKTOK_CLIENT_SECRET",
+          "TIKTOK_REFRESH_TOKEN",
+          "TIKTOK_TOOL_ALLOW_DM",
+          "TIKTOK_TOOL_ALLOW_ENGAGE",
+          "TIKTOK_TOOL_ALLOW_POST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "tiktok.com",
+        "tiktokapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "tiktok-shop-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TIKTOK_SHOP_ACCESS_TOKEN",
+          "TIKTOK_SHOP_APP_KEY",
+          "TIKTOK_SHOP_APP_SECRET",
+          "TIKTOK_SHOP_CIPHER",
+          "TIKTOK_SHOP_REFRESH_TOKEN",
+          "TIKTOK_SHOP_TOOL_ALLOW_SEND",
+          "TIKTOK_SHOP_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "tiktok-shops.com",
+        "tiktokglobalshop.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "todoist": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TODOIST_API_TOKEN",
+          "TODOIST_TOOL_ALLOW_COMMENT",
+          "TODOIST_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "todoist.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "trello": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TRELLO_API_KEY",
+          "TRELLO_TOKEN",
+          "TRELLO_TOOL_BOARD_ALLOWLIST",
+          "TRELLO_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "trello.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "twilio": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TWILIO_ACCOUNT_SID",
+          "TWILIO_AUTH_TOKEN",
+          "TWILIO_TOOL_ALLOW_LOOKUP",
+          "TWILIO_TOOL_ALLOW_SEND",
+          "TWILIO_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "twilio.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "typeform": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "TYPEFORM_BASE_URL",
+          "TYPEFORM_TOKEN",
+          "TYPEFORM_TOOL_ALLOW_CREATE",
+          "TYPEFORM_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "typeform.com",
+        "typeform.eu"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "ui-render": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "upwork": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "mcp",
+        "command": "",
+        "args": []
+      },
+      "observed": [],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "vercel": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "VERCEL_TEAM_ID",
+          "VERCEL_TOKEN",
+          "VERCEL_TOOL_ALLOW_WRITE",
+          "VERCEL_TOOL_API_EXTRA_PATHS",
+          "VERCEL_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "pagination.next",
+        "vercel.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "vonage": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "VONAGE_API_KEY",
+          "VONAGE_API_SECRET",
+          "VONAGE_MESSAGES_REGION",
+          "VONAGE_TOOL_ALLOW_INSIGHT",
+          "VONAGE_TOOL_ALLOW_SEND",
+          "VONAGE_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "nexmo.com",
+        "template.name"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "wablas": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WABLAS_DOMAIN",
+          "WABLAS_SECRET_KEY",
+          "WABLAS_TOKEN",
+          "WABLAS_TOOL_ALLOW_SEND",
+          "WABLAS_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example",
+        "wablas.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo"
+      ]
+    },
+    "weaviate": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WEAVIATE_API_KEY",
+          "WEAVIATE_PROVIDER_HEADERS",
+          "WEAVIATE_TOOL_ALLOW_RAW_GRAPHQL",
+          "WEAVIATE_TOOL_ALLOW_WRITES",
+          "WEAVIATE_URL"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "web-browser": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WEB_BROWSER_IDLE_MINUTES",
+          "WEB_BROWSER_MAX_DOWNLOAD_MB",
+          "WEB_BROWSER_MAX_PAGES",
+          "WEB_BROWSER_RESPECT_ROBOTS",
+          "WEB_BROWSER_SCREENSHOT_DIR",
+          "WEB_BROWSER_USER_AGENT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "100.100.100.200",
+        "169.254.169.254",
+        "64:ff9b::a9fe:a9fe",
+        "::ffff:127.0.0.1",
+        "::ffff:7f00:1",
+        "a.next",
+        "contract.example",
+        "does-not-exist.example",
+        "e.com",
+        "github.com",
+        "internal.example",
+        "internal.test",
+        "mixed.example",
+        "notexample.com",
+        "other.org",
+        "public.test"
+      ],
+      "dependencies": {
+        "direct": {
+          "playwright": "1"
+        },
+        "install_scripts": [],
+        "bins": [
+          "playwright",
+          "playwright-core"
+        ]
+      },
+      "commands": [
+        "mkfifo"
+      ]
+    },
+    "web-search": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WEB_SEARCH_API_KEY",
+          "WEB_SEARCH_PROVIDER"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "brave.com",
+        "serpapi.com",
+        "tavily.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "whatsapp-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WHATSAPP_ACCESS_TOKEN",
+          "WHATSAPP_BUSINESS_ACCOUNT_ID",
+          "WHATSAPP_GRAPH_VERSION",
+          "WHATSAPP_PHONE_NUMBER_ID",
+          "WHATSAPP_TOOL_ALLOW_PROFILE",
+          "WHATSAPP_TOOL_ALLOW_SEND",
+          "WHATSAPP_TOOL_ALLOW_TEMPLATES",
+          "WHATSAPP_TOOL_RECIPIENT_ALLOWLIST",
+          "WHATSAPP_TOOL_SEND_RATE_LIMIT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "facebook.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "whatsapp-web": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WHATSAPP_WEB_ALLOWED_FILE_DIRS",
+          "WHATSAPP_WEB_DAILY_SEND_LIMIT",
+          "WHATSAPP_WEB_IDLE_MINUTES",
+          "WHATSAPP_WEB_MIN_SEND_INTERVAL_SECONDS",
+          "WHATSAPP_WEB_PROFILE_DIR",
+          "WHATSAPP_WEB_TOOL_ALLOW_SEND",
+          "WHATSAPP_WEB_TOOL_RECIPIENT_ALLOWLIST"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "169.254.169.254",
+        "cdn.example",
+        "contract.example",
+        "internal.example",
+        "intranet.example",
+        "start.example",
+        "whatsapp.com",
+        "x.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "playwright": "1"
+        },
+        "install_scripts": [],
+        "bins": [
+          "playwright",
+          "playwright-core"
+        ]
+      },
+      "commands": [
+        "*",
+        "mkfifo"
+      ]
+    },
+    "wikipedia": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "WIKIPEDIA_LANGUAGE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "error.info",
+        "github.com",
+        "query.search"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "wilayah-indonesia": {
+      "manifest": {
+        "network": true,
+        "secrets": false,
+        "env": [
+          "WILAYAH_INDONESIA_CACHE_DIR",
+          "WILAYAH_INDONESIA_CACHE_TTL_HOURS",
+          "WILAYAH_INDONESIA_DATA_REF",
+          "WILAYAH_INDONESIA_DATA_SHA256"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "raw.githubusercontent.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "woocommerce": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "WOOCOMMERCE_CONSUMER_KEY",
+          "WOOCOMMERCE_CONSUMER_SECRET",
+          "WOOCOMMERCE_SITE_URL",
+          "WOOCOMMERCE_TOOL_ALLOW_ORDER_STATUS",
+          "WOOCOMMERCE_TOOL_ALLOW_PRODUCTS",
+          "WOOCOMMERCE_TOOL_API_EXTRA_PATHS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "x-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "X_ACCESS_TOKEN",
+          "X_API_TOOL_TOKEN_SOURCE",
+          "X_CLIENT_ID",
+          "X_CLIENT_SECRET",
+          "X_REFRESH_TOKEN",
+          "X_TOOL_ALLOW_DM",
+          "X_TOOL_ALLOW_ENGAGE",
+          "X_TOOL_ALLOW_POST",
+          "X_TOOL_RECIPIENT_ALLOWLIST",
+          "X_USER_ID"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "x.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "xendit": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "XENDIT_SECRET_KEY",
+          "XENDIT_TOOL_ALLOWED_CURRENCIES",
+          "XENDIT_TOOL_ALLOW_INVOICES",
+          "XENDIT_TOOL_API_EXTRA_PATHS",
+          "XENDIT_TOOL_MAX_AMOUNT"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "xendit.co"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "xero": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "XERO_ACCESS_TOKEN",
+          "XERO_CLIENT_ID",
+          "XERO_CLIENT_SECRET",
+          "XERO_TENANT_ID",
+          "XERO_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "xero.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "youtube-api": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "YOUTUBE_ACCESS_TOKEN",
+          "YOUTUBE_API_TOOL_TOKEN_SOURCE",
+          "YOUTUBE_CLIENT_ID",
+          "YOUTUBE_CLIENT_SECRET",
+          "YOUTUBE_REFRESH_TOKEN",
+          "YOUTUBE_TOOL_ALLOW_EDIT",
+          "YOUTUBE_TOOL_ALLOW_SEND"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "youtube-transcript": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "YOUTUBE_ACCESS_TOKEN",
+          "YOUTUBE_CLIENT_ID",
+          "YOUTUBE_CLIENT_SECRET",
+          "YOUTUBE_REFRESH_TOKEN",
+          "YOUTUBE_TRANSCRIPT_MAX_CAPTION_BYTES"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "zendesk": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ZENDESK_API_TOKEN",
+          "ZENDESK_EMAIL",
+          "ZENDESK_SUBDOMAIN",
+          "ZENDESK_TOOL_ALLOW_REPLY",
+          "ZENDESK_TOOL_ALLOW_WRITE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "zerobounce": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ZEROBOUNCE_API_KEY",
+          "ZEROBOUNCE_FILE_DIR",
+          "ZEROBOUNCE_OUTPUT_DIR",
+          "ZEROBOUNCE_REGION",
+          "ZEROBOUNCE_TOOL_ALLOW_BATCH"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "zerobounce.net"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "zoho-crm": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ZOHO_ACCESS_TOKEN",
+          "ZOHO_CLIENT_ID",
+          "ZOHO_CLIENT_SECRET",
+          "ZOHO_CRM_TOOL_ALLOW_WRITE",
+          "ZOHO_CRM_TOOL_TOKEN_SOURCE",
+          "ZOHO_DATA_CENTER",
+          "ZOHO_REFRESH_TOKEN"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "zoho.com",
+        "zoho.com.au",
+        "zoho.com.cn",
+        "zoho.eu",
+        "zoho.in",
+        "zoho.jp",
+        "zoho.sa",
+        "zoho.uk",
+        "zohoapis.ca",
+        "zohoapis.com",
+        "zohoapis.com.au",
+        "zohoapis.com.cn",
+        "zohoapis.eu",
+        "zohoapis.in",
+        "zohoapis.jp",
+        "zohoapis.sa",
+        "zohoapis.uk",
+        "zohocloud.ca"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
+    "zoom": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ZOOM_ACCOUNT_ID",
+          "ZOOM_CLIENT_ID",
+          "ZOOM_CLIENT_SECRET",
+          "ZOOM_TOOL_ALLOW_WRITE",
+          "ZOOM_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "zoom.us"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    }
+  }
+}

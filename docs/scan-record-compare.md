@@ -19,7 +19,7 @@ In the scan record `publish/scans/<sha256>.json` (or `publish/scans/submissions/
   "sha256": "<archive of this submission>",
   "report": { "...": "..." },
   "compare": {
-    "approved_sha256": "<64 hex: the sha256 of the tarball of the last published version>",
+    "approved_sha256": "<64 hex: tarball_sha256 of the registry entry of the last published version>",
     "comparison": { "schema": 1, "eligible": false, "...": "..." }
   }
 }
@@ -32,7 +32,7 @@ approved scan is not usable) has no `compare` either. The comparison is never ha
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `approved_sha256` | string, 64 lowercase hex | sha256 of the **published tarball** the comparison's approved report is about: the canonical repack at `blobs/tarballs/<name>-<version>.tar.gz`, not the publisher's upload (see below) |
+| `approved_sha256` | string, 64 lowercase hex | the `tarball_sha256` of the registry entry (`community-plugins.json`) of the last published version of the plugin: the sha256 of the **reviewed upload**, which the comparison's approved report is about (see below) |
 | `comparison` | object | the engine's `Comparison`, unchanged |
 
 ## `comparison` (schema 1)
@@ -75,13 +75,14 @@ and `removed` are empty; `findings_new` holds no finding; `added` and `report.pe
 
 ## Which sha256, and why
 
-The registry entry of a marketplace plugin (`community-plugins.json`) has `tarball_sha256`: the sha256 of the publisher's **upload**,
-which the review pinned. What is published is a canonical **repack** of that upload, mirrored by the release at
-`blobs/tarballs/<name>-<version>.tar.gz`, with notes at `publish/mirrors/community-<name>-v<version>.md` that record both
-(`Original asset sha256` and `Mirrored (canonical repack) sha256`). They are different hashes of different bytes.
+The registry entry of a marketplace plugin (`community-plugins.json`) has `tarball_sha256`: the sha256 of the publisher's **upload**, which
+the review pinned. What is shipped is a canonical **repack** of that upload (mirrored at `blobs/tarballs/<name>-<version>.tar.gz`): it
+rewrites the manifest's checksums and drops the tests, so an update that only raises its version number is never made of "the same files"
+as the repack, but it is as the upload. The comparison therefore is with the upload of the last published version: the scanner scans that
+archive (the baseline of its comparison) and `approved_sha256` is its sha256, the same value as `tarball_sha256` of the registry entry.
+The scan record of that upload is `publish/scans/<sha256>.json`.
 
-The scanner reads the baseline from the mirrored tarball, so the approved report is about the repack, and `approved_sha256` is the
-repack's sha256. The queue proves it from the registry rather than believing the record: for the registry's `tag` it reads the
-mirrored tarball and the notes, and the version counts as published only when the notes' upload sha256 is the registry's
-`tarball_sha256`, the notes' repack sha256 is the sha256 of the bytes it read, and the version is not yanked in
-`marketplace-state.json`. A registry entry that was merged but not released yet (no mirror) is not a published version: no label.
+The queue does not believe the record on this: the entry it compares with is the one `main` has for the plugin, before the submission's own
+entry replaces it. The version counts as published only when it is not yanked in `marketplace-state.json` and the release has run for it,
+which the release notes at `publish/mirrors/community-<name>-v<version>.md` show (they name the same upload sha256, exactly once; zero or
+more than one line means no proof, and so no label). A registry entry that was merged but not released yet is not a published version.

@@ -1,0 +1,7 @@
+{
+  "$comment": "The graphrt CLI that scripts/check-first-party-scan.mjs runs in CI (job `plugin-scan`): an official release asset, verified against the sha256 below, never built from source in a run. `graphrt plugin check` is in no release yet: v0.12.1 (2026-12-02) is older than it (Graphrt/graphrt#302, #304, #305, merged 2026-12-07), so the first release after 0.12.1 is the minimum. While `version` is null the job is skipped with a notice. To turn it on, set `version` to a release that has `plugin check` and `sha256` to the sha256 of that release's graphrt-x86_64-unknown-linux-musl.tar.gz (the SHA256SUMS asset of the release), regenerate plugin-capabilities.json with `node scripts/check-first-party-scan.mjs --write-baseline --graphrt <that binary>` in the same pull request, and see docs/plugin-scan.md.",
+  "minimum_version": "the first graphrt release after 0.12.1",
+  "version": null,
+  "asset": "graphrt-x86_64-unknown-linux-musl.tar.gz",
+  "sha256": null
+}

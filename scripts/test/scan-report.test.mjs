@@ -8,8 +8,8 @@ import { renderProblems } from "./support/markdown-check.mjs";
 
 const NEW = "1".repeat(64);
 const MANIFEST = "graphrt-plugin.json";
-const PUBLISHED_SHA = "3".repeat(64);
-const PUBLISHED = { version: "1.0.0", uploadSha256: "2".repeat(64), publishedSha256: PUBLISHED_SHA };
+const UPLOAD_SHA = "2".repeat(64);
+const PUBLISHED = { version: "1.0.0", uploadSha256: UPLOAD_SHA };
 
 const comparisonOf = (extra = {}) => ({
   schema: 1, eligible: true, reasons: [], inherited: ["plugin.mjs", "README.md"], version_only: [MANIFEST, "package.json"], changed: [], new_files: [], removed: [],
@@ -128,7 +128,7 @@ test("a comparison that is not exactly the contract is invalid: no label, and th
   for (const [name, raw] of Object.entries(broken)) {
     const checked = checkComparison(raw);
     assert.equal(checked.ok, false, name);
-    const compare = readComparison(recordOf({ compare: { approved_sha256: PUBLISHED_SHA, comparison: raw } }), PUBLISHED);
+    const compare = readComparison(recordOf({ compare: { approved_sha256: UPLOAD_SHA, comparison: raw } }), PUBLISHED);
     assert.equal(compare.state, "invalid", name);
     const { markdown, labels } = render({ compare });
     assert.deepEqual(labels, [], name);
@@ -139,12 +139,12 @@ test("a comparison that is not exactly the contract is invalid: no label, and th
 });
 
 test("the comparison is tied to the published version: its sha256, its from and its to", () => {
-  const section = (extra = {}) => ({ approved_sha256: PUBLISHED_SHA, comparison: comparisonOf(extra) });
+  const section = (extra = {}) => ({ approved_sha256: UPLOAD_SHA, comparison: comparisonOf(extra) });
   const read = (compare, published = PUBLISHED, record = recordOf({ compare })) => readComparison(record, published);
   assert.equal(read(section()).state, "ok");
   assert.equal(read(undefined, PUBLISHED, recordOf()).state, "absent");
-  assert.match(read({ ...section(), approved_sha256: "4".repeat(64) }).why, /not about the tarball/);
-  assert.match(read({ ...section(), approved_sha256: PUBLISHED.uploadSha256 }).why, /not about the tarball/, "the upload's sha256 is not the published tarball's");
+  assert.match(read({ ...section(), approved_sha256: "4".repeat(64) }).why, /not about the archive of the last published version/);
+  assert.match(read({ ...section(), approved_sha256: "3".repeat(64) }).why, /not about the archive/, "the sha256 of a repack is not the registry's tarball_sha256");
   assert.match(read(section({ version: { from: "0.9.0", to: "1.1.0" } })).why, /another version than the last published/);
   assert.match(read(section({ version: { from: "1.0.0", to: "9.9.9" } })).why, /another version than this submission/);
   assert.match(read(section(), null).why, /no published version/);
@@ -290,7 +290,7 @@ test("the render check itself catches what the old cut did: a span left open, a 
 });
 
 test("an eligible comparison has to say which version change it is about, and the record has to agree with the submission and the registry", () => {
-  const section = (extra) => ({ approved_sha256: PUBLISHED_SHA, comparison: comparisonOf(extra) });
+  const section = (extra) => ({ approved_sha256: UPLOAD_SHA, comparison: comparisonOf(extra) });
   for (const version of [undefined, null, { from: null, to: null }, { from: "1.0.0", to: null }]) {
     const compare = readComparison(recordOf({ compare: section({ version }) }), PUBLISHED);
     assert.equal(compare.state, "invalid");

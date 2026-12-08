@@ -7,16 +7,12 @@
  */
 import { join } from "node:path";
 import { communityReleaseTagFor } from "./community-plugins.mjs";
-import { sha256Hex, tarballNameFor } from "./plugin-package.mjs";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 const FINDING_CLASSES = ["info", "review", "block"];
 export const COMPARISON_SCHEMA = 1;
-const PUBLISHED_TARBALLS_PREFIX = "blobs/tarballs/";
 const MIRROR_NOTES_PREFIX = "publish/mirrors/";
 const NOTE_UPLOAD_SHA256 = /^- Original asset sha256: `([0-9a-f]{64})`$/gm;
-const NOTE_MIRRORED_SHA256 = /^- Mirrored \(canonical repack\) sha256: `([0-9a-f]{64})`$/gm;
-const MAX_PUBLISHED_BYTES = 64 * 1024 * 1024;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isStringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -87,9 +83,9 @@ export function checkComparison(raw) {
 export function readComparison(record, published) {
   const section = record?.compare;
   if (section === undefined || section === null) return { state: "absent" };
-  if (!published || published.problem || !SHA256.test(published.publishedSha256 ?? "")) return { state: "invalid", why: "there is no published version it can be tied to" };
+  if (!published || published.problem || !SHA256.test(published.uploadSha256 ?? "")) return { state: "invalid", why: "there is no published version it can be tied to" };
   if (!isObject(section)) return { state: "invalid", why: "the compare section is not an object" };
-  if (section.approved_sha256 !== published.publishedSha256) return { state: "invalid", why: "it is not about the tarball of the last published version" };
+  if (section.approved_sha256 !== published.uploadSha256) return { state: "invalid", why: "it is not about the archive of the last published version (the tarball_sha256 of the registry)" };
   const checked = checkComparison(section.comparison);
   if (!checked.ok) return { state: "invalid", why: checked.why };
   const { version } = checked.comparison;
@@ -101,13 +97,13 @@ export function readComparison(record, published) {
 }
 
 /**
- * The last version of a plugin that was published, proved from the registry and the marketplace mirror rather than taken from
- * the scan record. The registry entry of a marketplace plugin holds the sha256 of the reviewed *upload* (`tarball_sha256`), and
- * what is published is the canonical *repack* of it, mirrored at `blobs/tarballs/<name>-<version>.tar.gz`; the mirror notes
- * (`publish/mirrors/<release tag>.md`) record both. The version counts as published only when the mirrored tarball exists, its
- * sha256 is the one the notes record, the notes name the registry's upload sha256, and the version is not yanked.
+ * The last version of a plugin that was published, from the registry (`community-plugins.json` on main): the comparison is made with the
+ * upload that was reviewed and approved, whose sha256 is the entry's `tarball_sha256` (the canonical repack that ships changes the
+ * manifest's checksums and drops the tests, so a version that only raises its number is never "the same files" as the repack; the upload
+ * is). The version counts as published only when it is not yanked in `marketplace-state.json` and the release has run for it: the mirror
+ * notes of the release (`publish/mirrors/<release tag>.md`, a small object the release writes) name this same upload sha256, exactly once.
  *
- * @returns null (no entry: a first submission), `{version, uploadSha256, publishedSha256}`, or `{version, problem}` (object|null)
+ * @returns null (no entry: a first submission), `{version, uploadSha256}`, or `{version, problem}` (object|null)
  */
 export function publishedBaseline(store, pluginName, registryEntry, state, workDirectory) {
   if (!isObject(registryEntry)) return null;
@@ -115,25 +111,16 @@ export function publishedBaseline(store, pluginName, registryEntry, state, workD
   const uploadSha256 = typeof registryEntry.tarball_sha256 === "string" && SHA256.test(registryEntry.tarball_sha256) ? registryEntry.tarball_sha256 : null;
   if (!version || !uploadSha256) return { version, problem: "the registry entry of the last version has no usable tag or archive sha256" };
   if (state?.plugins?.[pluginName]?.yanked?.[version] !== undefined) return { version, problem: "the last version in the registry is yanked" };
-  const download = (key) => store.get(key, join(workDirectory, key.replace(/[^A-Za-z0-9]+/g, "_")));
-  let tarball;
   let notes;
   try {
-    tarball = download(`${PUBLISHED_TARBALLS_PREFIX}${tarballNameFor(pluginName, version)}`);
-    notes = download(`${MIRROR_NOTES_PREFIX}${communityReleaseTagFor(pluginName, version)}.md`);
+    notes = store.get(`${MIRROR_NOTES_PREFIX}${communityReleaseTagFor(pluginName, version)}.md`, join(workDirectory, "mirror-notes.md"));
   } catch {
-    return { version, problem: "the published tarball of the last version could not be read" };
+    return { version, problem: "the release notes of the last version could not be read" };
   }
-  if (!tarball || !notes) return { version, problem: "the last version in the registry is not published yet (no mirrored tarball)" };
-  if (tarball.bytes.length > MAX_PUBLISHED_BYTES) return { version, problem: "the published tarball is larger than this workflow reads" };
-  const text = notes.bytes.toString("utf8");
-  const publishedSha256 = sha256Hex(tarball.bytes);
-  // Each line has to be there exactly once: with none the notes prove nothing, with two the first is no better than the second.
-  const uploads = [...text.matchAll(NOTE_UPLOAD_SHA256)].map((match) => match[1]);
-  const repacks = [...text.matchAll(NOTE_MIRRORED_SHA256)].map((match) => match[1]);
-  if (uploads.length !== 1 || uploads[0] !== uploadSha256) return { version, problem: "the mirror notes do not name the registry's archive sha256 exactly once" };
-  if (repacks.length !== 1 || repacks[0] !== publishedSha256) return { version, problem: "the mirrored tarball is not the one the mirror notes record exactly once" };
-  return { version, uploadSha256, publishedSha256 };
+  if (!notes) return { version, problem: "the last version in the registry is not released yet (no mirror notes)" };
+  const uploads = [...notes.bytes.toString("utf8").matchAll(NOTE_UPLOAD_SHA256)].map((match) => match[1]);
+  if (uploads.length !== 1 || uploads[0] !== uploadSha256) return { version, problem: "the release notes do not name the registry's archive sha256 exactly once" };
+  return { version, uploadSha256 };
 }
 
 /**
