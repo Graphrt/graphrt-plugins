@@ -96,7 +96,7 @@ import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-pl
 import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary, submissionTarballUrl } from "./lib/community-ingest.mjs";
 import { runTestSuite } from "./lib/plugin-test-runner.mjs";
 import { readPacked, readTested, writePacked, writeTested } from "./lib/release-split.mjs";
-import { findSkillCatalogRegressions } from "./lib/skill-package.mjs";
+import { findSkillCatalogRegressions, listSkillNames } from "./lib/skill-package.mjs";
 import { releaseSkills } from "./lib/skill-release.mjs";
 
 function parsePublishArguments(argumentList) {
@@ -900,11 +900,14 @@ async function main() {
     annotateSkipped("community plugin", community.skipped);
     annotateSkipped("skill", skills.skipped);
   }
-  // A refusal never costs the catalog an entry that the signed catalog has: stop before anything is signed or uploaded (the plugin releases on GitHub are done by now).
-  const listedKeys = new Set([...released.map(({ catalogEntry }) => `plugin:${catalogEntry.name}`), ...skills.released.map(({ name }) => `skill:${name}`)]);
-  const dropped = existingReleaseGuard?.droppedSigned(listedKeys) ?? [];
-  if (dropped.length > 0) {
-    throw new Error(`the catalog is not signed or uploaded: it would lose ${dropped.join(", ")}, which the live signed catalog lists, because the existing release was refused and no signed version of it can be verified (replace or restore the release asset, or its signed bytes, and run again)`);
+  // The catalog never loses a plugin or skill of the signed references, whatever the reason (a refused release, a deleted one, a replaced asset): stop before anything
+  // is signed or uploaded. The plugin releases on GitHub are done by now; the exit code tells the workflow to leave the catalog alone but still apply a yank to the head.
+  const catalogLoss = findCatalogLoss({ outputDirectory: options.outputDirectory, released, skills, withheld: [...withheld, ...communityListed.withheld], skipped });
+  if (catalogLoss.length > 0) {
+    console.log(`::error title=the catalog is not signed or uploaded::it would lose ${catalogLoss.join(", ")}, which the signed catalog lists (an existing release was refused, replaced or deleted; restore it, or its signed bytes, and run again)`);
+    console.error(`publish-plugins: the catalog is not signed or uploaded: it would lose ${catalogLoss.join(", ")}`);
+    process.exitCode = CATALOG_LOSS_EXIT_CODE;
+    return;
   }
   const catalogDirectory = join(options.outputDirectory, "catalog");
   mkdirSync(catalogDirectory, { recursive: true });
@@ -930,6 +933,24 @@ async function main() {
 }
 
 const REFUSED_RELEASE_EXIT_CODE = 3;
+// The catalog would lose a signed plugin or skill: it is not signed or uploaded, the run ends red, and a yank of the same run still reaches the head (release.yml).
+const CATALOG_LOSS_EXIT_CODE = 4;
+
+/**
+ * What the catalog about to be signed would lose from the signed references (scripts/lib/signed-catalog.mjs `lostSignedEntries`), minus what was left out on purpose:
+ * a yanked or malware version, a skipped entry, and what this repository no longer has.
+ *
+ * @returns `["plugin alpha", ...]` (string[])
+ */
+function findCatalogLoss({ outputDirectory, released, skills, withheld, skipped }) {
+  const listed = new Set([...released.map(({ catalogEntry }) => `plugin:${catalogEntry.name}`), ...skills.released.map(({ name }) => `skill:${name}`)]);
+  const inRepository = new Set([...listPluginNames().map((name) => `plugin:${name}`), ...Object.keys(readCommunityPlugins()).map((name) => `plugin:${name}`), ...listSkillNames().map((name) => `skill:${name}`)]);
+  const onPurpose = new Set(withheld.map((entry) => `plugin:${entry.slice(0, entry.lastIndexOf("@"))}`));
+  for (const { name, kind } of skipped) onPurpose.add(`${kind === "skill" ? "skill" : "plugin"}:${name}`);
+  const state = readMarketplaceState();
+  const isYanked = (kind, name, version) => kind === "plugin" && Boolean(state?.plugins?.[name]?.yanked?.[version]);
+  return releaseGuard(outputDirectory).lostSigned({ listed, inRepository, onPurpose, isYanked, isPrerelease: isPrereleaseVersion });
+}
 
 main().catch((error) => {
   console.error(`publish-plugins: ${error.message}`);

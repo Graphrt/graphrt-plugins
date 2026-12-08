@@ -2,20 +2,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createExistingReleaseGuard } from "../lib/existing-releases.mjs";
-import { droppedSignedEntries, existingReleaseVerdict, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
+import { existingReleaseVerdict, lostSignedEntries, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
 
 const sha = (letter) => letter.repeat(64);
+const url = (assetName) => `https://github.com/Graphrt/graphrt-plugins/releases/download/x-v1/${assetName}`;
 const catalog = signedShaIndex({
   plugins: [
-    { name: "alpha", version: "1.0.0", sha256: sha("a") },
-    { name: "duck", version: "2.0.0", sha256: sha("d"), platforms: { "linux-x64": { sha256: sha("1") }, "linux-arm64": { sha256: sha("2") } } },
+    { name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha.tar.gz") },
+    { name: "duck", version: "2.0.0", sha256: sha("d"), tarball_url: url("d3"), platforms: { "linux-x64": { sha256: sha("1"), tarball_url: url("d1") }, "linux-arm64": { sha256: sha("2"), tarball_url: url("d2") } } },
   ],
-  skills: [{ name: "polite", version: "1.0.0", sha256: sha("5") }],
+  skills: [{ name: "polite", version: "1.0.0", sha256: sha("5"), tarball_url: url("polite.tar.gz") }],
 });
 const artifact = (name, letter) => [{ tarballName: `${name}.tar.gz`, sha256: sha(letter) }];
 
 test("the signed index lists the tarball of each plugin and skill, and the platforms' of a native plugin, and never throws", () => {
-  assert.deepEqual([...catalog.plugins.get("duck").shas].sort(), [sha("1"), sha("2"), sha("d")].sort());
+  assert.deepEqual(Object.fromEntries(catalog.versions.get("plugin:duck@2.0.0")), { d1: sha("1"), d2: sha("2"), d3: sha("d") });
   assert.equal(catalog.skills.get("polite").version, "1.0.0");
   assert.equal(signedVersionOf(catalog, "plugin", "alpha").version, "1.0.0");
   assert.equal(signedVersionOf(catalog, "skill", "polite").version, "1.0.0");
@@ -23,7 +24,7 @@ test("the signed index lists the tarball of each plugin and skill, and the platf
   for (const bad of [null, undefined, "x", 7, [], {}, { plugins: "x" }, { plugins: [null, 1, "x", { name: 1 }, { name: "a" }, { name: "a", version: "1", sha256: "short" }] }]) {
     const index = signedShaIndex(bad);
     assert.ok(index.plugins instanceof Map && index.skills instanceof Map);
-    assert.equal([...index.plugins.values()].every(({ shas }) => shas.size === 0), true);
+    assert.equal([...index.versions.values()].every((assets) => assets.size === 0), true);
   }
 });
 
@@ -96,22 +97,40 @@ test("with no live catalog yet, only this run's build is listed", () => {
   assert.equal(guard.fallback({ kind: "plugin", name: "a", refusedVersion: "1.0.0", describe: () => assert.fail("not asked") }), null);
 });
 
-test("F-2: a refusal of a signed plugin with no verified version to keep would make the catalog lose it, and that is found; a refusal of something never signed loses nothing", () => {
-  const refusals = [{ kind: "plugin", name: "alpha", version: "1.0.0" }, { kind: "plugin", name: "fresh", version: "1.0.0" }, { kind: "skill", name: "polite", version: "1.0.0" }];
-  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(), signed: catalog }), ["plugin alpha", "skill polite"]);
-  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(["plugin:alpha", "skill:polite"]), signed: catalog }), [], "kept at a verified version: nothing is lost");
-  assert.deepEqual(droppedSignedEntries({ refusals, listed: new Set(), signed: null }), [], "no reference, nothing signed");
-  const beta = signedShaIndex({ plugins: [], skills: [] }, new Map([["alpha@1.1.0-beta.1", new Set([sha("b")])]]));
-  assert.deepEqual(droppedSignedEntries({ refusals: [refusals[0]], listed: new Set(), signed: beta }), ["plugin alpha"], "a plugin only the marketplace head lists is signed too");
+test("S-2: a platform tarball is signed under its own name: the bytes of another platform, or two assets with the same bytes, are not what was signed", () => {
+  const verdict = (artifacts) => existingReleaseVerdict({ kind: "plugin", name: "duck", version: "2.0.0", artifacts, local: null, signed: catalog });
+  assert.equal(verdict([{ tarballName: "d1", sha256: sha("1") }, { tarballName: "d2", sha256: sha("2") }]).ok, true);
+  assert.equal(verdict([{ tarballName: "d1", sha256: sha("2") }, { tarballName: "d2", sha256: sha("1") }]).ok, false, "the two platforms swapped");
+  assert.equal(verdict([{ tarballName: "d1", sha256: sha("1") }, { tarballName: "d2", sha256: sha("1") }]).ok, false, "both with the bytes of one");
+  assert.equal(verdict([{ tarballName: "other", sha256: sha("1") }]).ok, false, "a name that was never signed");
+  const fromHead = signedShaIndex(null, new Map([["duck@2.1.0-beta.1", { "duck-2.1.0-beta.1.tar.gz": sha("b") }]]));
+  assert.equal(existingReleaseVerdict({ kind: "plugin", name: "duck", version: "2.1.0-beta.1", artifacts: [{ tarballName: "duck-2.1.0-beta.1.tar.gz", sha256: sha("b") }], local: null, signed: fromHead }).ok, true);
+  assert.equal(existingReleaseVerdict({ kind: "plugin", name: "duck", version: "2.1.0-beta.1", artifacts: [{ tarballName: "renamed.tar.gz", sha256: sha("b") }], local: null, signed: fromHead }).ok, false);
 });
 
-test("the guard reports what its refusals would lose without reading anything new", () => {
+const prerelease = (version) => version.includes("-");
+const everything = new Set(["plugin:alpha", "plugin:duck", "skill:polite"]);
+
+test("L-3: the catalog loses nothing that the signed references list, whatever the reason; what was left out on purpose, and what the repository no longer has, is not a loss", () => {
+  const lost = (overrides) => lostSignedEntries({ signed: catalog, listed: new Set(), inRepository: everything, onPurpose: new Set(), isPrerelease: prerelease, ...overrides });
+  assert.deepEqual(lost({}), ["plugin alpha", "plugin duck", "skill polite"], "an empty catalog loses everything, with no refusal needed: a deleted release is a loss too");
+  assert.deepEqual(lost({ listed: new Set(["plugin:alpha", "plugin:duck", "skill:polite"]) }), []);
+  assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]) }), ["plugin alpha"]);
+  assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), onPurpose: new Set(["plugin:alpha"]) }), [], "L-1: yanked on purpose");
+  assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), inRepository: new Set(["plugin:duck", "skill:polite"]) }), [], "removed from the repository by a commit");
+  assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), isYanked: (kind, name) => kind === "plugin" && name === "alpha" }), [], "every stable signed version yanked in marketplace-state.json: on purpose, even with no release left to read");
+  assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), isYanked: () => false }), ["plugin alpha"]);
+  assert.deepEqual(lost({ signed: null }), [], "no reference, nothing signed");
+  const betaOnly = signedShaIndex(null, new Map([["fresh@1.0.0-beta.1", { "fresh.tar.gz": sha("b") }]]));
+  assert.deepEqual(lostSignedEntries({ signed: betaOnly, listed: new Set(), inRepository: new Set(["plugin:fresh"]), onPurpose: new Set(), isPrerelease: prerelease }), [], "a plugin with betas only is not in the static catalog");
+  const stable = signedShaIndex(null, new Map([["fresh@1.0.0", { "fresh.tar.gz": sha("b") }]]));
+  assert.deepEqual(lostSignedEntries({ signed: stable, listed: new Set(), inRepository: new Set(["plugin:fresh"]), onPurpose: new Set(), isPrerelease: prerelease }), ["plugin fresh"], "a plugin only the signed marketplace head lists is signed too");
+});
+
+test("the guard loads the reference even when nothing was refused, and answers from it", () => {
   let loads = 0;
   const guard = createExistingReleaseGuard({ loadSigned: () => { loads += 1; return catalog; }, log: () => {}, annotate: () => {} });
-  assert.deepEqual(guard.droppedSigned(new Set()), []);
-  assert.equal(loads, 0, "no refusal: the catalog is not read");
-  guard.check({ kind: "plugin", name: "alpha", version: "1.0.0", artifacts: artifact("alpha", "f") });
-  assert.deepEqual(guard.droppedSigned(new Set()), ["plugin alpha"]);
-  assert.deepEqual(guard.droppedSigned(new Set(["plugin:alpha"])), []);
+  assert.deepEqual(guard.lostSigned({ listed: new Set(), inRepository: everything, onPurpose: new Set(), isPrerelease: prerelease }), ["plugin alpha", "plugin duck", "skill polite"]);
+  assert.deepEqual(guard.lostSigned({ listed: everything, inRepository: everything, onPurpose: new Set(), isPrerelease: prerelease }), []);
   assert.equal(loads, 1);
 });

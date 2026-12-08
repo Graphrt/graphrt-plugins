@@ -108,9 +108,13 @@ test("an existing release that was refused (exit code 3) does not stop the marke
   const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
   const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Publish to the marketplace"));
   assert.match(publishStep, /node scripts\/publish-plugins\.mjs "\$\{publish_args\[@\]\}" \|\| status=\$\?/);
-  assert.match(publishStep, /if \[ "\$status" = "3" \]; then\n\s+echo "refused=true" >> "\$GITHUB_OUTPUT"\n\s+elif \[ "\$status" != "0" \]; then\n\s+exit "\$status"/, "only exit code 3 is let through; any other failure fails the step");
+  assert.match(publishStep, /if \[ "\$status" = "3" \] \|\| \[ "\$status" = "4" \]; then\n\s+echo "refused=true" >> "\$GITHUB_OUTPUT"\n\s+elif \[ "\$status" != "0" \]; then\n\s+exit "\$status"/, "only exit codes 3 and 4 are let through; any other failure fails the step");
+  assert.match(publishStep, /if \[ "\$AUTO_CHANGED" = "true" \] && \[ "\$status" != "4" \]; then echo "published=true"/, "after exit code 4 nothing is published to the marketplace from the catalog that was not built");
+  assert.match(publishStep, /elif \[ "\$status" != "4" \]; then\n\s+echo "published=true"/);
+  assert.match(workflowText, /name: Re-sign the marketplace head\n\s+if: vars\.MARKETPLACE_PUBLISH == '1' && \(github\.event_name == 'schedule' \|\| steps\.publish\.outputs\.state_changed == 'true'\)/, "a yank still reaches the head after exit code 4");
   const lastStep = workflowText.slice(workflowText.lastIndexOf("      - name: "));
   assert.match(lastStep, /^ {6}- name: Fail the run when a release was refused\n\s+if: always\(\) && steps\.publish\.outputs\.refused == 'true'\n[^]*exit 1/);
   const publishScript = readFileSync(join(REPO_ROOT, "scripts", "publish-plugins.mjs"), "utf8");
   assert.match(publishScript, /const REFUSED_RELEASE_EXIT_CODE = 3;/);
+  assert.match(publishScript, /const CATALOG_LOSS_EXIT_CODE = 4;/);
 });

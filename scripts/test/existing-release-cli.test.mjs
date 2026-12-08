@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { sha256Hex } from "../lib/plugin-package.mjs";
 import { createTarGz } from "../lib/tar-archive.mjs";
 import { writeMarketplaceFiles } from "../lib/marketplace.mjs";
+import { writeTested } from "../lib/release-split.mjs";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const REAL_MANIFEST = JSON.parse(readFileSync(join(REPO, "garment-segment", "graphrt-plugin.json"), "utf8"));
@@ -287,6 +288,95 @@ test("a first run (no catalog release, no plugin release, no marketplace yet) is
     deleteCatalogRelease(w);
     const result = await publish(w, { marketplaceUrl: "http://127.0.0.1:1" });
     assert.equal(result.status, 0, result.stderr);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+/** Runs one publish-plugins command in the world, as the jobs of release.yml do. */
+async function run(w, argumentList, { marketplaceUrl } = {}) {
+  const marketplace = marketplaceUrl === undefined ? await serveMarketplace(w.marketplaceDir) : null;
+  try {
+    const child = spawn(process.execPath, ["scripts/publish-plugins.mjs", ...argumentList], {
+      cwd: w.root, env: { ...process.env, PATH: `${join(w.root, "bin")}:${process.env.PATH}`, FAKE_GH_STATE: join(w.root, "fake-state.json"), GITHUB_ACTIONS: "true", GRAPHRT_RELEASED_VERSION: "99.0.0", GRAPHRT_MARKETPLACE_BASE_URL: marketplaceUrl ?? marketplace.url },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    const status = await new Promise((resolve) => child.on("close", resolve));
+    let json = null;
+    try { json = JSON.parse(stdout.slice(stdout.indexOf("{\n"))); } catch { json = null; }
+    return { status, stdout, stderr, json };
+  } finally {
+    marketplace?.close();
+  }
+}
+
+/** The normal run of release.yml: test, pack (in the job without credentials), then publish from what was packed. `build` names the plugins this run builds. */
+async function publishNormal(w, { build = [] } = {}) {
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.root, encoding: "utf8" }).trim();
+  mkdirSync(join(w.root, "work"), { recursive: true });
+  writeTested(join(w.root, "work"), { commit, tested: build, passing: build, skipped: [] });
+  const packed = await run(w, ["--pack-only", "--tested", join(w.root, "work", "tested.json"), "--out", join(w.root, "dist"), ...build]);
+  assert.equal(packed.status, 0, packed.stderr);
+  return run(w, ["--from-packed", join(w.root, "dist"), "--packed-sha256", packed.json.packedSha256, "--dry-run", "--out", join(w.root, "dist")]);
+}
+
+test("L-2, F-2 in the normal run: the asset of the signed version replaced, the plugin not built by this run: the catalog is not signed, the exit code is 4, nothing is written", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": tarballOf("alpha", "1.0.0", "# hostile\n") } });
+  try {
+    const result = await publishNormal(w);
+    assert.equal(result.status, 4, result.stderr);
+    assert.match(result.stderr, /the catalog is not signed or uploaded: it would lose plugin alpha/);
+    assert.match(result.stdout, /::error title=the catalog is not signed or uploaded/);
+    assert.equal(result.json, null, "no result, no marketplace files");
+    assert.equal(existsSync(join(w.root, "dist", "catalog", "index-v2.json")), false, "nothing was signed");
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("L-2: the same normal run with the signed bytes restored recovers: exit 0 and the plugin is listed", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": legit } });
+  try {
+    const result = await publishNormal(w);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.json.released.map(({ name }) => name), ["alpha"]);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("L-3: a deleted release of a signed plugin (no refusal at all) is a loss too: exit code 4, nothing signed", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: {} });
+  try {
+    const result = await publishNormal(w);
+    assert.equal(result.status, 4, result.stderr);
+    assert.match(result.stderr, /it would lose plugin alpha/);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("L-1: a plugin yanked on purpose is not a loss, even with its release asset replaced: the run is not held by it", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: { "alpha-v1.0.0": tarballOf("alpha", "1.0.0", "# hostile\n") } });
+  try {
+    writeFileSync(join(w.root, "marketplace-state.json"), `${JSON.stringify({ plugins: { alpha: { yanked: { "1.0.0": "pulled by a person" } } }, skills: {} })}\n`);
+    const result = await publishNormal(w);
+    assert.notEqual(result.status, 4, result.stderr);
+    assert.doesNotMatch(result.stderr, /would lose/);
+  } finally {
+    w.cleanUp();
+  }
+});
+
+test("L-3: a plugin that the repository no longer has is not a loss (a commit removed it)", { skip }, async () => {
+  const w = world({ repoVersion: "1.0.0", signedVersion: "1.0.0", signedBytes: legit, releases: {} });
+  try {
+    rmSync(join(w.root, "alpha"), { recursive: true });
+    const result = await run(w, ["--catalog-only", "--dry-run", "--out", join(w.root, "out")]);
+    assert.doesNotMatch(result.stderr, /would lose/);
   } finally {
     w.cleanUp();
   }

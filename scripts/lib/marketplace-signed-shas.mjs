@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { signedAssetsOf } from "./signed-catalog.mjs";
 import { createContext, readHead, readStatement } from "./auto-yank.mjs";
 
 const CONCURRENCY = 4;
@@ -28,7 +29,7 @@ async function readStatementWithRetry(ctx, head, name, version) {
 
 /**
 
- * @returns A Map of `name@version` to the Set of tarball shas its statement lists (the tarball's and the platforms') (Promise<Map>)
+ * @returns A Map of `name@version` to `{assetName: sha256}` of the tarballs its statement lists (the tarball's and the platforms') (Promise<Map>)
  */
 export async function readMarketplaceSignedShas(options) {
   const ctx = createContext(options);
@@ -42,11 +43,7 @@ export async function readMarketplaceSignedShas(options) {
       const { name, version } = wanted[next];
       next += 1;
       const statement = await readStatementWithRetry(ctx, head, name, version);
-      const set = new Set();
-      const entry = statement.entry ?? {};
-      if (typeof entry.sha256 === "string") set.add(entry.sha256);
-      for (const platform of Object.values(entry.platforms ?? {})) if (typeof platform?.sha256 === "string") set.add(platform.sha256);
-      shas.set(`${name}@${version}`, set);
+      shas.set(`${name}@${version}`, signedAssetsOf(statement.entry ?? {}));
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, wanted.length) }, worker));
@@ -59,7 +56,7 @@ export async function readMarketplaceSignedShas(options) {
  *
  * @param baseUrl - The marketplace base URL (string, default the live one)
  * @param workDirectory - Where the minisign check keeps its temporary files (string)
- * @returns `name@version` to the array of shas, from the signed head and statements (Record<string, string[]>)
+ * @returns `name@version` to `{assetName: sha256}`, from the signed head and statements (Map)
  * @throws Error - When the head or a statement cannot be read or does not verify
  */
 export function readMarketplaceSignedShasSync({ baseUrl, workDirectory }) {
@@ -68,13 +65,13 @@ export function readMarketplaceSignedShasSync({ baseUrl, workDirectory }) {
     env: { ...process.env, ...(baseUrl ? { GRAPHRT_MARKETPLACE_BASE_URL: baseUrl } : {}), GRAPHRT_SIGNED_SHAS_WORKDIR: workDirectory },
   });
   if (result.error || result.status !== 0) throw new Error(`the signed marketplace head cannot be read (${(result.error?.message ?? result.stderr ?? "").trim().slice(0, 300)})`);
-  return new Map(Object.entries(JSON.parse(result.stdout)).map(([key, shas]) => [key, new Set(shas)]));
+  return new Map(Object.entries(JSON.parse(result.stdout)));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const shas = await readMarketplaceSignedShas({ ...(process.env.GRAPHRT_MARKETPLACE_BASE_URL ? { baseUrl: process.env.GRAPHRT_MARKETPLACE_BASE_URL } : {}), workDirectory: process.env.GRAPHRT_SIGNED_SHAS_WORKDIR });
-    process.stdout.write(JSON.stringify(Object.fromEntries([...shas].map(([key, set]) => [key, [...set]]))));
+    process.stdout.write(JSON.stringify(Object.fromEntries(shas)));
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

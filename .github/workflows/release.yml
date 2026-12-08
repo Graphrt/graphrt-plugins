@@ -380,9 +380,12 @@ jobs:
           if [ "$INPUT_DRY_RUN" = "true" ]; then publish_args+=(--dry-run); fi
           # Exit code 3: everything else was released and an existing GitHub release was refused (it was never signed and is not this run's build). The marketplace
           # still gets what went out, and the last step of the job fails the run so that it is seen.
+          # Exit code 4: the catalog would have lost a plugin or skill that the signed catalog lists (a release was refused, replaced or deleted): it was neither signed nor
+          # uploaded, and nothing is published to the marketplace from it (`published` stays unset), but a yank of this run still reaches the head (the re-sign step below),
+          # so that a tampered release does not hold a yank back. The last step fails the run.
           status=0
           node scripts/publish-plugins.mjs "${publish_args[@]}" || status=$?
-          if [ "$status" = "3" ]; then
+          if [ "$status" = "3" ] || [ "$status" = "4" ]; then
             echo "refused=true" >> "$GITHUB_OUTPUT"
           elif [ "$status" != "0" ]; then
             exit "$status"
@@ -390,8 +393,8 @@ jobs:
           if [ "$STATE_CHANGED" = "true" ]; then
             echo "state_changed=true" >> "$GITHUB_OUTPUT"
             # A merged automatic version also goes to the marketplace (the statements), not only into the re-signed head.
-            if [ "$AUTO_CHANGED" = "true" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; fi
-          else
+            if [ "$AUTO_CHANGED" = "true" ] && [ "$status" != "4" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; fi
+          elif [ "$status" != "4" ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -459,5 +462,5 @@ jobs:
       - name: Fail the run when a release was refused
         if: always() && steps.publish.outputs.refused == 'true'
         run: |
-          echo "::error::an existing GitHub release was refused: its tarball was never signed and is not this run's build. See the annotations of the Publish step."
+          echo "::error::an existing GitHub release was refused or is gone: its tarball was never signed and is not this run's build, or the signed catalog lists a plugin the run could not keep. See the annotations of the Publish step and docs/plans/owner-steps-automatic-paths.md (a publish that stops is the symptom of a tampered release)."
           exit 1
