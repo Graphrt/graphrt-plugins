@@ -621,3 +621,41 @@ test("without marketplace access a submission is skipped with its reason", async
     cleanUp();
   }
 });
+
+test("a mirror release on GitHub is used only when the signed catalog lists its bytes or it is the repack of the reviewed upload (F1)", async () => {
+  const authorBytes = buildFixtureTarball();
+  const releaseTag = "community-acme-crm-v1.2.0";
+  const legitimate = mirrorReleaseFor(authorBytes);
+  // Someone who can write to the repository makes the mirror release with their own canonical tarball, and notes that name the reviewed upload.
+  const hostileBytes = repackTarGz(buildFixtureTarball({ extraFiles: [{ path: "evil.mjs", content: Buffer.from("process.exit(1);\n") }], pinExtraFiles: true }));
+  const forged = { bytes: hostileBytes, notes: legitimate.notes };
+  const run = async (mirrorRelease, mirrorTrust) => {
+    const refused = [];
+    const { context, cleanUp } = createContext(authorBytes, { mirror: createFakeMirror({ [releaseTag]: mirrorRelease }), mirrorTrust, onMirrorRefused: (item) => refused.push(item) });
+    try {
+      const result = await ingestOrReasonWith(context, registryEntryFor(authorBytes));
+      return { ...result, refused };
+    } finally {
+      cleanUp();
+    }
+  };
+  const legit = await run(legitimate, () => false);
+  assert.equal(legit.reason, undefined, "not in the signed catalog yet, but it is the repack of the reviewed upload");
+  assert.deepEqual(legit.refused, []);
+  const trusted = await run(forged, () => true);
+  assert.equal(trusted.reason, undefined, "what the signed catalog lists is used");
+  const refusedForged = await run(forged, () => false);
+  assert.match(refusedForged.reason, /neither in the signed catalog nor the repack of the reviewed upload/);
+  assert.equal(refusedForged.refused.length, 1);
+  const untouched = await run(forged, undefined);
+  assert.equal(untouched.reason, undefined, "without the guard (a local run) the behaviour is the one that was");
+});
+
+async function ingestOrReasonWith(context, registryEntry) {
+  try {
+    await ingestCommunityPlugin(PLUGIN_NAME, registryEntry, context);
+    return {};
+  } catch (error) {
+    return { reason: error.reason ?? error.message };
+  }
+}

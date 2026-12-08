@@ -365,6 +365,19 @@ export async function ingestCommunityPlugin(pluginName, registryEntry, context) 
   if (!mirror) reject(pluginName, submission ? "no marketplace mirror is configured for submissions (MARKETPLACE_PUBLISH)" : "no mirror is configured");
   context = { ...context, mirror };
   const mirroredBytes = readReusableMirror(pluginName, registryEntry, { ...context, releaseTag, tarballName: tarballNameFor(pluginName, version) });
+  // A mirror release on GitHub can be written by anyone who can write to the repository: its bytes are used only when the signed catalog already lists them, or
+  // when they are the repack of the reviewed upload that the registry pins. (A marketplace blob mirror is not reachable that way.)
+  if (mirroredBytes && !submission && context.mirrorTrust) {
+    const mirroredSha256 = sha256Hex(mirroredBytes);
+    if (!(await withRejectionAsync(pluginName, async () => context.mirrorTrust({ pluginName, version, sha256: mirroredSha256 })))) {
+      const fresh = await fetchAndRepack(pluginName, registryEntry, context);
+      if (sha256Hex(fresh.repackBytes) !== mirroredSha256) {
+        const why = `${releaseTag} holds a tarball that is neither in the signed catalog nor the repack of the reviewed upload; it is not used`;
+        context.onMirrorRefused?.({ pluginName, version, why });
+        reject(pluginName, why);
+      }
+    }
+  }
   const autoUpdate = context.autoUpdate ?? null;
   const fetched = mirroredBytes ? null : autoUpdate ? await buildFromDerivedSource(pluginName, registryEntry, autoUpdate, context) : submission ? await buildFromReviewedSource(pluginName, registryEntry, context) : await fetchAndRepack(pluginName, registryEntry, context);
   const shippedBytes = mirroredBytes ?? fetched.repackBytes;

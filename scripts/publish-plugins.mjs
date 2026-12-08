@@ -69,7 +69,9 @@ import {
 } from "./lib/plugin-package.mjs";
 import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT, detailConflictError, planDetailUploads } from "./lib/catalog-v2.mjs";
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
-import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
+import { acceptedPublicKeyPaths, signCatalogIndexes, verifyFileSignature } from "./lib/catalog-signing.mjs";
+import { createExistingReleaseGuard } from "./lib/existing-releases.mjs";
+import { signedShaIndex } from "./lib/signed-catalog.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
 import { buildDerivedTarballs } from "./lib/auto-update-build.mjs";
 import { prepareAutoUpdates } from "./lib/auto-update-release.mjs";
@@ -229,6 +231,56 @@ function describePublishedRelease(releaseTag, tarballNames, outputDirectory) {
   return { ...primary, artifacts };
 }
 
+/**
+ * The signed catalog as it is live: its `index-v2.json` read from the catalog release and **verified with the committed public keys** (the catalog release can be
+ * written to as well, so its content alone proves nothing). Null when there is no catalog release yet. It throws when it cannot be read or does not verify, and
+ * the run stops: without it an existing release cannot be told from a forged one.
+ */
+function loadSignedCatalog(outputDirectory) {
+  if (!viewRelease(CATALOG_TAG)) return null;
+  const downloadDirectory = join(outputDirectory, "published", `${CATALOG_TAG}-signed`);
+  mkdirSync(downloadDirectory, { recursive: true });
+  for (const assetName of [CATALOG_V2_INDEX_NAME, `${CATALOG_V2_INDEX_NAME}.minisig`]) {
+    runGhIdempotent(["release", "download", CATALOG_TAG, "-R", RELEASE_REPOSITORY, "-p", assetName, "-D", downloadDirectory, "--clobber"]);
+  }
+  const indexPath = join(downloadDirectory, CATALOG_V2_INDEX_NAME);
+  try {
+    verifyFileSignature(indexPath, { publicKeyPath: acceptedPublicKeyPaths() });
+  } catch (error) {
+    throw new Error(`the live ${CATALOG_V2_INDEX_NAME} does not verify with the committed public keys (${String(error.message).slice(0, 200)}); a release that already exists is not listed without a signed catalog to compare it with`);
+  }
+  return signedShaIndex(JSON.parse(readFileSync(indexPath, "utf8")));
+}
+
+/** The guard in front of every read of an existing GitHub release (F1): a release is listed only when it is this run's build or already in the signed catalog. */
+let existingReleaseGuard = null;
+function releaseGuard(outputDirectory) {
+  existingReleaseGuard ??= createExistingReleaseGuard({ loadSigned: () => loadSignedCatalog(outputDirectory) });
+  return existingReleaseGuard;
+}
+
+/** What an existing plugin release holds, as the guard wants to see it: `{tarballName, sha256}` per tarball. */
+const artifactsOf = (described) => described.artifacts.map(({ tarballName, sha256 }) => ({ tarballName, sha256 }));
+
+/**
+ * The existing release of a plugin version, described and checked by the guard; when the guard refuses it, the plugin stays at its last signed version
+ * (listed from that release, if it still holds the signed bytes). Null when there is nothing legitimate to list.
+ *
+ * @param local - `{tarballName: sha256}` of this run's build of the same version, or null (object|null)
+ */
+function listExistingPluginRelease(pluginName, version, tarballNames, outputDirectory, local) {
+  const guard = releaseGuard(outputDirectory);
+  const described = describePublishedRelease(releaseTagFor(pluginName, version), tarballNames, outputDirectory);
+  if (guard.check({ kind: "plugin", name: pluginName, version, artifacts: artifactsOf(described), local }).ok) return described;
+  return guard.fallback({
+    kind: "plugin", name: pluginName, refusedVersion: version,
+    describe: (signedVersion) => {
+      const names = findPublishedTarballs(viewRelease(releaseTagFor(pluginName, signedVersion)), pluginTarballNames(pluginName, signedVersion));
+      return names ? describePublishedRelease(releaseTagFor(pluginName, signedVersion), names, outputDirectory) : null;
+    },
+  });
+}
+
 /** Names of the tarballs a plugin version can have: the single one, the primary platform one and every platform one. */
 function pluginTarballNames(pluginName, version) {
   return {
@@ -271,8 +323,9 @@ function publishPluginReleases(packedPlugins, { targetCommit, outputDirectory, d
       continue;
     }
     if (releaseAction === "exists") {
-      const published = describePublishedRelease(packed.tag, packed.artifacts.map((artifact) => artifact.tarballName), outputDirectory);
-      const status = published.sha256 === packed.sha256 ? "unchanged" : "differs from the local build (bump the version to ship changes)";
+      const published = listExistingPluginRelease(packed.name, packed.version, packed.artifacts.map((artifact) => artifact.tarballName), outputDirectory, Object.fromEntries(packed.artifacts.map((artifact) => [artifact.tarballName, artifact.sha256])));
+      if (!published) continue;
+      const status = published.manifest.version !== packed.version ? "refused: the catalog stays at the signed version" : published.sha256 === packed.sha256 ? "unchanged" : "differs from the local build (bump the version to ship changes)";
       console.error(`${packed.tag}: already published, ${status}`);
       released.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
       continue;
@@ -297,7 +350,8 @@ function collectOtherPublishedPlugins(packedNames, outputDirectory) {
     if (!publishedRelease) continue;
     const { version: publishedVersion, tarballNames } = publishedRelease;
     if (publishedVersion !== version) console.error(`${pluginName}: ${version} is not released; the catalog keeps ${publishedVersion}`);
-    const published = describePublishedRelease(releaseTagFor(pluginName, publishedVersion), tarballNames, outputDirectory);
+    const published = listExistingPluginRelease(pluginName, publishedVersion, tarballNames, outputDirectory, null);
+    if (!published) continue;
     released.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
   }
   return released;
@@ -350,7 +404,8 @@ function splitPrereleases(released, outputDirectory) {
       continue;
     }
     console.error(`${catalogEntry.name}: ${catalogEntry.version} is a pre-release (marketplace beta channel); the static catalog keeps ${stableRelease.version}`);
-    const published = describePublishedRelease(releaseTagFor(catalogEntry.name, stableRelease.version), stableRelease.tarballNames, outputDirectory);
+    const published = listExistingPluginRelease(catalogEntry.name, stableRelease.version, stableRelease.tarballNames, outputDirectory, null);
+    if (!published) continue;
     stable.push({ ...published, catalogEntry: buildCatalogEntry(published.manifest, published) });
   }
   return { stable, prereleases };
@@ -518,6 +573,7 @@ function collectSkills(options, targetCommit) {
     dryRun: options.dryRun,
     catalogOnly: options.catalogOnly,
     releases: createGithubSkillReleases(options, targetCommit),
+    guard: releaseGuard(options.outputDirectory),
     assertCommitted: (repositoryPath) => assertPluginMatchesTarget(repositoryPath, targetCommit),
   });
   const liveCatalog = options.catalogOnly ? downloadLiveCatalog(options.outputDirectory, CATALOG_V2_INDEX_NAME) : null;
@@ -604,6 +660,9 @@ async function collectCommunityPlugins(options, targetCommit) {
     derived,
     // The tarballs the build job made for them (verified by sha256 with packed.json); with `--from-packed` this job builds none.
     derivedTarballs: options.derivedTarballs,
+    // A mirror release of a community plugin on GitHub is listed only when its tarball is already in the signed catalog, or is the repack of the reviewed upload (F1).
+    mirrorTrust: ({ pluginName, version, sha256 }) => releaseGuard(options.outputDirectory).peek({ kind: "plugin", name: pluginName, version, artifacts: [{ tarballName: tarballNameFor(pluginName, version), sha256 }], local: null }).ok,
+    onMirrorRefused: ({ pluginName, version, why }) => releaseGuard(options.outputDirectory).refuse("plugin", pluginName, version, why),
     requirePrebuiltDerived: Boolean(options.fromPacked),
     officialNames: listRepoDirectoryNames(),
     workDirectory: join(options.outputDirectory, "community"),
@@ -821,8 +880,16 @@ async function main() {
   const icons = { staged: catalogFiles.iconPaths.length, toUpload: uploadPlan.newIconPaths.map((iconPath) => basename(iconPath)) };
   const details = { staged: catalogFiles.detailFiles.length, toUpload: uploadPlan.newDetailPaths.map((detailPath) => basename(detailPath)) };
   const releasedSkills = skills.released.map(({ name, version, sha256 }) => ({ name, version, sha256 }));
-  console.log(JSON.stringify({ dryRun: options.dryRun, catalogOnly: options.catalogOnly, skillsOnly: options.skillsOnly, target: targetCommit, marketplace, released: listed.map(({ catalogEntry }) => ({ name: catalogEntry.name, version: catalogEntry.version, sha256: catalogEntry.sha256, source: catalogEntry.source })), skills: releasedSkills, icons, details, skipped }, null, 2));
+  const refused = existingReleaseGuard?.refusals ?? [];
+  console.log(JSON.stringify({ dryRun: options.dryRun, catalogOnly: options.catalogOnly, skillsOnly: options.skillsOnly, target: targetCommit, marketplace, released: listed.map(({ catalogEntry }) => ({ name: catalogEntry.name, version: catalogEntry.version, sha256: catalogEntry.sha256, source: catalogEntry.source })), skills: releasedSkills, icons, details, skipped, refused: refused.map(({ kind, name, version }) => ({ kind, name, version })) }, null, 2));
+  // The run is red, but the rest was released: exit code 3 says "everything else went out, an existing release was refused" (release.yml goes on to the marketplace and then fails).
+  if (refused.length > 0) {
+    console.error(`${refused.length} existing GitHub release(s) were refused (never signed, not this run's build): ${refused.map(({ kind, name, version }) => `${kind} ${name} ${version}`).join(", ")}`);
+    process.exitCode = REFUSED_RELEASE_EXIT_CODE;
+  }
 }
+
+const REFUSED_RELEASE_EXIT_CODE = 3;
 
 main().catch((error) => {
   console.error(`publish-plugins: ${error.message}`);

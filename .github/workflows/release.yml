@@ -378,7 +378,15 @@ jobs:
             publish_args+=(--from-packed dist --packed-sha256 "$PACKED_SHA256")
           fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then publish_args+=(--dry-run); fi
-          node scripts/publish-plugins.mjs "${publish_args[@]}"
+          # Exit code 3: everything else was released and an existing GitHub release was refused (it was never signed and is not this run's build). The marketplace
+          # still gets what went out, and the last step of the job fails the run so that it is seen.
+          status=0
+          node scripts/publish-plugins.mjs "${publish_args[@]}" || status=$?
+          if [ "$status" = "3" ]; then
+            echo "refused=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" != "0" ]; then
+            exit "$status"
+          fi
           if [ "$STATE_CHANGED" = "true" ]; then
             echo "state_changed=true" >> "$GITHUB_OUTPUT"
             # A merged automatic version also goes to the marketplace (the statements), not only into the re-signed head.
@@ -445,3 +453,11 @@ jobs:
             dist/*.tar.gz
             dist/catalog/
           if-no-files-found: ignore
+
+      # An existing GitHub release that the job refused to list (it was never signed and is not what this run built: someone with write access made it) is an
+      # error that has to be seen, after everything else was released and the marketplace was told.
+      - name: Fail the run when a release was refused
+        if: always() && steps.publish.outputs.refused == 'true'
+        run: |
+          echo "::error::an existing GitHub release was refused: its tarball was never signed and is not this run's build. See the annotations of the Publish step."
+          exit 1

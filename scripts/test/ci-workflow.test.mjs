@@ -103,3 +103,14 @@ test("the marketplace upload sits behind MARKETPLACE_PUBLISH, after the static c
   const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Publish to the marketplace"));
   assert.match(publishStep, /if: github\.event_name != 'schedule'/);
 });
+
+test("an existing release that was refused (exit code 3) does not stop the marketplace, and the last step fails the run so that it is seen (F1)", () => {
+  const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
+  const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Publish to the marketplace"));
+  assert.match(publishStep, /node scripts\/publish-plugins\.mjs "\$\{publish_args\[@\]\}" \|\| status=\$\?/);
+  assert.match(publishStep, /if \[ "\$status" = "3" \]; then\n\s+echo "refused=true" >> "\$GITHUB_OUTPUT"\n\s+elif \[ "\$status" != "0" \]; then\n\s+exit "\$status"/, "only exit code 3 is let through; any other failure fails the step");
+  const lastStep = workflowText.slice(workflowText.lastIndexOf("      - name: "));
+  assert.match(lastStep, /^ {6}- name: Fail the run when a release was refused\n\s+if: always\(\) && steps\.publish\.outputs\.refused == 'true'\n[^]*exit 1/);
+  const publishScript = readFileSync(join(REPO_ROOT, "scripts", "publish-plugins.mjs"), "utf8");
+  assert.match(publishScript, /const REFUSED_RELEASE_EXIT_CODE = 3;/);
+});
