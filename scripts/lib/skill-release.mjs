@@ -69,6 +69,7 @@ export function renderSkillReleaseNotes({ skill, tarballName, sha256, sizeBytes 
  * @param options.outputDirectory - Where archives are written (string)
  * @param options.dryRun - Pack and check only; create and upload nothing (boolean)
  * @param options.catalogOnly - List only what is already published; pack and create nothing (boolean)
+ * @param options.guard - The guard of existing releases (scripts/lib/existing-releases.mjs): the bytes of a release that exists are listed only when they are this run's build or already in the signed catalog; null lists them all (tests) (object|null)
  * @param options.releases - The GitHub side (object):
  *   `planAction(tag, assetName)` returns "create", "upload" (the release exists without the asset) or "exists";
  *   `downloadAsset(tag, assetName)` returns the published bytes (Buffer);
@@ -83,7 +84,7 @@ export function renderSkillReleaseNotes({ skill, tarballName, sha256, sizeBytes 
  * @returns `{released, skipped}`: released holds `{name, version, tarballName, sha256, sizeBytes, catalogEntry}`
  *   per listed skill, skipped `{name, kind: "skill", reason}` (object)
  */
-export function releaseSkills({ outputDirectory, dryRun = false, catalogOnly = false, releases, assertCommitted = () => {}, skillNames = undefined, repositoryRoot = REPO_ROOT, log = console.error }) {
+export function releaseSkills({ outputDirectory, dryRun = false, catalogOnly = false, releases, assertCommitted = () => {}, skillNames = undefined, repositoryRoot = REPO_ROOT, log = console.error, guard = null }) {
   const released = [];
   const skipped = [];
   const skip = (skillName, error) => {
@@ -92,11 +93,26 @@ export function releaseSkills({ outputDirectory, dryRun = false, catalogOnly = f
   };
   const list = (described) => released.push({ name: described.skill.name, version: described.skill.version, tarballName: described.tarballName, sha256: described.sha256, sizeBytes: described.sizeBytes, catalogEntry: buildSkillCatalogEntry(described) });
   // The download is not caught (see the module comment); a published archive that fails the checks skips the skill.
-  const listPublished = (skillName, tag, tarballName, describeStatus = () => {}) => {
+  const listPublished = (skillName, tag, tarballName, describeStatus = () => {}, localSha256 = null) => {
     const publishedBytes = releases.downloadAsset(tag, tarballName);
     try {
       const published = describeSkillTarballBytes(tarballName, publishedBytes);
       if (published.skill.name !== skillName) throw new Error(`${tag}: the published archive holds the skill ${published.skill.name}`);
+      // The bytes of a release that exists are listed only when they are this run's build, or what the signed catalog already lists (F1).
+      const verdict = guard?.check({ kind: "skill", name: skillName, version: published.skill.version, artifacts: [{ tarballName, sha256: published.sha256 }], local: localSha256 ? { [tarballName]: localSha256 } : null }) ?? { ok: true };
+      if (!verdict.ok) {
+        const kept = guard.fallback({
+          kind: "skill", name: skillName, refusedVersion: published.skill.version,
+          describe: (version) => {
+            const bytes = releases.downloadAsset(skillReleaseTagFor(skillName, version), skillTarballNameFor(skillName, version));
+            const older = describeSkillTarballBytes(skillTarballNameFor(skillName, version), bytes);
+            return older.skill.name === skillName ? { ...older, artifacts: [{ tarballName: older.tarballName, sha256: older.sha256 }] } : null;
+          },
+        });
+        if (kept) list(kept);
+        skip(skillName, new Error(verdict.why));
+        return;
+      }
       describeStatus(published);
       list(published);
     } catch (error) {
@@ -133,7 +149,7 @@ export function releaseSkills({ outputDirectory, dryRun = false, catalogOnly = f
     if (releaseAction === "exists") {
       listPublished(skillName, packed.tag, packed.tarballName, (published) => {
         log(`${packed.tag}: already published, ${published.sha256 === packed.sha256 ? "unchanged" : "differs from the local build (bump metadata.version to ship changes)"}`);
-      });
+      }, packed.sha256);
       continue;
     }
     if (releaseAction === "upload") {

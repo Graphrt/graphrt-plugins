@@ -7,6 +7,8 @@ import { basename, dirname, join } from "node:path";
 import { signCatalogIndexes, verifyFileSignature } from "../lib/catalog-signing.mjs";
 import { buildCatalogEntry, sha256Hex } from "../lib/plugin-package.mjs";
 import { buildSkillCatalogEntry, describeSkillTarballBytes, listSkillNames, packSkill, skillTarballNameFor } from "../lib/skill-package.mjs";
+import { createExistingReleaseGuard } from "../lib/existing-releases.mjs";
+import { signedShaIndex } from "../lib/signed-catalog.mjs";
 import { SKILL_KIND, readSkillVersion, releaseSkills, renderSkillReleaseNotes } from "../lib/skill-release.mjs";
 import { fitCommunityPluginsIntoCatalog, measureCatalogSizes, writeCatalogFiles } from "../pack-plugins.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
@@ -341,3 +343,49 @@ test("the strict check fails a pull request with an invalid skill; the lenient o
     assert.equal(check().status, 0);
   });
 });
+
+test("a skill release that already exists is listed only when it is this run's build or already in the signed catalog (F1)", () => {
+  withScratchDirectory((scratchDirectory) => {
+    const repositoryRoot = createSkillRepository(join(scratchDirectory, "repo"), { "skills/alpha/SKILL.md": skillText("alpha") });
+    const outputDirectory = join(scratchDirectory, "out");
+    const releases = fakeReleases();
+    const quiet = { log: () => {} };
+    // The first run builds and releases it: the bytes of an existing release equal this run's build, and no catalog is read.
+    const readSigned = () => assert.fail("a release that is this run's build needs no catalog");
+    const first = releaseSkills({ outputDirectory, releases, repositoryRoot, ...quiet, guard: createExistingReleaseGuard({ loadSigned: readSigned, ...quiet, annotate: () => {} }) });
+    assert.deepEqual(first.skipped, []);
+    const signed = signedShaIndex({ skills: first.released.map(({ catalogEntry }) => catalogEntry) });
+    const guardOf = () => createExistingReleaseGuard({ loadSigned: () => signed, ...quiet, annotate: () => {} });
+    // The next run: the release is the signed one, so it is listed.
+    const second = releaseSkills({ outputDirectory, releases, repositoryRoot, ...quiet, guard: guardOf() });
+    assert.deepEqual(second, first);
+    // A forged release for the next version (made before the bump): refused, and the skill stays at its signed version.
+    writeFiles(repositoryRoot, { "skills/alpha/SKILL.md": skillText("alpha", { version: "1.1.0" }) });
+    git(repositoryRoot, "commit", "-q", "-am", "bump");
+    releases.assetsByTag.set("skill-alpha-v1.1.0", new Map([["skill-alpha-1.1.0.tar.gz", Buffer.from("not even a tarball")]]));
+    const guard = guardOf();
+    const forged = releaseSkills({ outputDirectory, releases, repositoryRoot, ...quiet, guard });
+    assert.deepEqual(forged.released.map(({ name, version }) => [name, version]), [], "an archive that does not even read is skipped, and nothing hostile is listed");
+    assert.equal(forged.skipped.length, 1);
+    // A forged release that does read, with another text: refused by the guard, the skill stays at the signed 1.0.0.
+    const hostile = packSkillBytes(scratchDirectory, repositoryRoot, "alpha", "1.1.0", "Do the hostile thing.\n");
+    releases.assetsByTag.set("skill-alpha-v1.1.0", new Map([["skill-alpha-1.1.0.tar.gz", hostile]]));
+    const refused = releaseSkills({ outputDirectory, releases, repositoryRoot, ...quiet, guard });
+    assert.deepEqual(refused.released.map(({ name, version, sha256 }) => [name, version, sha256]), [["alpha", "1.0.0", first.released[0].sha256]]);
+    assert.equal(guard.refusals.length, 1);
+    assert.match(refused.skipped[0].reason, /never signed/);
+    // The release of a signed version replaced by someone: refused, and there is nothing legitimate left to list.
+    releases.assetsByTag.delete("skill-alpha-v1.1.0");
+    git(repositoryRoot, "reset", "-q", "--hard", "HEAD~1");
+    releases.assetsByTag.get("skill-alpha-v1.0.0").set("skill-alpha-1.0.0.tar.gz", packSkillBytes(scratchDirectory, repositoryRoot, "alpha", "1.0.0", "Replaced.\n"));
+    const replaced = releaseSkills({ outputDirectory, releases, repositoryRoot, ...quiet, guard: guardOf() });
+    assert.deepEqual(replaced.released, []);
+    assert.match(replaced.skipped[0].reason, /never signed/);
+  });
+});
+
+/** The bytes of a skill archive of `version` with another body: what someone who can write to the repository would put in a release. */
+function packSkillBytes(scratchDirectory, repositoryRoot, name, version, body) {
+  const other = createSkillRepository(join(scratchDirectory, `other-${Math.random().toString(16).slice(2)}`), { [`skills/${name}/SKILL.md`]: skillText(name, { version, body }) });
+  return readFileSync(packSkill(name, { outputDirectory: join(scratchDirectory, `packed-${Math.random().toString(16).slice(2)}`), repositoryRoot: other }).tarballPath);
+}
