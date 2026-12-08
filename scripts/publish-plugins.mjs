@@ -600,7 +600,7 @@ async function collectCommunityPlugins(options, targetCommit) {
   } catch (error) {
     console.error(`auto-update: the automatic updates are not used (${String(error.message).slice(0, 120)})`);
   }
-  return ingestCommunityPlugins(registry, {
+  const ingested = await ingestCommunityPlugins(registry, {
     derived,
     // The tarballs the build job made for them (verified by sha256 with packed.json); with `--from-packed` this job builds none.
     derivedTarballs: options.derivedTarballs,
@@ -617,6 +617,17 @@ async function collectCommunityPlugins(options, targetCommit) {
     ...submissionContext,
     findPublishedCatalogSha256: createPublishedCatalogLookup(options.outputDirectory),
   });
+  // The versions this run lists that were published automatically: the workflow marks their submissions `auto_published` once the marketplace upload
+  // is done and checked (scripts/marketplace-auto-published.mjs), never before.
+  const automatic = ingested.released.filter((item) => item.catalogEntry?.approval === "auto").flatMap((item) => {
+    const chosen = derived.get(item.catalogEntry.name);
+    return chosen && chosen.update.version === item.catalogEntry.version ? [{ submission: chosen.update.submission, plugin: item.catalogEntry.name, version: item.catalogEntry.version, baseVersion: chosen.update.base_version }] : [];
+  });
+  if (automatic.length > 0 && !options.dryRun) {
+    mkdirSync(options.outputDirectory, { recursive: true });
+    writeFileSync(join(options.outputDirectory, "auto-published.json"), `${JSON.stringify(automatic, null, 2)}\n`);
+  }
+  return ingested;
 }
 
 function marketplaceSubmissionAccess(options) {

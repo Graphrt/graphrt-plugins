@@ -83,6 +83,8 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       plugins: ${{ steps.plan.outputs.plugins }}
       state_changed: ${{ steps.plan.outputs.state_changed }}
+      # The merge changed community-auto-updates.json: a version published automatically has to reach the marketplace too, not only the re-signed head.
+      auto_changed: ${{ steps.plan.outputs.auto_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +108,7 @@ jobs:
           mode=release
           plugins=""
           state_changed=false
+          auto_changed=false
           if [ "$EVENT_NAME" = "schedule" ]; then
             mode=refresh
           elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
@@ -120,6 +123,7 @@ jobs:
                 echo "marketplace-state.json or community-auto-updates.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
                 mode=release
                 state_changed=true
+                if ! git diff --quiet "$BEFORE_SHA" HEAD -- community-auto-updates.json 2>/dev/null; then auto_changed=true; fi
               fi
             else
               echo "unreleased versions:"
@@ -153,6 +157,7 @@ jobs:
             echo "mode=$mode"
             echo "plugins=$plugins"
             echo "state_changed=$state_changed"
+            echo "auto_changed=$auto_changed"
           } >> "$GITHUB_OUTPUT"
 
   # Runs plugin code (npm install scripts, the plugins' tests, the agent tests): so no secret, no OIDC, no environment,
@@ -360,6 +365,7 @@ jobs:
           MARKETPLACE_AUTOUPDATE: ${{ vars.MARKETPLACE_AUTOUPDATE }}
           MODE: ${{ needs.plan.outputs.mode }}
           STATE_CHANGED: ${{ needs.plan.outputs.state_changed }}
+          AUTO_CHANGED: ${{ needs.plan.outputs.auto_changed }}
           PACKED_SHA256: ${{ needs.build.outputs.packed_sha256 }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -375,6 +381,8 @@ jobs:
           node scripts/publish-plugins.mjs "${publish_args[@]}"
           if [ "$STATE_CHANGED" = "true" ]; then
             echo "state_changed=true" >> "$GITHUB_OUTPUT"
+            # A merged automatic version also goes to the marketplace (the statements), not only into the re-signed head.
+            if [ "$AUTO_CHANGED" = "true" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; fi
           else
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
@@ -399,6 +407,12 @@ jobs:
         env:
           SEQ: ${{ steps.marketplace.outputs.seq }}
         run: node scripts/marketplace-publish.mjs compare --seq "$SEQ"
+
+      # Only now, after the upload and its check: the submissions of the versions this run published automatically become `auto_published` (the review
+      # queue skips them). A version that did not go out leaves its submission `pending`, for a person.
+      - name: Mark the automatic versions as published
+        if: steps.marketplace.outputs.uploaded == 'true'
+        run: node scripts/marketplace-auto-published.mjs
 
       - name: Re-sign the marketplace head
         if: vars.MARKETPLACE_PUBLISH == '1' && (github.event_name == 'schedule' || steps.publish.outputs.state_changed == 'true')

@@ -245,13 +245,39 @@ issues once there is traffic.
 
 ## 7. What changes, and the pull requests in order
 
-**AWS (landing-page stack):** a **read-only** role `gha-autoupdate-graphrt-plugins`, assumable from the environment `marketplace-auto-update` of this repository on
-`main` only: it reads `publish/uploads/`, `publish/scans/`, `publish/submissions/` and `publish/publishers/`. **It writes nothing**: no staging prefix, no
-lifecycle rule, no signing key, no catalog or head write, no delete (the public staging copy of the first version is gone).
+**What is built (P3b to P3e, all with the switch off).** The library, the release reader and the check (P3b, P3c), the fixes before the switch (a person's
+yank and an automatic version never stop the signing, the derived tarball is built in the build job with no credential, the minimums of the 0.7.0 engine),
+and the opener, the claim of the review queue, the `auto_published` write and the rehearsal (P3e). **Mode 1 cannot run until the owner makes the things
+below**: that is on purpose.
 
-**GitHub, by the owner:** the App `graphrt-plugins-autoupdate` (Contents and Pull requests read and write on this repository only, Issues read and write,
-nothing else, webhook off), the environment `marketplace-auto-update` (`main` only, no reviewers, **not** `catalog-release`) with the App's key, the
-variable `MARKETPLACE_AUTOUPDATE`, the labels, the required check. Exact steps are in the pull request that adds the workflow.
+**What the owner does, in this order** (none of it before the plan's section 6 is met for mode 1; mode `shadow` needs steps 1 and 2 only):
+
+1. **AWS, the read-only role (landing-page stack, L1).** `gha-autoupdate-graphrt-plugins`, assumable from the environment `marketplace-auto-update` of
+   `Graphrt/graphrt-plugins` on `main` only (OIDC subject `repo:Graphrt/graphrt-plugins:environment:marketplace-auto-update`). It reads `publish/uploads/`,
+   `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` of the marketplace bucket and **writes nothing**: no signing key, no
+   head, no catalog, no delete.
+2. **GitHub environment** `marketplace-auto-update` in the repository: deployment branches `main` only, no reviewers, **not** `catalog-release`.
+3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`** (Settings, Secrets and variables, Actions, Variables). The workflow `marketplace-autoupdate.yml`
+   then runs every 15 minutes, reads, and writes **only the job summary** (what it would open, and why it holds back the rest). Look at it for as long as the
+   plan's section 6 says. Unset or `0` is off again at any time.
+4. **The GitHub App** `graphrt-plugins-autoupdate` (only for mode 1):
+   1. GitHub, organisation Graphrt, Settings, Developer settings, GitHub Apps, **New GitHub App**. Name `graphrt-plugins-autoupdate`. Homepage: this repository.
+      Webhook: **off**. Where it can be installed: **only on this account**.
+   2. Repository permissions: **Contents: Read and write** (it pushes the branch `auto-update/<submission id>`), **Pull requests: Read and write** (opens the
+      pull request and adds it to the merge queue), **Issues: Read and write** (the issue per publication), Metadata: Read (automatic). **Everything else: No
+      access** (no Actions, Workflows, Administration, Secrets, Environments, Checks). Organisation permissions: none. Events: none.
+   3. Install it on **Graphrt/graphrt-plugins only**. Generate a private key.
+   4. In the environment `marketplace-auto-update`: the variable `AUTOUPDATE_APP_CLIENT_ID` and the secret `AUTOUPDATE_APP_PRIVATE_KEY`.
+   5. Repository settings: allow auto-merge (the App queues its own pull request). In the ruleset of `main`: add `auto-update-verify` to the required checks
+      (only after the PR that adds it is merged and the plan's section 6 is met); **do not add the App to the bypass list**; keep the merge queue.
+   6. Create the labels `auto-update` and `auto-update-published` (the workflow creates them if they are missing).
+5. **Set `MARKETPLACE_AUTOUPDATE` to `1`** only after section 6 of this plan, in a pull request or a note that says so.
+
+**One App for two paths, or two?** The yank path (P4) will need an App of its own too, with the same permissions. One App for both would be one key to keep,
+one installation and one set of secrets, and nothing more. **Two is what I recommend**: (a) a stolen key then reaches one path, each guarded by its own
+required check, and revoking one leaves the other working; (b) the limits are counted from the pull requests of the App's author name
+(`app/graphrt-plugins-yank`, `app/graphrt-plugins-autoupdate`), so with one App the counts of the two paths would be mixed; (c) the two paths are decided and
+reviewed separately and will be switched on at different times. The cost of two is a second App and its two secrets, set up once.
 
 | # | Repo | PR | Owner approval |
 |---|------|----|:---:|
@@ -262,8 +288,8 @@ variable `MARKETPLACE_AUTOUPDATE`, the labels, the required check. Exact steps a
 | P3c | graphrt-plugins | the release reader, `auto_published`, the derived entry and provenance, void rules, the property test, the variable; the queue skips and closes | yes |
 | P3d | graphrt-plugins | `auto-update-verify` (workflow and script), not required yet | yes |
 | L1 | landing-page | the read-only role | landing-page review |
-| P3e | graphrt-plugins | `marketplace-autoupdate.yml`, the opener, `shadow` only, the report, the alarm | yes |
-| P3f | graphrt-plugins | the end-to-end rehearsal on fixtures and its report | yes |
+| P3e | graphrt-plugins | `marketplace-autoupdate.yml`, the opener (`shadow` and `1`), the claim of the review queue, the `auto_published` write after the upload, the report, the issue per publication, the rehearsal on fixtures | yes |
+| P3f | graphrt-plugins | (done inside P3e: `auto-update-rehearsal.test.mjs`, the whole path on fixtures) | |
 | (owner) | GitHub | App, environment, variable `shadow`, required check, then `1` after section 6 | owner |
 
 Nothing in P3a to P3f turns the path on.
