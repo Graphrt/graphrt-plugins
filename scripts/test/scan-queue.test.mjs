@@ -217,3 +217,95 @@ test("every command has a timeout, inside what is left of the submission's budge
   assert.equal(none.failures, 2);
   assert.ok(none.logs.some((line) => /was skipped::the time budget of 0 minutes was used up/.test(line)));
 });
+
+test("three passes in a row that fail on a timeout stop the submission and mark it for a person, in its record, without a new right", () => {
+  const timeout = (command, args) => {
+    if (command === "git" && args[0] === "checkout") throw new Error("git checkout did not finish in 120 seconds and was stopped");
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  const base = (extra = {}) => ({
+    id: IDS[0], account_id: "a", publisher: "acme", name: "acme-crm", version: "1.0.0", size_bytes: archive.length, sha256: SHA, status: "pending",
+    created_at: "2026-12-08T00:00:00Z", updated_at: "x", upload_key: `publish/uploads/${IDS[0]}.tar.gz`, scan: { record_key: `publish/scans/${SHA}.json` }, ...extra,
+  });
+  // A one-off bucket, so the whole record can be read back after each pass.
+  const root = mkdtempSync(join(tmpdir(), "scan-queue-timeouts-"));
+  try {
+    const put = (key, content) => {
+      const path = join(root, "bucket", "v1", key);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    };
+    put("publish/publishers/acme.json", JSON.stringify({ slug: "acme", display_name: "Acme", account_id: "a", status: "approved" }));
+    put(`publish/uploads/${IDS[0]}.tar.gz`, archive);
+    put(`publish/scans/${SHA}.json`, JSON.stringify(good()));
+    put(`publish/submissions/${IDS[0]}.json`, JSON.stringify(base()));
+    const work = join(root, "work");
+    mkdirSync(work);
+    const store = createDirectoryStore(join(root, "bucket"));
+    const read = () => JSON.parse(readFileSync(join(root, "bucket", "v1", `publish/submissions/${IDS[0]}.json`), "utf8"));
+    const calls = [];
+    const run = (command, args, options) => {
+      calls.push(`${command} ${args[0]}`);
+      return timeout(command, args, options);
+    };
+    const quiet = (action) => {
+      const saved = [console.error, console.log];
+      console.error = () => {};
+      console.log = () => {};
+      try {
+        return action();
+      } finally {
+        [console.error, console.log] = saved;
+      }
+    };
+    const pass1 = quiet(() => moveQueueAlong(store, { workDirectory: work, run, now: new Date("2026-12-08T01:00:00Z") }));
+    assert.deepEqual([pass1, read().queue_timeouts, read().note, read().status], [1, 1, undefined, "pending"]);
+    quiet(() => moveQueueAlong(store, { workDirectory: work, run, now: new Date("2026-12-08T01:00:00Z") }));
+    assert.equal(read().queue_timeouts, 2);
+    quiet(() => moveQueueAlong(store, { workDirectory: work, run, now: new Date("2026-12-08T01:00:00Z") }));
+    assert.equal(read().queue_timeouts, 3);
+    assert.match(read().note, /not tried again|3 runs in a row/);
+    assert.equal(read().status, "pending", "not rejected: the publisher is not told their plugin was refused");
+    // The fourth pass does not try it: no checkout.
+    const before = calls.filter((call) => call === "git checkout").length;
+    const pass4 = quiet(() => moveQueueAlong(store, { workDirectory: work, run, now: new Date("2026-12-08T01:00:00Z") }));
+    assert.equal(calls.filter((call) => call === "git checkout").length, before);
+    assert.equal(pass4, 0, "stopped, marked, and not a failing run every 15 minutes");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a pass that fails on something other than a timeout, or does not fail, clears the count: only runs in a row are counted", () => {
+  const root = mkdtempSync(join(tmpdir(), "scan-queue-reset-"));
+  try {
+    const put = (key, content) => {
+      const path = join(root, "bucket", "v1", key);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    };
+    put("publish/publishers/acme.json", JSON.stringify({ slug: "acme", display_name: "Acme", account_id: "a", status: "approved" }));
+    put(`publish/uploads/${IDS[0]}.tar.gz`, archive);
+    put(`publish/scans/${SHA}.json`, JSON.stringify(good()));
+    put(`publish/submissions/${IDS[0]}.json`, JSON.stringify({
+      id: IDS[0], account_id: "a", publisher: "acme", name: "acme-crm", version: "1.0.0", size_bytes: archive.length, sha256: SHA, status: "pending",
+      created_at: "2026-12-08T00:00:00Z", updated_at: "x", upload_key: `publish/uploads/${IDS[0]}.tar.gz`, scan: { record_key: `publish/scans/${SHA}.json` }, queue_timeouts: 2,
+    }));
+    const work = join(root, "work");
+    mkdirSync(work);
+    const store = createDirectoryStore(join(root, "bucket"));
+    const saved = [console.error, console.log];
+    console.error = () => {};
+    console.log = () => {};
+    try {
+      moveQueueAlong(store, { workDirectory: work, run: (command, args) => { if (command === "git" && args[0] === "checkout") throw new Error("a different failure"); return { status: 0, stdout: "", stderr: "" }; }, now: new Date("2026-12-08T01:00:00Z") });
+    } finally {
+      [console.error, console.log] = saved;
+    }
+    const record = JSON.parse(readFileSync(join(root, "bucket", "v1", `publish/submissions/${IDS[0]}.json`), "utf8"));
+    assert.equal(record.queue_timeouts, undefined);
+    assert.equal(record.note, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

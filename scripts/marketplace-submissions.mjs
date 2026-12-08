@@ -125,7 +125,8 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     writeFileSync(bodyPath, pullRequest.body);
     const url = existing || timed("gh", ["pr", "create", "--draft", "--base", "main", "--head", branch, "--title", pullRequest.title, "--body-file", bodyPath]).stdout.trim();
     if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, timed);
-    writeRecord(store, item.key, { ...record, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
+    const { queue_timeouts: _count, ...withoutCount } = record;
+    writeRecord(store, item.key, { ...withoutCount, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
     console.error(`submission ${record.id}: in review at ${url}`);
     return { opened: true };
   } finally {
@@ -158,6 +159,32 @@ function followReview(store, item, { workDirectory, dryRun, run: runCommand = ru
   }
 }
 
+/** After this many passes in a row that failed on a timeout or the time budget, a submission is not tried again: a person looks at it. */
+export const MAX_TIMEOUT_PASSES = 3;
+const NEEDS_A_PERSON_NOTE = "The review queue could not open a pull request for this submission in 3 runs in a row (a command timed out or the time budget ran out). It is not tried again; a maintainer has to look at the workflow log.";
+/** An error that is a command or budget running out of time (run, the S3 store, npm ci). */
+const isTimeoutError = (error) => /did not finish in|time budget|ETIMEDOUT/.test(String(error?.message));
+
+/**
+ * Counts a pass of the queue that ended in a timeout (or, with `timedOut` false, clears the count). The count is `queue_timeouts` on the
+ * submission record, which this script already writes (`in_review`, `rejected`); at MAX_TIMEOUT_PASSES the record also gets a `note`
+ * that says a person has to look, and the status stays `pending`: the statuses of the design have no "needs a person", and `rejected`
+ * would tell the publisher their plugin was refused. No new right is used.
+ */
+function recordTimeoutPass(store, item, timedOut, { workDirectory, dryRun }) {
+  const before = item.record.queue_timeouts ?? 0;
+  const count = timedOut ? before + 1 : 0;
+  if (dryRun || count === before) return count;
+  const { queue_timeouts: _dropped, ...rest } = item.record;
+  const next = { ...rest, ...(count > 0 ? { queue_timeouts: count } : {}), ...(count >= MAX_TIMEOUT_PASSES ? { note: NEEDS_A_PERSON_NOTE } : {}), updated_at: isoNow() };
+  try {
+    writeRecord(store, item.key, next, item.etag, workDirectory);
+  } catch (error) {
+    console.error(`${printableId(item.record)}: could not write the failure count: ${error.message.split("\n")[0]}`);
+  }
+  return count;
+}
+
 /** A submission that waits this long for a scan record is an error, not a note: nobody else will see that it is stuck. */
 export const WAITING_ERROR_AFTER_HOURS = 24;
 
@@ -187,14 +214,24 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
   for (const item of items) {
     const deadline = clock() + budgetMs;
     try {
-      if (item.record.status === "pending") {
+      if (item.record.status === "pending" && (item.record.queue_timeouts ?? 0) >= MAX_TIMEOUT_PASSES) {
+        // Stopped after MAX_TIMEOUT_PASSES timeouts in a row; its note says a person has to look. Said once per pass, not an error.
+        const id = printableId(item.record);
+        console.error(`submission ${id}: not tried again, it needs a person (it timed out ${item.record.queue_timeouts} runs in a row)`);
+        if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${id} needs a person::the review queue stopped trying after ${MAX_TIMEOUT_PASSES} timeouts in a row`);
+      } else if (item.record.status === "pending") {
         const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now });
         if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
         else if (outcome?.kind === "invalid") failures += 1;
+        if (!outcome?.opened && item.record.queue_timeouts) recordTimeoutPass(store, item, false, { workDirectory, dryRun });
       } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun, run: runCommand });
     } catch (error) {
       failures += 1;
       const id = printableId(item.record);
+      if (item.record.status === "pending") {
+        const count = recordTimeoutPass(store, item, isTimeoutError(error) || clock() >= deadline, { workDirectory, dryRun });
+        if (count >= MAX_TIMEOUT_PASSES) console.error(`submission ${id}: ${count} timeouts in a row, marked as needing a person`);
+      }
       const why = clock() >= deadline ? `the time budget of ${Math.round(budgetMs / 60_000)} minutes was used up (${error.message})` : error.message;
       console.error(`submission ${id}: skipped: ${why}`);
       if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id} was skipped::${why.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);

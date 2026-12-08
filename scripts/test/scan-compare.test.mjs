@@ -57,4 +57,9 @@ test("no entry is a first submission; anything that does not add up is a reason,
   withBucket({ "publish/mirrors/community-acme-crm-v1.0.0.md": NOTES() }, (store, work) => assert.match(publishedBaseline(store, "acme-crm", ENTRY, {}, work).problem, /not published yet/));
   withBucket(published({ "blobs/tarballs/acme-crm-1.0.0.tar.gz": Buffer.from("another file") }), (store, work) => assert.match(publishedBaseline(store, "acme-crm", ENTRY, {}, work).problem, /not the one the mirror notes record/));
   withBucket(published({ "publish/mirrors/community-acme-crm-v1.0.0.md": "no sha256 in these notes" }), (store, work) => assert.match(publishedBaseline(store, "acme-crm", ENTRY, {}, work).problem, /do not name/));
+  // Exactly one of each line: a second line, even the same one, or a forged one before the real one, is no proof.
+  const real = NOTES();
+  for (const notes of [`${real}${real}`, `- Original asset sha256: \`${"b".repeat(64)}\`\n${real}`, `${NOTES(UPLOAD, "c".repeat(64))}- Mirrored (canonical repack) sha256: \`${REPACK_SHA}\`\n`, real.split("\n").filter((line) => !line.includes("Mirrored")).join("\n")]) {
+    withBucket(published({ "publish/mirrors/community-acme-crm-v1.0.0.md": notes }), (store, work) => assert.match(publishedBaseline(store, "acme-crm", ENTRY, {}, work).problem, /exactly once|do not name/));
+  }
 });

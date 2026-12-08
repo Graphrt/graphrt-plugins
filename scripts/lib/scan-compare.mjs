@@ -14,8 +14,8 @@ const FINDING_CLASSES = ["info", "review", "block"];
 export const COMPARISON_SCHEMA = 1;
 const PUBLISHED_TARBALLS_PREFIX = "blobs/tarballs/";
 const MIRROR_NOTES_PREFIX = "publish/mirrors/";
-const NOTE_UPLOAD_SHA256 = /^- Original asset sha256: `([0-9a-f]{64})`$/m;
-const NOTE_MIRRORED_SHA256 = /^- Mirrored \(canonical repack\) sha256: `([0-9a-f]{64})`$/m;
+const NOTE_UPLOAD_SHA256 = /^- Original asset sha256: `([0-9a-f]{64})`$/gm;
+const NOTE_MIRRORED_SHA256 = /^- Mirrored \(canonical repack\) sha256: `([0-9a-f]{64})`$/gm;
 const MAX_PUBLISHED_BYTES = 64 * 1024 * 1024;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -128,8 +128,11 @@ export function publishedBaseline(store, pluginName, registryEntry, state, workD
   if (tarball.bytes.length > MAX_PUBLISHED_BYTES) return { version, problem: "the published tarball is larger than this workflow reads" };
   const text = notes.bytes.toString("utf8");
   const publishedSha256 = sha256Hex(tarball.bytes);
-  if (NOTE_UPLOAD_SHA256.exec(text)?.[1] !== uploadSha256) return { version, problem: "the mirror notes do not name the registry's archive sha256" };
-  if (NOTE_MIRRORED_SHA256.exec(text)?.[1] !== publishedSha256) return { version, problem: "the mirrored tarball is not the one the mirror notes record" };
+  // Each line has to be there exactly once: with none the notes prove nothing, with two the first is no better than the second.
+  const uploads = [...text.matchAll(NOTE_UPLOAD_SHA256)].map((match) => match[1]);
+  const repacks = [...text.matchAll(NOTE_MIRRORED_SHA256)].map((match) => match[1]);
+  if (uploads.length !== 1 || uploads[0] !== uploadSha256) return { version, problem: "the mirror notes do not name the registry's archive sha256 exactly once" };
+  if (repacks.length !== 1 || repacks[0] !== publishedSha256) return { version, problem: "the mirrored tarball is not the one the mirror notes record exactly once" };
   return { version, uploadSha256, publishedSha256 };
 }
 
