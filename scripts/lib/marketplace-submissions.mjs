@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { MANIFEST_FILE_NAME, sha256Hex } from "./plugin-package.mjs";
 import { SUBMISSIONS_DIRECTORY_NAME } from "./community-plugins.mjs";
 import { inert } from "./scan-report.mjs";
+import { entryOutsideDirectory, reviewSourceEntries } from "./review-source.mjs";
 import { readTarGz } from "./tar-archive.mjs";
 
 export const SUBMISSION_RECORDS_PREFIX = "publish/submissions/";
@@ -108,12 +109,10 @@ export function writeReviewSource(uploadBytes, record, repositoryRoot) {
   if (sha256Hex(uploadBytes) !== record.sha256) throw new Error("the upload's sha256 is not the submission's");
   const entries = readTarGz(uploadBytes, { maxUnpackedBytes: MAX_UNPACKED_BYTES });
   const prefix = `${record.name}/`;
-  const outside = entries.find((entry) => entry.path !== record.name && !entry.path.startsWith(prefix));
+  const outside = entryOutsideDirectory(entries, record.name);
   if (outside) throw new Error(`the tarball must hold one top-level directory \`${record.name}/\`, it also has \`${outside.path}\``);
-  const dependencies = `${record.name}/node_modules`;
-  // Dotfiles (.npmrc, .env, ...) are never committed: they are not shipped and could change the rebuild.
-  const files = entries.filter((entry) => entry.type === "file" && entry.path !== dependencies && !entry.path.startsWith(`${dependencies}/`)
-    && !entry.path.slice(prefix.length).split("/").some((segment) => segment.startsWith(".")));
+  // Dotfiles (.npmrc, .env, ...) are never committed: they are not shipped and could change the rebuild (the filter is shared with the automatic path).
+  const files = reviewSourceEntries(entries, record.name);
   const manifestEntry = files.find((entry) => entry.path === `${prefix}${MANIFEST_FILE_NAME}`);
   if (!manifestEntry) throw new Error(`the tarball has no \`${record.name}/${MANIFEST_FILE_NAME}\``);
   let manifest;
