@@ -755,11 +755,12 @@ export function describeTarballBytes(tarballName, tarballBytes, { maxUnpackedByt
  * @param nextEntries - The rebuilt catalog entries (object[])
  * @returns Human-readable differences; empty when nothing was dropped or changed (string[])
  */
-export function findCatalogRegressions(previousCatalog, nextEntries) {
+export function findCatalogRegressions(previousCatalog, nextEntries, { withheld = [] } = {}) {
+  const withheldVersions = new Set(withheld);
   const nextByName = new Map(nextEntries.map((entry) => [entry.name, entry]));
   const regressions = [];
   // Community entries come and go with community-plugins.json (a new version, a removal), so only official ones are kept.
-  for (const previousEntry of (previousCatalog.plugins ?? []).filter((entry) => entry.source !== COMMUNITY_SOURCE)) {
+  for (const previousEntry of (previousCatalog.plugins ?? []).filter((entry) => entry.source !== COMMUNITY_SOURCE && !withheldVersions.has(`${entry.name}@${entry.version}`))) {
     const nextEntry = nextByName.get(previousEntry.name);
     if (!nextEntry) {
       regressions.push(`${previousEntry.name}: missing from the rebuilt catalog`);

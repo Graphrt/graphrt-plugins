@@ -349,3 +349,12 @@ test("the upwork preset in this repo is a valid MCP preset", () => {
   assert.match(guide, /\{server\}\/confirm_preview/);
   assert.doesNotMatch(guide, /\{server\}\/\*/, "the guide lists tools one by one, never {server}/*");
 });
+
+test("findCatalogRegressions leaves out withheld (yanked) versions and still flags other changes", () => {
+  const entry = (name, version) => ({ name, version, sha256: "a", size_bytes: 1, tarball_url: `https://example.test/${name}-${version}` });
+  const live = { plugins: [entry("a", "0.2.1"), entry("b", "1.0.0"), { ...entry("c", "0.1.0"), source: "community" }] };
+  assert.equal(findCatalogRegressions(live, [entry("b", "1.0.0")]).length, 1, "a is missing without the withheld list");
+  assert.deepEqual(findCatalogRegressions(live, [entry("b", "1.0.0")], { withheld: ["a@0.2.1"] }), []);
+  assert.match(findCatalogRegressions(live, [entry("b", "1.0.1")], { withheld: ["a@0.2.1"] })[0], /b: version 1\.0\.0 -> 1\.0\.1/);
+  assert.equal(findCatalogRegressions(live, [entry("b", "1.0.0")], { withheld: ["a@0.9.9"] }).length, 1, "only the exact name@version is withheld");
+});
