@@ -72,6 +72,13 @@ jobs:
             echo "touches=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # The pull request that introduces this check cannot be checked by it: the base has no script yet. Only that one: once the base has it,
+          # a pull request that deletes or edits it is checked by the base's copy (and needs a code owner's review, see the header).
+          if [ ! -f scripts/check-auto-yank.mjs ]; then
+            echo "::notice title=auto-yank-verify::the base has no scripts/check-auto-yank.mjs yet, so this pull request, which introduces the check, is not checked by it"
+            echo "touches=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "touches=true" >> "$GITHUB_OUTPUT"
           fetch() { # ref path out
             if ! gh api "repos/$REPOSITORY/contents/$2?ref=$1" --jq '.content' 2>/dev/null | base64 -d > "$3"; then rm -f "$3"; fi
