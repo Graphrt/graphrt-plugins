@@ -71,6 +71,7 @@ import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
+import { buildDerivedTarballs } from "./lib/auto-update-build.mjs";
 import { prepareAutoUpdates } from "./lib/auto-update-release.mjs";
 import { readMarketplaceState, withholdMalwareFromCommunity, withholdYankedFromStaticCatalog } from "./lib/marketplace-state.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
@@ -601,6 +602,9 @@ async function collectCommunityPlugins(options, targetCommit) {
   }
   return ingestCommunityPlugins(registry, {
     derived,
+    // The tarballs the build job made for them (verified by sha256 with packed.json); with `--from-packed` this job builds none.
+    derivedTarballs: options.derivedTarballs,
+    requirePrebuiltDerived: Boolean(options.fromPacked),
     officialNames: listRepoDirectoryNames(),
     workDirectory: join(options.outputDirectory, "community"),
     catalogOnly: options.catalogOnly || options.skillsOnly,
@@ -680,7 +684,14 @@ function publishPlugins(options, targetCommit) {
   let passing;
   if (options.fromPacked) {
     // The job that holds the key: it takes finished tarballs, recomputes their sha256 and runs no plugin code.
-    const read = readPacked(options.fromPacked, { expectedSha256: options.packedSha256, commit: targetCommit, knownNames: listPluginNames() });
+    let communityNames = [];
+    try {
+      communityNames = Object.keys(readCommunityPlugins());
+    } catch {
+      communityNames = [];
+    }
+    const read = readPacked(options.fromPacked, { expectedSha256: options.packedSha256, commit: targetCommit, knownNames: listPluginNames(), knownCommunityNames: communityNames });
+    options.derivedTarballs = read.derived;
     packedPlugins = read.packedPlugins;
     skipped = read.skipped;
     passing = packedPlugins.map(({ name }) => name);
@@ -741,8 +752,18 @@ async function main() {
     const { passing, skipped } = readTested(options.testedPath, { commit: targetCommit, knownNames: listPluginNames() });
     const requested = new Set(options.pluginNames);
     const packedPlugins = packAndVerify(passing.filter((name) => requested.has(name)), options.outputDirectory);
-    const { path, sha256 } = writePacked(options.outputDirectory, { commit: targetCommit, packedPlugins, skipped });
-    console.log(JSON.stringify({ commit: targetCommit, packed: packedPlugins.map(({ name, version, sha256: tarballSha256 }) => ({ name, version, sha256: tarballSha256 })), file: path, packedSha256: sha256 }, null, 2));
+    // The versions published automatically are built here too, in the job without credentials (their tarballs travel to the job that signs with the rest).
+    let derived = [];
+    try {
+      derived = await buildDerivedTarballs({
+        root: REPO_ROOT, registry: readCommunityPlugins(), state: readMarketplaceState(), now: Date.now(), switchOn: process.env.MARKETPLACE_AUTOUPDATE === "1",
+        officialNames: new Set(listPluginNames()), outputDirectory: options.outputDirectory, workDirectory: join(options.outputDirectory, "auto-updates"),
+      });
+    } catch (error) {
+      console.error(`auto-update: no automatic version is built (${String(error.message).slice(0, 120)})`);
+    }
+    const { path, sha256 } = writePacked(options.outputDirectory, { commit: targetCommit, packedPlugins, skipped, derived });
+    console.log(JSON.stringify({ commit: targetCommit, packed: packedPlugins.map(({ name, version, sha256: tarballSha256 }) => ({ name, version, sha256: tarballSha256 })), derived: derived.map(({ plugin, version, sha256: tarballSha256 }) => ({ plugin, version, sha256: tarballSha256 })), file: path, packedSha256: sha256 }, null, 2));
     return;
   }
   const published = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);

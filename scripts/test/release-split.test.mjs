@@ -140,3 +140,41 @@ test("npm output never reaches stdout of the process that packs: stdout stays th
   assert.deepEqual(JSON.parse(result.stdout), { ok: true }, "stdout parses as JSON");
   assert.match(result.stderr, /added 12 packages/, "npm's output is still visible, on stderr");
 }));
+
+test("derived versions travel with packed.json: verified by sha256, only of known community plugins, paths inside the directory", () => withDirectory((directory) => {
+  const derivedPath = join(directory, "derived");
+  mkdirSync(derivedPath);
+  const bytes = Buffer.from("derived tarball");
+  const make = (overrides = {}) => ({ plugin: "acme-crm", version: "1.0.1", baseVersion: "1.0.0", tarballName: "acme-crm-1.0.1.tar.gz", tarballPath: join(derivedPath, "acme-crm-1.0.1.tar.gz"), sha256: sha256(bytes), sizeBytes: bytes.length, ...overrides });
+  writeFileSync(join(derivedPath, "acme-crm-1.0.1.tar.gz"), bytes);
+  const read = (expected, options = {}) => readPacked(directory, { expectedSha256: expected, commit: COMMIT, knownNames: KNOWN, knownCommunityNames: ["acme-crm"], ...options });
+  const { sha256: fileSha256 } = writePacked(directory, { commit: COMMIT, packedPlugins: [packedPlugin(directory, "alpha")], skipped: [], derived: [make()] });
+  const result = read(fileSha256);
+  assert.deepEqual([...result.derived.keys()], ["acme-crm@1.0.1"]);
+  assert.deepEqual(result.derived.get("acme-crm@1.0.1").bytes, bytes);
+  assert.equal(result.packedPlugins.length, 1);
+  // A packed.json with no derived list reads as none (the shape before this existed).
+  const plain = pack(directory);
+  assert.equal(readPacked(directory, { expectedSha256: plain.sha256, commit: COMMIT, knownNames: KNOWN }).derived.size, 0);
+  // Changed bytes, an unknown plugin, a wrong name, a duplicate, a path out of the directory: all refused.
+  const bad = {
+    "a tarball changed after the build": () => { writePacked(directory, { commit: COMMIT, packedPlugins: [packedPlugin(directory, "alpha")], skipped: [], derived: [make()] }); writeFileSync(join(derivedPath, "acme-crm-1.0.1.tar.gz"), Buffer.from("derived tarball!")); return { options: {} }; },
+    "a plugin that is not in the registry": () => ({ derived: [make({ plugin: "unknown", tarballName: "unknown-1.0.1.tar.gz" })], options: {} }),
+    "a name that is not the plugin's and the version's": () => ({ derived: [make({ tarballName: "other-1.0.1.tar.gz" })], options: {} }),
+    "the same version twice": () => ({ derived: [make(), make()], options: {} }),
+    "a wrong sha256": () => ({ derived: [make({ sha256: "0".repeat(64) })], options: {} }),
+    "a wrong size": () => ({ derived: [make({ sizeBytes: 3 })], options: {} }),
+  };
+  for (const [name, setup] of Object.entries(bad)) {
+    writeFileSync(join(derivedPath, "acme-crm-1.0.1.tar.gz"), bytes);
+    const prepared = setup();
+    const written = writePacked(directory, { commit: COMMIT, packedPlugins: [packedPlugin(directory, "alpha")], skipped: [], derived: prepared.derived ?? [make()] });
+    if (name === "a tarball changed after the build") writeFileSync(join(derivedPath, "acme-crm-1.0.1.tar.gz"), Buffer.from("derived tarball!"));
+    assert.throws(() => read(written.sha256), Error, name);
+  }
+  writeFileSync(join(derivedPath, "acme-crm-1.0.1.tar.gz"), bytes);
+  assert.throws(() => writePacked(directory, { commit: COMMIT, packedPlugins: [], skipped: [], derived: [make({ tarballPath: join(tmpdir(), "outside.tar.gz") })] }), /leaves the output directory/);
+  const final = writePacked(directory, { commit: COMMIT, packedPlugins: [packedPlugin(directory, "alpha")], skipped: [], derived: [make()] });
+  assert.equal(read(final.sha256).derived.size, 1);
+  assert.throws(() => read(final.sha256, { knownCommunityNames: [] }), /not valid/, "without the registry's names nothing derived is accepted");
+}));

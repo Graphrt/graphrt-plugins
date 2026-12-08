@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { tarballNameFor } from "./plugin-package.mjs";
 
 export const TESTED_FILE_NAME = "tested.json";
 export const PACKED_FILE_NAME = "packed.json";
@@ -60,14 +61,17 @@ function relativeInside(directory, path) {
  *
  * @returns `{path, sha256}`: the file, and its own sha256 (what the job passes to the next as an output) (object)
  */
-export function writePacked(directory, { commit, packedPlugins, skipped }) {
+export function writePacked(directory, { commit, packedPlugins, skipped, derived = [] }) {
   const packed = packedPlugins.map((plugin) => ({
     ...plugin,
     tarballPath: relativeInside(directory, plugin.tarballPath),
     artifacts: plugin.artifacts.map((artifact) => ({ ...artifact, tarballPath: relativeInside(directory, artifact.tarballPath) })),
   }));
   const path = join(directory, PACKED_FILE_NAME);
-  writeFileSync(path, `${JSON.stringify({ schema: SCHEMA, commit, skipped, packed }, null, 2)}\n`);
+  // Versions of third-party plugins published automatically (docs/plans/marketplace-auto-version-update.md): their tarballs are built here, in the
+  // job without credentials, and the job that signs only receives them (verified by sha256), never building one.
+  const derivedList = derived.map((item) => ({ ...item, tarballPath: relativeInside(directory, item.tarballPath) }));
+  writeFileSync(path, `${JSON.stringify({ schema: SCHEMA, commit, skipped, packed, derived: derivedList }, null, 2)}\n`);
   return { path, sha256: sha256OfFile(path) };
 }
 
@@ -79,10 +83,11 @@ export function writePacked(directory, { commit, packedPlugins, skipped }) {
  * @param options.expectedSha256 - The sha256 of `packed.json` that the build job gave (string)
  * @param options.commit - The commit being released (string)
  * @param options.knownNames - The plugin names of this repository: a packed plugin must be one of them (string[])
+ * @param options.knownCommunityNames - The names of `community-plugins.json`: a derived version must be of one of them (string[])
  * @returns `{packedPlugins, skipped}` with absolute tarball paths (object)
  * @throws Error - On the first thing that does not match
  */
-export function readPacked(directory, { expectedSha256, commit, knownNames }) {
+export function readPacked(directory, { expectedSha256, commit, knownNames, knownCommunityNames = [] }) {
   const path = join(directory, PACKED_FILE_NAME);
   if (!SHA256.test(expectedSha256 ?? "")) throw new Error("the sha256 of packed.json was not given: the build job's output is missing");
   if (!existsSync(path)) throw new Error(`${path} is missing: the packed plugins did not reach this job`);
@@ -105,5 +110,17 @@ export function readPacked(directory, { expectedSha256, commit, knownNames }) {
     if (!primary || primary.sha256 !== plugin.sha256) throw new Error(`${String(plugin.name).slice(0, 60)}: the top-level tarball is not one of its artifacts`);
     return { ...plugin, tarballPath: primary.tarballPath, artifacts };
   });
-  return { packedPlugins, skipped: Array.isArray(parsed.skipped) ? parsed.skipped : [] };
+  const community = new Set(knownCommunityNames);
+  const derived = new Map();
+  for (const item of Array.isArray(parsed.derived) ? parsed.derived : []) {
+    if (typeof item?.plugin !== "string" || !community.has(item.plugin) || typeof item.version !== "string" || item.tarballName !== tarballNameFor(item.plugin, item.version) || derived.has(`${item.plugin}@${item.version}`)) {
+      throw new Error(`packed.json lists a derived version that is not valid: ${String(item?.plugin).slice(0, 60)}`);
+    }
+    const absolute = resolve(directory, relativeInside(directory, item.tarballPath));
+    if (!existsSync(absolute)) throw new Error(`${item.tarballName}: the derived tarball is not in the artifact`);
+    const bytes = readFileSync(absolute);
+    if (!SHA256.test(item.sha256 ?? "") || createHash("sha256").update(bytes).digest("hex") !== item.sha256 || item.sizeBytes !== bytes.length) throw new Error(`${item.tarballName}: its sha256 or size is not the one packed.json says`);
+    derived.set(`${item.plugin}@${item.version}`, { bytes, sha256: item.sha256, baseVersion: item.baseVersion });
+  }
+  return { packedPlugins, skipped: Array.isArray(parsed.skipped) ? parsed.skipped : [], derived };
 }

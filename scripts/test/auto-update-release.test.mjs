@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
+import { buildDerivedTarballs } from "../lib/auto-update-build.mjs";
 import { prepareAutoUpdates } from "../lib/auto-update-release.mjs";
 import { approvedSourceDirectory, derivedYankReason, derivedYanks, readAutoUpdatesFile, selectAutoUpdates } from "../lib/auto-update-registry.mjs";
 import { autoUpdateReason, rewriteVersions, readApprovedSource } from "../lib/auto-update.mjs";
@@ -141,8 +142,10 @@ test("an entry takes effect only with the switch on, before it expires, on the c
 test("a version derived from a base that is yanked as malware is yanked too", () => {
   const entry = { plugin: PLUGIN, version: "1.0.1", base_version: "1.0.0" };
   const state = { plugins: { [PLUGIN]: { yanked: { "1.0.0": "security:malware: osv MAL-1 in x@1" } } } };
-  assert.deepEqual(derivedYanks({ entries: [entry], state }), { [PLUGIN]: { "1.0.1": derivedYankReason("1.0.0") } });
-  assert.deepEqual(derivedYanks({ entries: [entry], state: { plugins: { [PLUGIN]: { yanked: { "1.0.0": "broken" } } } } }), {}, "an ordinary yank of the base does not yank the derived one");
+  assert.deepEqual(derivedYanks({ entries: [entry], state }), { [PLUGIN]: { "1.0.1": derivedYankReason("1.0.0", "security:malware: osv MAL-1 in x@1") } });
+  assert.match(derivedYankReason("1.0.0", "security:malware: osv MAL-1 in x@1"), /^security:malware: /);
+  assert.deepEqual(derivedYanks({ entries: [entry], state: { plugins: { [PLUGIN]: { yanked: { "1.0.0": "broken" } } } } }), { [PLUGIN]: { "1.0.1": "derived from 1.0.0, which is yanked" } }, "a yank of the base pulls every version derived from it");
+  assert.deepEqual(derivedYanks({ entries: [entry], state: { plugins: { [PLUGIN]: { yanked: { "1.0.1": "broken" } } } } }), {}, "a yank of a derived version pulls only that version");
   assert.deepEqual(derivedYanks({ entries: [entry], state: { plugins: {} } }), {});
   assert.deepEqual(derivedYanks({ entries: null, state: null }), {});
 });
@@ -301,9 +304,54 @@ test("with no entries the ingest is the one that exists without this path: the s
   }
 });
 
+// ---- the tarball is built in the job without credentials, and only received by the one that signs --------------------------------------------
+
+test("the build job derives the tarball; the signing job takes it as it is, builds nothing, and refuses a version the build made no tarball for", async () => {
+  const { root, files, humanUpload, registry, cleanUp } = setup();
+  const out = mkdtempSync(join(tmpdir(), "auto-update-build-"));
+  try {
+    const upload = tarballOf(rewriteVersions(files, { from: "1.0.0", to: "1.0.1" }));
+    const update = updateFor(registry, upload);
+    writeFileSync(join(root, "community-auto-updates.json"), JSON.stringify({ schema: 1, updates: { [PLUGIN]: { "1.0.1": Object.fromEntries(["submission", "upload_sha256", "base_version", "base_upload_sha256", "publisher_slug", "scan_sha256", "valid_until", "reason"].map((key) => [key, update[key]])) } } }));
+    const build = (switchOn) => buildDerivedTarballs({ root, registry, state: { plugins: {} }, now: NOW, switchOn, officialNames: new Set(), outputDirectory: out, workDirectory: join(out, "work"), log: () => {} });
+    assert.deepEqual(await build(false), [], "the switch is off: nothing is built");
+    const [built] = await build(true);
+    assert.equal(built.plugin, PLUGIN);
+    assert.equal(built.version, "1.0.1");
+    const bytes = readFileSync(built.tarballPath);
+    assert.equal(sha256Hex(bytes), built.sha256);
+    // The signing job: the prebuilt tarball ships, and the packer is never called (a rebuild that would throw proves it).
+    const run = async (derivedTarballs) => {
+      const work = mkdtempSync(join(tmpdir(), "auto-update-sign-"));
+      try {
+        const mirror = fakeMirror();
+        const result = await ingestCommunityPlugins(registry, {
+          derived: new Map([[PLUGIN, { entry: { ...registry[PLUGIN], submission: update.submission, tag: "v1.0.1", tarball_sha256: update.upload_sha256 }, update, released: false }]]),
+          derivedTarballs, requirePrebuiltDerived: true, rebuildDerived: () => { throw new Error("the signing job must not build"); },
+          officialNames: [], workDirectory: work, repositoryRoot: root, blobMirror: mirror, log: () => {}, downloadTarball: async () => assert.fail("no download"),
+          downloadSubmission: async (id) => (id === AUTO_SUBMISSION ? upload : humanUpload),
+        });
+        return { ...result, mirror };
+      } finally {
+        rmSync(work, { recursive: true, force: true });
+      }
+    };
+    const withTarball = await run(new Map([[`${PLUGIN}@1.0.1`, { bytes, sha256: built.sha256 }]]));
+    assert.equal(withTarball.released[0].catalogEntry.version, "1.0.1");
+    assert.equal(withTarball.released[0].catalogEntry.approval, "auto");
+    assert.deepEqual(withTarball.mirror.created[0].bytes, bytes, "the mirror holds exactly the tarball the build job made");
+    const without = await run(new Map());
+    assert.equal(without.released[0].catalogEntry.version, "1.0.0", "no tarball from the build: the approved version stays");
+    assert.match(without.skipped[0].reason, /the build job made no tarball/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    cleanUp();
+  }
+});
+
 // ---- the release verifies again with the marketplace's records --------------------------------------------------------------------------------
 
-const RECORD = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "live-scan-record-version-only.json"), "utf8"));
+const RECORD = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "scan-0.7.0-update-version-only.json"), "utf8"));
 
 /** A bucket (as a directory) with the records of an automatic update: its submission, its scan record, the base's mirror notes, and the publisher's other submissions. */
 function bucketFor({ update, scanChange = () => {}, submissionChange = () => {}, otherSubmissions = [] }) {
@@ -321,8 +369,6 @@ function bucketFor({ update, scanChange = () => {}, submissionChange = () => {},
   record.baseline = { state: "compared", name: PLUGIN, version: "1.0.0", approved_sha256: update.base_upload_sha256, source: "approved_scan" };
   record.compare.approved_sha256 = update.base_upload_sha256;
   record.scanned_at = new Date(NOW - 3600_000).toISOString().replace(/\.\d+Z$/, "Z");
-  record.scanner = "graphrt-marketplace-scanner/0.7.0+rules.8910465a72ea";
-  record.engine = { name: "graphrt-plugin-scan", version: "0.12.1", rev: "1b1e546f468c2c8d00fe8a92b8da24a3206a2c9d", ruleset: record.report.ruleset, report_schema: record.report.schema, comparison_schema: 1 };
   record.feeds = [{ name: "clamav", version: "63", fetched_at: new Date(NOW - 7200_000).toISOString().replace(/\.\d+Z$/, "Z"), age_seconds: 7200, stale: false }];
   scanChange(record);
   const scanKey = `publish/scans/${update.upload_sha256}.json`;
@@ -342,13 +388,13 @@ test("the release verifies a new entry again with the submission, the scan recor
     const upload = tarballOf(rewriteVersions(files, { from: "1.0.0", to: "1.0.1" }));
     const update = updateFor(registry, upload);
     writeFileSync(join(root, "community-auto-updates.json"), JSON.stringify({ schema: 1, updates: { [PLUGIN]: { "1.0.1": Object.fromEntries(["submission", "upload_sha256", "base_version", "base_upload_sha256", "publisher_slug", "scan_sha256", "valid_until", "reason"].map((key) => [key, update[key]])) } } }));
-    // The minimums are not set in the constants: the path fails closed, so no automatic version is used until the owner sets them.
+    // The record is the real 0.7.0 one (its engine revision is the one on the list of the constants), so a clean entry is verified and used.
     const prepare = (store, change = {}) => prepareAutoUpdates({ root, registry, state: { plugins: {} }, now: NOW, switchOn: true, store, mirror: null, officialNames: new Set(), workDirectory: work, log: () => {}, ...change });
     const { store, cleanUp: cleanBucket } = bucketFor({ update });
     try {
       const result = prepare(store);
-      assert.equal(result.derived.size, 0, "the minimum scanner and ruleset are not set (null), so condition 7 fails closed");
-      assert.match(result.skipped[0].why, /condition 7/);
+      assert.equal(result.derived.size, 1, JSON.stringify(result.skipped));
+      assert.equal(result.derived.get(PLUGIN).entry.tag, "v1.0.1");
       assert.equal(prepare(null).derived.size, 0, "without access to the marketplace nothing can be verified");
       assert.equal(prepare(store, { switchOn: false }).derived.size, 0);
     } finally {
@@ -360,6 +406,7 @@ test("the release verifies a new entry again with the submission, the scan recor
       "an upload that is not the entry's": { submissionChange: (value) => { value.sha256 = "e".repeat(64); } },
       "a scan with a block finding": { scanChange: (value) => { value.report.verdict = "reject"; } },
       "a scan without engine": { scanChange: (value) => { delete value.engine; } },
+      "an engine revision that is not on the list": { scanChange: (value) => { value.engine.rev = "a".repeat(40); } },
       "a recent rejection of the publisher": { otherSubmissions: [{ id: "20261201-0123456789ff", publisher: "acme", status: "rejected", updated_at: new Date(NOW - 86400_000).toISOString() }] },
     })) {
       const bucket = bucketFor({ update, ...options });

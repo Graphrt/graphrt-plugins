@@ -1,0 +1,132 @@
+{
+ "schema": "graphrt.scan/1",
+ "sha256": "abf425905ff73e1f949f5dbe0327b5841d09985b3a3e08fc4e809b5a08007a3f",
+ "submission": "20261208-b70533773098",
+ "scanned_at": "2026-12-08T09:41:48Z",
+ "scanner": "graphrt-marketplace-scanner/0.7.0+rules.8910465a72ea",
+ "engine": {
+  "name": "graphrt-plugin-scan",
+  "version": "0.12.1",
+  "rev": "65988d84f58a155ba2f8ffb352c4bb1d1cf96107",
+  "ruleset": "plugin-scan/1",
+  "report_schema": 1,
+  "comparison_schema": 1
+ },
+ "feeds": [
+  {
+   "name": "clamav",
+   "version": "63",
+   "fetched_at": "2026-12-08T02:05:08Z",
+   "age_seconds": 27384,
+   "stale": false
+  },
+  {
+   "name": "osv",
+   "version": "Tue, 08 Dec 2026 00:48:32 GMT",
+   "fetched_at": "2026-12-08T02:06:07Z",
+   "age_seconds": 27325,
+   "stale": false
+  }
+ ],
+ "layers": {
+  "clamav": true,
+  "yara": true,
+  "osv": true
+ },
+ "failure": null,
+ "baseline": {
+  "state": "none"
+ },
+ "diff": null,
+ "report": {
+  "schema": 1,
+  "profile": "publish",
+  "ruleset": "plugin-scan/1",
+  "sha256": "abf425905ff73e1f949f5dbe0327b5841d09985b3a3e08fc4e809b5a08007a3f",
+  "plugin": "zz-scan-test-reuse",
+  "version": "1.0.0",
+  "verdict": "clean",
+  "complete": true,
+  "findings": [],
+  "capabilities": {
+   "manifest": {
+    "network": false,
+    "secrets": false,
+    "env": [],
+    "files": []
+   },
+   "exec": {
+    "runtime": "process",
+    "command": "node",
+    "args": [
+     "plugin.mjs"
+    ],
+    "entrypoint": "plugin.mjs"
+   },
+   "observed": [],
+   "domains": [],
+   "dependencies": {
+    "direct": {},
+    "install_scripts": [],
+    "bins": []
+   },
+   "commands": []
+  },
+  "baseline_compared": false,
+  "permissions_added": [],
+  "stats": {
+   "archive_bytes": 450,
+   "unpacked_bytes": 10240,
+   "entries": 5,
+   "files": 4,
+   "source_files": 1
+  },
+  "files": [
+   {
+    "path": "README.md",
+    "sha256": "b1ae13f0a364049a53480af663ea70860b6d0c0fcc91059221f5afcd5003fe33",
+    "bytes": 14,
+    "class": "data",
+    "findings": []
+   },
+   {
+    "path": "graphrt-plugin.json",
+    "sha256": "7b0249cbbf9c0568aba3b9de0712d6ad5ca9e4e0b028f74f1b85d591bae66af3",
+    "bytes": 381,
+    "class": "json",
+    "findings": [],
+    "fields": {
+     "args": "69b7cf69d58f6fc7b7f397652c8770876ef51fd7cb9c5b3e70841124c72306e1",
+     "command": "0f61677887e8c665271ec70d4b9e18812f4528206ad3161dc70021a0b1bda2e3",
+     "description": "d3ae07befe395a60b0eb8105d7a900c7d253a871e4a59c3acaa919f37fdefd9f",
+     "name": "d93b766dc2be2b83b5d400cebd5385be2e35df2ce1c6c9abd69d0a3941df3064",
+     "nodes": "e536026a65353b9c87179f4eb6370e610f627790238065cc00db7df1e7b30b31",
+     "permissions": "f5f5034e2013e3efacfc2bc10db61498e6a11e4608e3e7943e0994376dd1da01",
+     "runtime": "b140b5471558f75042af64877517cfb1f565a4cd0c68e726534822e9033bd277",
+     "version": "39fe4a40977d0585fd5704359e3685b0ada5cf5ee061e5d97385601d120cd0ec"
+    },
+    "version": "1.0.0"
+   },
+   {
+    "path": "package.json",
+    "sha256": "32f8d64203e8d28407fb1cd28a5423bc1e8cfc9f8c19712edc15743ccff6ef21",
+    "bytes": 61,
+    "class": "json",
+    "findings": [],
+    "fields": {
+     "limit": "cca025fd574c8bb1a9508d19de3af509a29f1af48000a0f6dbead6b81fd87946",
+     "name": "d93b766dc2be2b83b5d400cebd5385be2e35df2ce1c6c9abd69d0a3941df3064",
+     "version": "39fe4a40977d0585fd5704359e3685b0ada5cf5ee061e5d97385601d120cd0ec"
+    },
+    "version": "1.0.0"
+   },
+   {
+    "path": "plugin.mjs",
+    "sha256": "96909e1dce85ca534fd8881f6c8369a8a87e06df5a4bf81ef44a72db195b0704",
+    "bytes": 18,
+    "class": "source",
+    "findings": []
+   }
+  ]
+ }
+}

@@ -40,6 +40,7 @@ on:
       - "skills/*/SKILL.md"
       - "community-plugins.json"
       - "marketplace-state.json"
+      - "community-auto-updates.json"
       - "marketplace-search-terms.json"
     tags: ["*-v[0-9]*"]
   schedule:
@@ -113,9 +114,10 @@ jobs:
             if [ -z "$unreleased" ]; then
               echo "every plugin and skill version on this commit is released; nothing to publish"
               mode=nothing
-              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head.
-              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json 2>/dev/null; then
-                echo "marketplace-state.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
+              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head, and so does a merged change of
+              # community-auto-updates.json (a version published automatically: the run that follows is the one that publishes it).
+              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json community-auto-updates.json 2>/dev/null; then
+                echo "marketplace-state.json or community-auto-updates.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
                 mode=release
                 state_changed=true
               fi
@@ -237,6 +239,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_PLUGINS: ${{ needs.plan.outputs.plugins }}
+          # Not a secret: the switch of the versions published automatically. Their tarballs are built here, with no credential, never in `publish`.
+          MARKETPLACE_AUTOUPDATE: ${{ vars.MARKETPLACE_AUTOUPDATE }}
         run: |
           set -euo pipefail
           # shellcheck disable=SC2206
@@ -261,6 +265,7 @@ jobs:
           name: plugin-packed
           path: |
             dist/*.tar.gz
+            dist/derived/*.tar.gz
             dist/packed.json
           if-no-files-found: error
           retention-days: 7

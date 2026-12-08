@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { REPO_ROOT } from "../plugins.mjs";
-import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
+import { AUTO_UPDATE_LIMITS, MINIMUM_SCAN_VERSIONS } from "../lib/auto-update-constants.mjs";
 import {
   NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseRuleset, parseScanner, parseStableVersion, publisherWasRecentlyRejected, readApprovedSource, rewriteVersions, scanIsNewEnough, versionJumpAllowed,
 } from "../lib/auto-update.mjs";
@@ -294,25 +294,21 @@ test("an approved source directory is read as regular files only", () => {
 
 // ---- the conditions -------------------------------------------------------------------------------------------------------------------------
 
-/** A scan record exactly as the marketplace scanner wrote it (fixtures/README.md): a version-only update, 1.0.0 to 1.0.1. */
-const LIVE_RECORD = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "live-scan-record-version-only.json"), "utf8"));
-const UPLOAD = LIVE_RECORD.compare.approved_sha256;
-const NEW_UPLOAD = LIVE_RECORD.sha256;
-const PLUGIN = LIVE_RECORD.report.plugin;
-const NOW = Date.parse("2026-12-08T06:00:00Z");
-const MINIMUMS = { ruleset: 1, scanner: "0.7.0" };
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
+const readFixture = (name) => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
+/** The scan records the marketplace scanners wrote (fixtures/README.md): 0.6.1 (no `engine`) and the real 0.7.0 ones. */
+const LIVE_RECORD = readFixture("scan-0.6.1-update-version-only.json");
+const REAL_RECORD = readFixture("scan-0.7.0-update-version-only.json");
+const UPLOAD = REAL_RECORD.compare.approved_sha256;
+const NEW_UPLOAD = REAL_RECORD.sha256;
+const PLUGIN = REAL_RECORD.report.plugin;
+/** An hour after the real scan. */
+const NOW = Date.parse(REAL_RECORD.scanned_at) + 3600_000;
+const MINIMUMS = { ruleset: 1, scanner: "0.7.0", engineRevs: [REAL_RECORD.engine.rev] };
 const MAX_RECORD_AGE = AUTO_UPDATE_LIMITS.recordMaxAgeToOpenMs;
 
-/**
- * The live record, as a scanner of 0.7.0 and later writes it: the scanner label of that release and the `engine` field (the shape of `EngineInfo` of
- * Graphrt/graphrt-marketplace PR 13: name, version, rev, ruleset, report_schema, comparison_schema). The live record is from 0.6.1, which has no `engine`;
- * this one is derived from it and not read from a live 0.7.0 scan (scripts/test/fixtures/README.md).
- */
 function freshRecord() {
-  const record = structuredClone(LIVE_RECORD);
-  record.scanner = "graphrt-marketplace-scanner/0.7.0+rules.8910465a72ea";
-  record.engine = { name: "graphrt-plugin-scan", version: "0.12.1", rev: "1b1e546f468c2c8d00fe8a92b8da24a3206a2c9d", ruleset: record.report.ruleset, report_schema: record.report.schema, comparison_schema: 1 };
-  return record;
+  return structuredClone(REAL_RECORD);
 }
 
 function candidate(overrides = {}) {
@@ -328,8 +324,8 @@ function candidate(overrides = {}) {
 
 test("the real 0.6.1 record has no engine field, so it is too old for the path whatever the minimums say", () => {
   assert.equal(Object.hasOwn(LIVE_RECORD, "engine"), false);
-  assert.equal(scanIsNewEnough(LIVE_RECORD, { ruleset: 0, scanner: "0.0.1" }), false);
-  const result = judgeCandidate({ ...candidate(), record: structuredClone(LIVE_RECORD) });
+  assert.equal(scanIsNewEnough(LIVE_RECORD, { ruleset: 0, scanner: "0.0.1", engineRevs: [REAL_RECORD.engine.rev] }), false);
+  const result = judgeCandidate({ ...candidate(), record: structuredClone(LIVE_RECORD), sha256: LIVE_RECORD.sha256, now: Date.parse(LIVE_RECORD.scanned_at) + 3600_000 });
   assert.equal(result.eligible, false);
   assert.ok(result.failed.some((item) => item.condition === 7));
 });
@@ -346,16 +342,17 @@ test("a record is eligible when it is the real record of a version-only update f
 test("the minimum ruleset and scanner work on the real formats, and fail closed on anything else", () => {
   const record = (change) => { const value = freshRecord(); change(value); return value; };
   const newEnough = (value, minimums = MINIMUMS) => scanIsNewEnough(value, minimums);
+  const min = (change) => ({ ...MINIMUMS, ...change });
   assert.equal(newEnough(freshRecord()), true);
-  assert.equal(newEnough(freshRecord(), { ruleset: 1, scanner: "0.7.1" }), false, "the scanner is older than the minimum");
-  assert.equal(newEnough(freshRecord(), { ruleset: 2, scanner: "0.7.0" }), false, "the ruleset is older than the minimum");
-  assert.equal(newEnough(freshRecord(), { ruleset: 0, scanner: "0.1.0" }), true);
+  assert.equal(newEnough(freshRecord(), min({ ruleset: 1, scanner: "0.7.1" })), false, "the scanner is older than the minimum");
+  assert.equal(newEnough(freshRecord(), min({ ruleset: 2, scanner: "0.7.0" })), false, "the ruleset is older than the minimum");
+  assert.equal(newEnough(freshRecord(), min({ ruleset: 0, scanner: "0.1.0" })), true);
   assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.7.0+rules.0123456789ab"; })), true, "a newer scanner");
   assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.7.0"; })), true, "without the rules hash");
   assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.6.1+rules.0123456789ab"; })), false, "a scanner before 0.7.0");
-  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.10.0+rules.0123456789ab"; }), { ruleset: 1, scanner: "0.9.0" }), true, "0.10 is greater than 0.9: numbers, not text");
-  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/2"; value.engine.ruleset = "plugin-scan/2"; }), { ruleset: 2, scanner: "0.7.0" }), true);
-  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/10"; value.engine.ruleset = "plugin-scan/10"; }), { ruleset: 9, scanner: "0.7.0" }), true, "10 is greater than 9");
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.10.0+rules.0123456789ab"; }), min({ ruleset: 1, scanner: "0.9.0" })), true, "0.10 is greater than 0.9: numbers, not text");
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/2"; value.engine.ruleset = "plugin-scan/2"; }), min({ ruleset: 2, scanner: "0.7.0" })), true);
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/10"; value.engine.ruleset = "plugin-scan/10"; }), min({ ruleset: 9, scanner: "0.7.0" })), true, "10 is greater than 9");
   for (const bad of ["scanner/0.5.0", "0.7.0", "graphrt-marketplace-scanner/0.7", "graphrt-marketplace-scanner/0.7.0+rules.", "graphrt-marketplace-scanner/0.7.0-beta", "graphrt-marketplace-scanner/00.7.0", "other/0.7.0", "", null, 7]) {
     assert.equal(newEnough(record((value) => { value.scanner = bad; })), false, `scanner ${String(bad)}`);
   }
@@ -372,7 +369,15 @@ test("the minimum ruleset and scanner work on the real formats, and fail closed 
     "another comparison schema": (value) => { value.engine.comparison_schema = 2; },
     "an engine without a name": (value) => { value.engine.name = ""; },
   })) assert.equal(newEnough(record(change)), false, name);
-  for (const bad of [{ ruleset: null, scanner: null }, { ruleset: 1, scanner: null }, { ruleset: null, scanner: "0.7.0" }, { ruleset: "1", scanner: "0.7.0" }, { ruleset: 1.5, scanner: "0.7.0" }, { ruleset: 1, scanner: "0.7" }, { ruleset: -1, scanner: "0.7.0" }, {}, null, undefined, []]) {
+  assert.equal(newEnough(freshRecord(), min({ engineRevs: ["a".repeat(40)] })), false, "an engine revision that is not on the list is not used");
+  assert.equal(newEnough(freshRecord(), min({ engineRevs: [] })), false, "an empty list");
+  assert.equal(newEnough(freshRecord(), min({ engineRevs: null })), false);
+  assert.equal(newEnough(freshRecord(), min({ engineRevs: ["not a hash"] })), false);
+  assert.equal(newEnough(freshRecord(), { ruleset: 1, scanner: "0.7.0" }), false, "a minimum without the list");
+  assert.equal(newEnough(freshRecord(), min({ engineRevs: ["a".repeat(40), REAL_RECORD.engine.rev] })), true, "a list with more than one revision");
+  assert.equal(newEnough(freshRecord(), MINIMUM_SCAN_VERSIONS), true, "the minimums of the constants accept the real 0.7.0 record");
+  for (const bad of [{ ruleset: null, scanner: null }, { ruleset: 1, scanner: null }, { ruleset: null, scanner: "0.7.0" }, { ruleset: "1", scanner: "0.7.0" }, { ruleset: 1.5, scanner: "0.7.0" }, min({ ruleset: 1, scanner: "0.7" }), { ruleset: -1, scanner: "0.7.0" }, {}, null, undefined, []]) {
+    if (bad && Object.keys(bad).length > 0) assert.equal(scanIsNewEnough(freshRecord(), { ...MINIMUMS, ...bad }), false, JSON.stringify(bad));
     assert.equal(scanIsNewEnough(freshRecord(), bad), false, JSON.stringify(bad));
   }
 });
@@ -404,10 +409,11 @@ test("every condition on its own sends the update to a person", () => {
     "the base version is yanked (5)": [{ state: { plugins: { [PLUGIN]: { yanked: { "1.0.0": "broken" } } } } }, 5],
     "a recent rejection (5)": [{ publisherRecentlyRejected: true }, 5],
     "the plugin is not in the publisher's list (5)": [{ publisherPluginNames: ["other"] }, 5],
-    "the ruleset is too old (7)": [{ minimums: { ruleset: 2, scanner: "0.7.0" } }, 7],
-    "the scanner is too old (7)": [{ minimums: { ruleset: 1, scanner: "0.8.0" } }, 7],
+    "the ruleset is too old (7)": [{ minimums: { ...MINIMUMS, ruleset: 2 } }, 7],
+    "the scanner is too old (7)": [{ minimums: { ...MINIMUMS, scanner: "0.8.0" } }, 7],
+    "an engine revision that is not on the list (7)": [{ minimums: { ...MINIMUMS, engineRevs: ["a".repeat(40)] } }, 7],
     "a record without engine (7)": [{ record: record((value) => { delete value.engine; }) }, 7],
-    "the minimums are not set (7)": [{ minimums: { ruleset: null, scanner: null } }, 7],
+    "the minimums are not set (7)": [{ minimums: { ruleset: null, scanner: null, engineRevs: null } }, 7],
     "a record that is too old (14)": [{ now: NOW + 80 * 60 * 60 * 1000 }, 14],
     "a record from the future (14)": [{ now: NOW - 3 * 60 * 60 * 1000 }, 14],
     "the comparison is about another new version (13)": [{ record: record((value) => { value.compare.comparison.version.from = "0.9.0"; }) }, 2],
@@ -592,10 +598,10 @@ test("missing or malformed input to the limits is never ok: no history is not 'n
   assert.equal(checkLimits(null).ok, false);
 });
 
-test("the constants file holds every number and the minimums start unset, so the path fails closed", async () => {
+test("the constants file holds every number and the minimums of the 0.7.0 engine", async () => {
   const constants = await import("../lib/auto-update-constants.mjs");
-  assert.equal(constants.MINIMUM_SCAN_VERSIONS.ruleset, null);
-  assert.equal(constants.MINIMUM_SCAN_VERSIONS.scanner, null);
+  assert.deepEqual({ ...constants.MINIMUM_SCAN_VERSIONS }, { ruleset: 1, scanner: "0.7.0", engineRevs: ["65988d84f58a155ba2f8ffb352c4bb1d1cf96107"] });
+  assert.equal(Object.isFrozen(constants.MINIMUM_SCAN_VERSIONS.engineRevs), true);
   assert.equal(Object.isFrozen(constants.AUTO_UPDATE_LIMITS), true);
   assert.equal(readFileSync(join(REPO_ROOT, "scripts", "lib", "auto-update-constants.mjs"), "utf8").includes("community-auto-updates.json"), true);
 });
