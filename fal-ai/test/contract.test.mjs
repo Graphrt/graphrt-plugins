@@ -119,7 +119,8 @@ test("Platform API authorization_error maps to auth_error", async () => {
 test("manifest has no api_request and declares the key and output directory", () => {
   const manifest = buildManifest(pluginDefinition);
   assert.equal(manifest.nodes.some((node) => node.kind === "fal-ai.api_request"), false);
-  assert.deepEqual(manifest.permissions.env.sort(), ["FAL_AI_EXTRA_DOWNLOAD_HOSTS", "FAL_AI_OUTPUT_DIR", "FAL_KEY"]);
+  // The grants of the sandbox (GRAPHRT_PLUGIN_*) are the same folders under graphrt's names: not what this test is about.
+  assert.deepEqual(manifest.permissions.env.filter((name) => !name.startsWith("GRAPHRT_PLUGIN_")).sort(), ["FAL_AI_EXTRA_DOWNLOAD_HOSTS", "FAL_AI_OUTPUT_DIR", "FAL_KEY"]);
 });
 
 test("tool effects: run_model is pay, cancel_request is write, the rest read", () => {

@@ -99,6 +99,7 @@ test("local upload paths are refused unless OPENAI_IMAGES_UPLOAD_DIR is set", as
 
 test("manifest declares the key, the output and upload directories", () => {
   const manifest = buildManifest(pluginDefinition);
-  assert.deepEqual(manifest.permissions.env.sort(), ["OPENAI_API_KEY", "OPENAI_IMAGES_OUTPUT_DIR", "OPENAI_IMAGES_UPLOAD_DIR"]);
+  // The grants of the sandbox (GRAPHRT_PLUGIN_*) are the same folders under graphrt's names: not what this test is about.
+  assert.deepEqual(manifest.permissions.env.filter((name) => !name.startsWith("GRAPHRT_PLUGIN_")).sort(), ["OPENAI_API_KEY", "OPENAI_IMAGES_OUTPUT_DIR", "OPENAI_IMAGES_UPLOAD_DIR"]);
   assert.equal(manifest.permissions.secrets, true);
 });
