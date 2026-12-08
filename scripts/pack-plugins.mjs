@@ -213,10 +213,11 @@ export function writeCatalogFiles(outputDirectory, allReleasedPlugins, { signInd
   const sumsPath = resolve(outputDirectory, "SHA256SUMS");
   writeFileSync(indexPath, v1Catalog.catalogText);
   writeFileSync(indexV2Path, v2Catalog.catalogText);
+  // The second argument says what the size rule left out, so that the one who signs can tell it from a loss.
   const signaturePaths = signIndexes([
     { path: indexV2Path, name: CATALOG_V2_INDEX_NAME, catalog: JSON.parse(v2Catalog.catalogText) },
     { path: indexPath, name: "index.json", catalog: JSON.parse(v1Catalog.catalogText) },
-  ]);
+  ], { dropped });
   const tarballs = [...releasedPlugins.flatMap((released) => released.artifacts ?? [released]), ...(releasedSkills ?? [])];
   const fileHashes = tarballs.map(({ tarballName, sha256 }) => ({ fileName: tarballName, sha256 }));
   fileHashes.push(...[...icons, ...detailFiles].map(({ assetName, sha256 }) => ({ fileName: assetName, sha256 })));

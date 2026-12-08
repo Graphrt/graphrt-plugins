@@ -5,7 +5,7 @@
  * Nothing here touches the network: the signed catalog is loaded by a function that is passed in (it is only called when a release is not simply the build of
  * this run, so the normal run does not even read it), and so is the description of a version.
  */
-import { existingReleaseVerdict, lostSignedEntries, signedVersionOf } from "./signed-catalog.mjs";
+import { existingReleaseVerdict, lostSignedEntries, rolledBackEntries, signedVersionOf } from "./signed-catalog.mjs";
 
 /**
  * @param options.loadSigned - `() => signedShaIndex|null`: reads the live catalog and **verifies its signature**; it throws when it cannot, and then the run stops (function)
@@ -46,6 +46,18 @@ export function createExistingReleaseGuard({ loadSigned, log = console.error, an
      */
     lostSigned({ listed, inRepository, onPurpose, isYanked, isPrerelease }) {
       return lostSignedEntries({ signed: signedIndex(), listed, inRepository, onPurpose, isYanked, isPrerelease });
+    },
+
+    /**
+     * What the catalog about to be signed would roll back to a version lower than the signed references have (a deleted newest release falls back to an older one).
+     *
+     * @param input.indexV2 - The final `index-v2.json` (object)
+     * @param input.isYanked - `(kind, name, version) => boolean` (function)
+     * @param input.isPinned - `(kind, name) => boolean` (function)
+     * @returns `["plugin alpha 1.1.0 -> 1.0.0", ...]` (string[])
+     */
+    rolledBack({ indexV2, isYanked, isPinned }) {
+      return rolledBackEntries({ signed: signedIndex(), indexV2, isYanked, isPinned });
     },
 
     /** The same verdict as `check`, registering nothing: for a read that has another way to be right. */

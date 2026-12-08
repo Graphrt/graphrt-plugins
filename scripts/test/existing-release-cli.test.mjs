@@ -406,3 +406,34 @@ test("S-1: a refused plugin falls back to the version the signed head points `st
     w.cleanUp();
   }
 });
+
+test("N-4: deleting the newest release makes the run fall back to an older signed one: the catalog is not signed (exit 4); with the release present, or with the signed version yanked on purpose, it is", { skip }, async () => {
+  const v110 = tarballOf("alpha", "1.1.0");
+  const before = () => world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, headStable: { version: "1.1.0", bytes: v110 }, releases: { "alpha-v1.0.0": legit } });
+  const deleted = before();
+  try {
+    const result = await publishNormal(deleted);
+    assert.equal(result.status, 4, result.stderr);
+    assert.match(result.stderr, /roll back plugin alpha 1\.1\.0 -> 1\.0\.0/);
+    assert.equal(existsSync(join(deleted.root, "dist", "catalog", "index-v2.json.minisig")), false, "nothing was signed");
+  } finally {
+    deleted.cleanUp();
+  }
+  const present = world({ repoVersion: "1.1.0", signedVersion: "1.0.0", signedBytes: legit, headStable: { version: "1.1.0", bytes: v110 }, releases: { "alpha-v1.0.0": legit, "alpha-v1.1.0": v110 } });
+  try {
+    const result = await publishNormal(present);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.json.released.map(({ name, version }) => `${name}@${version}`), ["alpha@1.1.0"]);
+  } finally {
+    present.cleanUp();
+  }
+  const yanked = before();
+  try {
+    writeFileSync(join(yanked.root, "marketplace-state.json"), `${JSON.stringify({ plugins: { alpha: { yanked: { "1.1.0": "pulled by a person" } } }, skills: {} })}\n`);
+    const result = await publishNormal(yanked);
+    assert.notEqual(result.status, 4, result.stderr);
+    assert.doesNotMatch(result.stderr, /roll back/);
+  } finally {
+    yanked.cleanUp();
+  }
+});

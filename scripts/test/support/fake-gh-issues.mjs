@@ -1,6 +1,7 @@
 /**
  * What `gh issue list` really answers, for the fakes of the tests (measured with gh 2.104.0 on issues that Apps made: github-actions and renovate):
  * - `--author app/<slug>` matches **nothing** (an App's issues are not found by that filter; `--author "<slug>[bot]"` finds them, `--search "author:app/<slug>"` too);
+ * - `--label X` lists by label, straight from the database, without the search index.
  * - `--search 'author:app/<slug> "<title>" in:title'` finds the issues of that author whose title holds the words.
  * A fake that matched `--author app/...` literally let a lookup that never finds anything pass the tests (a new issue at every call).
  */
@@ -18,6 +19,8 @@ export function listIssues(args, issues) {
     if (author.startsWith("app/")) return "[]";
     found = found.filter((issue) => issue.author?.login === author || `${issue.author?.login?.replace(/^app\//, "")}[bot]` === author);
   }
+  const label = value("--label");
+  if (label !== null) found = found.filter((issue) => (issue.labels ?? []).some((item) => item?.name === label));
   const search = value("--search");
   if (search !== null) {
     const searchAuthor = /(?:^|\s)author:(\S+)/.exec(search)?.[1];

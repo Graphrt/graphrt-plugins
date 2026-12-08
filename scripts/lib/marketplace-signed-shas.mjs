@@ -16,10 +16,10 @@ const CONCURRENCY = 4;
 const ATTEMPTS = 5;
 
 /** A statement read, tried again after a short wait when the marketplace answers with an error (a 503 under load): a failure that lasts still throws. */
-async function readStatementWithRetry(ctx, head, name, version) {
+async function readStatementWithRetry(ctx, head, name, version, kind) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await readStatement(ctx, head, name, version);
+      return await readStatement(ctx, head, name, version, kind);
     } catch (error) {
       if (attempt >= ATTEMPTS) throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
@@ -29,21 +29,23 @@ async function readStatementWithRetry(ctx, head, name, version) {
 
 /**
 
- * @returns `{assets, stable}`: `assets` maps `name@version` to `{assetName: sha256}` of the tarballs its statement lists (the tarball's and the platforms'), `stable` maps `kind:name` to the version the signed head points `stable` at (or null) (Promise<object>)
+ * @returns `{assets, stable}`: `assets` maps `kind:name@version` to `{assetName: sha256}` of the tarballs its statement lists (the tarball's and the platforms'), `stable` maps `kind:name` to the version the signed head points `stable` at (or null) (Promise<object>)
  */
 export async function readMarketplaceSignedShas(options) {
   const ctx = createContext(options);
   const head = await readHead(ctx);
   const wanted = [];
-  for (const [name, entry] of Object.entries(head.plugins ?? {})) for (const version of Object.keys(entry?.statements ?? {})) wanted.push({ name, version });
+  for (const [kind, section] of [["plugin", head.plugins], ["skill", head.skills]]) {
+    for (const [name, entry] of Object.entries(section ?? {})) for (const version of Object.keys(entry?.statements ?? {})) wanted.push({ kind, name, version });
+  }
   const shas = new Map();
   let next = 0;
   const worker = async () => {
     while (next < wanted.length) {
-      const { name, version } = wanted[next];
+      const { kind, name, version } = wanted[next];
       next += 1;
-      const statement = await readStatementWithRetry(ctx, head, name, version);
-      shas.set(`${name}@${version}`, signedAssetsOf(statement.entry ?? {}));
+      const statement = await readStatementWithRetry(ctx, head, name, version, kind);
+      shas.set(`${kind}:${name}@${version}`, signedAssetsOf(statement.entry ?? {}, kind === "plugin"));
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, wanted.length) }, worker));
@@ -58,7 +60,7 @@ export async function readMarketplaceSignedShas(options) {
  *
  * @param baseUrl - The marketplace base URL (string, default the live one)
  * @param workDirectory - Where the minisign check keeps its temporary files (string)
- * @returns `{assets: Map, stable: Map}`: `name@version` to `{assetName: sha256}`, and `kind:name` to the version the signed head points `stable` at (object)
+ * @returns `{assets: Map, stable: Map}`: `kind:name@version` to `{assetName: sha256}`, and `kind:name` to the version the signed head points `stable` at (object)
  * @throws Error - When the head or a statement cannot be read or does not verify
  */
 export function readMarketplaceSignedShasSync({ baseUrl, workDirectory }) {

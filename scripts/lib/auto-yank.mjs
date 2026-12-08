@@ -87,10 +87,10 @@ export async function readHead(ctx, { minimumSeq = 0 } = {}) {
  *
  * @returns The statement document (object)
  */
-export async function readStatement(ctx, head, name, version) {
-  const pinned = head.plugins?.[name]?.statements?.[version];
+export async function readStatement(ctx, head, name, version, kind = "plugin") {
+  const pinned = (kind === "skill" ? head.skills : head.plugins)?.[name]?.statements?.[version];
   if (!SHA256.test(pinned ?? "")) throw new Error(`${name}@${version}: the head does not pin a statement`);
-  const bytes = await getBytes(ctx, `${ctx.baseUrl}/v1/plugins/${encodeURIComponent(name)}/${encodeURIComponent(version)}`, { max: 8 * 1024 * 1024 });
+  const bytes = await getBytes(ctx, `${ctx.baseUrl}/v1/${kind}s/${encodeURIComponent(name)}/${encodeURIComponent(version)}`, { max: 8 * 1024 * 1024 });
   let answer;
   try {
     answer = JSON.parse(bytes.toString("utf8"));
@@ -100,7 +100,7 @@ export async function readStatement(ctx, head, name, version) {
   if (typeof answer?.statement !== "string" || typeof answer?.signature !== "string") throw new SourceUnavailable(`${name}@${version}: the statement answer has no statement`);
   if (sha256Of(Buffer.from(answer.statement, "utf8")) !== pinned) throw new Error(`${name}@${version}: the statement is not the one the signed head pins`);
   const { document } = ctx.verifyEnvelope(Buffer.from(JSON.stringify({ statement: answer.statement, signature: answer.signature })), "statement", { workDirectory: ctx.workDirectory, publicKeyPath: ctx.publicKeyPath, minisignBinary: ctx.minisignBinary, label: `${name}@${version}` });
-  if (document.kind !== "plugin" || document.name !== name || document.version !== version) throw new Error(`${name}@${version}: the statement is about another version`);
+  if (document.kind !== kind || document.name !== name || document.version !== version) throw new Error(`${name}@${version}: the statement is about another version`);
   return document;
 }
 

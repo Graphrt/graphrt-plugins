@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createExistingReleaseGuard } from "../lib/existing-releases.mjs";
-import { existingReleaseVerdict, lostSignedEntries, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
+import { existingReleaseVerdict, lostSignedEntries, rolledBackEntries, signedShaIndex, signedVersionOf } from "../lib/signed-catalog.mjs";
 
 const sha = (letter) => letter.repeat(64);
 const url = (assetName) => `https://github.com/Graphrt/graphrt-plugins/releases/download/x-v1/${assetName}`;
@@ -103,7 +103,7 @@ test("S-2: a platform tarball is signed under its own name: the bytes of another
   assert.equal(verdict([{ tarballName: "d1", sha256: sha("2") }, { tarballName: "d2", sha256: sha("1") }]).ok, false, "the two platforms swapped");
   assert.equal(verdict([{ tarballName: "d1", sha256: sha("1") }, { tarballName: "d2", sha256: sha("1") }]).ok, false, "both with the bytes of one");
   assert.equal(verdict([{ tarballName: "other", sha256: sha("1") }]).ok, false, "a name that was never signed");
-  const fromHead = signedShaIndex(null, new Map([["duck@2.1.0-beta.1", { "duck-2.1.0-beta.1.tar.gz": sha("b") }]]));
+  const fromHead = signedShaIndex(null, new Map([["plugin:duck@2.1.0-beta.1", { "duck-2.1.0-beta.1.tar.gz": sha("b") }]]));
   assert.equal(existingReleaseVerdict({ kind: "plugin", name: "duck", version: "2.1.0-beta.1", artifacts: [{ tarballName: "duck-2.1.0-beta.1.tar.gz", sha256: sha("b") }], local: null, signed: fromHead }).ok, true);
   assert.equal(existingReleaseVerdict({ kind: "plugin", name: "duck", version: "2.1.0-beta.1", artifacts: [{ tarballName: "renamed.tar.gz", sha256: sha("b") }], local: null, signed: fromHead }).ok, false);
 });
@@ -121,9 +121,9 @@ test("L-3: the catalog loses nothing that the signed references list, whatever t
   assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), isYanked: (kind, name) => kind === "plugin" && name === "alpha" }), [], "every stable signed version yanked in marketplace-state.json: on purpose, even with no release left to read");
   assert.deepEqual(lost({ listed: new Set(["plugin:duck", "skill:polite"]), isYanked: () => false }), ["plugin alpha"]);
   assert.deepEqual(lost({ signed: null }), [], "no reference, nothing signed");
-  const betaOnly = signedShaIndex(null, new Map([["fresh@1.0.0-beta.1", { "fresh.tar.gz": sha("b") }]]));
+  const betaOnly = signedShaIndex(null, new Map([["plugin:fresh@1.0.0-beta.1", { "fresh.tar.gz": sha("b") }]]));
   assert.deepEqual(lostSignedEntries({ signed: betaOnly, listed: new Set(), inRepository: new Set(["plugin:fresh"]), onPurpose: new Set(), isPrerelease: prerelease }), [], "a plugin with betas only is not in the static catalog");
-  const stable = signedShaIndex(null, new Map([["fresh@1.0.0", { "fresh.tar.gz": sha("b") }]]));
+  const stable = signedShaIndex(null, new Map([["plugin:fresh@1.0.0", { "fresh.tar.gz": sha("b") }]]));
   assert.deepEqual(lostSignedEntries({ signed: stable, listed: new Set(), inRepository: new Set(["plugin:fresh"]), onPurpose: new Set(), isPrerelease: prerelease }), ["plugin fresh"], "a plugin only the signed marketplace head lists is signed too");
 });
 
@@ -137,9 +137,32 @@ test("the guard loads the reference even when nothing was refused, and answers f
 
 test("S-1: the version a plugin falls back to is the one the signed head points `stable` at when that is newer than the static catalog's, and never an older one", () => {
   const index = { plugins: [{ name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha-1.0.0.tar.gz") }], skills: [] };
-  const marketplace = (stable) => ({ assets: new Map([["alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", stable]]) });
+  const marketplace = (stable) => ({ assets: new Map([["plugin:alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", stable]]) });
   assert.equal(signedVersionOf(signedShaIndex(index, marketplace("1.1.0")), "plugin", "alpha").version, "1.1.0", "the head is ahead of the replayed static catalog");
   assert.equal(signedVersionOf(signedShaIndex(index, marketplace(null)), "plugin", "alpha").version, "1.0.0", "no pointer: the static catalog");
   assert.equal(signedVersionOf(signedShaIndex(index, marketplace("0.9.0")), "plugin", "alpha").version, "1.0.0", "a pointer to a version nobody signed here, or an older one, never moves it back");
   assert.equal(signedVersionOf(signedShaIndex(null, marketplace("1.1.0")), "plugin", "alpha").version, "1.1.0", "no static catalog at all (it was deleted): the head");
+});
+
+test("N-4: a catalog never lists a plugin or skill below the version the signed references have, unless a person yanked or pinned it", () => {
+  const index = { plugins: [{ name: "alpha", version: "1.0.0", sha256: sha("a"), tarball_url: url("alpha-1.0.0.tar.gz") }], skills: [{ name: "polite", version: "2.0.0", sha256: sha("5"), tarball_url: url("polite-2.0.0.tar.gz") }] };
+  const marketplace = { assets: new Map([["plugin:alpha@1.1.0", { "alpha-1.1.0.tar.gz": sha("b") }]]), stable: new Map([["plugin:alpha", "1.1.0"]]) };
+  const signed = signedShaIndex(index, marketplace);
+  const final = (alpha, polite) => ({ plugins: alpha ? [{ name: "alpha", version: alpha }] : [], skills: polite ? [{ name: "polite", version: polite }] : [] });
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.1.0", "2.0.0") }), [], "at the signed versions");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.2.0", "2.1.0") }), [], "ahead is not a rollback");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0", "2.0.0") }), ["plugin alpha 1.1.0 -> 1.0.0"], "the head is ahead of the static catalog: the newest release was deleted");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.1.0", "1.0.0") }), ["skill polite 2.0.0 -> 1.0.0"]);
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0", "2.0.0"), isYanked: (kind, name, version) => kind === "plugin" && name === "alpha" && version === "1.1.0" }), [], "yanked on purpose");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final("1.0.0", "2.0.0"), isPinned: (kind, name) => name === "alpha" }), [], "pinned by a person");
+  assert.deepEqual(rolledBackEntries({ signed, indexV2: final(null, null) }), [], "a plugin that is not listed is a loss (another check), not a rollback");
+  assert.deepEqual(rolledBackEntries({ signed: null, indexV2: final("0.1.0", "0.1.0") }), [], "no reference");
+});
+
+test("the skills of the signed head are a reference as the plugins' are: the version a skill falls back to follows the head's stable pointer", () => {
+  const index = { plugins: [], skills: [{ name: "polite", version: "1.0.0", sha256: sha("5"), tarball_url: url("polite-1.0.0.tar.gz") }] };
+  const marketplace = { assets: new Map([["skill:polite@1.1.0", { "polite-1.1.0.tar.gz": sha("6") }]]), stable: new Map([["skill:polite", "1.1.0"]]) };
+  const signed = signedShaIndex(index, marketplace);
+  assert.equal(signedVersionOf(signed, "skill", "polite").version, "1.1.0");
+  assert.equal(existingReleaseVerdict({ kind: "skill", name: "polite", version: "1.1.0", artifacts: [{ tarballName: "polite-1.1.0.tar.gz", sha256: sha("6") }], local: null, signed }).ok, true);
 });

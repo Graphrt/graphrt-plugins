@@ -40,12 +40,23 @@ every older version; both are read and verified with the committed keys; a refer
 local build, so it still works. Clients check the sha256 of the signed statement when they download, so an asset replaced *after* signing fails at the client; F1 closes
 the window *before* signing.
 
-**PR 218 (the follow-up of F1, merged) and PR 219 (a second follow-up) are prerequisites for setting either switch to `1`.**
-PR 218: the catalog is never signed or uploaded when it would lose a plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank of the
-same run still reaches the head, and a platform tarball is signed by the name of its asset. The second follow-up (PR 219, from the second review of 218) closes what is left: **N-1** (a skill or community plugin whose release was refused is still counted as "skipped on purpose" and can drop out of the catalog without
-the stop), **S-1** (the version a refused plugin falls back to comes from the signed head, not from a static catalog that can be replayed) and the pagination of the tag
-listing that tells a first run from a deleted catalog. **Until both are merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated
-release App as the only bypass actor of a tag ruleset, moves a Contents-write App into the key job; not recommended.)
+**PR 218, PR 219 and the third follow-up (N-4, N-3, the skills of the signed head; PR 220) are prerequisites for setting either switch to `1`.**
+- PR 218 (merged): the catalog is never signed or uploaded when it would lose a plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank
+  of the same run still reaches the head, and a platform tarball is signed by the name of its asset.
+- PR 219: a skill or community plugin whose release was refused or dropped is a loss too (the check is on the final index, right before it is signed), the version a refused
+  plugin falls back to follows the head's `stable` pointer (a static catalog can be replayed), and the tag listing is paginated.
+- PR 220: **N-4** a plugin or skill is never listed **below** the version the signed catalog and the signed head have (deleting the newest release used to make the run fall
+  back to an older signed one, with exit 0), except by a yank of the signed version or a pin of the stable channel in `marketplace-state.json`; **N-3** what the size rule
+  leaves out (the largest community entries, from sizes that are signed) does not freeze the release, it is shown as an error annotation; the skills of the signed head
+  are read like the plugins' (their `stable` pointer, their statements), so a skill has no residue left.
+
+**Until all three are merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated release App as the only bypass actor of a tag
+ruleset, moves a Contents-write App into the key job; not recommended.)
+
+**What stays accepted, in writing:** (1) **S-3:** every release run reads the signed head and all of its statements; when the marketplace does not answer, the run stops
+(fail closed) and a release waits for it. (2) **S-4:** the previous public key is accepted when reading signed files, and the head is read without a minimum `seq`; this
+matters only if the old key leaked (note it in the key rotation plan). (3) A plugin whose tests fail (`tested.json`) and a plugin removed from the repository are left out of
+the catalog on purpose: both are decisions made by a commit in `main`.
 
 ## A publish that stops is the symptom of a tampered release
 
@@ -88,15 +99,16 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`.** Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
    Unset or `0` turns it off again.
 
-**3. Before any App** (both paths): F1 (PR 217, merged), PR 218 **and PR 219 (N-1, S-1, tag pagination)** merged. Check that all three are in `main` before step 4.
+**3. Before any App** (both paths): F1 (PR 217, merged), PR 218, PR 219 **and PR 220 (N-4, N-3, skills)** merged. Check that all four are in `main` before step 4.
 
 **4. Version-only update, `1`** (after step 3 and the plan's section 6):
 1. **The GitHub App `graphrt-plugins-autoupdate`** (the exact name: the opener recognises its pull requests and its issues by the login `app/graphrt-plugins-autoupdate`,
    and counts the daily limit and sweeps the stale pull requests by it). **Create the App first, with exactly that name, before anything else of this step: the
    name is a global slug that anyone can register while nobody has.** Create it (Settings, Developer settings, GitHub Apps, New), then check the slug, and do not rename the
    App afterwards. The App is installable only on this account, so it is **private** and `gh api apps/graphrt-plugins-autoupdate` answers 404 even when everything is right:
-   do not use it. Check instead that `https://github.com/settings/apps/graphrt-plugins-autoupdate` opens the page of your App (the slug is the last part of that URL; it is
-   a 404 for anyone else's App), and, once the App has opened its first pull request, `gh pr view <number> --json author --jq .author.login` must print
+   do not use it. Check instead that the page of your App opens: `https://github.com/settings/apps/graphrt-plugins-autoupdate` when the App is owned by your **personal account**,
+   `https://github.com/organizations/Graphrt/settings/apps/graphrt-plugins-autoupdate` when it is owned by the **organisation Graphrt** (it is a 404 for anyone else's App,
+   and for the wrong owner: try the other URL before you conclude that the slug is taken; the slug is the last part of the URL), and, once the App has opened its first pull request, `gh pr view <number> --json author --jq .author.login` must print
    `app/graphrt-plugins-autoupdate`. A different login means the name was taken or changed, and then every limit, sweep and issue lookup would silently stop applying.
    Settings of the App: webhook off, installable only on this account. Repository permissions: **Contents: Read and write**,
    **Pull requests: Read and write**, **Issues: Read and write**, Metadata: Read; **everything else No access** (no Workflows, Actions, Administration,
@@ -122,5 +134,5 @@ a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can r
 
 ## The order, in one line
 
-0.1 (done) → F1 (merged), PR 218 and PR 219 merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
+0.1 (done) → F1 (merged), PR 218, 219 and 220 merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
 follows when its opener exists.

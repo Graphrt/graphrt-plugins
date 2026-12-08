@@ -401,10 +401,29 @@ test("B-1: another person's issues with the same title do not push the opener's 
   assert.deepEqual(writes, ["label create", "issue edit", "issue comment"]);
 });
 
-test("B-1: the lookup asks with the search qualifier of the author, not with `--author app/...`", () => {
-  let asked = null;
-  raise((args) => { if (args[0] === "issue" && args[1] === "list") asked = args; return args[0] === "issue" && args[1] === "list" ? "[]" : ""; });
-  assert.equal(asked.includes("--author"), false);
-  assert.match(asked[asked.indexOf("--search") + 1], /^author:app\/graphrt-plugins-autoupdate "Automatic update: acme-crm 1\.0\.1" in:title$/);
-  assert.equal(asked[asked.indexOf("--state") + 1], "all");
+test("B-1/L-1: the lookup lists by label (no search, whose index lags behind the creation of an issue) and never asks the server for `--author app/...`", () => {
+  const calls = [];
+  raise((args) => { calls.push(args); return args[0] === "issue" && args[1] === "list" ? "[]" : ""; });
+  const lists = calls.filter((args) => args[0] === "issue" && args[1] === "list");
+  assert.deepEqual(lists.map((args) => args[args.indexOf("--label") + 1]).sort(), ["auto-update-alert", "auto-update-published"]);
+  for (const args of lists) {
+    assert.equal(args.includes("--search"), false);
+    assert.equal(args.includes("--author"), false);
+    assert.equal(args[args.indexOf("--state") + 1], "all");
+  }
 });
+
+test("L-1: an issue created a moment ago is found by the next call: the same state twice is one issue even when a search index would not have it yet", () => {
+  const issues = [];
+  const gh = (args) => {
+    if (args[0] === "issue" && args[1] === "list") {
+      assert.equal(args.includes("--search"), false, "a search is what lags");
+      return listIssues(args, issues);
+    }
+    if (args[0] === "issue" && args[1] === "create") issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: APP, state: "OPEN" });
+    return "";
+  };
+  assert.deepEqual([raise(gh), raise(gh)], ["created", "unchanged"]);
+  assert.equal(issues.length, 1);
+});
+
