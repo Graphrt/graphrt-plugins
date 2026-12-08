@@ -402,6 +402,28 @@
     "buat invoice untuk pesanan dengan logo toko"
    ]
   },
+  "docusign": {
+   "id": [
+    "tanda tangan elektronik",
+    "e-signature",
+    "kirim dokumen untuk ditandatangani",
+    "status tanda tangan",
+    "kontrak",
+    "perjanjian"
+   ],
+   "en": [
+    "docusign",
+    "esignature",
+    "envelope",
+    "send for signature",
+    "signed document"
+   ],
+   "examples": [
+    "kirim kontrak ini ke Budi untuk ditandatangani",
+    "apakah dokumen kerja sama sudah ditandatangani semua pihak",
+    "unduh dokumen yang sudah selesai ditandatangani"
+   ]
+  },
   "dropbox": {
    "id": [
     "simpan file di dropbox",

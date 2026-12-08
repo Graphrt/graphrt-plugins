@@ -1,0 +1,14 @@
+# List the envelopes that are waiting for a signature (sandbox).
+#   DOCUSIGN_BASE_URI=https://demo.docusign.net DOCUSIGN_ACCOUNT_ID=... DOCUSIGN_ACCESS_TOKEN=... graphrt run docusign/example.yaml --plugins .
+version: "1"
+name: docusign-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: waiting, type: docusign.list_envelopes, from_date: "2026-01-01", status: "sent,delivered" }
+    - id: answer
+      type: answer
+      answer: "{{#waiting.data#}}"
+  edges:
+    - { source: start, target: waiting }
+    - { source: waiting, target: answer }

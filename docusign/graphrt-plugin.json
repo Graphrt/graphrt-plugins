@@ -1,0 +1,900 @@
+{
+  "name": "docusign",
+  "version": "1.0.0-beta.1",
+  "description": "DocuSign eSignature: send documents or templates for signature, follow status, list envelopes and templates, download signed documents, and cancel; sending and cancelling need opt-ins for agents, and recipients must be approved",
+  "min_graphrt_version": "0.7.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": true,
+    "secrets": true,
+    "env": [
+      "DOCUSIGN_BASE_URI",
+      "DOCUSIGN_ACCOUNT_ID",
+      "DOCUSIGN_ACCESS_TOKEN",
+      "DOCUSIGN_INTEGRATION_KEY",
+      "DOCUSIGN_USER_ID",
+      "DOCUSIGN_PRIVATE_KEY",
+      "DOCUSIGN_AUTH_SERVER",
+      "DOCUSIGN_UPLOAD_DIR",
+      "DOCUSIGN_DOWNLOAD_DIR",
+      "DOCUSIGN_TOOL_ALLOW_SEND",
+      "DOCUSIGN_TOOL_ALLOW_VOID",
+      "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 120000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "docusign.list_envelopes",
+      "title": "List envelopes (documents sent for signature)",
+      "description": "Envelopes with status (sent, delivered, completed, declined, voided) changed since a date; give from_date (or envelope ids)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "from_date": {
+            "type": "string",
+            "description": "Changes since this date, e.g. 2026-12-01 (required unless envelope_ids is given)"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "Changes up to this date"
+          },
+          "status": {
+            "type": "string",
+            "description": "Comma separated: created, sent, delivered, signed, completed, declined, voided"
+          },
+          "search_text": {
+            "type": "string",
+            "description": "Text in the subject, a recipient name or email"
+          },
+          "envelope_ids": {
+            "type": "string",
+            "description": "Comma separated envelope ids"
+          },
+          "order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "last_modified",
+              "created",
+              "sent",
+              "status",
+              "subject"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `count`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.get_envelope",
+      "title": "Envelope status",
+      "description": "One envelope: status, subject, sender, sent, delivered and completed times",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "include": {
+            "type": "string",
+            "description": "Extra information, comma separated: recipients, documents, custom_fields"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.list_envelope_recipients",
+      "title": "Who has signed?",
+      "description": "The signers and others on an envelope with the status of each (sent, delivered, signed, declined)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.list_envelope_documents",
+      "title": "Documents of an envelope",
+      "description": "The documents of an envelope with their ids (for download_document)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.get_envelope_audit_events",
+      "title": "Envelope history",
+      "description": "The audit trail of an envelope: who did what and when",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.download_document",
+      "title": "Download the signed document",
+      "description": "Save a document of an envelope as a PDF in DOCUSIGN_DOWNLOAD_DIR: a document id, \"combined\" (all documents in one PDF), \"archive\" (a zip) or \"certificate\" (the certificate of completion)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "document_id": {
+            "type": "string",
+            "description": "Document id from list_envelope_documents, or \"combined\", \"archive\" or \"certificate\""
+          },
+          "certificate": {
+            "type": "boolean",
+            "description": "With combined: include the certificate of completion"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "document_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.list_templates",
+      "title": "List templates",
+      "description": "Your reusable document templates with their ids and roles",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "search_text": {
+            "type": "string",
+            "description": "Text in the template name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `count`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.get_template",
+      "title": "Get template",
+      "description": "One template with its roles (role names for send_envelope_from_template) and documents",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id (a GUID)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.send_envelope_from_template",
+      "title": "Send a template for signature",
+      "description": "Send a template to the people who fill its roles; DocuSign emails them. status created only saves a draft (as an agent tool only when DOCUSIGN_TOOL_ALLOW_SEND=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id (from list_templates)"
+          },
+          "template_roles": {
+            "type": "array",
+            "description": "Who fills each role: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\", \"roleName\": \"Signer\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "email_subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "email_message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "status": {
+            "type": "string",
+            "description": "sent: email the signers now; created: save as a draft in DocuSign to review first",
+            "enum": [
+              "sent",
+              "created"
+            ],
+            "default": "sent"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "template_id",
+          "template_roles"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.send_envelope_from_file",
+      "title": "Send a file for signature",
+      "description": "Send one or more files from DOCUSIGN_UPLOAD_DIR to signers, in order; DocuSign emails them. Signers add their signature where the document has signature anchors, or on DocuSign's default page. status created only saves a draft (as an agent tool only when DOCUSIGN_TOOL_ALLOW_SEND=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Absolute paths of the files to sign, inside DOCUSIGN_UPLOAD_DIR (pdf, docx, xlsx, pptx, png, jpg ...)",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "description": "Signers in signing order: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "carbon_copies": {
+            "type": "array",
+            "description": "People who only get a copy when done: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "email_subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive",
+            "minLength": 1
+          },
+          "email_message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "status": {
+            "type": "string",
+            "description": "sent: email the signers now; created: save as a draft in DocuSign to review first",
+            "enum": [
+              "sent",
+              "created"
+            ],
+            "default": "sent"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "files",
+          "signers",
+          "email_subject"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "docusign.void_envelope",
+      "title": "Cancel (void) an envelope",
+      "description": "Cancel an envelope that is not completed yet; the signers are told it was cancelled and can no longer sign. This cannot be undone (as an agent tool only when DOCUSIGN_TOOL_ALLOW_VOID=1)",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is cancelled; the signers see this",
+            "minLength": 3
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "reason"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_envelopes",
+      "description": "Envelopes with status (sent, delivered, completed, declined, voided) changed since a date; give from_date (or envelope ids)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "from_date": {
+            "type": "string",
+            "description": "Changes since this date, e.g. 2026-12-01 (required unless envelope_ids is given)"
+          },
+          "to_date": {
+            "type": "string",
+            "description": "Changes up to this date"
+          },
+          "status": {
+            "type": "string",
+            "description": "Comma separated: created, sent, delivered, signed, completed, declined, voided"
+          },
+          "search_text": {
+            "type": "string",
+            "description": "Text in the subject, a recipient name or email"
+          },
+          "envelope_ids": {
+            "type": "string",
+            "description": "Comma separated envelope ids"
+          },
+          "order": {
+            "type": "string",
+            "description": "asc or desc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Sort field",
+            "enum": [
+              "last_modified",
+              "created",
+              "sent",
+              "status",
+              "subject"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `count`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_envelope",
+      "description": "One envelope: status, subject, sender, sent, delivered and completed times",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "include": {
+            "type": "string",
+            "description": "Extra information, comma separated: recipients, documents, custom_fields"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_envelope_recipients",
+      "description": "The signers and others on an envelope with the status of each (sent, delivered, signed, declined)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_envelope_documents",
+      "description": "The documents of an envelope with their ids (for download_document)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_envelope_audit_events",
+      "description": "The audit trail of an envelope: who did what and when",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          }
+        },
+        "required": [
+          "envelope_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "download_document",
+      "description": "Save a document of an envelope as a PDF in DOCUSIGN_DOWNLOAD_DIR: a document id, \"combined\" (all documents in one PDF), \"archive\" (a zip) or \"certificate\" (the certificate of completion)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "document_id": {
+            "type": "string",
+            "description": "Document id from list_envelope_documents, or \"combined\", \"archive\" or \"certificate\""
+          },
+          "certificate": {
+            "type": "boolean",
+            "description": "With combined: include the certificate of completion"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "document_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "list_templates",
+      "description": "Your reusable document templates with their ids and roles",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "search_text": {
+            "type": "string",
+            "description": "Text in the template name"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous call, to get the next page"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items per page (sent as `count`)",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": []
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "get_template",
+      "description": "One template with its roles (role names for send_envelope_from_template) and documents",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id (a GUID)"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "send_envelope_from_template",
+      "description": "Send a template to the people who fill its roles; DocuSign emails them. status created only saves a draft (as an agent tool only when DOCUSIGN_TOOL_ALLOW_SEND=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "description": "Template id (from list_templates)"
+          },
+          "template_roles": {
+            "type": "array",
+            "description": "Who fills each role: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\", \"roleName\": \"Signer\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "email_subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive"
+          },
+          "email_message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "status": {
+            "type": "string",
+            "description": "sent: email the signers now; created: save as a draft in DocuSign to review first",
+            "enum": [
+              "sent",
+              "created"
+            ],
+            "default": "sent"
+          }
+        },
+        "required": [
+          "template_id",
+          "template_roles"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "send_envelope_from_file",
+      "description": "Send one or more files from DOCUSIGN_UPLOAD_DIR to signers, in order; DocuSign emails them. Signers add their signature where the document has signature anchors, or on DocuSign's default page. status created only saves a draft (as an agent tool only when DOCUSIGN_TOOL_ALLOW_SEND=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Absolute paths of the files to sign, inside DOCUSIGN_UPLOAD_DIR (pdf, docx, xlsx, pptx, png, jpg ...)",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "description": "Signers in signing order: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "carbon_copies": {
+            "type": "array",
+            "description": "People who only get a copy when done: [{\"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\"}]",
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            }
+          },
+          "email_subject": {
+            "type": "string",
+            "description": "Subject of the email the signers receive",
+            "minLength": 1
+          },
+          "email_message": {
+            "type": "string",
+            "description": "Message in the email the signers receive"
+          },
+          "status": {
+            "type": "string",
+            "description": "sent: email the signers now; created: save as a draft in DocuSign to review first",
+            "enum": [
+              "sent",
+              "created"
+            ],
+            "default": "sent"
+          }
+        },
+        "required": [
+          "files",
+          "signers",
+          "email_subject"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "void_envelope",
+      "description": "Cancel an envelope that is not completed yet; the signers are told it was cancelled and can no longer sign. This cannot be undone (as an agent tool only when DOCUSIGN_TOOL_ALLOW_VOID=1)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "envelope_id": {
+            "type": "string",
+            "description": "Envelope id (a GUID, from list_envelopes)"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is cancelled; the signers see this",
+            "minLength": 3
+          }
+        },
+        "required": [
+          "envelope_id",
+          "reason"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    }
+  ]
+}

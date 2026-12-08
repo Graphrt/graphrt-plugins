@@ -111,3 +111,21 @@ vendor's published API description or reference.
 | `freshdesk` | beta | a Freshdesk free trial account with an API key |
 | `accurate` | beta | an ACCURATE Online trial database with a developer app and OAuth tokens |
 | `talenta` | beta | a Talenta sandbox company with a sandbox Mekari Developer application |
+| `docusign` | beta | a free DocuSign developer sandbox account with an integration key (RSA keypair), user consent and a test template |
+
+### E-signature
+The owner chose DocuSign first, then Dropbox Sign. DocuSign is built from its published OpenAPI description; sending and
+cancelling are opt-ins for agents, and agent sends also need approved recipients.
+
+### Jurnal (Mekari): postponed
+- **Status:** not built. The owner will obtain the specification.
+- **Why:** on 2026-12-08 `developers.mekari.com` answered 403 even from the owner's Chrome, `api-doc.jurnal.id` showed
+  "Under Maintenance", and the only public Jurnal page found (the help center) names the docs site but not the endpoints.
+  Writing endpoints from memory would give a connector nobody can verify.
+- **How to continue:** get the Jurnal Postman export or OpenAPI document (from the Mekari Developer Center once signed in,
+  or from Jurnal support), then build `jurnal` the way `talenta` was: the Mekari HMAC signing helper already exists in
+  `talenta/lib/mekari-hmac.mjs` (Jurnal uses the same Authorization header and `date request-line` signature), the base
+  URL and scopes come from the export, and fixtures come from its examples.
+- **Planned operations (read first):** list and get sales invoices, purchase invoices, customers, vendors, products,
+  accounts and payments; trial balance and profit and loss reports. Writes later, behind an opt-in: create a customer and
+  create a sales invoice. API limits per the Jurnal help center: 2,000 calls a month and 40 a minute on every plan.

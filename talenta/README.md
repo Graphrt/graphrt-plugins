@@ -53,7 +53,6 @@ TALENTA_CLIENT_ID=... TALENTA_CLIENT_SECRET=... graphrt run talenta/example.yaml
 - Everything is read only, so every tool has the `read` effect. Payroll, salary, loan, tax and personal-detail endpoints are not offered, and `api_request` is turned off so an agent cannot reach them.
 - `list_employees` returns contact and identity details (address, birth date, identity number), so agents need `TALENTA_TOOL_ALLOW_PERSONAL_DATA=1`. Attendance and leave results carry employee names; treat them under your privacy policy (UU PDP).
 - The secret and each request signature are redacted from errors and results.
-- `api_request` as a tool may only GET; writes go through the operations above or a workflow node.
 
 ## Errors
 | Kind | When | What to do |
