@@ -174,3 +174,25 @@ export function namesMovedByState(state) {
   }
   return moved;
 }
+
+/**
+ * Keeps yanked versions out of the static catalog (`index.json`, `index-v2.json`). The static format has no yank
+ * field, and older CLI and Desktop releases read nothing else, so a yanked official version is left out of it: the
+ * plugin is no longer listed there (as for a plugin without a stable release), installed copies keep working because
+ * they run from the user's own files, and the marketplace still serves the plugin's other channel.
+ *
+ * @param releasedPlugins - Entries with a `catalogEntry` (name, version, source) (object[])
+ * @param state - The parsed marketplace-state.json (object)
+ * @param communitySource - The `source` value of community entries, which this file never yanks (string)
+ * @returns `{kept, withheld}`: the entries to list, and `name@version` of those left out (object)
+ */
+export function withholdYankedFromStaticCatalog(releasedPlugins, state, communitySource = "community") {
+  const kept = [];
+  const withheld = [];
+  for (const releasedPlugin of releasedPlugins) {
+    const { name, version, source } = releasedPlugin.catalogEntry;
+    if (source !== communitySource && state?.plugins?.[name]?.yanked?.[version]) withheld.push(`${name}@${version}`);
+    else kept.push(releasedPlugin);
+  }
+  return { kept, withheld };
+}

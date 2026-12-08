@@ -314,8 +314,12 @@ It keeps every published version, where the static indexes keep one per plugin.
   pointer moves to the newest version of that channel that is not yanked. `deprecated` is shown next to the plugin.
   `stable` / `beta` pin a channel to an earlier version (a rollback). Removing a line undoes it. `npm run check`
   checks the shape; the release workflow refuses a version that is not published.
-- When the merge changes only this file, the release workflow re-signs the marketplace head with it (no plugin is
-  released). The weekly head re-sign applies it too. The static indexes are not changed by it.
+- When the merge changes only this file, the release workflow rebuilds the static catalog and re-signs the marketplace
+  head with it (no plugin is released). The weekly head re-sign applies it too.
+- **The static indexes** (`index.json`, `index-v2.json`) have no yank field and older CLI and Desktop releases read
+  nothing else, so an official version that is yanked here is **left out of them**: the plugin is not listed (like a
+  plugin without a stable release), a copy already installed keeps working, and the marketplace still serves the
+  plugin's other channel. `npm run verify:release` checks that no static entry is a yanked version.
 
 ## Marketplace: download statistics
 
