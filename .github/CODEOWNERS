@@ -7,8 +7,8 @@
 # scripts/test/codeowners.test.mjs derives, from the credentialed workflows, every script they run and everything those import, and
 # fails when one of them is not covered here. Add a path here before a new script reaches a credentialed workflow.
 #
-# Not here, on purpose: plugin folders and marketplace-auto-yanks.json (it is guarded by the check
-# `auto-yank-verify`, so that the yank App can merge a yank without a person).
+# Not here, on purpose: plugin folders, community-auto-updates.json and marketplace-auto-yanks.json (each is guarded by its own required check,
+# `auto-update-verify` and `auto-yank-verify`, so that its App can merge without a person).
 #
 # The ruleset of `main` makes a code owner's review mandatory with zero other approvals: see the pull request that added this file.
 

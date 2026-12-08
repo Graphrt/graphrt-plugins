@@ -17,6 +17,7 @@ import { AUTO_UPDATE_LIMITS, MAX_AUTO_UPDATE_ENTRIES } from "./auto-update-const
 import { isSubmissionEntry } from "./community-plugins.mjs";
 import { entryOutsideDirectory } from "./review-source.mjs";
 import { readComparison } from "./scan-compare.mjs";
+import { checkScanRecord } from "./scan-gate.mjs";
 import { versionBumpOnly } from "./scan-report.mjs";
 
 const MANIFEST_NAME = "graphrt-plugin.json";
@@ -385,8 +386,8 @@ function judgeInputProblems(input) {
   const need = (name, ok) => { if (!Object.hasOwn(input, name) || !ok(input[name])) problems.push(`${name} is missing or malformed`); };
   const text = (value) => typeof value === "string" && value.length > 0;
   need("submission", (value) => isObject(value) && text(value.name) && text(value.version) && text(value.publisher));
-  need("record", (value) => isObject(value) && isObject(value.report) && Array.isArray(value.report.findings));
-  need("incomplete", isStringList);
+  need("record", isObject);
+  need("sha256", (value) => typeof value === "string" && SHA256.test(value));
   need("published", (value) => value === null || isObject(value));
   need("registryEntry", (value) => value === null || isObject(value));
   need("state", (value) => isObject(value) && isObject(value.plugins));
@@ -406,8 +407,9 @@ function judgeInputProblems(input) {
  * answer for a missing or malformed one is "not eligible", with the field named.
  *
  * @param input.submission - `{name, version, publisher}` of the upload (object)
- * @param input.record - The checked scan record of the upload (object)
- * @param input.incomplete - Fixed sentences why the scan is incomplete, empty when complete (string[])
+ * @param input.record - The scan record of the upload **as read** (object): `judgeCandidate` runs `checkScanRecord` on it itself and never takes the
+ *   caller's word that it was checked
+ * @param input.sha256 - The sha256 of the archive that was downloaded; the record must be about it (string)
  * @param input.published - `publishedBaseline` of the registry entry (object|null)
  * @param input.registryEntry - The human-approved registry entry of the plugin (object|null)
  * @param input.state - The marketplace state with the automatic yanks merged in (object)
@@ -433,7 +435,10 @@ export function judgeCandidate(input) {
 function judge(input) {
   const failed = [];
   const fail = (condition, why) => failed.push({ condition, why });
-  const { submission, record, published, registryEntry, state, incomplete } = input;
+  const { submission, published, registryEntry, state } = input;
+  const checked = checkScanRecord(input.record, { sha256: input.sha256, now: new Date(input.now) });
+  if (!checked.record) return { eligible: false, failed: [{ condition: 1, why: checked.problem }] };
+  const { record, incomplete } = checked;
 
   const comparison = readComparison(record, published);
   if (comparison.state !== "ok") fail(2, comparison.state === "absent" ? "the scan record has no comparison with the approved version" : "the comparison in the scan record cannot be trusted");
@@ -474,7 +479,8 @@ function judge(input) {
   return { eligible: failed.length === 0, failed };
 }
 
-function publisherIsClear(input) {
+/** Whether the publisher has no malware yank on any version and the base version is not yanked (the yank half of condition 5), plus the rejection flag the input carries. */
+export function publisherIsClear(input) {
   const { state, submission, published } = input;
   if (input.publisherRecentlyRejected !== false) return false;
   if (!input.publisherPluginNames.includes(submission.name)) return false;

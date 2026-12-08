@@ -520,18 +520,18 @@ export function pathsOfChanges(changes) {
  *
  * @returns Sentences (string[])
  */
-export function fileChangeProblems({ changes, baseMode = null, newMode = null }) {
+export function fileChangeProblems({ changes, baseMode = null, newMode = null, file = AUTO_YANKS_FILE }) {
   const problems = [];
   for (const change of changes) {
-    const involved = change.filename === AUTO_YANKS_FILE || change.previous_filename === AUTO_YANKS_FILE;
+    const involved = change.filename === file || change.previous_filename === file;
     if (!involved) continue;
-    if (change.status === "renamed") problems.push(`${AUTO_YANKS_FILE} is renamed or moved (${String(change.previous_filename).slice(0, 80)} -> ${String(change.filename).slice(0, 80)}): refused`);
-    else if (change.status === "removed") problems.push(`${AUTO_YANKS_FILE} is removed: refused`);
-    else if (change.status === "copied") problems.push(`${AUTO_YANKS_FILE} is copied or copied over: refused`);
-    else if (change.status !== "added" && change.status !== "modified" && change.status !== "changed") problems.push(`${AUTO_YANKS_FILE} changes in a way this check does not read (${String(change.status).slice(0, 30)}): refused`);
+    if (change.status === "renamed") problems.push(`${file} is renamed or moved (${String(change.previous_filename).slice(0, 80)} -> ${String(change.filename).slice(0, 80)}): refused`);
+    else if (change.status === "removed") problems.push(`${file} is removed: refused`);
+    else if (change.status === "copied") problems.push(`${file} is copied or copied over: refused`);
+    else if (change.status !== "added" && change.status !== "modified" && change.status !== "changed") problems.push(`${file} changes in a way this check does not read (${String(change.status).slice(0, 30)}): refused`);
   }
-  if (newMode === null && baseMode !== null) problems.push(`${AUTO_YANKS_FILE} is not in the pull request any more: refused`);
-  if (newMode !== null && newMode !== REGULAR_FILE_MODE) problems.push(`${AUTO_YANKS_FILE} is not a regular file (mode ${String(newMode).slice(0, 10)}): refused`);
-  if (baseMode !== null && newMode !== null && baseMode !== newMode) problems.push(`the mode of ${AUTO_YANKS_FILE} changes (${baseMode} -> ${newMode}): refused`);
+  if (newMode === null && baseMode !== null) problems.push(`${file} is not in the pull request any more: refused`);
+  if (newMode !== null && newMode !== REGULAR_FILE_MODE) problems.push(`${file} is not a regular file (mode ${String(newMode).slice(0, 10)}): refused`);
+  if (baseMode !== null && newMode !== null && baseMode !== newMode) problems.push(`the mode of ${file} changes (${baseMode} -> ${newMode}): refused`);
   return problems;
 }

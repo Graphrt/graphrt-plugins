@@ -19,8 +19,12 @@
  * view, download, create) and the developer download are injected, so the whole flow runs in tests without a
  * network.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { NotEligible, compareUploadToSource, readApprovedSource, rewriteVersions } from "./auto-update.mjs";
+import { approvedSourceDirectory } from "./auto-update-registry.mjs";
+import { buildIsolatedEnvironment } from "./isolated-environment.mjs";
 import { buildCatalogV2Entry, buildPluginDetail, renderPluginDetail } from "./catalog-v2.mjs";
 import { SUBMISSIONS_DIRECTORY_NAME, communityReleaseTagFor, findCommunityEntryProblems, isSubmissionEntry, versionFromTag } from "./community-plugins.mjs";
 import { findCommunityRuntimeProblems, findCommunityTextProblems } from "./community-manifest.mjs";
@@ -260,11 +264,12 @@ function parseTopLevelJson(pluginName, archiveEntries, fileName) {
  * @param tarballFacts - `{sha256, sizeBytes}` of the shipped (repacked) tarball (object)
  * @returns `{tarballName, sha256, sizeBytes, manifest, readmeText, icon, releaseTag, catalogEntry}` (object)
  */
-export function buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256, sizeBytes }) {
+export function buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256, sizeBytes, autoUpdate = null }) {
   const releaseTag = communityReleaseTagFor(pluginName, verified.version);
   const tarballName = tarballNameFor(pluginName, verified.version);
   if (isSubmissionEntry(registryEntry)) {
-    const reviewedTree = `${REVIEWED_SOURCE_BASE_URL}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${verified.version}`;
+    // A version published automatically has no source directory of its own: its source link is the approved version it was derived from.
+    const reviewedTree = `${REVIEWED_SOURCE_BASE_URL}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${autoUpdate ? autoUpdate.base_version : verified.version}`;
     const catalogEntry = assembleCatalogEntry(verified.manifest, { sha256, sizeBytes, readmeText: verified.readmeText }, {
       displayName: registryEntry.display_name,
       iconAssetName: verified.icon.assetName,
@@ -273,10 +278,12 @@ export function buildCommunityCatalogItem(pluginName, registryEntry, verified, {
       statusEntry: { status: registryEntry.status, reason: registryEntry.status_reason, tos_risk: registryEntry.tos_risk },
       source: COMMUNITY_SOURCE,
       publisher: registryEntry.publisher,
-      repositoryUrl: `${REVIEWED_SOURCE_BASE_URL.replace("/blob/", "/tree/")}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${verified.version}`,
+      repositoryUrl: `${REVIEWED_SOURCE_BASE_URL.replace("/blob/", "/tree/")}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${autoUpdate ? autoUpdate.base_version : verified.version}`,
       readmeUrl: `${reviewedTree}/README.md`,
     });
     catalogEntry.publisher_slug = registryEntry.publisher_slug;
+    // The two fields the marketplace reads from the signed statement: `approval` (absent or `human` means a person approved it) and `base_version`.
+    if (autoUpdate) Object.assign(catalogEntry, { approval: "auto", base_version: autoUpdate.base_version });
     return { tarballName, sha256, sizeBytes, manifest: verified.manifest, readmeText: verified.readmeText, icon: verified.icon, releaseTag, catalogEntry };
   }
   const catalogEntry = assembleCatalogEntry(verified.manifest, { sha256, sizeBytes, readmeText: verified.readmeText }, {
@@ -358,16 +365,17 @@ export async function ingestCommunityPlugin(pluginName, registryEntry, context) 
   if (!mirror) reject(pluginName, submission ? "no marketplace mirror is configured for submissions (MARKETPLACE_PUBLISH)" : "no mirror is configured");
   context = { ...context, mirror };
   const mirroredBytes = readReusableMirror(pluginName, registryEntry, { ...context, releaseTag, tarballName: tarballNameFor(pluginName, version) });
-  const fetched = mirroredBytes ? null : submission ? await buildFromReviewedSource(pluginName, registryEntry, context) : await fetchAndRepack(pluginName, registryEntry, context);
+  const autoUpdate = context.autoUpdate ?? null;
+  const fetched = mirroredBytes ? null : autoUpdate ? await buildFromDerivedSource(pluginName, registryEntry, autoUpdate, context) : submission ? await buildFromReviewedSource(pluginName, registryEntry, context) : await fetchAndRepack(pluginName, registryEntry, context);
   const shippedBytes = mirroredBytes ?? fetched.repackBytes;
   const verified = verifyCommunityTarball(pluginName, registryEntry, shippedBytes, { workDirectory, graphrtBinary, log });
   const shippedSha256 = sha256Hex(shippedBytes);
-  const catalogItem = buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256: shippedSha256, sizeBytes: shippedBytes.length });
+  const catalogItem = buildCommunityCatalogItem(pluginName, registryEntry, verified, { sha256: shippedSha256, sizeBytes: shippedBytes.length, autoUpdate });
   assertCatalogFilesFit(pluginName, catalogItem, context.findPublishedCatalogSha256 ?? (() => undefined));
   // A mirror was rebuilt and compared when it was created; a new one needs the rebuild now.
   if (fetched && !submission) await assertMatchesRebuildFromTag(pluginName, registryEntry, fetched.archiveEntries, context);
   const mirrorAction = mirroredBytes ? "mirrored" : context.dryRun ? "would mirror" : "mirror created";
-  if (mirrorAction === "mirror created") createMirror(pluginName, registryEntry, { mirror: context.mirror, releaseTag, version, tarballPath: verified.tarballPath, shippedSha256 });
+  if (mirrorAction === "mirror created") createMirror(pluginName, registryEntry, { mirror: context.mirror, releaseTag, version, tarballPath: verified.tarballPath, shippedSha256, autoUpdate });
   log(`${releaseTag}: ${mirrorAction === "mirrored" ? "already mirrored, unchanged" : mirrorAction} (repack ${shippedSha256} of the reviewed upload ${registryEntry.tarball_sha256})`);
   return { ...catalogItem, mirrorAction };
 }
@@ -442,6 +450,59 @@ async function buildFromReviewedSource(pluginName, registryEntry, context) {
   return { archiveEntries: rebuiltEntries, repackBytes };
 }
 
+/**
+ * The archive of a version that is published automatically (docs/plans/marketplace-auto-version-update.md): the **approved source with the version
+ * rewritten**, packed with this repo's packer exactly as `buildFromReviewedSource` packs a reviewed one. The publisher's upload is only a witness: its
+ * sha256 is checked, it is read strictly, and it has to equal the approved source with the version rewritten (nothing extra in it, `node_modules`
+ * aside); then it is dropped. **No byte of it, not one of `node_modules`, reaches the tarball**: the files that are packed are written from the
+ * approved source in the repository.
+ *
+ * @returns `{archiveEntries, repackBytes}` of the canonical repack of the rebuild (object)
+ */
+async function buildFromDerivedSource(pluginName, registryEntry, autoUpdate, context) {
+  const upload = await fetchAndRepack(pluginName, registryEntry, context);
+  const version = versionFromTag(registryEntry.tag);
+  const root = context.repositoryRoot ?? REPO_ROOT;
+  const approvedFiles = withRejection(pluginName, () => readApprovedSource(approvedSourceDirectory(root, pluginName, autoUpdate.base_version)), "the approved source cannot be read");
+  const comparison = compareUploadToSource({ uploadEntries: upload.archiveEntries, pluginName, approvedFiles, from: autoUpdate.base_version, to: version });
+  if (!comparison.ok) reject(pluginName, `the upload is not the approved source ${autoUpdate.base_version} with the version rewritten (${comparison.problems.slice(0, 10).join("; ")})`);
+  const derivedFiles = withRejection(pluginName, () => rewriteVersions(approvedFiles, { from: autoUpdate.base_version, to: version }));
+  mkdirSync(context.workDirectory, { recursive: true });
+  const sourceDirectory = mkdtempSync(join(context.workDirectory, `derived-${pluginName}-`));
+  try {
+    withRejection(pluginName, () => writeDerivedSource(derivedFiles, sourceDirectory, context.workDirectory), "the derived source cannot be written");
+    const rebuild = context.rebuildDerived ?? ((name) => rebuildSubmittedPlugin({ pluginName: name, sourceDirectory, workDirectory: context.workDirectory, maxUnpackedBytes: MAX_COMMUNITY_UNPACKED_BYTES }));
+    const rebuiltEntries = await withRejectionAsync(pluginName, async () => rebuild(pluginName, sourceDirectory), `rebuild from the approved source ${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${autoUpdate.base_version} failed`);
+    const repackBytes = withRejection(pluginName, () => createTarGz(toWritableEntries(rebuiltEntries), { mtimeSeconds: COMMUNITY_REPACK_MTIME_SECONDS }));
+    return { archiveEntries: rebuiltEntries, repackBytes };
+  } finally {
+    rmSync(sourceDirectory, { recursive: true, force: true });
+  }
+}
+
+/** Writes the derived files and makes them a git repository with one commit: the packer packs the files git tracks. */
+function writeDerivedSource(files, directory, workDirectory) {
+  for (const [path, { content, executable }] of files) {
+    const target = join(directory, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+    chmodSync(target, executable ? 0o755 : 0o644);
+  }
+  const home = mkdtempSync(join(workDirectory, "git-home-"));
+  const environment = { ...buildIsolatedEnvironment(home), GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z" };
+  const git = (...argumentList) => {
+    const result = spawnSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "user.name=graphrt", "-c", "user.email=release@graphrt.invalid", "-c", "commit.gpgsign=false", ...argumentList], { cwd: directory, encoding: "utf8", env: environment, timeout: 60_000 });
+    if (result.status !== 0) throw new Error(`git ${argumentList[0]} failed: ${(result.stderr || result.error?.message || "").trim().slice(0, 200)}`);
+  };
+  try {
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-q", "-m", "derived source");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
 async function fetchAndRepack(pluginName, registryEntry, { downloadTarball, downloadSubmission }) {
   const authorBytes = isSubmissionEntry(registryEntry)
     ? await withRejectionAsync(pluginName, async () => {
@@ -470,12 +531,12 @@ export function parseMirrorSourceSha256(releaseNotes) {
   return SOURCE_SHA256_NOTE_PATTERN.exec(releaseNotes ?? "")?.[1] ?? null;
 }
 
-function createMirror(pluginName, registryEntry, { mirror, releaseTag, version, tarballPath, shippedSha256 }) {
+function createMirror(pluginName, registryEntry, { mirror, releaseTag, version, tarballPath, shippedSha256, autoUpdate = null }) {
   withRejection(pluginName, () => mirror.createMirrorRelease({
     releaseTag,
     tarballPath,
     title: `${registryEntry.display_name} ${version} (community)`,
-    notes: renderCommunityReleaseNotes(pluginName, registryEntry, version, shippedSha256),
+    notes: renderCommunityReleaseNotes(pluginName, registryEntry, version, shippedSha256, autoUpdate),
     prerelease: isPrereleaseVersion(version),
   }));
 }
@@ -490,7 +551,22 @@ function createMirror(pluginName, registryEntry, { mirror, releaseTag, version, 
  * @param mirroredSha256 - sha256 of the canonical repack the release holds (string)
  * @returns Markdown (string)
  */
-export function renderCommunityReleaseNotes(pluginName, registryEntry, version, mirroredSha256) {
+export function renderCommunityReleaseNotes(pluginName, registryEntry, version, mirroredSha256, autoUpdate = null) {
+  if (autoUpdate) {
+    // Honest provenance: nobody reviewed this version. It was derived from a version that was reviewed.
+    return [
+      `Community plugin **${escapeMarkdown(registryEntry.display_name)}** (\`${pluginName}\`) ${version}, published by ${escapeMarkdown(registryEntry.publisher)} (\`${registryEntry.publisher_slug}\`) through the marketplace.`,
+      "",
+      `- Published automatically from the reviewed version ${autoUpdate.base_version} (approval: auto). No person reviewed this version; it is that version's source with the version number rewritten.`,
+      `- Reviewed source: ${REVIEWED_SOURCE_BASE_URL.replace("/blob/", "/tree/")}/${SUBMISSIONS_DIRECTORY_NAME}/${pluginName}/${autoUpdate.base_version}`,
+      `- Marketplace submission: \`${registryEntry.submission}\``,
+      `- Original asset sha256: \`${registryEntry.tarball_sha256}\``,
+      `- Mirrored (canonical repack) sha256: \`${mirroredSha256}\``,
+      `- Status: ${registryEntry.status}, ToS risk: ${registryEntry.tos_risk}`,
+      "",
+      "The publisher's upload was only compared with the reviewed source and none of its bytes is in this tarball. It is never modified.",
+    ].join("\n");
+  }
   if (isSubmissionEntry(registryEntry)) {
     return [
       `Community plugin **${escapeMarkdown(registryEntry.display_name)}** (\`${pluginName}\`) ${version}, published by ${escapeMarkdown(registryEntry.publisher)} (\`${registryEntry.publisher_slug}\`) through the marketplace.`,
@@ -541,8 +617,20 @@ export async function ingestCommunityPlugins(registry, context) {
   const released = [];
   const skipped = [];
   for (const [pluginName, registryEntry] of Object.entries(registry)) {
+    const derived = context.derived?.get(pluginName) ?? null;
+    if (derived) {
+      // The version published automatically; if anything about it fails, the approved version stays in the catalog (the plugin is never dropped for it).
+      try {
+        released.push(await ingestCommunityPlugin(pluginName, derived.entry, { ...context, autoUpdate: derived.update }));
+        continue;
+      } catch (error) {
+        const reason = error instanceof CommunityPluginRejection ? error.reason : `unexpected error: ${error.message}`;
+        log(`community ${pluginName}: the automatic version ${derived.update.version} is skipped (${reason}); the approved version ${derived.update.base_version} stays`);
+        skipped.push({ name: pluginName, source: COMMUNITY_SOURCE, reason: `automatic version ${derived.update.version} skipped: ${reason}` });
+      }
+    }
     try {
-      released.push(await ingestCommunityPlugin(pluginName, registryEntry, context));
+      released.push(await ingestCommunityPlugin(pluginName, registryEntry, { ...context, autoUpdate: null }));
     } catch (error) {
       const reason = error instanceof CommunityPluginRejection ? error.reason : `unexpected error: ${error.message}`;
       log(`community ${pluginName}: skipped (${reason})`);

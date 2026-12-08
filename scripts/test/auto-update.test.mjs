@@ -316,11 +316,9 @@ function freshRecord() {
 }
 
 function candidate(overrides = {}) {
-  const checked = checkScanRecord(freshRecord(), { sha256: NEW_UPLOAD, now: new Date(NOW) });
-  assert.ok(checked.record, "the real record passes the shape check the queue uses");
   return {
     submission: { name: PLUGIN, version: "1.0.1", publisher: "acme-inc" },
-    record: checked.record, incomplete: checked.incomplete, published: { version: "1.0.0", uploadSha256: UPLOAD },
+    record: freshRecord(), sha256: NEW_UPLOAD, published: { version: "1.0.0", uploadSha256: UPLOAD },
     registryEntry: { submission: "s1", publisher_slug: "acme-inc", tag: "v1.0.0", tarball_sha256: UPLOAD },
     state: { plugins: {} }, knownVersions: ["1.0.0"], publisherPluginNames: [PLUGIN], publisherRecentlyRejected: false,
     sourceDirectoryPresent: true, now: NOW, maxRecordAgeMs: MAX_RECORD_AGE, minimums: MINIMUMS,
@@ -331,8 +329,7 @@ function candidate(overrides = {}) {
 test("the real 0.6.1 record has no engine field, so it is too old for the path whatever the minimums say", () => {
   assert.equal(Object.hasOwn(LIVE_RECORD, "engine"), false);
   assert.equal(scanIsNewEnough(LIVE_RECORD, { ruleset: 0, scanner: "0.0.1" }), false);
-  const checked = checkScanRecord(structuredClone(LIVE_RECORD), { sha256: NEW_UPLOAD, now: new Date(NOW) });
-  const result = judgeCandidate({ ...candidate(), record: checked.record });
+  const result = judgeCandidate({ ...candidate(), record: structuredClone(LIVE_RECORD) });
   assert.equal(result.eligible, false);
   assert.ok(result.failed.some((item) => item.condition === 7));
 });
@@ -383,7 +380,10 @@ test("the minimum ruleset and scanner work on the real formats, and fail closed 
 test("every condition on its own sends the update to a person", () => {
   const record = (change) => { const value = candidate().record; change(value); return value; };
   const cases = {
-    "the scan is incomplete (1)": [{ incomplete: ["the scan failed before it finished"] }, 1],
+    "the scan is incomplete (1)": [{ record: record((value) => { value.failure = "the scan stopped"; }) }, 2],
+    "the record is about another archive (1)": [{ sha256: "e".repeat(64) }, 1],
+    "the record was rejected (1)": [{ record: record((value) => { value.report.verdict = "reject"; }) }, 1],
+    "a feed that was stale (2)": [{ record: record((value) => { value.feeds[0].stale = true; }) }, 2],
     "no comparison (2)": [{ record: record((value) => { delete value.compare; }) }, 2],
     "the comparison is not eligible (2)": [{ record: record((value) => { value.compare.comparison.eligible = false; value.compare.comparison.reasons = ["x"]; }) }, 2],
     "a changed file (2)": [{ record: record((value) => { value.compare.comparison.changed = ["definition.mjs"]; }) }, 2],

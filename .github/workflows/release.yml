@@ -351,6 +351,8 @@ jobs:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
           GRAPHRT_PLUGINS_REPOSITORY: ${{ github.repository }}
           MARKETPLACE_PUBLISH: ${{ vars.MARKETPLACE_PUBLISH }}
+          # Versions published automatically (community-auto-updates.json): unset or 0 = off, only `1` publishes new ones.
+          MARKETPLACE_AUTOUPDATE: ${{ vars.MARKETPLACE_AUTOUPDATE }}
           MODE: ${{ needs.plan.outputs.mode }}
           STATE_CHANGED: ${{ needs.plan.outputs.state_changed }}
           PACKED_SHA256: ${{ needs.build.outputs.packed_sha256 }}
