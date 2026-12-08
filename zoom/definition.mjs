@@ -147,8 +147,6 @@ const recordingOperations = [
 ];
 
 export const restDefinition = defineRestPlugin({
-  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
-  sandboxDomains: ["zoom.us"],
   name: "zoom",
   version: "1.0.0-beta.1",
   description: "Zoom: users, meetings (list, get, create, update; delete is node only), past meetings and participants, cloud recordings (Server-to-Server OAuth; start and download links hidden from agents)",
@@ -202,4 +200,5 @@ export function decorateZoomDefinition(definition, { restrictApiRequest = true }
   };
 }
 
-export const pluginDefinition = decorateZoomDefinition(restDefinition);
+// Declared for the plugin sandbox besides the API host: zoom.us (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = { ...decorateZoomDefinition(restDefinition), sandboxDomains: ["zoom.us"] };

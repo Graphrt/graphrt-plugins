@@ -99,8 +99,6 @@ const adminOperations = [
 ];
 
 const restDefinition = defineRestPlugin({
-  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
-  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-analytics",
   version: "1.0.0-beta.1",
   description: "Google Analytics 4: run reports, realtime, pivot and batch reports, metadata and compatibility checks, and list accounts, properties and data streams (read-only; OAuth or service account)",
@@ -121,4 +119,5 @@ export const reportDefinition = [
   ["batch_run_reports", wrapBatchReportOperation],
 ].reduce((definition, [operationName, wrap]) => replaceOperation(definition, operationName, wrap), withGoogleCredentials(restDefinition));
 // property_id may be 123456789 or properties/123456789 (lib/property-id.mjs); anything else is refused.
-export const pluginDefinition = { ...reportDefinition, operations: reportDefinition.operations.map(wrapPropertyIdOperation) };
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = { ...reportDefinition, sandboxDomains: ["oauth2.googleapis.com"], operations: reportDefinition.operations.map(wrapPropertyIdOperation) };

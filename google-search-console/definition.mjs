@@ -151,8 +151,6 @@ const urlInspectionOperation = {
 
 const basePluginDefinition = withGoogleCredentials(
   defineRestPlugin({
-    // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
-    sandboxDomains: ["oauth2.googleapis.com"],
     name: "google-search-console",
     version: "1.0.0-beta.1",
     description: "Google Search Console: search analytics (clicks, impressions, CTR, position), URL inspection, sites and sitemaps; agent writes need an opt-in, removals are node only (OAuth or service account)",
@@ -170,7 +168,8 @@ const basePluginDefinition = withGoogleCredentials(
 
 // What each tool does besides answering (manifest `effects`): reads only read; adding a site and submitting a
 // sitemap change data Search Console keeps (nothing reaches people or moves money, so no send/pay).
-export const pluginDefinition = withToolEffects(basePluginDefinition, {
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...basePluginDefinition, sandboxDomains: ["oauth2.googleapis.com"] }, {
   read: ["list_sites", "get_site", "query_search_analytics", "list_sitemaps", "get_sitemap", "inspect_url", "api_request"],
   write: ["add_site", "submit_sitemap"],
 });

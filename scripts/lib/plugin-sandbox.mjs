@@ -12,6 +12,8 @@
  *   (uploads), of `download.saveTo.envDir` and `response.binary.envDir` to write. graphrt grants the value of that
  *   variable in its own environment, which is the folder the person who runs the plugin chose.
  * - No official plugin starts another program except the ones that say so (`sandbox.exec` in their definition).
+ * - `sandboxDomains: ["host"]` on the definition adds hosts the plugin calls besides its API (a token endpoint, the live
+ *   host next to a sandbox one). scripts/test/plugin-sandbox-hosts.test.mjs fails when the code names a host that is missing.
  * - A plugin can state its declarations itself with `sandbox: { domains, fs: { read, write }, exec }` in the
  *   definition, which replaces what is worked out. Plugins that read or write files at paths they are given, or run
  *   programs, need that, and have it only when someone checked what they do: a plugin with neither a definition
@@ -37,7 +39,7 @@ export function sandboxPermissionsFor(pluginDefinition) {
   const declared = { exec: false };
   const fs = foldersOf(restSpec);
   if (fs) declared.fs = fs;
-  const domains = domainsOf(restSpec);
+  const domains = domainsOf(restSpec, pluginDefinition.sandboxDomains ?? []);
   if (domains) declared.domains = domains;
   return orderKeys(declared);
 }
@@ -83,7 +85,7 @@ function foldersOf(restSpec) {
 }
 
 /** The hosts of a REST plugin when they are all known in advance, else null. */
-function domainsOf(restSpec) {
+function domainsOf(restSpec, extraDomains) {
   const hosts = new Set();
   const addUrl = (url) => {
     const entry = hostEntry(url);
@@ -99,7 +101,7 @@ function domainsOf(restSpec) {
     if (Object.values(operation.params ?? {}).some((param) => param?.file)) return null;
   }
   if (restSpec.auth?.type === "oauth2" && !addUrl(restSpec.auth.tokenUrl)) return null;
-  for (const extra of restSpec.sandboxDomains ?? []) hosts.add(extra);
+  for (const extra of extraDomains) hosts.add(extra);
   return [...hosts].sort();
 }
 

@@ -121,8 +121,6 @@ const watchOperations = [
 ];
 
 const restDefinition = defineRestPlugin({
-  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
-  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-forms",
   version: "1.0.0-beta.1",
   description: "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",
@@ -168,7 +166,8 @@ const basePluginDefinition = {
 };
 
 // What each tool does besides answering (manifest `effects`): hosts make an agent ask a person before `send` and `pay`.
-export const pluginDefinition = withToolEffects(basePluginDefinition, {
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...basePluginDefinition, sandboxDomains: ["oauth2.googleapis.com"] }, {
   read: ["get_form", "list_responses", "get_response", "list_watches", "api_request"],
   write: ["create_form", "batch_update"],
   send: ["set_publish_settings"],

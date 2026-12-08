@@ -68,8 +68,6 @@ const operations = [
 ];
 
 const restDefinition = defineRestPlugin({
-  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
-  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-docs",
   version: "1.0.0-beta.1",
   description: "Google Docs: read documents (with tabs), create, insert text, replace text for templates, raw batch updates (OAuth or service account)",
@@ -88,7 +86,8 @@ const basePluginDefinition = { ...googleDefinition, operations: googleDefinition
 
 // Effects for agent approval: every write changes a document the service keeps; nothing here reaches other people
 // (no sharing, no comments, no email), so there is no `send` or `pay`.
-export const pluginDefinition = withToolEffects(basePluginDefinition, {
+// Declared for the plugin sandbox besides the API host: oauth2.googleapis.com (a token endpoint or the live API that the plugin also calls).
+export const pluginDefinition = withToolEffects({ ...basePluginDefinition, sandboxDomains: ["oauth2.googleapis.com"] }, {
   read: ["get_document", "api_request"],
   write: ["create_document", "insert_text", "replace_all_text", "batch_update"],
 });
