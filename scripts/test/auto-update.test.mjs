@@ -8,7 +8,7 @@ import test from "node:test";
 import { REPO_ROOT } from "../plugins.mjs";
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
 import {
-  NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseRuleset, parseScanner, parseStableVersion, readApprovedSource, rewriteVersions, scanIsNewEnough, versionJumpAllowed,
+  NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseRuleset, parseScanner, parseStableVersion, publisherWasRecentlyRejected, readApprovedSource, rewriteVersions, scanIsNewEnough, versionJumpAllowed,
 } from "../lib/auto-update.mjs";
 import { checkScanRecord } from "../lib/scan-gate.mjs";
 import { rebuildSubmittedPlugin } from "../lib/community-rebuild.mjs";
@@ -300,11 +300,19 @@ const UPLOAD = LIVE_RECORD.compare.approved_sha256;
 const NEW_UPLOAD = LIVE_RECORD.sha256;
 const PLUGIN = LIVE_RECORD.report.plugin;
 const NOW = Date.parse("2026-12-08T06:00:00Z");
-const MINIMUMS = { ruleset: 1, scanner: "0.6.1" };
+const MINIMUMS = { ruleset: 1, scanner: "0.7.0" };
 const MAX_RECORD_AGE = AUTO_UPDATE_LIMITS.recordMaxAgeToOpenMs;
 
+/**
+ * The live record, as a scanner of 0.7.0 and later writes it: the scanner label of that release and the `engine` field (the shape of `EngineInfo` of
+ * Graphrt/graphrt-marketplace PR 13: name, version, rev, ruleset, report_schema, comparison_schema). The live record is from 0.6.1, which has no `engine`;
+ * this one is derived from it and not read from a live 0.7.0 scan (scripts/test/fixtures/README.md).
+ */
 function freshRecord() {
-  return structuredClone(LIVE_RECORD);
+  const record = structuredClone(LIVE_RECORD);
+  record.scanner = "graphrt-marketplace-scanner/0.7.0+rules.8910465a72ea";
+  record.engine = { name: "graphrt-plugin-scan", version: "0.12.1", rev: "1b1e546f468c2c8d00fe8a92b8da24a3206a2c9d", ruleset: record.report.ruleset, report_schema: record.report.schema, comparison_schema: 1 };
+  return record;
 }
 
 function candidate(overrides = {}) {
@@ -320,11 +328,21 @@ function candidate(overrides = {}) {
   };
 }
 
-test("the real record of a version-only update is read by the queue's own checks and is eligible with the minimums set", () => {
+test("the real 0.6.1 record has no engine field, so it is too old for the path whatever the minimums say", () => {
+  assert.equal(Object.hasOwn(LIVE_RECORD, "engine"), false);
+  assert.equal(scanIsNewEnough(LIVE_RECORD, { ruleset: 0, scanner: "0.0.1" }), false);
+  const checked = checkScanRecord(structuredClone(LIVE_RECORD), { sha256: NEW_UPLOAD, now: new Date(NOW) });
+  const result = judgeCandidate({ ...candidate(), record: checked.record });
+  assert.equal(result.eligible, false);
+  assert.ok(result.failed.some((item) => item.condition === 7));
+});
+
+test("a record is eligible when it is the real record of a version-only update from a scanner that writes `engine`, read by the queue's own checks", () => {
   const checked = checkScanRecord(freshRecord(), { sha256: NEW_UPLOAD, now: new Date(NOW) });
   assert.deepEqual(checked.incomplete, [], "the record is complete");
   assert.equal(parseRuleset(LIVE_RECORD.report.ruleset), 1, LIVE_RECORD.report.ruleset);
   assert.deepEqual(parseScanner(LIVE_RECORD.scanner), { major: 0, minor: 6, patch: 1 }, LIVE_RECORD.scanner);
+  assert.deepEqual(parseScanner(freshRecord().scanner), { major: 0, minor: 7, patch: 0 });
   assert.deepEqual(judgeCandidate(candidate()), { eligible: true, failed: [] });
 });
 
@@ -332,21 +350,32 @@ test("the minimum ruleset and scanner work on the real formats, and fail closed 
   const record = (change) => { const value = freshRecord(); change(value); return value; };
   const newEnough = (value, minimums = MINIMUMS) => scanIsNewEnough(value, minimums);
   assert.equal(newEnough(freshRecord()), true);
-  assert.equal(newEnough(freshRecord(), { ruleset: 1, scanner: "0.6.2" }), false, "the scanner is older than the minimum");
-  assert.equal(newEnough(freshRecord(), { ruleset: 2, scanner: "0.6.1" }), false, "the ruleset is older than the minimum");
+  assert.equal(newEnough(freshRecord(), { ruleset: 1, scanner: "0.7.1" }), false, "the scanner is older than the minimum");
+  assert.equal(newEnough(freshRecord(), { ruleset: 2, scanner: "0.7.0" }), false, "the ruleset is older than the minimum");
   assert.equal(newEnough(freshRecord(), { ruleset: 0, scanner: "0.1.0" }), true);
   assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.7.0+rules.0123456789ab"; })), true, "a newer scanner");
-  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.6.1"; })), true, "without the rules hash");
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.7.0"; })), true, "without the rules hash");
+  assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.6.1+rules.0123456789ab"; })), false, "a scanner before 0.7.0");
   assert.equal(newEnough(record((value) => { value.scanner = "graphrt-marketplace-scanner/0.10.0+rules.0123456789ab"; }), { ruleset: 1, scanner: "0.9.0" }), true, "0.10 is greater than 0.9: numbers, not text");
-  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/2"; }), { ruleset: 2, scanner: "0.6.1" }), true);
-  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/10"; }), { ruleset: 9, scanner: "0.6.1" }), true, "10 is greater than 9");
-  for (const bad of ["scanner/0.5.0", "0.6.1", "graphrt-marketplace-scanner/0.6", "graphrt-marketplace-scanner/0.6.1+rules.", "graphrt-marketplace-scanner/0.6.1-beta", "graphrt-marketplace-scanner/00.6.1", "other/0.6.1", "", null, 7]) {
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/2"; value.engine.ruleset = "plugin-scan/2"; }), { ruleset: 2, scanner: "0.7.0" }), true);
+  assert.equal(newEnough(record((value) => { value.report.ruleset = "plugin-scan/10"; value.engine.ruleset = "plugin-scan/10"; }), { ruleset: 9, scanner: "0.7.0" }), true, "10 is greater than 9");
+  for (const bad of ["scanner/0.5.0", "0.7.0", "graphrt-marketplace-scanner/0.7", "graphrt-marketplace-scanner/0.7.0+rules.", "graphrt-marketplace-scanner/0.7.0-beta", "graphrt-marketplace-scanner/00.7.0", "other/0.7.0", "", null, 7]) {
     assert.equal(newEnough(record((value) => { value.scanner = bad; })), false, `scanner ${String(bad)}`);
   }
   for (const bad of ["1", "plugin-scan/", "plugin-scan/-1", "plugin-scan/1.5", "plugin-scan/x", "plugin/1", "", null, 1]) {
-    assert.equal(newEnough(record((value) => { value.report.ruleset = bad; })), false, `ruleset ${String(bad)}`);
+    assert.equal(newEnough(record((value) => { value.report.ruleset = bad; value.engine.ruleset = bad; })), false, `ruleset ${String(bad)}`);
   }
-  for (const bad of [{ ruleset: null, scanner: null }, { ruleset: 1, scanner: null }, { ruleset: null, scanner: "0.6.1" }, { ruleset: "1", scanner: "0.6.1" }, { ruleset: 1.5, scanner: "0.6.1" }, { ruleset: 1, scanner: "0.6" }, { ruleset: -1, scanner: "0.6.1" }, {}, null, undefined, []]) {
+  for (const [name, change] of Object.entries({
+    "no engine": (value) => { delete value.engine; },
+    "an engine that is not an object": (value) => { value.engine = "0.12.1"; },
+    "an engine without a revision": (value) => { delete value.engine.rev; },
+    "a revision that is not hex": (value) => { value.engine.rev = "main"; },
+    "an engine ruleset that is not the report's": (value) => { value.engine.ruleset = "plugin-scan/2"; },
+    "a report schema that is not a number": (value) => { value.engine.report_schema = "1"; },
+    "another comparison schema": (value) => { value.engine.comparison_schema = 2; },
+    "an engine without a name": (value) => { value.engine.name = ""; },
+  })) assert.equal(newEnough(record(change)), false, name);
+  for (const bad of [{ ruleset: null, scanner: null }, { ruleset: 1, scanner: null }, { ruleset: null, scanner: "0.7.0" }, { ruleset: "1", scanner: "0.7.0" }, { ruleset: 1.5, scanner: "0.7.0" }, { ruleset: 1, scanner: "0.7" }, { ruleset: -1, scanner: "0.7.0" }, {}, null, undefined, []]) {
     assert.equal(scanIsNewEnough(freshRecord(), bad), false, JSON.stringify(bad));
   }
 });
@@ -375,8 +404,9 @@ test("every condition on its own sends the update to a person", () => {
     "the base version is yanked (5)": [{ state: { plugins: { [PLUGIN]: { yanked: { "1.0.0": "broken" } } } } }, 5],
     "a recent rejection (5)": [{ publisherRecentlyRejected: true }, 5],
     "the plugin is not in the publisher's list (5)": [{ publisherPluginNames: ["other"] }, 5],
-    "the ruleset is too old (7)": [{ minimums: { ruleset: 2, scanner: "0.6.1" } }, 7],
-    "the scanner is too old (7)": [{ minimums: { ruleset: 1, scanner: "0.7.0" } }, 7],
+    "the ruleset is too old (7)": [{ minimums: { ruleset: 2, scanner: "0.7.0" } }, 7],
+    "the scanner is too old (7)": [{ minimums: { ruleset: 1, scanner: "0.8.0" } }, 7],
+    "a record without engine (7)": [{ record: record((value) => { delete value.engine; }) }, 7],
     "the minimums are not set (7)": [{ minimums: { ruleset: null, scanner: null } }, 7],
     "a record that is too old (14)": [{ now: NOW + 80 * 60 * 60 * 1000 }, 14],
     "a record from the future (14)": [{ now: NOW - 3 * 60 * 60 * 1000 }, 14],
@@ -438,6 +468,25 @@ test("fuzz: a random mutation of the input is never eligible unless it is the or
     const changed = keys.some((key) => !sameValue(mutated[key], original[key]));
     if (changed) assert.equal(judgeCandidate(mutated).eligible, false, `mutation ${count}`);
   }
+});
+
+// ---- the publisher's recent rejections ------------------------------------------------------------------------------------------------------
+
+test("a publisher is recently rejected when a submission record of theirs says rejected inside the window; anything unreadable counts as rejected", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const at = (days) => new Date(NOW - days * day).toISOString().replace(/\.\d+Z$/, "Z");
+  const run = (records, extra = {}) => publisherWasRecentlyRejected({ records, publisher: "acme-inc", now: NOW, windowMs: AUTO_UPDATE_LIMITS.publisherFlagWindowMs, ...extra });
+  assert.equal(run([]), false);
+  assert.equal(run([{ publisher: "acme-inc", status: "approved", updated_at: at(1) }]), false, "an approval is not a rejection");
+  assert.equal(run([{ publisher: "other", status: "rejected", updated_at: at(1) }]), false, "another publisher's rejection");
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected", updated_at: at(40) }]), false, "older than 30 days");
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected", updated_at: at(29) }]), true);
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected", updated_at: at(40) }, { publisher: "acme-inc", status: "rejected", updated_at: at(2) }]), true);
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected" }]), true, "no time: counts");
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected", updated_at: "last week" }]), true, "an unreadable time: counts");
+  assert.equal(run([{ publisher: "acme-inc", status: "rejected", updated_at: at(-1) }]), true, "a time in the future: counts");
+  for (const bad of [undefined, null, "x", {}, [null], ["x"]]) assert.equal(run(bad), true, String(bad));
+  for (const extra of [{ publisher: "" }, { publisher: undefined }, { now: NaN }, { now: undefined }, { windowMs: 0 }, { windowMs: undefined }]) assert.equal(run([], extra), true, JSON.stringify(extra));
 });
 
 // ---- the file -------------------------------------------------------------------------------------------------------------------------------

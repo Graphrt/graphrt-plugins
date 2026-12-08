@@ -76,9 +76,9 @@ and `removed` are empty; `findings_new` holds no finding; `added` and `report.pe
 ## Which sha256, and why
 
 The registry entry of a marketplace plugin (`community-plugins.json`) has `tarball_sha256`: the sha256 of the publisher's **upload**, which
-the review pinned. What is shipped is a canonical **repack** of that upload (mirrored at `blobs/tarballs/<name>-<version>.tar.gz`): it
+the review pinned. What is shipped is the **reviewed source built again and packed** (mirrored at `blobs/tarballs/<name>-<version>.tar.gz`): it
 rewrites the manifest's checksums and drops the tests, so an update that only raises its version number is never made of "the same files"
-as the repack, but it is as the upload. The comparison therefore is with the upload of the last published version: the scanner scans that
+as what is shipped, but it is as the upload. The comparison therefore is with the upload of the last published version: the scanner scans that
 archive (the baseline of its comparison) and `approved_sha256` is its sha256, the same value as `tarball_sha256` of the registry entry.
 The scan record of that upload is `publish/scans/<sha256>.json`.
 
@@ -86,3 +86,12 @@ The queue does not believe the record on this: the entry it compares with is the
 entry replaces it. The version counts as published only when it is not yanked in `marketplace-state.json` and the release has run for it,
 which the release notes at `publish/mirrors/community-<name>-v<version>.md` show (they name the same upload sha256, exactly once; zero or
 more than one line means no proof, and so no label). A registry entry that was merged but not released yet is not a published version.
+
+## Updates published automatically are never a baseline
+
+An update that only raises the version number may be published without a person (docs/plans/marketplace-auto-version-update.md). What ships then is
+**the source a person approved, with the version rewritten**, not the publisher's new upload, and the signed statement says so (`approval: "auto"`
+and `base_version`). Such a version is **not** a baseline: `approved_sha256` and `compare.version.from` are always the last version that **a person
+approved**, so a chain of automatic updates is compared each time with the same reviewed source. A reader treats an entry whose `approval` is empty or
+`human` as approved by a person, and `auto` as published automatically.
+

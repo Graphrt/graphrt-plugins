@@ -33,10 +33,12 @@ export const AUTO_UPDATE_LIMITS = Object.freeze({
 });
 
 /**
- * The oldest scan that may feed the path, in the formats the scanner writes (a real record: `report.ruleset` is `plugin-scan/<integer>`,
- * `scanner` is `graphrt-marketplace-scanner/<X.Y.Z>+rules.<hash>`): `ruleset` is that integer, `scanner` the `X.Y.Z` (the `+rules.` hash cannot be
- * ordered and is only checked for its shape). `null` means "not set yet": the condition then **fails closed**, so the path cannot run before the
- * owner sets them from the first marketplace release that has the engine with Graphrt/graphrt PR 309 (numbers compared as written). A record
- * whose labels are not in those formats fails the condition too.
+ * The oldest scan that may feed the path, in the formats the scanner writes (a real record: `report.ruleset` is `plugin-scan/<integer>`, `scanner` is
+ * `graphrt-marketplace-scanner/<X.Y.Z>+rules.<hash>`): `ruleset` is that integer, `scanner` the `X.Y.Z` (the `+rules.` hash cannot be ordered and is
+ * only checked for its shape). **The crate's version and the ruleset did not change with the number-comparison fix of Graphrt/graphrt PR 309, so
+ * they cannot carry it; the scanner's own version can**: from 0.7.0 a record also has the `engine` field (name, version, rev, ruleset, report_schema,
+ * comparison_schema), and a record without it is too old whatever the minimums are. So the owner sets `scanner` to `"0.7.0"` (or later) and `ruleset`
+ * to the current integer. `null` means "not set yet": the condition then **fails closed**, so the path cannot run before they are set. A record whose
+ * labels are not in those formats fails the condition too.
  */
 export const MINIMUM_SCAN_VERSIONS = Object.freeze({ ruleset: null, scanner: null });

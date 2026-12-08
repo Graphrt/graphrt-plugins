@@ -319,17 +319,57 @@ export function parseScanner(label) {
   return match ? { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) } : null;
 }
 
+/** The engine's comparison schema the path reads (`COMPARISON_SCHEMA` of the crate): a record that says another one is not read. */
+const EXPECTED_COMPARISON_SCHEMA = 1;
+
 /**
- * Whether the record's labels are at least the minimums, in the real formats. A minimum that is not set (`null`), a minimum or a label in any other
+ * Whether the record's `engine` is well formed, as the marketplace writes it since 0.7.0 (`{name, version, rev, ruleset, report_schema,
+ * comparison_schema}`): a record **without** it was written by an older scanner, whose engine cannot be told from one that compared numbers wrongly
+ * (the version of the crate and the ruleset did not change with Graphrt/graphrt PR 309), so it is **too old**.
+ */
+function engineIsReadable(record) {
+  const { engine } = record ?? {};
+  return isObject(engine) && typeof engine.name === "string" && engine.name.length > 0 && typeof engine.version === "string" && engine.version.length > 0
+    && typeof engine.rev === "string" && /^[0-9a-f]{7,64}$/.test(engine.rev) && engine.ruleset === record?.report?.ruleset
+    && Number.isInteger(engine.report_schema) && engine.comparison_schema === EXPECTED_COMPARISON_SCHEMA;
+}
+
+/**
+ * Whether the record is from a scanner and rules at least the minimums, in the formats of a real record. The scanner's own version (`scanner`,
+ * which does change with every marketplace release) is what carries the engine fix, so the minimum is a scanner `X.Y.Z` (0.7.0 and later write the
+ * `engine` field), and a record **without a readable `engine` is too old**. A minimum that is not set (`null`), a minimum or a label in any other
  * format, is "no".
  */
 export function scanIsNewEnough(record, minimums) {
   const rulesetMinimum = minimums?.ruleset;
   const scannerMinimum = parseStableVersion(minimums?.scanner);
   if (!Number.isInteger(rulesetMinimum) || rulesetMinimum < 0 || !scannerMinimum) return false;
+  if (!engineIsReadable(record)) return false;
   const ruleset = parseRuleset(record?.report?.ruleset);
   const scanner = parseScanner(record?.scanner);
   return ruleset !== null && scanner !== null && ruleset >= rulesetMinimum && compareParsed(scanner, scannerMinimum) >= 0;
+}
+
+/**
+ * Whether the publisher was rejected recently, from the **submission records** (the marketplace's publisher record holds a text status and no
+ * history): any record of this publisher with status `rejected` whose `updated_at` is inside the window counts. Fails closed: a rejected record
+ * whose time cannot be read counts as recent, and anything that is not a list of records is "rejected".
+ *
+ * @param input.records - The submission records `{publisher, status, updated_at}` (object[])
+ * @param input.publisher - The publisher's slug (string)
+ * @param input.now - The time, in milliseconds (number)
+ * @param input.windowMs - How far back a rejection counts (number)
+ * @returns True when there was a recent rejection, or when the answer cannot be known (boolean)
+ */
+export function publisherWasRecentlyRejected({ records, publisher, now, windowMs }) {
+  if (!Array.isArray(records) || typeof publisher !== "string" || publisher.length === 0 || !isFiniteNumber(now) || !isFiniteNumber(windowMs) || windowMs <= 0) return true;
+  for (const record of records) {
+    if (!isObject(record)) return true;
+    if (record.publisher !== publisher || record.status !== "rejected") continue;
+    const at = typeof record.updated_at === "string" ? Date.parse(record.updated_at) : Number.NaN;
+    if (!Number.isFinite(at) || now - at < windowMs) return true;
+  }
+  return false;
 }
 
 const isStringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");

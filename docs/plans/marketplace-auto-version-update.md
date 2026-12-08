@@ -51,14 +51,14 @@ required `auto-update-verify`; "release" is the job that signs.
 |-------|---|-----------|-----------------|:------:|:-----:|:-------:|
 | **Scan facts** | 1 | A complete scan record exists for the sha256 of **the archive that is downloaded**, not `block`, not incomplete | `publish/scans/<sha256>.json` (private) | yes | no | yes |
 | | 2 | `record.compare` is valid (schema 1), `eligible` true, no `reasons`; `version_only` names the manifest; `changed`, `new_files`, `removed`, `findings_new` and `added` empty (existing `versionBumpOnly`) | the record, read by `scan-compare.mjs` | yes | no | yes |
-| | 7 | The record's `ruleset` and `scanner` are not older than the constants of section 5; the feeds were fresh | the record | yes | no | yes |
+| | 7 | The record has the **`engine` field** (written from marketplace 0.7.0; a record without it is too old) and its `scanner` version and `ruleset` are not older than the constants of section 5; the feeds were fresh | the record | yes | no | yes |
 | | 14 | The record is not older than 72 hours at the time the pull request opens, and not older than 7 days when the release uses it | the record's `scanned_at` | yes | no | yes |
 | **Repository state** | 3 | `compare.approved_sha256` equals the `tarball_sha256` of the registry entry of the **last human-approved version**; that version is published (mirror notes name the sha256 once) and **not yanked** | `community-plugins.json`, `marketplace-state.json`, `marketplace-auto-yanks.json`, mirror notes | yes | **yes** (base commit) | yes |
 | | 4 | The publisher of that human-approved version is the submission's publisher (`publisher_slug`) | the registry entry | yes | yes | yes |
 | | 9 | The new version is a plain stable semver (`X.Y.Z`), strictly greater than **every** version published or pending for the plugin, and within the jump limit (section 5) | manifest, registry, head | yes | yes | yes |
 | | 11 | The base entry is a **marketplace submission entry**: it has `submission` and a directory `submissions/<name>/<base version>/` that rebuilds to the mirror that exists. A community entry from GitHub (`tarball_url`, no reviewed source) has nothing to derive from | the repository | yes | yes | yes |
 | | 13 | `compare.version.from` is the base version and `to` the new one | the record and the registry | yes | no | yes |
-| **Publisher** | 5 | The publisher is **not flagged**: no `security:malware` yank on any of their versions (either yank file); no rejection or suspension recorded for them in the last 30 days | repo files (yanks); the marketplace's publisher record (rejections) | yes | yes (yank half) | yes |
+| **Publisher** | 5 | The publisher is **not flagged**: no `security:malware` yank on any of their versions (either yank file); no rejection in the last 30 days, **counted by the opener from the submission records of that publisher with status `rejected` and an `updated_at` inside the window** (the marketplace's publisher record holds only a text status, no history; a rejected record with no readable time counts) | repo files (yanks); the submission records | yes | yes (yank half) | yes (yank half, and the opener's count again) |
 | **Content** | 6, 8 | **No permission or capability change**, proved by bytes: the upload equals the approved source file for file, byte for byte, except the allowed `version` values. **Nothing may be in the upload that the approved source does not have**, a dotfile or an empty directory included; the one exception is the contents of `node_modules` (installed again from the lockfile this comparison proves unchanged). The executable bit is compared, other mode bits are not | the upload (quarantine) and the approved source in the repository | yes (pre-filter) | **no** | **yes** |
 | **Limits and switch** | 10 | The limits and the variable of section 5 | repository history, variable | yes | yes (history) | yes (variable) |
 
@@ -104,7 +104,8 @@ entry** from the human entry:
    the new submission's. The plugin's **current version in the catalog is the maximum** of the versions, not the order of the file.
 2. **Provenance is honest.** The source link points at the **base version's** directory (the derived version has no directory of its own), the mirror
    notes say **"published automatically from the reviewed version X (approval: auto)"** and not "Reviewed by @owner", and the signed statement carries
-   `approval: "auto"` and `base_version` (M1). Whether the clients show it is not decided here; they must at least ignore the field (section 9).
+   `approval: "auto"` and `base_version` (M1: the marketplace reads exactly `entry.approval`, where absent or `human` means a person approved and `auto` means published
+   automatically, and `entry.base_version`; P3c writes exactly those two fields; the submission status `auto_published` is known to the marketplace from 0.7.0). Whether the clients show it is not decided here; they must at least ignore the field (section 9).
 3. **A new submission status, `auto_published`**, is written by the release (which has the write role of `catalog-release`) once it ships a version
    automatically. The review queue (`moveQueueAlong`) **skips** a submission in that status, and **closes the draft pull request** it had opened for it.
    In `shadow` mode the status is never written and the queue runs as today. A submission whose entry was skipped for a failed proof stays `pending`
@@ -204,7 +205,7 @@ release, so changing one is a reviewed change:
 | **Age of an entry** (`valid_until`) | 7 days |
 | Age of the scan record | 72 hours to open, 7 days to release |
 | A publisher is flagged by a rejection or suspension in the last | 30 days |
-| Minimum `ruleset` and `scanner` | set in this file in the formats of a real record (`plugin-scan/<n>` as the integer `n`, `graphrt-marketplace-scanner/<X.Y.Z>+rules.<hash>` as `X.Y.Z`), from the first release that has Graphrt/graphrt PR 309; unset or any other format fails closed |
+| Minimum `ruleset` and `scanner` | set in this file in the formats of a real record (`plugin-scan/<n>` as the integer `n`, `graphrt-marketplace-scanner/<X.Y.Z>+rules.<hash>` as `X.Y.Z`). **The crate version and the ruleset did not change with PR 309, so the minimum is the scanner's own version: `0.7.0`**, the first that writes `engine`; a record without `engine` is too old. Unset or any other format fails closed |
 | Alert at | 70 percent of a limit |
 
 **The switch** is the repository variable `MARKETPLACE_AUTOUPDATE`:
@@ -256,7 +257,7 @@ variable `MARKETPLACE_AUTOUPDATE`, the labels, the required check. Exact steps a
 |---|------|----|:---:|
 | P3a | graphrt-plugins | this plan (docs) | no |
 | **P3b** | graphrt-plugins | `scripts/lib/auto-update.mjs`: the pure parts (eligibility, the version parser and jump limit, the shared source filter and byte comparison, the rewrite, the entry grammar, the limits), `auto-update-constants.mjs`, an attack and fuzz suite. No workflow, no release change | yes (`scripts/`) |
-| M1 | marketplace | baseline = last **human-approved** published version; `approval` and `base_version` in the signed statement's entry; the record's `scanner`/`ruleset` as the constants read them; a publisher flag | marketplace review |
+| M1 | marketplace | baseline = last **human-approved** published version; `approval` and `base_version` in the signed statement's entry; the record's `scanner`/`ruleset` as the constants read them; a publisher flag (not needed: the opener counts rejections from the submission records) | marketplace review (delivered by marketplace PR 13, 0.7.0: the engine field, the baseline, `approval` and `base_version`, `auto_published`) |
 | M0 | marketplace | the engine release with PR 309 | marketplace review |
 | P3c | graphrt-plugins | the release reader, `auto_published`, the derived entry and provenance, void rules, the property test, the variable; the queue skips and closes | yes |
 | P3d | graphrt-plugins | `auto-update-verify` (workflow and script), not required yet | yes |
