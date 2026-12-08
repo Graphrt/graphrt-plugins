@@ -87,13 +87,19 @@ re-derived from public data by anyone, which is what lets a check on the other s
 marketplace-yank.yml    (GitHub runner, environment marketplace-yank, no signing key, no AWS)
    derives S1 for every published third-party version, and for first-party only to ALERT
    opens ONE pull request per tick that adds lines to marketplace-auto-yanks.json    (identity: the yank App)
-auto-yank-verify        (required check, runs main's code on pull_request_target and merge_group; label is not consulted)
+auto-yank-verify        (required check, runs the base's scripts on pull_request and merge_group; the label is not consulted)
    recomputes everything for the lines the pull request adds; refuses on any difference
 merge queue             ci-ok + auto-yank-verify, no review, no human   (the App is not a bypass actor)
 release.yml             unchanged trigger; Publish (catalog-release) reads both files and re-signs the head
 ```
 
-**The check, step by step** (`scripts/lib/auto-yank.mjs`, the same code the workflow uses, so the two cannot drift; the check runs it from `main`):
+**One correction made while building P4a.** This repository forbids `pull_request_target` (a test of the workflow policy), so the check runs on `pull_request` and
+`merge_group`: the **scripts** it runs are the base's (the job checks out the base commit and reads the pull request's files through the API as data), but the
+**workflow file** is the pull request's own. A pull request that edits the check's workflow or scripts could therefore weaken it. The measure is a pair: the check is
+made required **together with** CODEOWNERS on `auto-yank-verify.yml`, `scripts/lib/auto-yank*.mjs` and `scripts/check-auto-yank.mjs` (owner decision 2), so such a pull
+request needs a person's review, which the merge queue does not skip and the App cannot give. Until both are in place the check must not be made required.
+
+**The check, step by step** (`scripts/lib/auto-yank.mjs`, the same code the workflow uses, so the two cannot drift; the check runs the base's copy):
 
 1. A pull request that touches `marketplace-auto-yanks.json` may touch **only that file**. Any other file: refused. (A pull request that does not
    touch it passes at once.)
@@ -294,7 +300,7 @@ age gate; limits as section 4; YARA out of version 1; the class is a prefix of t
   to matter with the first marketplace submission that is published.
 - **Templates.** The reason names the first advisory and package (sorted) and how many more there are, not three packages as section 7 said.
 
-**Still not verified:** whether a `pull_request_target` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
+**Still not verified:** whether a `pull_request` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
 same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
 the load of a real third-party inventory (the cold run above made 402 tarball downloads and a few hundred osv requests without a refusal); whether a published
 third-party version could have no blob (the coverage metric would show it); and the Desktop and CLI side beyond "no enable or disable switch".

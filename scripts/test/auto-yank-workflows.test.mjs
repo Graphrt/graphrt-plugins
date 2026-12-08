@@ -8,7 +8,8 @@ const read = (name) => readFileSync(join(REPO_ROOT, ".github", "workflows", name
 
 test("auto-yank-verify runs the base's code: it checks out the base, never the pull request's head, and reads the pull request only as data", () => {
   const text = read("auto-yank-verify.yml");
-  assert.match(text, /pull_request_target:/);
+  assert.match(text, /^  pull_request:/m);
+  assert.ok(!/^\s*pull_request_target:/m.test(text), "the repository does not use pull_request_target");
   assert.match(text, /merge_group:/);
   const checkouts = [...text.matchAll(/uses: actions\/checkout@[^\n]*\n\s+with:\n((?:\s+[^\n]+\n)+)/g)];
   assert.equal(checkouts.length, 1);
