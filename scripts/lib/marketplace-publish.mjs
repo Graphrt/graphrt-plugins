@@ -78,12 +78,12 @@ export function readVerifiedEnvelope(envelopeBytes, field, { workDirectory, publ
  * The marketplace bucket through the AWS CLI (credentials from the environment: the OIDC role in CI).
  *
  * @param bucket - Bucket name (string)
- * @param options - `{awsBinary}`
+ * @param options - `{awsBinary, timeoutMs}`; `timeoutMs` is the longest one AWS CLI call may run (number, default none)
  * @returns A store: `get(key)`, `put(key, path, options)`, `sync(directory, prefix, options)`, `download(prefix, directory)`
  */
-export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync } = {}) {
+export function createS3Store(bucket, { awsBinary = "aws", run = spawnSync, timeoutMs = undefined } = {}) {
   const aws = (argumentList, { allowFailure = false } = {}) => {
-    const result = run(awsBinary, argumentList, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const result = run(awsBinary, argumentList, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" } : {}) });
     if (result.error) throw new Error(`aws ${argumentList.slice(0, 2).join(" ")}: ${result.error.message}`);
     if (result.status !== 0 && !allowFailure) throw new Error(`aws ${argumentList.slice(0, 2).join(" ")} failed: ${(result.stderr || "").trim()}`);
     return result;

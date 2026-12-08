@@ -103,3 +103,117 @@ test("the queue stops at the gate: a block verdict", () => {
   assert.deepEqual(result.calls, ["git fetch -q"]);
   assert.equal(result.status, "pending");
 });
+
+/** A bucket with several submissions at once: `[{id, status, record?: object|string, key?}]`, each with its archive and a good scan record. */
+function mixedQueue(entries, { run, clock, budgetMs, now = new Date("2026-12-08T01:00:00Z") } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "scan-queue-mixed-"));
+  const put = (key, content) => {
+    const path = join(root, "bucket", "v1", key);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  };
+  put("publish/publishers/acme.json", JSON.stringify({ slug: "acme", display_name: "Acme", account_id: "a", status: "approved" }));
+  put(`publish/uploads/${SUBMISSION_ID}.tar.gz`, archive);
+  put(`publish/scans/${SHA}.json`, JSON.stringify(good()));
+  for (const entry of entries) {
+    const base = {
+      id: entry.id, account_id: "a", publisher: "acme", name: "acme-crm", version: "1.0.0", size_bytes: archive.length, sha256: SHA, status: entry.status ?? "pending",
+      created_at: "2026-12-08T00:00:00Z", updated_at: "2026-12-08T00:00:00Z", upload_key: `publish/uploads/${entry.id}.tar.gz`, scan: { record_key: `publish/scans/${SHA}.json` },
+      review_url: "https://github.com/Graphrt/graphrt-plugins/pull/9",
+    };
+    put(entry.key ?? `publish/submissions/${entry.id}.json`, typeof entry.record === "string" ? entry.record : JSON.stringify(entry.record ?? base));
+    put(`publish/uploads/${entry.id}.tar.gz`, archive);
+  }
+  const calls = [];
+  const options = [];
+  const fake = run ?? ((command, args) => {
+    if (command === "git" && args[0] === "checkout") throw new Error("stop here");
+    return { status: 0, stdout: JSON.stringify({ state: "MERGED", comments: [] }), stderr: "" };
+  });
+  const recorder = (command, args, opts) => {
+    calls.push(`${command} ${args.slice(0, 2).join(" ")}`);
+    options.push(opts);
+    return fake(command, args, opts);
+  };
+  const work = join(root, "work");
+  mkdirSync(work);
+  const store = createDirectoryStore(join(root, "bucket"));
+  const logs = [];
+  const originalError = console.error;
+  const originalLog = console.log;
+  const savedActions = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = "true";
+  console.error = () => {};
+  console.log = (line) => logs.push(line);
+  let failures;
+  try {
+    failures = moveQueueAlong(store, { workDirectory: work, run: recorder, now, ...(clock ? { clock } : {}), ...(budgetMs !== undefined ? { budgetMs } : {}) });
+  } finally {
+    console.error = originalError;
+    console.log = originalLog;
+    if (savedActions === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = savedActions;
+  }
+  const status = (id) => JSON.parse(readFileSync(join(root, "bucket", "v1", `publish/submissions/${id}.json`), "utf8")).status;
+  const result = { failures, calls, options, logs, statuses: Object.fromEntries(entries.filter((entry) => !entry.key && typeof entry.record !== "string").map((entry) => [entry.id, status(entry.id)])) };
+  rmSync(root, { recursive: true, force: true });
+  return result;
+}
+
+const IDS = ["20261207-000000000001", "20261207-000000000002", "20261207-000000000003"];
+
+test("broken objects among good submissions are skipped and marked, the rest of the pass runs, and the run ends failed", () => {
+  const result = mixedQueue([
+    { id: "20261207-aaaaaaaaaaaa", record: "{oops" },
+    { id: "20261207-bbbbbbbbbbbb", record: "[1,2]" },
+    { id: "20261207-cccccccccccc", record: "null" },
+    { id: "20261207-dddddddddddd", record: JSON.stringify({ id: "20261207-eeeeeeeeeeee" }) },
+    { id: "20261207-ffffffffffff", record: JSON.stringify({ id: "::set-env\n%0A" }), key: "publish/submissions/not an id\n::set-env.json" },
+    { id: IDS[0], status: "pending" },
+    { id: IDS[1], status: "in_review" },
+  ]);
+  assert.equal(result.failures, 6, "five broken objects, and the pending good one stops at the stand-in's checkout");
+  // The good submissions were reached: the pending one got to git checkout, the in_review one to gh pr view (and became approved).
+  assert.ok(result.calls.some((call) => call.startsWith("git checkout")));
+  assert.ok(result.calls.some((call) => call.startsWith("gh pr")));
+  assert.equal(result.statuses[IDS[1]], "approved");
+  // Each broken object has an annotation that prints only a key the marketplace writes, and nothing of its content.
+  const errors = result.logs.filter((line) => line.startsWith("::error title="));
+  assert.ok(errors.length >= 5);
+  for (const line of errors) {
+    assert.equal(line.split("\n").length, 1);
+    assert.doesNotMatch(line, /set-env|oops|%0A|not an id/);
+  }
+  assert.ok(errors.some((line) => line.includes("publish/submissions/20261207-aaaaaaaaaaaa.json")));
+  assert.ok(errors.some((line) => line.includes("an object under publish/submissions/")));
+});
+
+test("a command that times out skips that submission, marks it, and the next one is still processed", () => {
+  const seen = [];
+  const result = mixedQueue([{ id: IDS[0] }, { id: IDS[1] }], {
+    run: (command, args) => {
+      if (command === "git" && args[0] === "checkout") {
+        seen.push(args.at(-2));
+        throw new Error(seen.length === 1 ? "git checkout did not finish in 120 seconds and was stopped" : "stop here");
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(seen.length, 2, "both submissions got to their checkout");
+  assert.equal(result.failures, 2);
+  const errors = result.logs.filter((line) => line.startsWith("::error title=submission"));
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /submission 20261207-000000000001 was skipped::git checkout did not finish in 120 seconds and was stopped/);
+});
+
+test("every command has a timeout, inside what is left of the submission's budget; a submission without budget is skipped before it runs anything", () => {
+  const generous = mixedQueue([{ id: IDS[0] }]);
+  const checkout = generous.calls.findIndex((call) => call.startsWith("git checkout"));
+  assert.ok(generous.options[checkout].timeoutMs > 0 && generous.options[checkout].timeoutMs <= 2 * 60 * 1000);
+  const tight = mixedQueue([{ id: IDS[0] }], { budgetMs: 5_000 });
+  assert.ok(tight.options[tight.calls.findIndex((call) => call.startsWith("git checkout"))].timeoutMs <= 5_000);
+  const none = mixedQueue([{ id: IDS[0] }, { id: IDS[1] }], { budgetMs: 0 });
+  assert.deepEqual(none.calls, ["git fetch -q"], "no command ran for a submission with no time");
+  assert.equal(none.failures, 2);
+  assert.ok(none.logs.some((line) => /was skipped::the time budget of 0 minutes was used up/.test(line)));
+});

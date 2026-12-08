@@ -7,8 +7,17 @@
  */
 const HTML_SKELETON = /<\/?(?:details|summary)>/g;
 
-/** Splits a markdown text into what is outside code spans; throws when a span is not closed. */
+/**
+ * What is outside code spans, line by line; throws when a span is not closed on the line it opens. GitHub (cmark-gfm) closes a
+ * code span only inside the block it opened in, so a span that opens in one list item or paragraph and "closes" in the next is
+ * not a span there: its text is live. The report is built so that every span opens and closes on one line (`inert` writes one
+ * line), and this holds it to that, which is stricter than any block rule and so cannot be looser than GitHub.
+ */
 export function outsideCodeSpans(text) {
+  return text.split("\n").map(outsideCodeSpansOfOneLine).join("\n");
+}
+
+function outsideCodeSpansOfOneLine(text) {
   let out = "";
   let index = 0;
   while (index < text.length) {

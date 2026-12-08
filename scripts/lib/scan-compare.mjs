@@ -93,6 +93,8 @@ export function readComparison(record, published) {
   const checked = checkComparison(section.comparison);
   if (!checked.ok) return { state: "invalid", why: checked.why };
   const { version } = checked.comparison;
+  // An update that is eligible raised the version, and the engine then says from which to which.
+  if (checked.comparison.eligible && !(version?.from && version?.to)) return { state: "invalid", why: "it says eligible without the version change" };
   if (version?.from && published.version && version.from !== published.version) return { state: "invalid", why: "it compares with another version than the last published one" };
   if (version?.to && typeof record.report?.version === "string" && version.to !== record.report.version) return { state: "invalid", why: "it is about another version than this submission's" };
   return { state: "ok", comparison: checked.comparison };
@@ -129,4 +131,19 @@ export function publishedBaseline(store, pluginName, registryEntry, state, workD
   if (NOTE_UPLOAD_SHA256.exec(text)?.[1] !== uploadSha256) return { version, problem: "the mirror notes do not name the registry's archive sha256" };
   if (NOTE_MIRRORED_SHA256.exec(text)?.[1] !== publishedSha256) return { version, problem: "the mirrored tarball is not the one the mirror notes record" };
   return { version, uploadSha256, publishedSha256 };
+}
+
+/**
+ * What does not add up between the scan record and what the queue knows (the registry, the submission): sentences for the
+ * `incomplete` banner, which also withholds the label. Fixed text only.
+ */
+export function consistencyProblems(record, submission, published) {
+  const problems = [];
+  const report = record.report;
+  if (typeof report.plugin === "string" && report.plugin !== submission.name) problems.push("the report is about another plugin than the submission");
+  if (typeof report.version === "string" && report.version !== submission.version) problems.push("the report is about another version than the submission");
+  const baseline = isObject(record.baseline) ? record.baseline : null;
+  if (baseline?.state === "compared" && published?.version && baseline.version !== published.version) problems.push("the scan compared with another version than the last published one");
+  if (baseline?.state === "compared" && !published) problems.push("the scan compared with a version the registry does not have");
+  return problems;
 }

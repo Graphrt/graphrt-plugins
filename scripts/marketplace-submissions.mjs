@@ -20,7 +20,7 @@ import { REPO_ROOT } from "./plugins.mjs";
 import { COMMUNITY_PLUGINS_FILE_NAME, SUBMISSIONS_DIRECTORY_NAME } from "./lib/community-plugins.mjs";
 import { rebuildSubmittedPlugin } from "./lib/community-rebuild.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store } from "./lib/marketplace-publish.mjs";
-import { publishedBaseline, readComparison } from "./lib/scan-compare.mjs";
+import { consistencyProblems, publishedBaseline, readComparison } from "./lib/scan-compare.mjs";
 import { evaluateScanGate, printableId } from "./lib/scan-gate.mjs";
 import { readMarketplaceState } from "./lib/marketplace-state.mjs";
 import { VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, renderScanReport } from "./lib/scan-report.mjs";
@@ -29,8 +29,15 @@ import {
   writeRecord, writeReviewSource,
 } from "./lib/marketplace-submissions.mjs";
 
-function run(command, argumentList, { allowFailure = false } = {}) {
-  const result = spawnSync(command, argumentList, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+/** Longest one git or gh command may run, and longest `npm ci` of a rebuild. */
+export const COMMAND_TIMEOUT_MS = 2 * 60 * 1000;
+export const REBUILD_TIMEOUT_MS = 10 * 60 * 1000;
+/** All the time one submission may take in a pass: past it the submission is skipped and marked, and the pass goes on. */
+export const SUBMISSION_BUDGET_MS = 20 * 60 * 1000;
+
+function run(command, argumentList, { allowFailure = false, timeoutMs = COMMAND_TIMEOUT_MS } = {}) {
+  const result = spawnSync(command, argumentList, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL" });
+  if (result.error?.code === "ETIMEDOUT") throw new Error(`${command} ${argumentList[0]} did not finish in ${Math.round(timeoutMs / 1000)} seconds and was stopped`);
   if (result.error) throw new Error(`${command} ${argumentList[0]}: ${result.error.message}`);
   if (result.status !== 0 && !allowFailure) throw new Error(`${command} ${argumentList.slice(0, 2).join(" ")} failed: ${(result.stderr || result.stdout).trim()}`);
   return result;
@@ -52,12 +59,18 @@ function labelPullRequest(url, label, description, runCommand = run) {
 }
 
 /** Opens the review pull request of one `pending` submission. */
-export function openReview(store, item, { workDirectory, dryRun, run: runCommand = run }) {
+export function openReview(store, item, { workDirectory, dryRun, run: runCommand = run, remainingMs = () => SUBMISSION_BUDGET_MS, now = new Date() }) {
   const { record } = item;
+  // Every command of this review runs inside what is left of the submission's time budget; the clean-up at the end does not.
+  const timed = (command, argumentList, options = {}) => {
+    const left = remainingMs();
+    if (left <= 0) throw new Error("the time budget of this submission is used up");
+    return runCommand(command, argumentList, { ...options, timeoutMs: Math.min(options.timeoutMs ?? COMMAND_TIMEOUT_MS, left) });
+  };
   // The gate: a submission without a readable scan record for the sha256 of its archive, with an archive that does not have
   // that sha256, or whose scan rejected it, is not opened. It stays `pending` (a record that arrives later opens it on a later
   // run); a rejection was already made by the marketplace. A scan that did not finish is opened for a person, with a banner.
-  const gate = evaluateScanGate(store, record, workDirectory);
+  const gate = evaluateScanGate(store, record, workDirectory, now);
   if (!gate.ok) {
     const id = printableId(record);
     console.error(`submission ${id}: not opened: ${gate.problem}`);
@@ -72,7 +85,7 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     return { opened: false, kind: "rejected" };
   }
   const branch = `submission/${record.id}`;
-  runCommand("git", ["checkout", "-q", "-B", branch, "origin/main"]);
+  timed("git", ["checkout", "-q", "-B", branch, "origin/main"]);
   try {
     let written;
     try {
@@ -86,15 +99,15 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     // The last published version of this plugin is the entry as it is on main, before this submission replaces it.
     const published = publishedBaseline(store, record.name, registry[record.name], readMarketplaceState(), workDirectory);
     const scanReport = renderScanReport({
-      record: gate.record, incomplete: gate.incomplete, published, compare: published ? readComparison(gate.record, published) : { state: "absent" },
+      record: gate.record, incomplete: [...gate.incomplete, ...consistencyProblems(gate.record, record, published)], published, compare: published ? readComparison(gate.record, published) : { state: "absent" },
     });
     registry[record.name] = registryEntryForSubmission(record, publisher, written.manifest);
     const sorted = Object.fromEntries(Object.keys(registry).sort().map((name) => [name, registry[name]]));
     writeFileSync(registryPath, `${JSON.stringify(sorted, null, 2)}\n`);
-    runCommand("git", ["add", "--", COMMUNITY_PLUGINS_FILE_NAME, join(SUBMISSIONS_DIRECTORY_NAME, record.name, record.version)]);
+    timed("git", ["add", "--", COMMUNITY_PLUGINS_FILE_NAME, join(SUBMISSIONS_DIRECTORY_NAME, record.name, record.version)]);
     // The same rebuild the release runs: a source that cannot be built is refused now, not after the review.
     try {
-      rebuildSubmittedPlugin({ pluginName: record.name, sourceDirectory: written.directory, workDirectory });
+      rebuildSubmittedPlugin({ pluginName: record.name, sourceDirectory: written.directory, workDirectory, commandTimeoutMs: Math.min(REBUILD_TIMEOUT_MS, Math.max(remainingMs(), 1)) });
     } catch (error) {
       rejectSubmission(store, item, `it cannot be built from its source: ${error.message}`, workDirectory, dryRun);
       return { opened: false, kind: "rejected" };
@@ -104,14 +117,14 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
       console.error(`submission ${record.id}: would open "${pullRequest.title}"`);
       return { opened: false, kind: "dry-run" };
     }
-    runCommand("git", ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+    timed("git", ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
       "commit", "-q", "-m", pullRequest.title, "-m", `Marketplace submission ${record.id}; upload sha256 ${record.sha256}.`]);
-    runCommand("git", ["push", "-q", "-f", "origin", `HEAD:refs/heads/${branch}`]);
-    const existing = runCommand("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url"]).stdout.trim();
+    timed("git", ["push", "-q", "-f", "origin", `HEAD:refs/heads/${branch}`]);
+    const existing = timed("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url"]).stdout.trim();
     const bodyPath = join(workDirectory, `${record.id}-body.md`);
     writeFileSync(bodyPath, pullRequest.body);
-    const url = existing || runCommand("gh", ["pr", "create", "--draft", "--base", "main", "--head", branch, "--title", pullRequest.title, "--body-file", bodyPath]).stdout.trim();
-    if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, runCommand);
+    const url = existing || timed("gh", ["pr", "create", "--draft", "--base", "main", "--head", branch, "--title", pullRequest.title, "--body-file", bodyPath]).stdout.trim();
+    if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, timed);
     writeRecord(store, item.key, { ...record, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
     console.error(`submission ${record.id}: in review at ${url}`);
     return { opened: true };
@@ -122,10 +135,10 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
 }
 
 /** Follows the review pull request of one `in_review` submission. */
-function followReview(store, item, { workDirectory, dryRun }) {
+function followReview(store, item, { workDirectory, dryRun, run: runCommand = run }) {
   const { record } = item;
   if (!record.review_url) return;
-  const view = run("gh", ["pr", "view", record.review_url, "--json", "state,comments"], { allowFailure: true });
+  const view = runCommand("gh", ["pr", "view", record.review_url, "--json", "state,comments"], { allowFailure: true });
   if (view.status !== 0) {
     console.error(`submission ${record.id}: cannot read ${record.review_url}: ${view.stderr.trim()}`);
     return;
@@ -161,24 +174,38 @@ export const WAITING_ERROR_AFTER_HOURS = 24;
  *
  * @returns The number of submissions that failed (number)
  */
-export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date() }) {
+export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date(), clock = Date.now, budgetMs = SUBMISSION_BUDGET_MS }) {
   let failures = 0;
   runCommand("git", ["fetch", "-q", "origin", "main"]);
-  for (const item of readSubmissionRecords(store, workDirectory)) {
+  const items = readSubmissionRecords(store, workDirectory);
+  // An object that cannot be used is marked and skipped, the others go on, and the run ends as failed so it is seen.
+  for (const { key, why } of items.unreadable) {
+    failures += 1;
+    console.error(`${printableKey(key)}: skipped: ${why}`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=${printableKey(key)} cannot be used::${why}`);
+  }
+  for (const item of items) {
+    const deadline = clock() + budgetMs;
     try {
       if (item.record.status === "pending") {
-        const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand });
+        const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now });
         if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
         else if (outcome?.kind === "invalid") failures += 1;
-      } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun });
+      } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun, run: runCommand });
     } catch (error) {
       failures += 1;
       const id = printableId(item.record);
-      console.error(`submission ${id}: ${error.message}`);
-      if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id}::${error.message.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);
+      const why = clock() >= deadline ? `the time budget of ${Math.round(budgetMs / 60_000)} minutes was used up (${error.message})` : error.message;
+      console.error(`submission ${id}: skipped: ${why}`);
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id} was skipped::${why.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);
     }
   }
   return failures;
+}
+
+/** A key of an object for a log line: the key when it is one the marketplace writes, else a fixed word. */
+function printableKey(key) {
+  return /^publish\/submissions\/[0-9]{8}-[0-9a-f]{12}\.json$/.test(key) ? key : "an object under publish/submissions/";
 }
 
 /** Says that a submission waits for a scan record; 1 when it has waited too long (or its age cannot be read), else 0. */
@@ -195,7 +222,7 @@ function reportWaiting(record, now) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dryRun = process.argv.includes("--dry-run");
-  const store = createS3Store(process.env[MARKETPLACE_BUCKET_VARIABLE]?.trim() || DEFAULT_MARKETPLACE_BUCKET);
+  const store = createS3Store(process.env[MARKETPLACE_BUCKET_VARIABLE]?.trim() || DEFAULT_MARKETPLACE_BUCKET, { timeoutMs: COMMAND_TIMEOUT_MS });
   const workDirectory = mkdtempSync(join(tmpdir(), "graphrt-submissions-"));
   let failures = 0;
   try {

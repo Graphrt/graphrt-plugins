@@ -25,7 +25,7 @@ In the scan record `publish/scans/<sha256>.json` (or `publish/scans/submissions/
 }
 ```
 
-A first submission has no `compare`. An update whose scanner could not compare (the published tarball cannot be read, the
+A first submission has no `compare`. The scan record's own `permissions_added` is an array of `{group, item}` strings, or absent. An update whose scanner could not compare (the published tarball cannot be read, the
 approved scan is not usable) has no `compare` either. The comparison is never half written: a record has all of it or none.
 
 ## `compare`
@@ -62,6 +62,7 @@ A finding is `{code: string, class: "info"|"review"|"block", message: string, fi
 
 - `compare.approved_sha256` is the sha256 of the last **published** version, proved by the queue, not taken from the record
   (below). Otherwise the comparison is invalid.
+- An eligible comparison has `version` with both `from` and `to` (the engine always says which version change it is about); one without is invalid.
 - When `comparison.version` is there: `from` is the version of that published version, and `to` is `report.version` of this record.
 
 ## The label `version-bump-only`

@@ -31,6 +31,8 @@ const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 const FINDING_CLASSES = ["info", "review", "block"];
 const VERDICTS = ["clean", "review", "reject"];
 const MAX_RECORD_BYTES = 8 * 1024 * 1024;
+/** The marketplace calls a feed stale after 48 hours (design 4.3 rule 2); a scan older than that was made with feeds it would not accept now. */
+const MAX_RECORD_AGE_MS = 48 * 60 * 60 * 1000;
 const MAX_FINDINGS = 5000;
 
 /** `publish/scans/<sha256>.json` for these bytes, or the record of one submission. */
@@ -60,7 +62,7 @@ function worstClass(findings) {
  *
  * @returns `{problem, rejected?}` (the record cannot be used) or `{record, incomplete}` (object)
  */
-export function checkScanRecord(raw, { sha256 }) {
+export function checkScanRecord(raw, { sha256, now = new Date() }) {
   if (!isObject(raw)) return { problem: "the scan record is not an object" };
   if (raw.schema !== SCAN_RECORD_SCHEMA) return { problem: "the scan record has a schema this workflow does not know" };
   if (raw.sha256 !== sha256) return { problem: "the scan record is about another archive (its sha256 is not the submission's)" };
@@ -83,7 +85,16 @@ export function checkScanRecord(raw, { sha256 }) {
       return { problem: "the per-file records of the scan record are not well formed" };
     }
   }
+  if (report.permissions_added !== undefined && report.permissions_added !== null
+    && (!Array.isArray(report.permissions_added) || report.permissions_added.some((item) => !isObject(item) || typeof item.group !== "string" || typeof item.item !== "string"))) {
+    return { problem: "permissions_added of the scan record is not well formed" };
+  }
   const incomplete = [];
+  const scannedAt = typeof raw.scanned_at === "string" ? Date.parse(raw.scanned_at) : Number.NaN;
+  if (!Number.isFinite(scannedAt)) incomplete.push("the time of the scan cannot be read");
+  else if (now.getTime() - scannedAt > MAX_RECORD_AGE_MS) incomplete.push("the scan is older than 48 hours, the age at which the marketplace calls its feeds stale");
+  else if (scannedAt - now.getTime() > 60 * 60 * 1000) incomplete.push("the scan is dated in the future");
+  if (isObject(raw.baseline) && raw.baseline.state === "unavailable") incomplete.push("the scan could not read the last published version, so it compared nothing with it");
   if (raw.failure !== null && raw.failure !== undefined) incomplete.push("the scan failed before it finished");
   if (!isObject(raw.layers) || raw.layers.clamav !== true || raw.layers.yara !== true || raw.layers.osv !== true) incomplete.push("a scan layer (malware signatures, malware patterns or advisories) did not run");
   if (!Array.isArray(raw.feeds) || raw.feeds.length === 0 || raw.feeds.some((feed) => !isObject(feed) || feed.stale !== false)) incomplete.push("a feed the scan depends on was stale or missing");
@@ -123,7 +134,7 @@ export function printableId(submission) {
  *
  * @returns `{record, incomplete}` or `{problem, kind}` with kind `waiting` (no record yet), `rejected` or `invalid` (object)
  */
-export function loadScanRecord(store, submission, workDirectory) {
+export function loadScanRecord(store, submission, workDirectory, now = new Date()) {
   const identity = submissionIdentityProblem(submission);
   if (identity) return { problem: identity, kind: "invalid" };
   const named = submission.scan?.record_key;
@@ -132,7 +143,7 @@ export function loadScanRecord(store, submission, workDirectory) {
   const read = readJson(store, named, workDirectory);
   if (read.missing) return { problem: "the scan record the submission names is not there", kind: "waiting" };
   if (read.problem) return { problem: read.problem, kind: "invalid" };
-  const checked = checkScanRecord(read.value, { sha256: submission.sha256 });
+  const checked = checkScanRecord(read.value, { sha256: submission.sha256, now });
   if (checked.record) return checked;
   return { problem: checked.problem, kind: checked.rejected ? "rejected" : "invalid" };
 }
@@ -142,8 +153,8 @@ export function loadScanRecord(store, submission, workDirectory) {
  *
  * @returns `{ok: true, record, incomplete, uploadBytes}` or `{ok: false, problem, rejected?}` (object)
  */
-export function evaluateScanGate(store, submission, workDirectory) {
-  const loaded = loadScanRecord(store, submission, workDirectory);
+export function evaluateScanGate(store, submission, workDirectory, now = new Date()) {
+  const loaded = loadScanRecord(store, submission, workDirectory, now);
   if (!loaded.record) return { ok: false, problem: loaded.problem, kind: loaded.kind, rejected: loaded.kind === "rejected" };
   const key = uploadKeyOf(submission);
   if (!key) return { ok: false, kind: "invalid", problem: "the submission does not say where its archive is (upload_key)" };

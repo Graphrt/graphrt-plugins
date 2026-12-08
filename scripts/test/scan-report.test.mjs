@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkComparison, readComparison } from "../lib/scan-compare.mjs";
+import { checkComparison, consistencyProblems, readComparison } from "../lib/scan-compare.mjs";
 import { MAX_PULL_REQUEST_BODY_CHARS, reviewPullRequest } from "../lib/marketplace-submissions.mjs";
 import { MAX_REPORT_CHARS, VERSION_BUMP_LABEL, inert, renderScanReport, versionBumpOnly } from "../lib/scan-report.mjs";
 import { file, finding, scanRecord } from "./support/scan-records.mjs";
@@ -280,7 +280,30 @@ test("inert: fences are longer than any backtick run in the text, newlines and c
 
 test("the render check itself catches what the old cut did: a span left open, a details left open, live markdown outside a span", () => {
   assert.match(renderProblems("- changed `[x](http://e.co) @octocat fixes #1")[0], /not closed/);
+  // The shape GitHub renders live: a span opened in one block and "closed" in a later one.
+  for (const text of ["- changed `[x](http://e.co) @octocat fixes #1\n\n(the report was cut) `", "- changed `[x](http://e.co) @octocat\n- another `", "- a `[x](http://e.co)\n  continued `"]) {
+    assert.match(renderProblems(text)[0], /not closed/, text);
+  }
   assert.match(renderProblems("<details>\n<summary>x</summary>\n\n- `a`\n").join(), /details/);
   assert.ok(renderProblems("see [x](http://e.co) and @octocat").length >= 2);
   assert.deepEqual(renderProblems("<details>\n<summary>x</summary>\n\n- `</details>` and `@a`\n\n</details>\n"), []);
+});
+
+test("an eligible comparison has to say which version change it is about, and the record has to agree with the submission and the registry", () => {
+  const section = (extra) => ({ approved_sha256: PUBLISHED_SHA, comparison: comparisonOf(extra) });
+  for (const version of [undefined, null, { from: null, to: null }, { from: "1.0.0", to: null }]) {
+    const compare = readComparison(recordOf({ compare: section({ version }) }), PUBLISHED);
+    assert.equal(compare.state, "invalid");
+    assert.match(compare.why, /without the version change/);
+    assert.deepEqual(render({ compare }).labels, []);
+  }
+  const submission = { name: "acme-crm", version: "1.1.0" };
+  const record = (overrides = {}) => ({ ...recordOf(), ...overrides });
+  assert.deepEqual(consistencyProblems(record(), submission, PUBLISHED), []);
+  assert.match(consistencyProblems({ ...record(), report: { ...recordOf().report, plugin: "other" } }, submission, PUBLISHED).join(), /another plugin/);
+  assert.match(consistencyProblems({ ...record(), report: { ...recordOf().report, version: "9.9.9" } }, submission, PUBLISHED).join(), /another version than the submission/);
+  assert.match(consistencyProblems(record({ baseline: { state: "compared", name: "acme-crm", version: "0.5.0" } }), submission, PUBLISHED).join(), /another version than the last published/);
+  assert.match(consistencyProblems(record({ baseline: { state: "compared", name: "acme-crm", version: "1.0.0" } }), submission, null).join(), /does not have/);
+  // The banner these produce also withholds the label.
+  assert.deepEqual(render({ incomplete: ["the scan compared with another version than the last published one"] }).labels, []);
 });

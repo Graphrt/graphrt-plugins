@@ -1,6 +1,8 @@
 /** Scan records as the marketplace scanner writes them (graphrt.scan/1), for the gate and report tests. */
 import { sha256Hex } from "../../lib/plugin-package.mjs";
 
+/** The time the fixtures are read at: an hour after their scans. */
+export const NOW = new Date("2026-12-08T02:00:00Z");
 export const SUBMISSION_ID = "20261208-0123456789ab";
 export const sha = (text) => sha256Hex(Buffer.from(text));
 

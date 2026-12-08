@@ -26,17 +26,37 @@ const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 /** Review source above this many bytes is not committed: the reviewer asks the publisher to slim it down. */
 export const MAX_REVIEW_SOURCE_BYTES = 5 * 1024 * 1024;
 
-/** Every submission record under the quarantine prefix: `{key, record, etag}`. */
+/**
+ * Every submission record under the quarantine prefix: `{key, record, etag}`. An object that cannot be used (it cannot be read,
+ * is not JSON, is not an object, or its key is not `<prefix><record.id>.json`) is skipped and listed in `unreadable` of the
+ * returned array as `{key, why}` with a fixed sentence, so one broken object never stops the others.
+ */
 export function readSubmissionRecords(store, workDirectory) {
   mkdirSync(workDirectory, { recursive: true });
-  return store
-    .list(SUBMISSION_RECORDS_PREFIX)
-    .filter((key) => key.endsWith(".json"))
-    .map((key) => {
-      const stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
-      return stored ? { key, record: JSON.parse(stored.bytes.toString("utf8")), etag: stored.etag } : null;
-    })
-    .filter(Boolean);
+  const items = [];
+  items.unreadable = [];
+  for (const key of store.list(SUBMISSION_RECORDS_PREFIX).filter((name) => name.endsWith(".json"))) {
+    const fail = (why) => items.unreadable.push({ key, why });
+    let stored;
+    try {
+      stored = store.get(key, join(workDirectory, key.replace(/\//g, "_")));
+    } catch {
+      fail("the object could not be read");
+      continue;
+    }
+    if (!stored) continue;
+    let record;
+    try {
+      record = JSON.parse(stored.bytes.toString("utf8"));
+    } catch {
+      fail("the object is not JSON");
+      continue;
+    }
+    if (record === null || typeof record !== "object" || Array.isArray(record)) fail("the object is not a submission record");
+    else if (typeof record.id !== "string" || key !== `${SUBMISSION_RECORDS_PREFIX}${record.id}.json`) fail("the key of the object is not its submission id");
+    else items.push({ key, record, etag: stored.etag });
+  }
+  return items;
 }
 
 /** A publisher record (`{slug, display_name, account_id, status}`), or null. */

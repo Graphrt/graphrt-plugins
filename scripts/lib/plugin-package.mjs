@@ -227,6 +227,8 @@ export function readSourceManifest(pluginName, sourceDirectory = join(REPO_ROOT,
  *   community rebuild passes an isolated one)
  * @param options.platformBuilds - Pack a native plugin per platform (boolean, default true; community plugins are
  *   listed with one tarball, so their packing passes false and verification refuses a native one)
+ * @param options.commandTimeoutMs - Longest `npm ci` may run, in milliseconds (number, default none: a release has no limit of its own;
+ *   the review queue of marketplace submissions sets one so a dependency that never answers cannot hold the queue)
  * @param options.log - Receives warnings, such as a platform skipped for lack of a binding (function, default console.error)
  * @returns `{name, version, tag, tarballName, tarballPath, sha256, sizeBytes, artifacts, manifest, readmeText,
  *   settingsText}`. artifacts holds `{platform, tarballName, tarballPath, sha256, sizeBytes}` per tarball (platform
@@ -235,7 +237,7 @@ export function readSourceManifest(pluginName, sourceDirectory = join(REPO_ROOT,
  * @throws Error - When npm fails, a symlink or forbidden file would be shipped, the manifest is invalid, or a
  *   native plugin has no binding for PRIMARY_NATIVE_PLATFORM or a staged tree lacks its binding
  */
-export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join(REPO_ROOT, pluginName), includeIcon = false, commandEnvironment = process.env, platformBuilds = true, log = console.error }) {
+export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join(REPO_ROOT, pluginName), includeIcon = false, commandEnvironment = process.env, platformBuilds = true, log = console.error, commandTimeoutMs = undefined }) {
   const sourceManifest = readSourceManifest(pluginName, sourceDirectory);
   const nativePlan = platformBuilds ? planNativePlatforms(readProductionLockfile(sourceDirectory)) : null;
   if (nativePlan) {
@@ -248,7 +250,7 @@ export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join
   // The shipped files outside node_modules (manifest, README, settings) are the same in every platform's tarball.
   let shippedFiles = null;
   const artifacts = platforms.map((platform) => {
-    const packed = packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform });
+    const packed = packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform, commandTimeoutMs });
     shippedFiles ??= packed.shippedFiles;
     return packed.artifact;
   });
@@ -267,14 +269,14 @@ export function packPlugin(pluginName, { outputDirectory, sourceDirectory = join
 }
 
 /** Stages, installs and archives one tarball of a plugin (platform null: the one tarball of a plugin that is not native). */
-function packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform }) {
+function packArtifact(pluginName, sourceManifest, { outputDirectory, sourceDirectory, includeIcon, commandEnvironment, platform, commandTimeoutMs }) {
   const stagingRoot = join(outputDirectory, ".staging");
   const stagedDirectory = join(stagingRoot, pluginName);
   rmSync(stagedDirectory, { recursive: true, force: true });
   try {
     const mcpPreset = isMcpPreset(sourceManifest);
     copyTrackedSourceFiles(sourceDirectory, stagedDirectory, { includeIcon, commandEnvironment, entrypoint: mcpPreset ? null : entrypointOf(sourceManifest) });
-    installProductionDependencies(stagedDirectory, commandEnvironment, platform);
+    installProductionDependencies(stagedDirectory, commandEnvironment, platform, commandTimeoutMs);
     assertPlatformTree(stagedDirectory, platform);
     const stagedFiles = listStagedFiles(stagedDirectory);
     const releasedManifest = withChecksums(sourceManifest, computeChecksums(stagedDirectory, stagedFiles, { pinEveryFile: mcpPreset }));
@@ -337,7 +339,7 @@ export function isShippedSourcePath(pluginPath, { includeIcon = false } = {}) {
  * native plugin's tarball (platform set), where npm installs the optional packages of that platform only (the
  * bindings). The other libc's variants and optional packages nothing installed needs are removed afterwards.
  */
-function installProductionDependencies(stagedDirectory, commandEnvironment, platform = null) {
+export function installProductionDependencies(stagedDirectory, commandEnvironment, platform = null, timeoutMs = undefined) {
   const packageJsonPath = join(stagedDirectory, "package.json");
   if (!existsSync(packageJsonPath)) return;
   const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
@@ -346,8 +348,9 @@ function installProductionDependencies(stagedDirectory, commandEnvironment, plat
   const npmResult = spawnSync(
     "npm",
     npmInstallArguments(platform),
-    { cwd: stagedDirectory, stdio: ["ignore", "inherit", "inherit"], env: { ...commandEnvironment, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" } },
+    { cwd: stagedDirectory, stdio: ["ignore", "inherit", "inherit"], env: { ...commandEnvironment, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }, ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" } : {}) },
   );
+  if (npmResult.error?.code === "ETIMEDOUT") throw new Error(`${stagedDirectory}: npm ci did not finish in ${timeoutMs / 1000} seconds and was stopped`);
   if (npmResult.status !== 0) throw new Error(`${stagedDirectory}: npm ci failed (exit ${npmResult.status})`);
   if (platform) {
     pruneOtherLibcPackages(join(stagedDirectory, "node_modules"), platform);

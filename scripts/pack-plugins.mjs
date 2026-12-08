@@ -75,12 +75,12 @@ export function parsePackArguments(argumentList) {
  * @returns As packPlugin (object)
  * @throws Error - When the manifest, the files or npm fail the packing checks
  */
-export function packExternalPlugin(pluginDirectory, outputDirectory, { commandEnvironment = process.env } = {}) {
+export function packExternalPlugin(pluginDirectory, outputDirectory, { commandEnvironment = process.env, commandTimeoutMs = undefined } = {}) {
   const { name: pluginName } = JSON.parse(readFileSync(join(pluginDirectory, MANIFEST_FILE_NAME), "utf8"));
   if (typeof pluginName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pluginName)) throw new Error(`${pluginDirectory}: manifest name \`${pluginName}\` is not a valid plugin name`);
   mkdirSync(outputDirectory, { recursive: true });
   // A community plugin is listed with one tarball, so it is never packed per platform (verification refuses a native one).
-  const packed = packPlugin(pluginName, { outputDirectory, sourceDirectory: pluginDirectory, includeIcon: true, commandEnvironment, platformBuilds: false });
+  const packed = packPlugin(pluginName, { outputDirectory, sourceDirectory: pluginDirectory, includeIcon: true, commandEnvironment, platformBuilds: false, commandTimeoutMs });
   rmSync(resolve(outputDirectory, ".staging"), { recursive: true, force: true });
   return packed;
 }
