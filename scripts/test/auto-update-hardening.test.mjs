@@ -10,6 +10,7 @@ import { claimListArguments, claimsFromEntries, claimsFromPullRequests, declined
 import { AUTO_UPDATE_LIMITS } from "../lib/auto-update-constants.mjs";
 import { gitCredentialEnvironment, makeCommand, redactSecrets, secretForms } from "../lib/auto-update-commands.mjs";
 import { BRANCH_PREFIX, raiseUpdateIssue, runOpener, sweepStalePullRequests } from "../lib/auto-update-opener.mjs";
+import { listIssues } from "./support/fake-gh-issues.mjs";
 import { rewriteVersions } from "../lib/auto-update.mjs";
 import { ingestCommunityPlugins } from "../lib/community-ingest.mjs";
 import { readSubmissionRecords } from "../lib/marketplace-submissions.mjs";
@@ -100,7 +101,7 @@ function fakeGh(state = {}) {
     if (args[0] === "pr" && args[1] === "list") return JSON.stringify(args[args.indexOf("--state") + 1] === "closed" ? state.closed ?? [] : state.open ?? []);
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
     if (args[0] === "pr" && args[1] === "merge" && state.mergeFails) throw new Error("gh pr merge failed: not allowed");
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues.filter((issue) => !args.includes("--author") || issue.author?.login === args[args.indexOf("--author") + 1] || state.ignoreAuthorFilter));
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, issues);
     if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, state: "OPEN" }); return ""; }
     if (args[0] === "issue" && args[1] === "edit") { const issue = issues[Number(args[2]) - 1]; issue.body = args[args.indexOf("--body") + 1]; issue.labels = [{ name: args[args.indexOf("--add-label") + 1] }]; return ""; }
     return "";
@@ -326,11 +327,11 @@ const APP = { login: "app/graphrt-plugins-autoupdate", is_bot: true };
 const ISSUE_ENTRY = { plugin: "acme-crm", version: "1.0.1", base_version: "1.0.0", publisher_slug: "acme", submission: "20261208-aaaaaaaaaaaa", upload_sha256: "a".repeat(64), scan_sha256: "b".repeat(64), base_upload_sha256: "c".repeat(64) };
 const ISSUE_TITLE = "Automatic update: acme-crm 1.0.1";
 
-/** A `gh` that lists the given issues whatever the filters say (the server filter is only a first cut) and records what is written. */
+/** A `gh` that lists the given issues the way the real one does (scripts/test/support/fake-gh-issues.mjs) and records what is written. */
 function issueGh(existing) {
   const writes = [];
   const gh = (args) => {
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(existing);
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, existing);
     writes.push(args.slice(0, 2).join(" "));
     return "";
   };
@@ -378,9 +379,32 @@ test("R1: the opener's own issue is reused while it is open, left alone when clo
   assert.deepEqual(changed.writes, ["label create", "issue create"]);
 });
 
-test("R1: the lookup asks the server for the opener's own issues only", () => {
+test("B-1: the opener finds its own issue the way the real gh does (an App's issue is not found by `--author app/<slug>`): the same call three times is one issue, not three", () => {
+  const issues = [];
+  const gh = (args) => {
+    if (args[0] === "issue" && args[1] === "list") return listIssues(args, issues);
+    if (args[0] === "issue" && args[1] === "create") issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }], author: APP, state: "OPEN" });
+    return "";
+  };
+  assert.deepEqual([raise(gh), raise(gh), raise(gh)], ["created", "unchanged", "unchanged"]);
+  assert.equal(issues.length, 1);
+  // The fake itself is honest about what a lookup that finds nothing means.
+  assert.equal(listIssues(["issue", "list", "--state", "all", "--author", "app/graphrt-plugins-autoupdate"], issues), "[]", "the filter that does not work for an App");
+  assert.equal(JSON.parse(listIssues(["issue", "list", "--state", "all", "--search", 'author:app/graphrt-plugins-autoupdate "Automatic update: acme-crm 1.0.1" in:title'], issues)).length, 1, "the search qualifier that does");
+});
+
+test("B-1: another person's issues with the same title do not push the opener's own out of the list", () => {
+  const decoys = Array.from({ length: 40 }, (_, index) => issueOf({ number: 100 + index, author: { login: "mallory", is_bot: false }, state: "CLOSED" }));
+  const own = issueOf({ number: 7, body: "an older state" });
+  const { gh, writes } = issueGh([...decoys, own]);
+  assert.equal(raise(gh), "updated");
+  assert.deepEqual(writes, ["label create", "issue edit", "issue comment"]);
+});
+
+test("B-1: the lookup asks with the search qualifier of the author, not with `--author app/...`", () => {
   let asked = null;
   raise((args) => { if (args[0] === "issue" && args[1] === "list") asked = args; return args[0] === "issue" && args[1] === "list" ? "[]" : ""; });
-  assert.equal(asked[asked.indexOf("--author") + 1], "app/graphrt-plugins-autoupdate");
-  assert.ok(asked.includes("--state") && asked[asked.indexOf("--state") + 1] === "all");
+  assert.equal(asked.includes("--author"), false);
+  assert.match(asked[asked.indexOf("--search") + 1], /^author:app\/graphrt-plugins-autoupdate "Automatic update: acme-crm 1\.0\.1" in:title$/);
+  assert.equal(asked[asked.indexOf("--state") + 1], "all");
 });

@@ -189,9 +189,9 @@ export function raiseUpdateIssue(gh, { repository, entry, state, pullRequestUrl 
     `<!-- auto-update-fingerprint:${fingerprint} -->`,
   ].join("\n");
   // Found by its title, whatever its label is now, but only among the issues **the opener's own identity created** and that carry one of its two labels: an issue
-  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The server filter is
-  // only a first cut; the check below is the one that counts.
-  const own = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--author", AUTOUPDATE_APP_AUTHOR, "--search", `"${title}" in:title`, "--json", "number,title,body,labels,author,state", "--limit", "30"]) || "[]")
+  // of the same title that anyone else made (and closed, or edited) is not the opener's, is never written to, and never mutes the alert. The search qualifier
+  // `author:app/<slug>` is the server's first cut (`--author app/<slug>` finds nothing for an App: measured with gh 2.104.0); the check below is the one that counts.
+  const own = JSON.parse(gh(["issue", "list", "-R", repository, "--state", "all", "--search", `author:${AUTOUPDATE_APP_AUTHOR} "${title}" in:title`, "--json", "number,title,body,labels,author,state", "--limit", "30"]) || "[]")
     .filter((issue) => issue.title === title && issue.author?.is_bot === true && issue.author?.login === AUTOUPDATE_APP_AUTHOR
       && (issue.labels ?? []).some((item) => item?.name === PUBLISHED_LABEL || item?.name === ALERT_LABEL));
   const open = own.filter((issue) => issue.state === "OPEN");

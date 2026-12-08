@@ -40,14 +40,18 @@ every older version; both are read and verified with the committed keys; a refer
 local build, so it still works. Clients check the sha256 of the signed statement when they download, so an asset replaced *after* signing fails at the client; F1 closes
 the window *before* signing.
 
-**The follow-up of F1 (a separate pull request) is a prerequisite for setting either switch to `1`:** the catalog is never signed or uploaded when it would lose a
-plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank of the same run still reaches the head, and a platform tarball is signed
-by the name of its asset. **Until it is merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated release App as the only bypass
-actor of a tag ruleset, moves a Contents-write App into the key job; not recommended.)
+**PR 218 (the follow-up of F1, in the merge queue when this was written) and a second follow-up are prerequisites for setting either switch to `1`.**
+PR 218: the catalog is never signed or uploaded when it would lose a plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank of the
+same run still reaches the head, and a platform tarball is signed by the name of its asset. The second follow-up (a pull request after 218, from the second review of
+218) closes what is left: **N-1** (a skill or community plugin whose release was refused is still counted as "skipped on purpose" and can drop out of the catalog without
+the stop), **S-1** (the version a refused plugin falls back to comes from the signed head, not from a static catalog that can be replayed) and the pagination of the tag
+listing that tells a first run from a deleted catalog. **Until both are merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated
+release App as the only bypass actor of a tag ruleset, moves a Contents-write App into the key job; not recommended.)
 
 ## A publish that stops is the symptom of a tampered release
 
-The `Publish` step of `release.yml` ends with exit code **3** (a release was refused: its tarball was never signed and is not this run's build) or **4** (the catalog would
+This is what the release job does **once PR 218 is merged** (before it, the code stops with exit 1 in the case of exit 4 below, and a yank of the same run is not
+guaranteed to reach the head). The `Publish` step of `release.yml` ends with exit code **3** (a release was refused: its tarball was never signed and is not this run's build) or **4** (the catalog would
 have lost a plugin or skill that the signed catalog lists). The run is **red** on purpose, with an error annotation that names the plugin. What happens meanwhile:
 
 - Exit 3: everything else was released; the marketplace is told; the plugin stays at its last signed version.
@@ -63,8 +67,9 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
    signed, is the incident: note who made it (the repository audit log, Settings, Audit log), and revoke what that identity can write.
 3. **Delete the hostile release and its tag** (`gh release delete <plugin>-v<version> --cleanup-tag`) when it is for a version that was never signed. For a signed version whose
    asset was replaced, upload the signed tarball back (its sha256 is in the signed `index-v2.json` or in the statement
-   `https://plugins.graphrt.com/v1/plugins/<plugin>/<version>`; an installed copy or an earlier `dist` has the file) and check its sha256, or delete the release and let the
-   next run build it again when the plugin is built from this repository at that version.
+   `https://plugins.graphrt.com/v1/plugins/<plugin>/<version>`; an installed copy or an earlier `dist` has the file) and check its sha256. Or delete the release and let the
+   next run build it again, **only if the new build has the same sha256 as the signed one** (build it first and compare: a statement of a published name and version
+   cannot change its sha256, and the next publish would refuse a build that differs).
 4. Run `release.yml` again with `workflow_dispatch` on `main`. It must end green; if the same plugin is named again, the release is still not the signed one.
 
 ## The steps
@@ -85,14 +90,17 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`.** Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
    Unset or `0` turns it off again.
 
-**3. Before any App** (both paths): F1 (merged) **and its follow-up** merged. Check that the follow-up is in `main` before step 4.
+**3. Before any App** (both paths): F1 (PR 217, merged), PR 218 **and the second follow-up (N-1, S-1, tag pagination)** merged. Check that all three are in `main` before step 4.
 
 **4. Version-only update, `1`** (after step 3 and the plan's section 6):
 1. **The GitHub App `graphrt-plugins-autoupdate`** (the exact name: the opener recognises its pull requests and its issues by the login `app/graphrt-plugins-autoupdate`,
    and counts the daily limit and sweeps the stale pull requests by it). **Create the App first, with exactly that name, before anything else of this step: the
-   name is a global slug that anyone can register while nobody has.** Then check, and do not rename the App afterwards:
-   `gh api apps/graphrt-plugins-autoupdate --jq .slug` must print `graphrt-plugins-autoupdate` (a 404 means the App is not public or is not yours: look again; a different slug
-   means the name was taken, and every limit and sweep would silently stop applying). Settings, Developer settings, GitHub Apps, New. Webhook off, installable only on this account. Repository permissions: **Contents: Read and write**,
+   name is a global slug that anyone can register while nobody has.** Create it (Settings, Developer settings, GitHub Apps, New), then check the slug, and do not rename the
+   App afterwards. The App is installable only on this account, so it is **private** and `gh api apps/graphrt-plugins-autoupdate` answers 404 even when everything is right:
+   do not use it. Check instead that `https://github.com/settings/apps/graphrt-plugins-autoupdate` opens the page of your App (the slug is the last part of that URL; it is
+   a 404 for anyone else's App), and, once the App has opened its first pull request, `gh pr view <number> --json author --jq .author.login` must print
+   `app/graphrt-plugins-autoupdate`. A different login means the name was taken or changed, and then every limit, sweep and issue lookup would silently stop applying.
+   Settings of the App: webhook off, installable only on this account. Repository permissions: **Contents: Read and write**,
    **Pull requests: Read and write**, **Issues: Read and write**, Metadata: Read; **everything else No access** (no Workflows, Actions, Administration,
    Secrets, Environments, Checks); no organisation permissions, no events. Install on `Graphrt/graphrt-plugins` only; generate a private key.
 2. In the environment `marketplace-auto-update`: the variable `AUTOUPDATE_APP_CLIENT_ID` and the secret `AUTOUPDATE_APP_PRIVATE_KEY`.
@@ -116,5 +124,5 @@ a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can r
 
 ## The order, in one line
 
-0.1 (done) → F1 (merged) and its follow-up merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
+0.1 (done) → F1 (merged), PR 218 and the second follow-up merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
 follows when its opener exists.
