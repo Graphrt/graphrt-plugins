@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createDirectoryStore } from "../lib/marketplace-publish.mjs";
-import { evaluateScanGate, loadBaselineRecord } from "../lib/scan-gate.mjs";
+import { evaluateScanGate } from "../lib/scan-gate.mjs";
 import { sha256Hex } from "../lib/plugin-package.mjs";
 import { createTarGz } from "../lib/tar-archive.mjs";
 import { SUBMISSION_ID, file, finding, scanRecord } from "./support/scan-records.mjs";
@@ -64,19 +64,36 @@ test("a block verdict is not opened and is marked as a rejection, whatever the v
   setup(({ store, work, submission }) => assert.match(evaluateScanGate(store, submission, work).problem, /milder/), { record: milder });
 });
 
-test("an incomplete record is not opened: failure, a layer that did not run, a stale feed, a scan that did not read everything", () => {
+test("an incomplete scan still opens for a person, with the reasons as fixed sentences", () => {
   const base = () => scanRecord({ sha256: ARCHIVE_SHA, files: [file("a.mjs")] });
   const cases = [
-    ["failure", { ...base(), failure: "timeout" }],
-    ["layer", { ...base(), layers: { clamav: true, yara: false, osv: true } }],
-    ["stale feed", { ...base(), feeds: [{ name: "clamav", stale: true }] }],
-    ["no feeds", { ...base(), feeds: [] }],
-    ["incomplete report", (() => { const record = base(); record.report.complete = false; return record; })()],
+    ["failure", { ...base(), failure: "timeout: ![x](https://evil.example)" }, /failed/],
+    ["layer", { ...base(), layers: { clamav: true, yara: false, osv: true } }, /layer/],
+    ["no layers", (() => { const record = base(); delete record.layers; return record; })(), /layer/],
+    ["stale feed", { ...base(), feeds: [{ name: "clamav", stale: true }] }, /feed/],
+    ["no feeds", { ...base(), feeds: undefined }, /feed/],
+    ["incomplete report", (() => { const record = base(); record.report.complete = false; return record; })(), /whole archive/],
+  ];
+  for (const [name, record, reason] of cases) {
+    setup(({ store, work, submission }) => {
+      const gate = evaluateScanGate(store, submission, work);
+      assert.equal(gate.ok, true, name);
+      assert.match(gate.incomplete.join(" "), reason, name);
+      assert.ok(!gate.incomplete.join(" ").includes("evil.example"), "text of the record is not repeated");
+    }, { record });
+  }
+  setup(({ store, work, submission }) => assert.deepEqual(evaluateScanGate(store, submission, work).incomplete, []));
+});
+
+test("a record that cannot be read is not opened", () => {
+  const base = () => scanRecord({ sha256: ARCHIVE_SHA, files: [file("a.mjs")] });
+  const cases = [
     ["no report", (() => { const record = base(); delete record.report; return record; })()],
     ["unknown schema", { ...base(), schema: "graphrt.scan/2" }],
     ["unknown verdict", (() => { const record = base(); record.report.verdict = "pass"; return record; })()],
     ["finding not well formed", (() => { const record = base(); record.report.findings = [{ code: 1 }]; return record; })()],
     ["files not well formed", (() => { const record = base(); record.report.files = [{ path: "a", sha256: "nope" }]; return record; })()],
+    ["not an object", []],
   ];
   for (const [name, record] of cases) {
     setup(({ store, work, submission }) => assert.equal(evaluateScanGate(store, submission, work).ok, false, name), { record });
@@ -125,19 +142,4 @@ test("a record that is not JSON is not opened", () => {
 
 test("a record without per-file data still passes the gate (the report says what it cannot show)", () => {
   setup(({ store, work, submission }) => assert.equal(evaluateScanGate(store, submission, work).ok, true), { record: scanRecord({ sha256: ARCHIVE_SHA }) });
-});
-
-test("the baseline is the record of the registry entry's sha256, and any problem is a reason, not a failure", () => {
-  const baseSha = "a".repeat(64);
-  setup(({ store, work, put }) => {
-    assert.deepEqual(loadBaselineRecord(store, undefined, work), { none: true });
-    assert.match(loadBaselineRecord(store, { tag: "v1.0.0" }, work).problem, /no archive sha256/);
-    assert.match(loadBaselineRecord(store, { tag: "v1.0.0", tarball_sha256: baseSha }, work).problem, /no scan record/);
-    put(`publish/scans/${baseSha}.json`, JSON.stringify(scanRecord({ sha256: baseSha, version: "1.0.0", files: [file("a")] })));
-    const found = loadBaselineRecord(store, { tag: "v1.0.0", tarball_sha256: baseSha }, work);
-    assert.equal(found.version, "1.0.0");
-    assert.ok(found.record);
-    put(`publish/scans/${baseSha}.json`, JSON.stringify(scanRecord({ sha256: "b".repeat(64), files: [file("a")] })));
-    assert.match(loadBaselineRecord(store, { tag: "v1.0.0", tarball_sha256: baseSha }, work).problem, /cannot be used/);
-  });
 });

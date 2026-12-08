@@ -1,32 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { compareWithEngine } from "../lib/scan-compare.mjs";
-import { VERSION_BUMP_LABEL, diffFiles, inert, normalizeComparison, renderScanReport, versionBumpOnly } from "../lib/scan-report.mjs";
+import { baselineOf, normalizeComparison, readComparison } from "../lib/scan-compare.mjs";
+import { VERSION_BUMP_LABEL, inert, renderScanReport, versionBumpOnly } from "../lib/scan-report.mjs";
 import { reviewPullRequest } from "../lib/marketplace-submissions.mjs";
-import { file, finding, scanRecord, sha } from "./support/scan-records.mjs";
+import { file, finding, scanRecord } from "./support/scan-records.mjs";
 
 const NEW = "1".repeat(64);
 const OLD = "2".repeat(64);
 const MANIFEST = "graphrt-plugin.json";
+const BASELINE = { version: "1.0.0", sha256: OLD };
 
-const baseFiles = () => [file(MANIFEST, "m1"), file("package.json", "p1"), file("plugin.mjs", "code"), file("README.md", "doc")];
-const bumpedFiles = () => [file(MANIFEST, "m2"), file("package.json", "p2"), file("plugin.mjs", "code"), file("README.md", "doc")];
-const eligible = (extra = {}) => normalizeComparison({ eligible: true, reasons: [], inherited: ["plugin.mjs", "README.md"], changed: [MANIFEST, "package.json"], new_files: [], removed: [], added: [], ...extra });
+const comparisonOf = (extra = {}) => normalizeComparison({
+  schema: 1, eligible: true, reasons: [], inherited: ["plugin.mjs", "README.md"], version_only: [MANIFEST, "package.json"], changed: [], new_files: [], removed: [],
+  findings_new: [], findings_inherited: [], added: [], ...extra,
+});
 
-function update({ files = bumpedFiles(), findings = [], baseFindings = [], added = [], comparison = eligible(), baseFilesList = baseFiles() } = {}) {
-  const record = scanRecord({ sha256: NEW, version: "1.1.0", files, findings, added });
-  const baselineRecord = scanRecord({ sha256: OLD, version: "1.0.0", files: baseFilesList, findings: baseFindings });
-  return { record, baselineRecord, baselineVersion: "1.0.0", comparison };
+function recordOf({ findings = [], added = [], files = [file(MANIFEST, "m")], overrides = {} } = {}) {
+  return scanRecord({ sha256: NEW, version: "1.1.0", files, findings, added, ...overrides });
 }
 
 test("a first submission shows what the plugin can do and all findings as new, with the verdict on the first lines", () => {
-  const record = scanRecord({ sha256: NEW, files: baseFiles(), findings: [finding("code.exec", "review", "plugin.mjs", 12, "spawns a program"), finding("code.stdout", "info", "plugin.mjs", 2)], baselineCompared: false });
+  const record = recordOf({ findings: [finding("code.exec", "review", "plugin.mjs", 12, "spawns a program"), finding("code.stdout", "info", "plugin.mjs", 2)] });
   const { markdown, labels } = renderScanReport({ record });
   assert.match(markdown, /^## Scan report\n\n\*\*Verdict: review\*\* · `First submission of this plugin`/);
-  assert.match(markdown, /### What it can do/);
   assert.match(markdown, /Declared: network true, secrets false, env `ACME_TOKEN`/);
   assert.match(markdown, /Domains named: `acme\.example`/);
   assert.match(markdown, /Direct dependencies: `zod`/);
@@ -36,92 +32,82 @@ test("a first submission shows what the plugin can do and all findings as new, w
   assert.deepEqual(labels, []);
 });
 
-test("an update shows only what was added, the files that differ with their new findings, and inherited findings closed", () => {
-  const files = [file(MANIFEST, "m1"), file("package.json", "p1"), file("plugin.mjs", "code2"), file("README.md", "doc"), file("lib/new.mjs", "n")];
-  const baseFindings = [finding("code.env_enum", "review", "README.md", 1, "old finding in an unchanged file"), finding("code.exec", "review", "plugin.mjs", 5, "spawns a program")];
-  const findings = [
-    finding("code.env_enum", "review", "README.md", 1, "old finding in an unchanged file"),
-    finding("code.exec", "review", "plugin.mjs", 9, "spawns a program"),
-    finding("code.net_raw", "review", "plugin.mjs", 20, "opens a raw socket"),
-    finding("code.eval", "review", "lib/new.mjs", 3, "evaluates code"),
-    finding("perm.undeclared_network", "review", null, null, "the manifest says no network"),
-  ];
-  const added = [{ group: "observed", item: "net.raw" }, { group: "domain", item: "evil.example" }, { group: "command", item: "ffmpeg" }, { group: "dependency", item: "left-pad" }];
-  const input = update({ files, findings, baseFindings, added, comparison: null });
-  const { markdown, labels } = renderScanReport(input);
-  assert.match(markdown, /`Update from 1\.0\.0 to 1\.1\.0`/);
-  assert.match(markdown, /### Added since `1\.0\.0`\n\n- Capabilities: `net\.raw`\n- Domains: `evil\.example`\n- Commands: `ffmpeg`\n- Dependencies: `left-pad`/);
-  assert.match(markdown, /### Files that differ \(1 changed, 1 new, 0 removed, 3 unchanged\)/);
-  assert.match(markdown, /- changed `plugin\.mjs`\n {2}- \*\*review\*\* `code\.net_raw`, line 20: `opens a raw socket`/);
-  assert.match(markdown, /- new `lib\/new\.mjs`\n {2}- \*\*review\*\* `code\.eval`, line 3/);
-  assert.match(markdown, /### New findings that are not about one file[\s\S]*perm\.undeclared_network/);
-  // `code.exec` moved from line 5 to 9 in a changed file: same code and message, so it is inherited, not new.
-  const [visible, closed] = markdown.split("<details>");
-  assert.doesNotMatch(visible, /code\.exec`, line 9/);
-  assert.match(closed, /2 findings inherited/);
-  assert.match(closed, /code\.env_enum/);
-  assert.match(closed, /code\.exec/);
+test("an incomplete scan has a banner at the very top with the reasons, and never a label", () => {
+  const incomplete = ["the scan failed before it finished", "a feed the scan depends on was stale or missing"];
+  const { markdown, labels } = renderScanReport({ record: recordOf(), incomplete, baseline: BASELINE, comparison: comparisonOf() });
+  assert.match(markdown, /^## Scan report\n\n> \*\*The scan is incomplete, so a person has to read everything\.\*\* the scan failed before it finished; a feed/);
   assert.deepEqual(labels, []);
 });
 
-test("a removed file is listed and has no findings", () => {
-  const input = update({ files: bumpedFiles().slice(0, 3), comparison: null });
-  assert.match(renderScanReport(input).markdown, /- removed `README\.md`/);
+test("an update shows what was added, the files that differ with their new findings, and inherited findings closed", () => {
+  const comparison = comparisonOf({
+    eligible: false, reasons: ["x"], version_only: [MANIFEST], changed: ["plugin.mjs"], new_files: ["lib/new.mjs"], inherited: ["README.md"],
+    added: [{ group: "observed", item: "net.raw" }, { group: "domain", item: "evil.example" }, { group: "command", item: "ffmpeg" }, { group: "dependency", item: "left-pad" }],
+    findings_new: [
+      { path: "plugin.mjs", findings: [finding("code.net_raw", "review", "plugin.mjs", 20, "opens a raw socket")] },
+      { path: "lib/new.mjs", findings: [finding("code.eval", "review", "lib/new.mjs", 3, "evaluates code")] },
+      { path: null, findings: [finding("perm.undeclared_network", "review", null, null, "the manifest says no network")] },
+    ],
+    findings_inherited: [{ path: "README.md", findings: [finding("code.env_enum", "review", "README.md", 1, "old finding")] }],
+  });
+  const { markdown, labels } = renderScanReport({ record: recordOf(), baseline: BASELINE, comparison });
+  assert.match(markdown, /`Update from 1\.0\.0 to 1\.1\.0`/);
+  assert.match(markdown, /### Added since `1\.0\.0`\n\n- Capabilities: `net\.raw`\n- Domains: `evil\.example`\n- Commands: `ffmpeg`\n- Dependencies: `left-pad`/);
+  assert.match(markdown, /### Files that differ \(1 changed, 1 new, 0 removed, 1 with a new version number only, 1 identical\)/);
+  assert.match(markdown, /- changed `plugin\.mjs`\n {2}- \*\*review\*\* `code\.net_raw`, line 20: `opens a raw socket`/);
+  assert.match(markdown, /- new `lib\/new\.mjs`\n {2}- \*\*review\*\* `code\.eval`, line 3/);
+  assert.match(markdown, /- version number only: `graphrt-plugin\.json`/);
+  assert.match(markdown, /not about one file[\s\S]*perm\.undeclared_network/);
+  const [visible, closed] = markdown.split("<details>");
+  assert.doesNotMatch(visible, /code\.env_enum/);
+  assert.match(closed, /1 finding inherited[\s\S]*code\.env_enum/);
+  assert.deepEqual(labels, []);
+});
+
+test("a removed file is listed", () => {
+  assert.match(renderScanReport({ record: recordOf(), baseline: BASELINE, comparison: comparisonOf({ eligible: false, removed: ["README.md"] }) }).markdown, /- removed `README\.md`/);
 });
 
 test("nothing added is said in one line", () => {
-  assert.match(renderScanReport(update()).markdown, /### Added since `1\.0\.0`\n\nNothing: no new capability, domain, program or dependency\./);
+  assert.match(renderScanReport({ record: recordOf(), baseline: BASELINE, comparison: comparisonOf() }).markdown, /### Added since `1\.0\.0`\n\nNothing: no new capability, domain, program or dependency\./);
 });
 
-test("a version bump the check accepts is labelled, and says it is still a draft for a person", () => {
-  const { markdown, labels } = renderScanReport(update());
+test("a version bump the scanner's comparison accepts is labelled, and says it is still a draft for a person", () => {
+  const { markdown, labels } = renderScanReport({ record: recordOf(), baseline: BASELINE, comparison: comparisonOf() });
   assert.deepEqual(labels, [VERSION_BUMP_LABEL]);
   assert.match(markdown, /> \*\*Version bump only\.\*\*[\s\S]*still a draft for a person to merge; nothing publishes it by itself/);
 });
 
-test("no label unless every condition holds: eligible, per-file data, no growth, only manifest and package.json, lists agree", () => {
+test("no label unless every condition holds", () => {
   const no = (input, why) => {
     const result = versionBumpOnly(input);
     assert.equal(result.versionOnly, false);
     assert.match(result.why, why);
-    assert.deepEqual(renderScanReport(input).labels, []);
+    assert.deepEqual(renderScanReport({ baseline: BASELINE, ...input }).labels, []);
   };
-  no(update({ comparison: null }), /not run/);
-  no(update({ comparison: normalizeComparison({ eligible: false, reasons: ["x"] }) }), /does not accept/);
-  // The check says eligible but a source file changed: code is read by a person (decision of 2026-12-08).
-  const codeChanged = bumpedFiles();
-  codeChanged[2] = file("plugin.mjs", "other code");
-  no(update({ files: codeChanged, comparison: eligible({ changed: [MANIFEST, "package.json", "plugin.mjs"] }) }), /other than the manifest/);
-  no(update({ files: [...bumpedFiles(), file("extra.mjs")], comparison: eligible() }), /added or removed/);
-  no(update({ files: bumpedFiles().slice(0, 3), comparison: eligible() }), /added or removed/);
-  no(update({ added: [{ group: "domain", item: "x.example" }] }), /adds capabilities/);
-  no(update({ comparison: eligible({ added: [{ group: "domain", item: "x.example" }] }) }), /adds capabilities/);
-  no(update({ comparison: eligible({ changed: [MANIFEST] }) }), /disagree/);
-  no(update({ comparison: eligible({ new_files: ["extra.mjs"] }) }), /disagree/);
-  no({ ...update(), baselineRecord: scanRecord({ sha256: OLD }) }, /per-file/);
-  const unchanged = update({ files: baseFiles() });
-  no(unchanged, /other than the manifest/);
-  // Eligible and still not labelled: the report says why, once.
-  assert.match(renderScanReport(update({ files: codeChanged, comparison: eligible({ changed: [MANIFEST, "package.json", "plugin.mjs"] }) })).markdown, /accepts this update, but it is not labelled a version bump: files other than/);
+  const record = recordOf();
+  no({ record, comparison: null }, /no comparison/);
+  no({ record, comparison: comparisonOf({ eligible: false, reasons: ["x"] }) }, /does not accept/);
+  no({ record, comparison: comparisonOf({ reasons: ["x"] }) }, /does not accept/);
+  no({ record, comparison: comparisonOf({ changed: ["plugin.mjs"] }) }, /files other than the version/);
+  no({ record, comparison: comparisonOf({ new_files: ["x.mjs"] }) }, /files other than the version/);
+  no({ record, comparison: comparisonOf({ removed: ["x.mjs"] }) }, /files other than the version/);
+  no({ record, comparison: comparisonOf({ added: [{ group: "domain", item: "x.example" }] }) }, /adds capabilities/);
+  no({ record: recordOf({ added: [{ group: "domain", item: "x.example" }] }), comparison: comparisonOf() }, /adds capabilities/);
+  no({ record, comparison: comparisonOf({ version_only: ["package.json"] }) }, /manifest's version did not change/);
+  no({ record, comparison: comparisonOf(), incomplete: ["the scan did not read the whole archive"] }, /incomplete/);
+  // Eligible in the engine's sense is not enough to be labelled when the lists say a file changed.
+  const rendered = renderScanReport({ record, baseline: BASELINE, comparison: comparisonOf({ changed: ["plugin.mjs"] }) });
+  assert.doesNotMatch(rendered.markdown, /Version bump only/);
 });
 
-test("a record without per-file data says so and lists the findings without claiming what changed", () => {
-  const record = scanRecord({ sha256: NEW, findings: [finding("code.exec", "review", "plugin.mjs", 4)] });
-  const baselineRecord = scanRecord({ sha256: OLD, files: baseFiles() });
-  const { markdown, labels } = renderScanReport({ record, baselineRecord, baselineVersion: "1.0.0", comparison: eligible() });
-  assert.match(markdown, /Which files changed is not shown: the scan records do not hold the per-file data/);
+test("without a comparison in the record the report has no per-file section and no label", () => {
+  const record = recordOf({ findings: [finding("code.exec", "review", "plugin.mjs", 4)] });
+  const { markdown, labels } = renderScanReport({ record, baseline: BASELINE });
+  assert.match(markdown, /Which files changed is not shown: the scan record has no comparison/);
   assert.match(markdown, /code\.exec/);
-  assert.equal(diffFiles(record, baselineRecord), null);
+  assert.doesNotMatch(markdown, /Files that differ/);
   assert.deepEqual(labels, []);
-});
-
-test("a published version without a scan record is said, and the capabilities are shown instead of what was added", () => {
-  const record = scanRecord({ sha256: NEW, files: baseFiles(), baselineCompared: false });
-  const { markdown } = renderScanReport({ record, baselineVersion: "1.0.0", baselineProblem: "the last published version has no scan record (it was published before the scan existed)" });
-  assert.match(markdown, /did not compare with the published version/);
-  assert.match(markdown, /published before the scan existed/);
-  assert.match(markdown, /Declared: network true/);
-  assert.doesNotMatch(markdown, /Added since/);
 });
 
 const HOSTILE_PATHS = [
@@ -141,20 +127,30 @@ const HOSTILE_PATHS = [
 
 test("hostile file names, messages and capability names are inert: one code span each, no live markdown, mention, link or newline", () => {
   const findings = HOSTILE_PATHS.map((path, index) => finding(index % 2 ? "code.eval" : "code.exec", "review", path, index + 1, `message ${HOSTILE_PATHS[(index + 3) % HOSTILE_PATHS.length]}`));
-  const files = [...bumpedFiles().slice(0, 2), ...HOSTILE_PATHS.map((path) => file(path, path))];
-  const baselineRecord = scanRecord({ sha256: OLD, files: baseFiles() });
-  const record = scanRecord({ sha256: NEW, files, findings, added: HOSTILE_PATHS.map((item) => ({ group: "domain", item })) });
+  const record = recordOf({ findings, added: HOSTILE_PATHS.map((item) => ({ group: "domain", item })) });
   record.report.capabilities.domains = HOSTILE_PATHS;
-  const { markdown } = renderScanReport({ record, baselineRecord, baselineVersion: "1.0.0", comparison: null });
-  // Whatever of an archive appears is inside a code span: remove every code span and none of the hostile text is left.
-  const withoutSpans = stripCodeSpans(markdown);
-  for (const needle of ["evil.example", "@owner", "Graphrt/maintainers", "#1", "curl", "secrets.", "injected heading", "onerror", "approved", "fence break", "\u202e", "\u200b", "xxxxx"]) {
-    assert.ok(!withoutSpans.includes(needle), `${JSON.stringify(needle)} is outside a code span`);
+  const comparison = comparisonOf({
+    eligible: false, changed: HOSTILE_PATHS, new_files: HOSTILE_PATHS, removed: HOSTILE_PATHS, version_only: HOSTILE_PATHS, inherited: HOSTILE_PATHS,
+    added: HOSTILE_PATHS.map((item) => ({ group: "domain", item })),
+    findings_new: HOSTILE_PATHS.map((path, index) => ({ path, findings: [finding("code.eval", "review", path, index + 1, `message ${HOSTILE_PATHS[(index + 5) % HOSTILE_PATHS.length]}`)] })),
+    findings_inherited: [{ path: null, findings }],
+  });
+  const reports = [
+    renderScanReport({ record }).markdown,
+    renderScanReport({ record, baseline: BASELINE, comparison }).markdown,
+    renderScanReport({ record, baseline: BASELINE }).markdown,
+    renderScanReport({ record, incomplete: ["the scan failed before it finished"], baseline: BASELINE, comparison }).markdown,
+  ];
+  for (const markdown of reports) {
+    // Whatever of an archive appears is inside a code span: remove every code span and none of the hostile text is left.
+    const withoutSpans = stripCodeSpans(markdown);
+    for (const needle of ["evil.example", "@owner", "Graphrt/maintainers", "#1", "curl", "secrets.", "injected heading", "onerror", "approved", "fence break", "\u202e", "\u200b", "xxxxx"]) {
+      assert.ok(!withoutSpans.includes(needle), `${JSON.stringify(needle)} is outside a code span`);
+    }
+    for (const line of markdown.split("\n")) assert.doesNotMatch(line, /^#{1,6} (?!Scan report|What it can do|Added since|Files that differ|New findings|Findings)/);
+    assert.ok(!/[\u202a-\u202e\u200b-\u200f\u2060-\u206f]/u.test(markdown));
+    assert.ok(markdown.length < 45_100);
   }
-  // No line of the report starts with something an archive chose.
-  for (const line of markdown.split("\n")) assert.doesNotMatch(line, /^#{1,6} (?!Scan report|What it can do|Added since|Files that differ|New findings|Findings)/);
-  assert.ok(!/[\u202a-\u202e\u200b-\u200f\u2060-\u206f]/u.test(markdown));
-  assert.ok(markdown.length < 45_100);
 });
 
 test("inert: fences are longer than any backtick run in the text, newlines and controls are gone, long text is cut", () => {
@@ -169,53 +165,40 @@ test("inert: fences are longer than any backtick run in the text, newlines and c
 });
 
 test("a long report is cut and says so", () => {
-  const findings = Array.from({ length: 2000 }, (_, index) => finding("code.exec", "review", `f${index}.mjs`, 1, "m".repeat(150)));
-  const files = [...bumpedFiles(), ...findings.map((entry) => file(entry.file))];
-  const { markdown } = renderScanReport({ ...update({ files, findings, comparison: null }) });
+  const many = Array.from({ length: 2000 }, (_, index) => finding("code.exec", "review", `f${index}.mjs`, 1, "m".repeat(150)));
+  const comparison = comparisonOf({ eligible: false, changed: many.map((entry) => entry.file), findings_new: many.map((entry) => ({ path: entry.file, findings: [entry] })) });
+  const { markdown } = renderScanReport({ record: recordOf({ findings: many }), baseline: BASELINE, comparison });
   assert.ok(markdown.length <= 46_000);
   assert.match(markdown, /and \d+ more/);
 });
 
 test("the pull request body carries the report under its first line and before the checklist", () => {
-  const { markdown } = renderScanReport(update());
+  const { markdown } = renderScanReport({ record: recordOf(), baseline: BASELINE, comparison: comparisonOf() });
   const body = reviewPullRequest({ id: "20261208-0123456789ab", name: "acme-crm", version: "1.1.0", publisher: "acme", sha256: NEW, size_bytes: 10 }, { display_name: "Acme", status: "approved" }, { files: ["a"], sourceBytes: 1, manifest: {} }, markdown).body;
   assert.ok(body.indexOf("## Scan report") > body.indexOf("Marketplace submission"));
   assert.ok(body.indexOf("## Scan report") < body.indexOf("Review (docs/community-plugins.md"));
 });
 
-test("the comparison is only trusted in a known shape", () => {
-  assert.equal(normalizeComparison({ eligible: "yes" }), null);
-  assert.equal(normalizeComparison(null), null);
+test("the comparison is read from the scan record only when it is about the registry's last published version, and is tolerant of what is missing", () => {
+  const comparison = { schema: 1, eligible: true, version_only: [MANIFEST] };
+  const nested = recordOf({ overrides: { compare: { approved_sha256: OLD, comparison } } });
+  assert.equal(readComparison(nested, OLD).eligible, true);
+  assert.deepEqual(readComparison(nested, OLD).findings_new, [], "fields that are not there are empty");
+  const flat = recordOf({ overrides: { compare: { baseline_sha256: OLD, ...comparison } } });
+  assert.equal(readComparison(flat, OLD).eligible, true);
+  assert.equal(readComparison(nested, "3".repeat(64)), null, "another version than the registry's");
+  assert.equal(readComparison(recordOf(), OLD), null, "no compare section");
+  assert.equal(readComparison(nested, "not a sha"), null);
+  assert.equal(readComparison(recordOf({ overrides: { compare: { approved_sha256: OLD, comparison: { eligible: "yes" } } } }), OLD), null);
+  assert.equal(readComparison(recordOf({ overrides: { compare: { approved_sha256: OLD, comparison: { eligible: true, schema: 2 } } } }), OLD), null);
   assert.equal(normalizeComparison({ eligible: true, changed: "a" }), null);
-  assert.deepEqual(normalizeComparison({ eligible: true, changed: ["a", 1] }).changed, ["a"]);
+  assert.deepEqual(normalizeComparison({ eligible: true, changed: ["a", 1], findings_new: [{ path: "a", findings: [{ code: 1 }, finding("x.y", "review", "a", 2)] }] }).findings_new[0].findings.length, 1);
 });
 
-test("compareWithEngine passes paths and a sha256 without a shell, and no answer is never eligible", () => {
-  const dir = mkdtempSync(join(tmpdir(), "scan-compare-"));
-  try {
-    const { record, baselineRecord } = update();
-    const calls = [];
-    const run = (program, args, options) => {
-      calls.push({ program, args, options });
-      assert.equal(JSON.parse(readFileSync(args[1], "utf8")).sha256, OLD);
-      assert.equal(JSON.parse(readFileSync(args[5], "utf8")).sha256, NEW);
-      return { status: 0, stdout: JSON.stringify({ eligible: true, reasons: [], changed: [MANIFEST, "package.json"] }) };
-    };
-    const answer = compareWithEngine({ program: "/opt/compare", baselineRecord, baselineSha256: OLD, record, workDirectory: dir, run });
-    assert.equal(answer.eligible, true);
-    assert.equal(calls[0].options.shell, undefined);
-    assert.deepEqual(calls[0].args.filter((_, index) => index % 2 === 0), ["--approved", "--approved-sha256", "--new"]);
-    const failing = (result) => compareWithEngine({ program: "/opt/compare", baselineRecord, baselineSha256: OLD, record, workDirectory: dir, run: () => result });
-    assert.equal(failing({ status: 1, stdout: "{}" }), null);
-    assert.equal(failing({ error: new Error("x") }), null);
-    assert.equal(failing({ status: 0, stdout: "not json" }), null);
-    assert.equal(failing({ status: 0, stdout: "{\"eligible\":1}" }), null);
-    assert.equal(compareWithEngine({ program: "", baselineRecord, baselineSha256: OLD, record, workDirectory: dir, run }), null);
-    assert.equal(compareWithEngine({ program: "/opt/compare", baselineRecord: null, baselineSha256: OLD, record, workDirectory: dir, run }), null);
-    assert.equal(compareWithEngine({ program: "/opt/compare", baselineRecord, baselineSha256: "; rm -rf /", record, workDirectory: dir, run }), null);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("the last published version comes from the registry entry", () => {
+  assert.equal(baselineOf(undefined), null);
+  assert.deepEqual(baselineOf({ tag: "v1.0.0", tarball_sha256: OLD }), { version: "1.0.0", sha256: OLD });
+  assert.deepEqual(baselineOf({ tag: "1.0.0; rm -rf", tarball_sha256: "zz" }), { version: null, sha256: null });
 });
 
 /** Removes the code spans of a markdown text the way CommonMark closes them (a fence of n backticks ends at the next run of n). */

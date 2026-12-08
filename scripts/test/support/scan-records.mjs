@@ -8,7 +8,7 @@ export function file(path, content = path, extra = {}) {
   return { path, sha256: sha(content), bytes: content.length, class: "source", findings: [], ...extra };
 }
 
-export function scanRecord({ sha256, version = "1.1.0", files, findings = [], verdict, added = [], baselineCompared = true, overrides = {}, report = {} } = {}) {
+export function scanRecord({ sha256, version = "1.1.0", files, findings = [], verdict, added = [], baselineCompared = true, overrides = {}, report = {}, compare } = {}) {
   const worst = findings.some((finding) => finding.class === "block") ? "reject" : findings.some((finding) => finding.class === "review") ? "review" : "clean";
   return {
     schema: "graphrt.scan/1",
@@ -27,6 +27,7 @@ export function scanRecord({ sha256, version = "1.1.0", files, findings = [], ve
       baseline_compared: baselineCompared, permissions_added: added, stats: {},
       ...(files ? { files } : {}), ...report,
     },
+    ...(compare ? { compare } : {}),
     ...overrides,
   };
 }

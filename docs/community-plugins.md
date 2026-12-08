@@ -284,8 +284,9 @@ graphrt plugin publish --status
    request** of this repo: the source goes to `submissions/<name>/<version>/` and the entry to
    `community-plugins.json`. A source that cannot be built (`npm ci --omit=dev --ignore-scripts` needs a
    `package-lock.json` when there are dependencies) is rejected right away with the reason.
-   The submission has to have a complete scan record for the sha256 of its archive first (one that says the scan was
-   rejected or did not finish never opens a pull request), and the pull request body starts with the scan report: the
+   The submission has to have a readable scan record for the sha256 of its archive first (no record, an archive with
+   another sha256, or a rejection never opens a pull request; a scan that did not finish does, with a banner at the
+   top of the report), and the pull request body starts with the scan report: the
    verdict, whether it is a first submission or an update, what the update adds, the files that differ with their
    new findings, and the findings it inherits. An update that only raises the version number is labelled
    `version-bump-only`; every update that changes code is read by a maintainer (owner decision, 2026-12-08), and the
