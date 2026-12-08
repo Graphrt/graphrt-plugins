@@ -2,7 +2,8 @@
  * The tables a query reads: views over files (CSV, TSV, Parquet, JSON) and tables of rows passed in the
  * node config (the rows of `excel-csv.read`, a sheet, an API). Columns with personal data can be hashed
  * (`hash_columns`: a one-way MD5, still countable and joinable) or left out (`drop_columns`), so the SQL
- * never sees the raw values.
+ * never sees the raw values. `keep_columns` is the allowlist form: only the columns it names reach the SQL,
+ * so a file with many columns (a Parquet export) is read for what a query needs and nothing else.
  */
 import { invalidInput } from "./errors.mjs";
 import { resolveDataPath } from "./files.mjs";
@@ -48,7 +49,7 @@ function quoteString(text) {
  * Creates every table of the `tables` config on a connection.
  *
  * @param connection - DuckDB connection (DuckDBConnection)
- * @param tables - `{name: path | {path, format?, delimiter?, header?, optional?, columns?, hash_columns?, drop_columns?} | {rows, hash_columns?, drop_columns?}}` (object)
+ * @param tables - `{name: path | {path, format?, delimiter?, header?, optional?, columns?, keep_columns?, hash_columns?, drop_columns?} | {rows, keep_columns?, hash_columns?, drop_columns?}}` (object)
  * @param allowedDirectories - Real allowed directories (string[])
  * @returns `[{name, source}]` where source is "file", "rows" or "missing" (an optional file that is not there) (object[])
  * @throws PluginError kinds `invalid_input`, `not_found`
@@ -63,7 +64,12 @@ export async function createTables(connection, tables, allowedDirectories) {
     for (const key of ["header", "optional"]) {
       if (spec[key] !== undefined && typeof spec[key] !== "boolean") throw invalidInput(`\`tables.${name}.${key}\` must be true or false, got ${JSON.stringify(spec[key])}`);
     }
-    const columns = { hash: listOfNames(spec.hash_columns, `tables.${name}.hash_columns`), drop: listOfNames(spec.drop_columns, `tables.${name}.drop_columns`) };
+    const columns = {
+      hash: listOfNames(spec.hash_columns, `tables.${name}.hash_columns`),
+      drop: listOfNames(spec.drop_columns, `tables.${name}.drop_columns`),
+      keep: listOfNames(spec.keep_columns, `tables.${name}.keep_columns`),
+    };
+    checkKeptColumns(name, columns);
     if (spec.path !== undefined) {
       const path = await resolveOptionalPath(connection, spec, allowedDirectories, name);
       if (path === null) {
@@ -115,7 +121,20 @@ function listOfNames(value, parameterName) {
   return value;
 }
 
-function selectWithPrivacy(source, { hash, drop }) {
+// A kept column is neither dropped nor missing from the list when it is hashed: a hash of a column the SQL cannot see is a slip.
+function checkKeptColumns(name, { hash, drop, keep }) {
+  if (keep.length === 0) return;
+  const dropped = keep.filter((column) => drop.includes(column));
+  if (dropped.length > 0) throw invalidInput(`\`tables.${name}\`: ${dropped.join(", ")} is in both \`keep_columns\` and \`drop_columns\``);
+  const unseen = hash.filter((column) => !keep.includes(column));
+  if (unseen.length > 0) throw invalidInput(`\`tables.${name}.hash_columns\` names ${unseen.join(", ")}, which \`keep_columns\` does not keep`);
+}
+
+function selectWithPrivacy(source, { hash, drop, keep }) {
+  if (keep.length > 0) {
+    const kept = keep.map((column) => (hash.includes(column) ? `md5(CAST(${quoteIdentifier(column)} AS VARCHAR)) AS ${quoteIdentifier(column)}` : quoteIdentifier(column)));
+    return `SELECT ${kept.join(", ")} FROM ${source}`;
+  }
   const exclude = drop.length > 0 ? ` EXCLUDE (${drop.map(quoteIdentifier).join(", ")})` : "";
   const replace = hash.length > 0 ? ` REPLACE (${hash.map((column) => `md5(CAST(${quoteIdentifier(column)} AS VARCHAR)) AS ${quoteIdentifier(column)}`).join(", ")})` : "";
   return `SELECT *${exclude}${replace} FROM ${source}`;
