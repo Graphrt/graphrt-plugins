@@ -55,9 +55,14 @@ export function readSubmissionRecords(store, workDirectory) {
   store.download(SUBMISSION_RECORDS_PREFIX, downloaded, { only: "*.json" });
   const items = [];
   items.unreadable = [];
-  for (const name of readdirSync(downloaded).filter((entry) => entry.endsWith(".json")).sort()) {
-    const key = `${SUBMISSION_RECORDS_PREFIX}${name}`;
-    const first = checkedSubmission(key, readFileSync(join(downloaded, name)));
+  for (const entry of readdirSync(downloaded, { withFileTypes: true }).filter((dirent) => dirent.name.endsWith(".json")).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+    const key = `${SUBMISSION_RECORDS_PREFIX}${entry.name}`;
+    // A key like `x.json/inner.json` makes `x.json` a directory here: it is an object that is not a record, not a reason to stop.
+    if (!entry.isFile()) {
+      items.unreadable.push({ key, why: "the key has objects below it, it is not a record" });
+      continue;
+    }
+    const first = checkedSubmission(key, readFileSync(join(downloaded, entry.name)));
     if (first.why) {
       items.unreadable.push({ key, why: first.why });
       continue;

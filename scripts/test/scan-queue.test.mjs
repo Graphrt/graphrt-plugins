@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { createDirectoryStore } from "../lib/marketplace-publish.mjs";
 import { sha256Hex } from "../lib/plugin-package.mjs";
 import { createTarGz } from "../lib/tar-archive.mjs";
-import { clearTimeouts, isParked, moveQueueAlong, timeoutCount } from "../marketplace-submissions.mjs";
+import { CLEAN_UP_AND_SLACK_MS, JOB_TIMEOUT_MS, REBUILD_TIMEOUT_MS, ROUND_BUDGET_MS, STEPS_AROUND_THE_SCRIPT_MS, SUBMISSION_BUDGET_MS, WRITE_ALLOWANCE_MS, clearTimeouts, isParked, moveQueueAlong, timeoutCount } from "../marketplace-submissions.mjs";
 import { readSubmissionRecords } from "../lib/marketplace-submissions.mjs";
 import { SUBMISSION_ID, file, finding, scanRecord } from "./support/scan-records.mjs";
 
@@ -214,7 +214,7 @@ test("every command has a timeout, inside what is left of the submission's budge
   const tight = mixedQueue([{ id: IDS[0] }], { budgetMs: 5_000 });
   assert.ok(tight.options[tight.calls.findIndex((call) => call.startsWith("git checkout"))].timeoutMs <= 5_000);
   const none = mixedQueue([{ id: IDS[0] }, { id: IDS[1] }], { budgetMs: 0 });
-  assert.deepEqual(none.calls, ["git fetch -q"], "no command ran for a submission with no time");
+  assert.deepEqual(none.calls.filter((call) => !call.startsWith("git ls-remote")), ["git fetch -q"], "no command of the review ran for a submission with no time");
   assert.equal(none.failures, 2);
   assert.ok(none.logs.some((line) => /was skipped::the time budget of 0 minutes was used up/.test(line)));
 });
@@ -366,24 +366,66 @@ const timesOutAtCheckout = (command, args) => {
   return { status: 0, stdout: "", stderr: "" };
 };
 
-test("an outage is not counted against submissions: when every submission that was tried timed out, nothing is parked", () => {
+test("immediately counted: each submission that times out has its count written right after it, and an outage (GitHub does not answer) is counted against nobody", () => {
   const bucket = bucketWith([[IDS[0], {}], [IDS[1], {}], [IDS[2], {}]]);
   try {
-    for (let pass = 0; pass < 4; pass += 1) quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: timesOutAtCheckout, now: NOW }));
-    for (const id of IDS) assert.equal(bucket.read(id).queue_timeouts, undefined, "four passes, none counted");
-    // One that fails alone is counted: the others did not time out, so it is the submission.
-    let first = true;
-    const onlyFirst = (command, args) => {
-      if (command === "git" && args[0] === "checkout" && first) {
-        first = false;
-        throw new Error("git checkout did not finish in 120 seconds and was stopped");
+    // Each pass, all three time out while GitHub answers: every one is counted, three passes park all three.
+    for (let pass = 1; pass <= 3; pass += 1) {
+      quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: timesOutAtCheckout, now: NOW }));
+      for (const id of IDS) assert.equal(bucket.read(id).queue_timeouts, pass, `pass ${pass}`);
+    }
+    assert.match(bucket.read(IDS[0]).note, /3 runs in a row/);
+  } finally {
+    bucket.done();
+  }
+  const outage = bucketWith([[IDS[0], {}], [IDS[1], {}]]);
+  try {
+    const run = (command, args) => {
+      if (command === "git" && args[0] === "ls-remote") return { status: 128, stdout: "", stderr: "unable to access" };
+      return timesOutAtCheckout(command, args);
+    };
+    for (let pass = 0; pass < 4; pass += 1) quiet(() => moveQueueAlong(outage.store, { workDirectory: outage.work, run, now: NOW }));
+    for (const id of IDS.slice(0, 2)) assert.equal(outage.read(id).queue_timeouts, undefined, "four passes while GitHub does not answer, none counted");
+    const probeThrows = (command, args) => {
+      if (command === "git" && args[0] === "ls-remote") throw new Error("git ls-remote did not finish in 30 seconds and was stopped");
+      return timesOutAtCheckout(command, args);
+    };
+    quiet(() => moveQueueAlong(outage.store, { workDirectory: outage.work, run: probeThrows, now: NOW }));
+    assert.equal(outage.read(IDS[0]).queue_timeouts, undefined);
+  } finally {
+    outage.done();
+  }
+});
+
+test("the time of a run closes: the budgets add up to less than the job, the submissions that follow a timed out one are counted before the job ends, and the ones not reached are not", () => {
+  // The job: 30 minutes in the workflow, and the constants are derived from it.
+  const workflow = readFileSync(join(import.meta.dirname, "..", "..", ".github", "workflows", "marketplace-submissions.yml"), "utf8");
+  assert.equal(Number(/timeout-minutes: (\d+)/.exec(workflow)[1]) * 60_000, JOB_TIMEOUT_MS);
+  assert.ok(ROUND_BUDGET_MS + STEPS_AROUND_THE_SCRIPT_MS + CLEAN_UP_AND_SLACK_MS <= JOB_TIMEOUT_MS);
+  assert.ok(SUBMISSION_BUDGET_MS + WRITE_ALLOWANCE_MS < ROUND_BUDGET_MS, "a submission fits in a round");
+  assert.ok(REBUILD_TIMEOUT_MS < SUBMISSION_BUDGET_MS, "a build is only part of a submission's budget");
+  // A fake clock: every submission's build uses its whole 5 minutes (a timeout). The run must end before the job's limit with every
+  // submission it started counted, and the rest untouched.
+  const ids = Array.from({ length: 6 }, (_, index) => `20261207-00000000000${index + 1}`);
+  const bucket = bucketWith(ids.map((id) => [id, {}]));
+  try {
+    let now = 0;
+    const run = (command, args, options) => {
+      if (command === "git" && args[0] === "checkout") {
+        now += REBUILD_TIMEOUT_MS;
+        throw new Error("npm ci did not finish in 300 seconds and was stopped");
       }
-      if (command === "git" && args[0] === "checkout") throw new Error("something else");
+      now += 1_000;
       return { status: 0, stdout: "", stderr: "" };
     };
-    quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: onlyFirst, now: NOW }));
-    assert.equal(bucket.read(IDS[0]).queue_timeouts, 1);
-    assert.equal(bucket.read(IDS[1]).queue_timeouts, undefined);
+    quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run, now: NOW, clock: () => now }));
+    assert.ok(now < JOB_TIMEOUT_MS - STEPS_AROUND_THE_SCRIPT_MS, `the run took ${now / 60_000} minutes`);
+    const counted = ids.filter((id) => bucket.read(id).queue_timeouts === 1);
+    const untouched = ids.filter((id) => bucket.read(id).queue_timeouts === undefined);
+    assert.ok(counted.length >= 3, `${counted.length} counted`);
+    assert.equal(counted.length + untouched.length, 6);
+    assert.deepEqual(counted, ids.slice(0, counted.length), "the ones that were started, oldest first, are the ones counted");
+    assert.ok(untouched.length > 0, "the run did not start them all");
   } finally {
     bucket.done();
   }
@@ -475,6 +517,22 @@ test("the records are fetched with one download, and only the pending and in_rev
     assert.deepEqual(items.map((item) => item.record.id).sort(), [IDS[0], IDS[1]]);
     assert.deepEqual(counts, { get: 2, download: 1 });
     assert.deepEqual(items.unreadable, []);
+  } finally {
+    bucket.done();
+  }
+});
+
+test("a key with objects below it (x.json/inner.json) is an unreadable object, not the end of the run", () => {
+  const bucket = bucketWith([[IDS[0], {}]]);
+  try {
+    mkdirSync(join(bucket.root, "bucket", "v1", "publish", "submissions", "20261207-aaaaaaaaaaaa.json"), { recursive: true });
+    writeFileSync(join(bucket.root, "bucket", "v1", "publish", "submissions", "20261207-aaaaaaaaaaaa.json", "inner.json"), "{}");
+    const items = readSubmissionRecords(bucket.store, bucket.work);
+    assert.deepEqual(items.map((item) => item.record.id), [IDS[0]]);
+    assert.equal(items.unreadable.length, 1);
+    assert.match(items.unreadable[0].why, /objects below it/);
+    const { value: failures } = quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: timesOutAtCheckout, now: NOW }));
+    assert.equal(failures, 2, "the nested key and the submission that timed out");
   } finally {
     bucket.done();
   }

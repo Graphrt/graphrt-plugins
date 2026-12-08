@@ -6,15 +6,20 @@
  *   node scripts/check-first-party-scan.mjs --graphrt <binary> [--only name,name]   check; exit 1 on a block finding or growth
  *   node scripts/check-first-party-scan.mjs --graphrt <binary> --write-baseline      rewrite plugin-capabilities.json (refuses a plugin with a block finding)
  *   node scripts/check-first-party-scan.mjs --print-pin                              print `version=` of plugin-scan-cli.json for the workflow
+ *   ... --base-dir <dir>   with any of the above in CI: <dir> holds the plugin-scan-cli.json and plugin-capabilities.json of the base of
+ *                          the pull request. Once the base pins a graphrt release the pin cannot be removed, lowered or changed without
+ *                          a new version (it fails), and a change to the baseline or the pin is written to the job summary (--summary-file,
+ *                          default $GITHUB_STEP_SUMMARY) with what each plugin can now do that it could not.
  *
  * Without `--graphrt`, while plugin-scan-cli.json has no version (no graphrt release has `plugin check` yet), it skips with a notice
  * and exits 0; with a pinned version and no binary it fails: a pinned job that does not scan is a job that guards nothing.
  */
-import { writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "./plugins.mjs";
-import { CAPABILITIES_FILE_NAME, CLI_PIN_FILE_NAME, checkPlugin, judgeReport, listFirstPartyPlugins, readBaselines, readCliPin, renderBaselines, safe } from "./lib/first-party-scan.mjs";
+import { CAPABILITIES_FILE_NAME, CLI_PIN_FILE_NAME, checkPlugin, diffBaselines, judgeReport, listFirstPartyPlugins, pinProblems, readBasePin, readBaselines, readCliPin, renderBaselines, renderChangeSummary, safe } from "./lib/first-party-scan.mjs";
+import { inert } from "./lib/scan-report.mjs";
 
 function option(argumentList, name) {
   const at = argumentList.indexOf(name);
@@ -22,8 +27,18 @@ function option(argumentList, name) {
 }
 
 /** @returns The exit code (number) */
-export function main(argumentList, { root = REPO_ROOT, log = console.error, out = console.log, run } = {}) {
+export function main(argumentList, { root = REPO_ROOT, log = console.error, out = console.log, run, environment = process.env } = {}) {
   const pin = readCliPin(root);
+  const baseDirectory = option(argumentList, "--base-dir");
+  if (baseDirectory && !argumentList.includes("--print-pin")) {
+    const problems = pinProblems(readBasePin(baseDirectory), pin);
+    for (const problem of problems) {
+      log(problem);
+      out(`::error title=the pin of the graphrt CLI::${safe(problem, 300)}`);
+    }
+    if (problems.length > 0) return 1;
+    reportBaselineChange({ baseDirectory, root, pin, log, out, summaryFile: option(argumentList, "--summary-file") ?? environment.GITHUB_STEP_SUMMARY });
+  }
   if (argumentList.includes("--print-pin")) {
     out(`version=${pin.version ?? ""}`);
     return 0;
@@ -94,3 +109,19 @@ export function main(argumentList, { root = REPO_ROOT, log = console.error, out 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));
+
+/** A pull request that changes the baseline or the pin is marked: a warning, and a summary of what each plugin can now do that it could not. */
+function reportBaselineChange({ baseDirectory, root, pin, log, out, summaryFile }) {
+  const basePath = join(baseDirectory, CAPABILITIES_FILE_NAME);
+  const baseBaselines = existsSync(basePath) ? JSON.parse(readFileSync(basePath, "utf8")) : null;
+  const diff = diffBaselines(baseBaselines, readBaselines(root));
+  const basePin = readBasePin(baseDirectory);
+  const describe = (value) => (value ? `${value.version ?? "none"} ${value.sha256 ? value.sha256.slice(0, 12) : ""}`.trim() : "none");
+  const pinChanged = describe(basePin) !== describe(pin);
+  if (diff.plugins.length === 0 && !pinChanged) return;
+  const summary = renderChangeSummary({ diff, pinChange: pinChanged ? `${describe(basePin)} -> ${describe(pin)}` : null, inert });
+  const grew = diff.plugins.filter((plugin) => plugin.added.length > 0).length;
+  out(`::warning title=the scan baseline changes::${diff.plugins.length} plugin entries of ${CAPABILITIES_FILE_NAME} differ from the base (${grew} can do more)${pinChanged ? `, and the pinned graphrt changes (${describe(basePin)} -> ${describe(pin)})` : ""}; read the job summary`);
+  log(summary);
+  if (summaryFile) appendFileSync(summaryFile, summary);
+}

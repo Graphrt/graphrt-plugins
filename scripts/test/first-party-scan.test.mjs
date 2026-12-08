@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../check-first-party-scan.mjs";
-import { CAPABILITIES_FILE_NAME, judgeReport, listFirstPartyPlugins, readBaselines, readCliPin, safe } from "../lib/first-party-scan.mjs";
+import { inert } from "../lib/scan-report.mjs";
+import { CAPABILITIES_FILE_NAME, capabilityGrowth, compareVersions, diffBaselines, judgeReport, listFirstPartyPlugins, pinProblems, readBaselines, readCliPin, renderChangeSummary, safe } from "../lib/first-party-scan.mjs";
 
 /**
  * A repository root with plugins, each with a `report.json` the fake `graphrt` prints (adding `baseline_compared` when it is given
@@ -144,4 +145,78 @@ test("the repository's own pin file is well formed, and when it pins a version t
   if (pin.version === null) return;
   const baselines = readBaselines(root);
   assert.deepEqual(Object.keys(baselines.plugins).sort(), listFirstPartyPlugins(root));
+});
+
+const PIN = (version, sha = "a".repeat(64), asset = "graphrt-x86_64-unknown-linux-musl.tar.gz") => ({ version, asset, sha256: version === null ? null : sha });
+
+test("once the base pins a release, a change cannot take the pin back: not to null, not to an older release, not to another hash of the same version", () => {
+  assert.deepEqual(pinProblems(null, PIN(null)), [], "nothing is held while the base has no pin");
+  assert.deepEqual(pinProblems(PIN(null), PIN("0.13.0")), [], "pinning for the first time");
+  assert.deepEqual(pinProblems(PIN("0.13.0"), PIN("0.13.0")), []);
+  assert.deepEqual(pinProblems(PIN("0.13.0"), PIN("0.14.0", "b".repeat(64))), [], "a newer release is a normal change");
+  assert.match(pinProblems(PIN("0.13.0"), PIN(null))[0], /removes the pin/);
+  assert.match(pinProblems(PIN("0.13.0"), PIN("0.12.9"))[0], /lowers/);
+  assert.match(pinProblems(PIN("0.13.0"), PIN("0.9.0"))[0], /lowers/, "versions are numbers, not text: 0.9.0 is older than 0.13.0");
+  assert.match(pinProblems(PIN("0.13.0"), PIN("0.13.0", "b".repeat(64)))[0], /without a new version/);
+  assert.match(pinProblems(PIN("0.13.0"), PIN("0.13.0", "a".repeat(64), "graphrt-other.tar.gz"))[0], /without a new version/);
+  assert.equal(compareVersions("0.13.0", "0.9.0"), 1);
+});
+
+test("the job holds the pin against the base of the pull request (--base-dir), and skips only while the base has none", () => {
+  const withBase = (basePin, currentPin, action) => withRepository({ plugins: { a: clean() }, pin: currentPin, baselines: { a: {} } }, ({ root, ...rest }) => {
+    const base = join(root, "base");
+    mkdirSync(base);
+    if (basePin) writeFileSync(join(base, "plugin-scan-cli.json"), JSON.stringify(basePin));
+    return action({ root, base, ...rest });
+  });
+  withBase(PIN("0.13.0"), PIN(null), ({ run, base, outs }) => {
+    assert.equal(run(["--base-dir", base]), 1, "the pin set back to null does not make the job skip itself");
+    assert.match(outs.join("\n"), /::error title=the pin of the graphrt CLI::.*removes the pin/);
+  });
+  withBase(PIN("0.13.0"), PIN("0.12.0"), ({ run, base }) => assert.equal(run(["--base-dir", base]), 1));
+  withBase(null, PIN(null), ({ run, base, outs }) => {
+    assert.equal(run(["--base-dir", base]), 0);
+    assert.match(outs.join("\n"), /plugin scan skipped/);
+  });
+  withBase(PIN(null), PIN(null), ({ run, base }) => assert.equal(run(["--base-dir", base]), 0));
+  withBase(PIN("0.13.0"), PIN("0.13.0"), ({ run, base, fake }) => assert.equal(run(["--base-dir", base, "--graphrt", fake]), 0));
+});
+
+test("what a plugin can do now that it could not: capabilities, domains, programs, dependencies, permissions, how it starts", () => {
+  const before = { observed: ["net.http"], domains: ["a.example"], commands: [], manifest: { network: false, secrets: false, env: ["A"], files: [] }, dependencies: { direct: { zod: "3" }, install_scripts: [], bins: [] }, exec: { runtime: "process", command: "node", args: ["a.mjs"] } };
+  const after = { observed: ["net.http", "net.raw"], domains: ["b.example"], commands: ["ffmpeg"], manifest: { network: true, secrets: true, env: ["A", "B"], files: ["read"] }, dependencies: { direct: { zod: "3", "left-pad": "1" }, install_scripts: ["x"], bins: [] }, exec: { runtime: "process", command: "sh", args: ["a.mjs"] } };
+  const growth = capabilityGrowth(before, after);
+  const text = growth.added.map(([group, item]) => `${group}:${item}`);
+  for (const expected of ["capability:net.raw", "domain:b.example", "program:ffmpeg", "permission:network", "permission:secrets", "permission:env B", "permission:files read", "dependency:left-pad@1", "dependency:x (install script)", "start:command node -> sh"]) assert.ok(text.includes(expected), expected);
+  assert.equal(growth.lost, 1, "a.example is gone");
+  assert.deepEqual(capabilityGrowth(after, after), { added: [], lost: 0 });
+});
+
+test("a change to the baseline is marked in the job summary, with the plugins that can do more, and the text of the change is inert", () => {
+  withRepository({ plugins: { a: clean(), b: clean() }, baselines: { a: { observed: ["net.http", "x"], domains: ["[click](https://evil.example) @owner"] }, b: {} } }, ({ root, run, outs, fake }) => {
+    const base = join(root, "base");
+    mkdirSync(base);
+    writeFileSync(join(base, "plugin-capabilities.json"), JSON.stringify({ schema: 1, plugins: { a: { observed: ["net.http"] }, b: {}, gone: { observed: [] } } }));
+    writeFileSync(join(base, "plugin-scan-cli.json"), JSON.stringify(PIN(null)));
+    const summary = join(root, "summary.md");
+    run(["--base-dir", base, "--summary-file", summary]);
+    assert.match(outs.join("\n"), /::warning title=the scan baseline changes::2 plugin entries/);
+    const text = readFileSync(summary, "utf8");
+    assert.match(text, /### `a` \(changed\)/);
+    assert.match(text, /- capability: `x`/);
+    assert.match(text, /- domain: `\[click\]\(https:\/\/evil\.example\) @owner`/, "inside a code span");
+    assert.match(text, /Entries removed: `gone`/);
+    assert.doesNotMatch(text, /### `b`/, "b did not change");
+    // Nothing changed: no summary, no warning.
+    outs.length = 0;
+    writeFileSync(join(base, "plugin-capabilities.json"), readFileSync(join(root, "plugin-capabilities.json")));
+    writeFileSync(join(base, "plugin-scan-cli.json"), readFileSync(join(root, "plugin-scan-cli.json")));
+    rmSync(summary);
+    run(["--base-dir", base, "--summary-file", summary]);
+    assert.ok(!existsSync(summary));
+    assert.doesNotMatch(outs.join("\n"), /baseline changes/);
+  });
+  const rendered = renderChangeSummary({ diff: diffBaselines({ plugins: {} }, { plugins: { x: { observed: ["fs.read"] } } }), pinChange: "none -> 0.13.0 aaaaaaaaaaaa", inert });
+  assert.match(rendered, /The pinned graphrt: `none -> 0\.13\.0 aaaaaaaaaaaa`/);
+  assert.match(rendered, /### `x` \(new\)/);
 });

@@ -29,11 +29,33 @@ import {
   writeRecord, writeReviewSource,
 } from "./lib/marketplace-submissions.mjs";
 
-/** Longest one git or gh command may run, and longest `npm ci` of a rebuild. */
+/**
+ * The time of one run, from the 30 minutes of the job (`timeout-minutes` of marketplace-submissions.yml, which scripts/test keeps in step):
+ *
+ *   30 minutes of the job
+ *   -  5  the steps around the script (checkout, node, AWS credentials, the App token, the post steps)
+ *   -  2  the clean-up after the last submission (two git commands with a short timeout each) and slack
+ *   = 23  ROUND_BUDGET_MS - 1: the script, from its first command (the read of the records included) to the end
+ *
+ * A submission is started only when what is left of the round holds its whole budget (SUBMISSION_BUDGET_MS) and the time to write its
+ * result (WRITE_ALLOWANCE_MS, one command at its longest). So the last one ends before the round does, and the run before the job: a
+ * submission that times out is counted (immediately, right after it) in a run that ends in time, and the ones not reached are not
+ * counted.
+ */
+export const JOB_TIMEOUT_MS = 30 * 60 * 1000;
+export const STEPS_AROUND_THE_SCRIPT_MS = 5 * 60 * 1000;
+export const CLEAN_UP_AND_SLACK_MS = 2 * 60 * 1000;
+export const ROUND_BUDGET_MS = JOB_TIMEOUT_MS - STEPS_AROUND_THE_SCRIPT_MS - CLEAN_UP_AND_SLACK_MS;
+/** Longest one git or gh command (or AWS call) may run, and longest `npm ci` of a rebuild. */
 export const COMMAND_TIMEOUT_MS = 2 * 60 * 1000;
-export const REBUILD_TIMEOUT_MS = 10 * 60 * 1000;
-/** All the time one submission may take in a pass: past it the submission is skipped and marked, and the pass goes on. */
-export const SUBMISSION_BUDGET_MS = 20 * 60 * 1000;
+export const WRITE_ALLOWANCE_MS = COMMAND_TIMEOUT_MS;
+export const REBUILD_TIMEOUT_MS = 5 * 60 * 1000;
+/** All the time one submission may take in a pass: past it the submission is skipped and counted, and the pass goes on. */
+export const SUBMISSION_BUDGET_MS = 8 * 60 * 1000;
+/** The clean-up after a submission must not take long: it is not inside the submission's budget. */
+const CLEAN_UP_TIMEOUT_MS = 30 * 1000;
+/** A quick look at whether GitHub answers at all, after a timeout (see `githubAnswers`). */
+const PROBE_TIMEOUT_MS = 30 * 1000;
 
 function run(command, argumentList, { allowFailure = false, timeoutMs = COMMAND_TIMEOUT_MS } = {}) {
   const result = spawnSync(command, argumentList, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL" });
@@ -131,8 +153,8 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     console.error(`submission ${record.id}: in review at ${url}`);
     return { opened: true };
   } finally {
-    runCommand("git", ["checkout", "-q", "-f", "main"], { allowFailure: true });
-    runCommand("git", ["clean", "-q", "-fd", "--", SUBMISSIONS_DIRECTORY_NAME], { allowFailure: true });
+    runCommand("git", ["checkout", "-q", "-f", "main"], { allowFailure: true, timeoutMs: CLEAN_UP_TIMEOUT_MS });
+    runCommand("git", ["clean", "-q", "-fd", "--", SUBMISSIONS_DIRECTORY_NAME], { allowFailure: true, timeoutMs: CLEAN_UP_TIMEOUT_MS });
   }
 }
 
@@ -163,8 +185,6 @@ function followReview(store, item, { workDirectory, dryRun, run: runCommand = ru
 /** After this many passes in a row that failed on a timeout or the time budget, a submission is parked: a person looks at it, or it is tried once more after PARK_COOLDOWN_HOURS. */
 export const MAX_TIMEOUT_PASSES = 3;
 export const PARK_COOLDOWN_HOURS = 6;
-/** The whole pass stops starting submissions after this long; the job has 30 minutes (marketplace-submissions.yml). */
-export const ROUND_BUDGET_MS = 25 * 60 * 1000;
 const NEEDS_A_PERSON_NOTE = "The review queue could not open a pull request for this submission in 3 runs in a row (a command timed out or the time budget ran out). It is tried again every 6 hours; a maintainer can look at the workflow log.";
 /** An error that is a command or budget running out of time (run, the S3 store, npm ci). */
 const isTimeoutError = (error) => /did not finish in|time budget|ETIMEDOUT/.test(String(error?.message));
@@ -251,16 +271,14 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
     console.error(`${printableKey(key)}: skipped: ${why}`);
     if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=${printableKey(key)} cannot be used::${why}`);
   }
-  // Submissions that tried to open a pull request, and of those the ones that ended in a timeout: counted after the pass (below).
-  let attempted = 0;
-  const timedOut = [];
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
-    if (clock() - roundStart >= roundBudgetMs) {
-      // The job has 30 minutes: stop starting submissions in time to end the pass, and leave the rest for the next one. Not a failure.
+    // A submission is started only when the round holds its whole budget and the time to write its result; the ones not reached
+    // wait for the next run and are not counted against.
+    if (roundStart + roundBudgetMs - clock() < budgetMs + WRITE_ALLOWANCE_MS) {
       const left = items.length - index;
-      console.error(`${left} submission${left === 1 ? "" : "s"} left for the next run: the budget of ${Math.round(roundBudgetMs / 60_000)} minutes for one run is used up`);
-      if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=${left} submissions left for the next run::the budget of one run is used up`);
+      console.error(`${left} submission${left === 1 ? "" : "s"} left for the next run: the time of this run is used up`);
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=${left} submissions left for the next run::the time of one run is used up`);
       break;
     }
     const deadline = clock() + budgetMs;
@@ -274,7 +292,6 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
         const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now, ...openOptions });
         if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
         else if (outcome?.kind === "invalid") failures += 1;
-        else attempted += 1;
         if (!outcome?.opened && item.record.queue_timeouts !== undefined) recordTimeoutPass(store, item, false, { workDirectory, dryRun, now });
       } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun, run: runCommand });
     } catch (error) {
@@ -282,27 +299,32 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
       const id = printableId(item.record);
       const budgetUsed = clock() >= deadline;
       if (item.record.status === "pending") {
-        attempted += 1;
-        if (isTimeoutError(error) || budgetUsed) timedOut.push(item);
-        else if (item.record.queue_timeouts !== undefined) recordTimeoutPass(store, item, false, { workDirectory, dryRun, now });
+        // Counted right now, not at the end of the run: a run that is killed still has the count of what it saw. A timeout while GitHub
+        // does not answer at all is an outage, and no submission's fault.
+        if ((isTimeoutError(error) || budgetUsed) && githubAnswers(runCommand)) {
+          const count = recordTimeoutPass(store, item, true, { workDirectory, dryRun, now });
+          if (count >= MAX_TIMEOUT_PASSES) console.error(`submission ${id}: ${count} timeouts in a row, parked`);
+        } else if (isTimeoutError(error) || budgetUsed) {
+          console.error(`submission ${id}: GitHub does not answer: counted as an outage, nothing is counted against the submission`);
+          if (process.env.GITHUB_ACTIONS === "true") console.log("::warning title=GitHub does not answer::a timeout while GitHub does not answer is not counted against a submission");
+        } else if (item.record.queue_timeouts !== undefined) recordTimeoutPass(store, item, false, { workDirectory, dryRun, now });
       }
       const why = budgetUsed ? `the time budget of ${Math.round(budgetMs / 60_000)} minutes was used up (${error.message})` : error.message;
       console.error(`submission ${id}: skipped: ${why}`);
       if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id} was skipped::${why.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);
     }
   }
-  // When every submission that was tried timed out (and there were at least two), the cause is the network or the service, not the
-  // submissions: nothing is counted against them, so an outage of GitHub or AWS parks nobody.
-  if (timedOut.length >= 2 && timedOut.length === attempted) {
-    console.error(`${timedOut.length} of ${attempted} submissions timed out: counted as an outage, nothing is counted against them`);
-    if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=every submission timed out::${timedOut.length} timeouts in one run look like an outage, not a problem of the submissions`);
-  } else {
-    for (const item of timedOut) {
-      const count = recordTimeoutPass(store, item, true, { workDirectory, dryRun, now });
-      if (count >= MAX_TIMEOUT_PASSES) console.error(`submission ${printableId(item.record)}: ${count} timeouts in a row, parked`);
-    }
-  }
   return failures;
+}
+
+/** Whether GitHub answers a quick `git ls-remote`: after a timeout, the difference between a submission that is slow and an outage. */
+function githubAnswers(runCommand) {
+  try {
+    const result = runCommand("git", ["ls-remote", "--exit-code", "origin", "main"], { allowFailure: true, timeoutMs: PROBE_TIMEOUT_MS });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
 }
 
 /** A key of an object for a log line: the key when it is one the marketplace writes, else a fixed word. */
