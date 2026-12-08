@@ -40,18 +40,16 @@ every older version; both are read and verified with the committed keys; a refer
 local build, so it still works. Clients check the sha256 of the signed statement when they download, so an asset replaced *after* signing fails at the client; F1 closes
 the window *before* signing.
 
-**PR 218 (the follow-up of F1, in the merge queue when this was written) and a second follow-up are prerequisites for setting either switch to `1`.**
+**PR 218 (the follow-up of F1, merged) and PR 219 (a second follow-up) are prerequisites for setting either switch to `1`.**
 PR 218: the catalog is never signed or uploaded when it would lose a plugin or skill that the signed catalog lists (a replaced asset, a deleted release), a yank of the
-same run still reaches the head, and a platform tarball is signed by the name of its asset. The second follow-up (a pull request after 218, from the second review of
-218) closes what is left: **N-1** (a skill or community plugin whose release was refused is still counted as "skipped on purpose" and can drop out of the catalog without
+same run still reaches the head, and a platform tarball is signed by the name of its asset. The second follow-up (PR 219, from the second review of 218) closes what is left: **N-1** (a skill or community plugin whose release was refused is still counted as "skipped on purpose" and can drop out of the catalog without
 the stop), **S-1** (the version a refused plugin falls back to comes from the signed head, not from a static catalog that can be replayed) and the pagination of the tag
 listing that tells a first run from a deleted catalog. **Until both are merged, do not create an App with Contents write for these paths.** (The alternative, a dedicated
 release App as the only bypass actor of a tag ruleset, moves a Contents-write App into the key job; not recommended.)
 
 ## A publish that stops is the symptom of a tampered release
 
-This is what the release job does **once PR 218 is merged** (before it, the code stops with exit 1 in the case of exit 4 below, and a yank of the same run is not
-guaranteed to reach the head). The `Publish` step of `release.yml` ends with exit code **3** (a release was refused: its tarball was never signed and is not this run's build) or **4** (the catalog would
+This is what the release job does since PR 218 (merged). The `Publish` step of `release.yml` ends with exit code **3** (a release was refused: its tarball was never signed and is not this run's build) or **4** (the catalog would
 have lost a plugin or skill that the signed catalog lists). The run is **red** on purpose, with an error annotation that names the plugin. What happens meanwhile:
 
 - Exit 3: everything else was released; the marketplace is told; the plugin stays at its last signed version.
@@ -90,7 +88,7 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`.** Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
    Unset or `0` turns it off again.
 
-**3. Before any App** (both paths): F1 (PR 217, merged), PR 218 **and the second follow-up (N-1, S-1, tag pagination)** merged. Check that all three are in `main` before step 4.
+**3. Before any App** (both paths): F1 (PR 217, merged), PR 218 **and PR 219 (N-1, S-1, tag pagination)** merged. Check that all three are in `main` before step 4.
 
 **4. Version-only update, `1`** (after step 3 and the plan's section 6):
 1. **The GitHub App `graphrt-plugins-autoupdate`** (the exact name: the opener recognises its pull requests and its issues by the login `app/graphrt-plugins-autoupdate`,
@@ -124,5 +122,5 @@ a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can r
 
 ## The order, in one line
 
-0.1 (done) → F1 (merged), PR 218 and the second follow-up merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
+0.1 (done) → F1 (merged), PR 218 and PR 219 merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
 follows when its opener exists.
