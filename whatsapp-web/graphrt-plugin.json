@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-web",
-  "version": "0.3.2",
+  "version": "0.3.3-experimental.1",
   "description": "Your personal WhatsApp through WhatsApp Web in a headless browser: read chats and messages, send text and files (low volume, rate limited)",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

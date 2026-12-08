@@ -1,6 +1,6 @@
 {
   "name": "social-publisher",
-  "version": "0.1.1",
+  "version": "0.1.2-experimental.1",
   "description": "Posts videos to YouTube Shorts, TikTok and Instagram Reels through their official APIs; private/draft by default",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",

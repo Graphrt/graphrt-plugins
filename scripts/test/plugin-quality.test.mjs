@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 import {
-  applyBaseline, findCapabilityTestProblems, findDangerousCodeLines, findDependencyPinningProblems, findManifestProblems, findSecretLines, findStableVersionProblems,
+  applyBaseline, findCapabilityTestProblems, findDangerousCodeLines, findDependencyPinningProblems, findExperimentalVersionProblems, findManifestProblems, findSecretLines, findStableVersionProblems,
 } from "../lib/plugin-quality.mjs";
 
 const goodNode = { kind: "demo.list_items", title: "List items", description: "List the items of the account", config_schema: { type: "object" } };
@@ -109,4 +109,12 @@ test("a production version of an experimental plugin is refused, a beta of it is
   assert.deepEqual(findStableVersionProblems({ version: "0.4.0" }, experimental), []);
   assert.deepEqual(findStableVersionProblems({ version: "1.2.0" }, { status: "beta" }), []);
   assert.deepEqual(findStableVersionProblems({ version: "1.2.0" }, undefined), []);
+});
+
+test("an experimental plugin needs a pre-release version", () => {
+  const experimental = { status: "experimental" };
+  assert.match(findExperimentalVersionProblems({ version: "0.2.1" }, experimental)[0], /needs a pre-release suffix/);
+  assert.deepEqual(findExperimentalVersionProblems({ version: "0.2.2-experimental.1" }, experimental), []);
+  assert.deepEqual(findExperimentalVersionProblems({ version: "0.2.1" }, { status: "beta" }), []);
+  assert.deepEqual(findExperimentalVersionProblems({ version: "0.2.1" }, undefined), []);
 });

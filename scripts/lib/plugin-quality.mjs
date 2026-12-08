@@ -14,6 +14,8 @@
  * - `stable-version`: a version 1.0.0 or newer without a pre-release suffix is a production release, so the plugin
  *   cannot be `experimental` in plugin-status.json (unofficial access, scraping, ToS risk): fix that first or ship
  *   `1.0.0-beta.N`. No baseline.
+ * - `experimental-version`: a plugin marked `experimental` must use a pre-release version (`0.2.2-experimental.1`, any
+ *   suffix), so it is published to the beta channel only and never offered as production. No baseline.
  * - `secrets`: no tracked file holds something that looks like a real credential. No baseline: remove the secret
  *   and rotate it.
  *
@@ -133,6 +135,18 @@ export function findStableVersionProblems(manifest, statusEntry) {
   const match = PLAIN_VERSION_PATTERN.exec(manifest.version ?? "");
   if (!match || Number(match[1]) < 1 || statusEntry?.status !== "experimental") return [];
   return [`version ${manifest.version} is a production release but plugin-status.json marks the plugin \`experimental\` (${statusEntry.reason ?? "no reason"}); resolve that first or release it as ${match[1]}.0.0-beta.1`];
+}
+
+/**
+ * An `experimental` plugin released without a pre-release suffix.
+ *
+ * @param manifest - Parsed graphrt-plugin.json (object)
+ * @param statusEntry - The plugin's plugin-status.json entry, if any (object|undefined)
+ * @returns Human-readable problems (string[])
+ */
+export function findExperimentalVersionProblems(manifest, statusEntry) {
+  if (statusEntry?.status !== "experimental" || typeof manifest.version !== "string" || manifest.version.includes("-")) return [];
+  return [`plugin-status.json marks the plugin \`experimental\`, so version ${manifest.version} needs a pre-release suffix (for example ${manifest.version}-experimental.1) to stay out of the stable channel`];
 }
 
 /**
@@ -261,6 +275,7 @@ export function checkPlugin(repositoryRoot, pluginName, statuses = {}) {
     "dependency-pinning": existsSync(packageJsonPath) ? findDependencyPinningProblems(JSON.parse(readFileSync(packageJsonPath, "utf8"))) : [],
     "dangerous-code": dangerousCode.length === 0 ? [] : [`eval, new Function or shell: true in ${dangerousCode.join("; ")}`],
     "stable-version": findStableVersionProblems(manifest, statuses[pluginName]),
+    "experimental-version": findExperimentalVersionProblems(manifest, statuses[pluginName]),
     secrets,
   };
 }

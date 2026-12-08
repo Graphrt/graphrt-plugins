@@ -167,6 +167,11 @@ An Instagram `media_publish` that did not answer cleanly is never repeated, beca
 ## Changelog
 All notable changes to this plugin. Versions match the `social-publisher-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [0.1.2-experimental.1] - Unreleased
+
+#### Changed
+- Held back from production: this plugin is `experimental` (unofficial access, scraping or unverified signing), so it is released as a pre-release (beta channel) only. Earlier 0.x versions are withdrawn from the marketplace's stable channel; copies already installed keep working.
+
 ### [0.1.1] - Unreleased
 
 #### Changed

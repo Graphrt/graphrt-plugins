@@ -119,7 +119,7 @@ const broadcastOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "qontak",
-  version: "0.2.0",
+  version: "0.2.1-experimental.1",
   description: "Mekari Qontak: WhatsApp template sends (agent opt-in + E.164 allowlist), templates, channels, rooms and broadcast logs; CRM contacts, companies, deals, tasks, notes and pipelines (agent writes opt-in, deletes node only); Mekari HMAC or bearer tokens",
   apiName: "Qontak Chat API",
   baseUrl: baseUrlFor("chat"),
