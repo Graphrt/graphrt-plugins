@@ -22,11 +22,16 @@
  * - `stable` / `beta`: pin a channel to an earlier version (a rollback) instead of the newest one. Must be pinned,
  *   not yanked, and of that channel (a beta pointer may name a stable version).
  *
- * The file is the only source of yanks and deprecations: a name it does not list has none.
+ * The file is the only source of human yanks and deprecations: a name it does not list has none. The automatic path adds yanks in
+ * `marketplace-auto-yanks.json` (auto-yanks.mjs), which `readMarketplaceState` merges into `yanked` (a version in both keeps the human's
+ * reason) and also lists as `autoYanked`, so that an automatic entry that names something the head does not pin is dropped with an
+ * error annotation instead of stopping the head from being signed.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
+import { AUTO_YANKS_PATH, isMalwareReason, readAutoYanks, reportIgnored, securityReasonProblem } from "./auto-yanks.mjs";
+import { listPluginNames } from "./plugin-package.mjs";
 import { CHANNELS, channelForVersion, compareSemver } from "./marketplace.mjs";
 
 export const MARKETPLACE_STATE_FILE_NAME = "marketplace-state.json";
@@ -42,7 +47,7 @@ const ENTRY_KEYS = new Set(["yanked", "deprecated", "stable", "beta"]);
  * @returns `{plugins, skills}` (object); empty sections when the file does not exist
  * @throws Error - Listing every shape problem
  */
-export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH) {
+export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH, autoYanksPath = filePath === MARKETPLACE_STATE_PATH ? AUTO_YANKS_PATH : null, officialNames = autoYanksPath ? new Set(listPluginNames()) : new Set()) {
   let text;
   try {
     text = readFileSync(filePath, "utf8");
@@ -53,7 +58,24 @@ export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH) {
   const state = JSON.parse(text);
   const problems = findStateShapeProblems(state);
   if (problems.length > 0) throw new Error(`${MARKETPLACE_STATE_FILE_NAME} is not valid:\n  ${problems.join("\n  ")}`);
-  return { plugins: state.plugins ?? {}, skills: state.skills ?? {} };
+  return withAutoYanks({ plugins: state.plugins ?? {}, skills: state.skills ?? {} }, autoYanksPath, officialNames);
+}
+
+/**
+ * Merges the automatic yanks into a state: the same object when there are none (so what is built from it does not change by a byte), else a
+ * copy whose `yanked` also has them and whose `autoYanked` says which they are.
+ */
+function withAutoYanks(state, autoYanksPath, officialNames) {
+  if (!autoYanksPath) return state;
+  const { plugins: auto, ignored } = readAutoYanks(autoYanksPath, { officialNames });
+  reportIgnored(ignored);
+  if (Object.keys(auto).length === 0) return state;
+  const plugins = { ...state.plugins };
+  for (const [name, versions] of Object.entries(auto)) {
+    const entry = Object.hasOwn(plugins, name) ? plugins[name] : {};
+    plugins[name] = { ...entry, yanked: { ...versions, ...(entry.yanked ?? {}) } };
+  }
+  return { ...state, plugins, autoYanked: auto };
 }
 
 const isReason = (value) => typeof value === "string" && value.trim() !== "" && value.length <= MAX_REASON_LENGTH && !/[\u0000-\u001f]/.test(value);
@@ -83,6 +105,7 @@ export function findStateShapeProblems(state) {
         for (const [version, reason] of Object.entries(yanked)) {
           if (!isSemver(version)) problems.push(`${label}.yanked: \`${version}\` is not a version`);
           if (!isReason(reason)) problems.push(`${label}.yanked.${version}: the reason must be one line of 1 to ${MAX_REASON_LENGTH} characters`);
+          else if (securityReasonProblem(reason)) problems.push(`${label}.yanked.${version}: ${securityReasonProblem(reason)}`);
         }
       }
       if (entry.deprecated !== undefined && entry.deprecated !== null && !isReason(entry.deprecated)) {
@@ -129,23 +152,46 @@ function newestAvailable(headEntry, channel, yanked) {
  */
 export function applyMarketplaceState(head, state) {
   const problems = [];
+  const dropped = [];
+  const pinsDropped = [];
   const next = { ...head };
   for (const section of SECTIONS) {
     const headSection = head[section] ?? {};
     const stateSection = state?.[section] ?? {};
-    for (const name of Object.keys(stateSection)) if (!headSection[name]) problems.push(`${section}.${name}: not in the marketplace`);
+    // An automatic yank that names a plugin or version the head does not pin is dropped (annotated), not an error that stops the signing.
+    const autoSection = section === "plugins" ? state?.autoYanked ?? {} : {};
+    for (const name of Object.keys(stateSection)) {
+      if (Object.hasOwn(headSection, name)) continue;
+      if (autoSection[name] && !state.plugins[name].deprecated && !state.plugins[name].stable && !state.plugins[name].beta && Object.keys(state.plugins[name].yanked).every((version) => autoSection[name][version] === state.plugins[name].yanked[version])) {
+        for (const version of Object.keys(state.plugins[name].yanked)) dropped.push(`${name}@${version}`);
+        continue;
+      }
+      problems.push(`${section}.${name}: not in the marketplace`);
+    }
     next[section] = Object.fromEntries(Object.entries(headSection).map(([name, headEntry]) => {
-      const stateEntry = stateSection[name] ?? {};
+      const stateEntry = Object.hasOwn(stateSection, name) ? stateSection[name] : {};
       const yanked = { ...(stateEntry.yanked ?? {}) };
-      for (const version of Object.keys(yanked)) if (!headEntry.statements?.[version]) problems.push(`${section}.${name}.yanked: ${version} is not published`);
+      for (const version of Object.keys(yanked)) {
+        if (headEntry.statements?.[version]) continue;
+        if (autoSection[name]?.[version] === yanked[version]) {
+          delete yanked[version];
+          dropped.push(`${name}@${version}`);
+        } else problems.push(`${section}.${name}.yanked: ${version} is not published`);
+      }
       const entry = { ...headEntry, yanked, deprecated: stateEntry.deprecated ?? null };
       for (const channel of CHANNELS) {
         const override = stateEntry[channel];
         if (override !== undefined && override !== null) {
-          if (!headEntry.statements?.[override]) problems.push(`${section}.${name}.${channel}: ${override} is not published`);
-          else if (yanked[override]) problems.push(`${section}.${name}.${channel}: ${override} is yanked`);
-          entry[channel] = override;
-          continue;
+          // A person's pin on a version that the automatic path yanked as malware: the yank wins and the pin is let go (annotated), so the
+          // head is still signed; the pointer falls to the newest version that is not yanked. A pin on a version a person yanked is still an error.
+          if (yanked[override] && autoSection[name]?.[override] === yanked[override]) {
+            pinsDropped.push(`${name} ${channel} pin ${override}`);
+          } else {
+            if (!headEntry.statements?.[override]) problems.push(`${section}.${name}.${channel}: ${override} is not published`);
+            else if (yanked[override]) problems.push(`${section}.${name}.${channel}: ${override} is yanked`);
+            entry[channel] = override;
+            continue;
+          }
         }
         const current = headEntry[channel] ?? null;
         entry[channel] = current !== null && !yanked[current] ? current : newestAvailable(headEntry, channel, yanked);
@@ -155,6 +201,8 @@ export function applyMarketplaceState(head, state) {
     }));
   }
   if (problems.length > 0) throw new Error(`${MARKETPLACE_STATE_FILE_NAME} does not match the marketplace:\n  ${problems.join("\n  ")}`);
+  if (dropped.length > 0) reportIgnored(dropped.map((entry) => `an automatic yank of ${entry.slice(0, 80)} names a version the head does not pin: ignored`));
+  if (pinsDropped.length > 0) reportIgnored(pinsDropped.map((entry) => `${entry.slice(0, 100)} is yanked as malware by the automatic path: the pin is let go and the pointer moves to the newest version that is not yanked`));
   return next;
 }
 
@@ -193,6 +241,27 @@ export function withholdYankedFromStaticCatalog(releasedPlugins, state, communit
     const { name, version, source } = releasedPlugin.catalogEntry;
     if (source !== communitySource && state?.plugins?.[name]?.yanked?.[version]) withheld.push(`${name}@${version}`);
     else kept.push(releasedPlugin);
+  }
+  return { kept, withheld };
+}
+
+/**
+ * Keeps a community version out of the static catalog when it is yanked as malware (a reason that starts with `security:malware: `, by a person
+ * in `marketplace-state.json` or by the automatic path). `withholdYankedFromStaticCatalog` leaves community entries alone because the
+ * file never yanked them; the community entries are appended to the catalog after that filter, so a malware yank of a third-party plugin
+ * did not reach the clients that read only the static catalog. A community version with an ordinary yank is still listed.
+ *
+ * @param communityPlugins - Entries with a `catalogEntry` (name, version) (object[])
+ * @param state - The parsed state, with the automatic yanks merged (object)
+ * @returns `{kept, withheld}`: the entries to list, and `name@version` of those left out (object)
+ */
+export function withholdMalwareFromCommunity(communityPlugins, state) {
+  const kept = [];
+  const withheld = [];
+  for (const communityPlugin of communityPlugins) {
+    const { name, version } = communityPlugin.catalogEntry;
+    if (isMalwareReason(state?.plugins?.[name]?.yanked?.[version])) withheld.push(`${name}@${version}`);
+    else kept.push(communityPlugin);
   }
   return { kept, withheld };
 }

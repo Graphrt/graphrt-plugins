@@ -1,0 +1,5 @@
+{
+  "$comment": "Yanks added by the automatic path (docs/plans/marketplace-auto-yank.md): only added, never edited by hand; a removal is a reviewed pull request that also adds a line to yank-suppressions.json.",
+  "schema": 1,
+  "plugins": {}
+}

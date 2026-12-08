@@ -1,0 +1,75 @@
+# The automatic yank of a published third-party plugin that ships an npm package with an OSV `MAL-*` advisory
+# (docs/plans/marketplace-auto-yank.md). SHADOW MODE: every 10 minutes this derives the package list of every published version from
+# its tarball (checked against the signed head), asks osv.dev, and reports what the path would do: a job summary, an artifact, and
+# (only when there is a candidate) one alert issue. It opens no pull request and needs no GitHub App, no AWS credential and no secret.
+# The repository variable MARKETPLACE_AUTOYANK is unset (shadow) by default; opening the pull request is the next change, behind `1`.
+# Red means "look": a candidate, a first-party version with an advisory, or a third-party version that could not be checked. A source
+# that does not answer (the marketplace, osv.dev) is no action and not red.
+name: Automatic yank (shadow)
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  # A run on a pull request that changes this path is the proof that the runners reach the marketplace and osv.dev. It never opens the issue.
+  pull_request:
+    paths:
+      - ".github/workflows/marketplace-yank.yml"
+      - "scripts/marketplace-yank.mjs"
+      - "scripts/lib/auto-yank*.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-yank
+  cancel-in-progress: false
+
+jobs:
+  yank:
+    name: Automatic yank (shadow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # the alert issue, with the workflow's own token (nothing else)
+    env:
+      MARKETPLACE_AUTOYANK: ${{ vars.MARKETPLACE_AUTOYANK }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+
+      # The package list of a tarball by its sha256 (immutable): only an optimisation of this run. The check never uses it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/auto-yank-cache
+          # Saved after every run, under a key of its own, because what is in it changes every run: the package lists by tarball sha256 and the
+          # packages found clean in the last 30 minutes (so osv.dev is asked about each distinct package at most every 30 minutes, not every
+          # version every 10). A few kilobytes per entry; the newest earlier one is restored, and GitHub drops the old ones.
+          key: auto-yank-packages-${{ github.run_id }}
+          restore-keys: auto-yank-packages-
+
+      - name: Look for malware advisories in the published versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CACHE_DIR: ${{ runner.temp }}/auto-yank-cache
+          ARTIFACT_DIR: ${{ runner.temp }}/auto-yank-artifact
+        run: |
+          flags=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then flags="--no-issue"; fi
+          node scripts/marketplace-yank.mjs --cache-dir "$CACHE_DIR" --artifact-dir "$ARTIFACT_DIR" $flags
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: auto-yank-candidates
+          path: ${{ runner.temp }}/auto-yank-artifact
+          if-no-files-found: ignore
+          retention-days: 14

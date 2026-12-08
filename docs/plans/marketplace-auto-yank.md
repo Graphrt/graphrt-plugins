@@ -87,13 +87,19 @@ re-derived from public data by anyone, which is what lets a check on the other s
 marketplace-yank.yml    (GitHub runner, environment marketplace-yank, no signing key, no AWS)
    derives S1 for every published third-party version, and for first-party only to ALERT
    opens ONE pull request per tick that adds lines to marketplace-auto-yanks.json    (identity: the yank App)
-auto-yank-verify        (required check, runs main's code on pull_request_target and merge_group; label is not consulted)
+auto-yank-verify        (required check, runs the base's scripts on pull_request and merge_group; the label is not consulted)
    recomputes everything for the lines the pull request adds; refuses on any difference
 merge queue             ci-ok + auto-yank-verify, no review, no human   (the App is not a bypass actor)
 release.yml             unchanged trigger; Publish (catalog-release) reads both files and re-signs the head
 ```
 
-**The check, step by step** (`scripts/lib/auto-yank.mjs`, the same code the workflow uses, so the two cannot drift; the check runs it from `main`):
+**One correction made while building P4a.** This repository forbids `pull_request_target` (a test of the workflow policy), so the check runs on `pull_request` and
+`merge_group`: the **scripts** it runs are the base's (the job checks out the base commit and reads the pull request's files through the API as data), but the
+**workflow file** is the pull request's own. A pull request that edits the check's workflow or scripts could therefore weaken it. The measure is a pair: the check is
+made required **together with** CODEOWNERS on `auto-yank-verify.yml`, `scripts/lib/auto-yank*.mjs` and `scripts/check-auto-yank.mjs` (owner decision 2), so such a pull
+request needs a person's review, which the merge queue does not skip and the App cannot give. Until both are in place the check must not be made required.
+
+**The check, step by step** (`scripts/lib/auto-yank.mjs`, the same code the workflow uses, so the two cannot drift; the check runs the base's copy):
 
 1. A pull request that touches `marketplace-auto-yanks.json` may touch **only that file**. Any other file: refused. (A pull request that does not
    touch it passes at once.)
@@ -274,10 +280,51 @@ There is **no IAM change** in version 1, no change to the scanner, feeds, reconc
 The five decisions of the first version (first-party, hold, limits, YARA, class as a prefix) are settled: first-party never automatically; no hold for S1 beyond the
 age gate; limits as section 4; YARA out of version 1; the class is a prefix of the signed reason.
 
-**Not verified:** how osv.dev treats withdrawn advisories in `querybatch` (the plan reads each `MAL-*` id and drops a `withdrawn` one, so it does not depend
-on it), osv.dev's availability and rate limits from the runners (a failure is "no action"); whether a `pull_request_target` check satisfies the ruleset for the
-pull request's head and whether the merge queue needs its own run of the same check (P4a runs it on both events and tests it with a throwaway pull request
-before the ruleset change); the exact URLs of the public statements (read in P4a from the Desktop's code); that the `community` entries are what the
-static catalog lists for third-party plugins (the code path above says so; a test settles it); the content of `blobs/tarballs/` against the list of published
-third-party versions (the coverage metric measures it); and the whole of the Desktop and CLI side beyond "no enable or disable switch" (read in the code, to be
-confirmed by the client PRs).
+**Verified while building P4a (2026-12-08), with real queries:**
+
+- **osv.dev `querybatch` and withdrawn advisories.** A withdrawn record is not returned by `querybatch`: `GHSA-q5pp-5q2h-g8rv` (withdrawn 2024-01-03, "introduced 0",
+  so it would match every version of `tinymce`) is absent from the answer for `tinymce@5.10.7` and `tinymce@6.0.0`, while the record itself, read with
+  `GET /v1/vulns/<id>`, carries `withdrawn`. I found **no withdrawn `MAL-*` record** to try (400 ids of each of 2022 to 2024 sampled), so for `MAL-*` it is the
+  GHSA case that is shown; the code reads every `MAL-*` record and drops a `withdrawn` one anyway, and a test covers it. A real `MAL-*`: `flatmap-stream@0.1.1`
+  returns `MAL-2025-20690` (published 2025-08-14, npm, not withdrawn) and the code finds exactly that, and nothing for `tinymce@5.10.7`, `lodash@4.17.21`
+  or `event-stream@3.3.6` (a GHSA only).
+- **osv.dev from the runners.** The workflow runs on a pull request that changes it (path filter), so the runner of that pull request reaches the marketplace and
+  osv.dev for real: the result is in the pull request.
+- **The public URLs.** `GET https://plugins.graphrt.com/v1/head` is the signed head envelope; `GET /v1/plugins/<name>/<version>` returns `{kind, name, version,
+  channel, yanked, statement, signature}`, and `sha256(statement)` equals the sha256 the head pins; third-party tarballs are at `/blobs/tarballs/<name>-<version>.tar.gz`
+  (a missing one answers 403), official ones at the GitHub release assets the statement names. **A real run against the live head (seq 21): 402 versions of 174
+  plugins, all official, 402 checked (100 percent), no `MAL-*`, in 5 minutes cold.** It found that the statements are signed by **both** keys (the previous one too):
+  the reader accepts the active and the previous public key, as the release does (`acceptedPublicKeyPaths`); with the active key alone 212 of the 402 did not verify.
+- **`blobs/tarballs/` against the published list.** The marketplace bucket's `blobs/tarballs/` and `publish/mirrors/` are **empty** and `community-plugins.json`
+  has no entries: **there is no published third-party version yet**, so the third-party inventory is 0 of 0 today and the path has nothing it could yank. It starts
+  to matter with the first marketplace submission that is published.
+- **Templates.** The reason names the first advisory and package (sorted) and how many more there are, not three packages as section 7 said.
+
+
+**Changes made after the independent review of P4a (2026-12-08).**
+
+- **An automatic entry can never stop the signing.** A person's `stable` or `beta` pin on a version that the automatic path yanked as malware is let go (an error annotation) and the
+  pointer falls to the newest version of the channel that is not yanked, or to none: the yank wins. A person's own yank on a pinned version is still an error, in that person's pull
+  request. A test generates 3000 mixes of names (`constructor`, `__proto__`, first-party), versions, reasons, files that are not JSON and human pins, and the head is always built.
+- **The reader refuses what the check refuses**: an entry for a first-party plugin is ignored by the reader the key-holding job runs, at most 1000 entries are taken and what is ignored is
+  summarised, a byte order mark is dropped, and names are plain own keys (`constructor` writes nothing on a global object).
+- **`auto-yank-verify` reads the file, not only a name.** The compare API's `filename`, `previous_filename` and `status` are all read, so a rename or a move of
+  `marketplace-auto-yanks.json` (which would read as "no yanks" after the merge) is a touch of the file and is refused, as are its removal, a copy over it, and a change of its
+  mode (read from the root trees of the base and the head: a symlink or an executable); an approval counts only if it is of the pull request's current head commit.
+- **Packages**: a lock entry that is `dev`, `optional`, `peer`, `devOptional` or a link is not counted as installed (only the installed tree and the entries `npm ci --omit=dev`
+  installs are), so a dev-only package with an advisory cannot yank a plugin that does not ship it; entries that cannot be read (not JSON, not npm's shape) make the version a coverage
+  gap ("could not be checked"), not a checked one.
+- **Volume and noise**: one batch of distinct packages per run, and a package found clean is not asked about again for 30 minutes (the check never uses the cache); the alert issue is
+  commented only when the findings change (a fingerprint in its body), and its label is created when missing; the count of the last 24 hours parses the JSON of each pull request's file.
+- **The age gate counts from the later of `published` and `modified`** (an old advisory that was just extended to a package waits as a young one does), and **the shadow run keeps the
+  highest `seq` of the head it has seen** with its cache and does nothing with a head that has a lower one (an older head played back). The check keeps no such memory (it has nowhere
+  to keep it) and relies on the head being current and unexpired; a replay would need the marketplace's own TLS endpoint, and its only effect would be on the list of versions seen.
+- **To verify when the check is made required**: for a merge queue group of several pull requests, the check takes the number from the group's `head_ref` (the last pull request).
+  Before the ruleset change, queue two pull requests that touch the file in one group and read what `base_sha`, `head_sha` and `head_ref` are and which approval and creation time
+  are read; if the group can hold more than one pull request that touches the file, the check must read every number of the group (the compare of `base_sha...head_sha` already
+  lists the files of all of them).
+
+**Still not verified:** whether a `pull_request` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
+same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
+the load of a real third-party inventory (the cold run above made 402 tarball downloads and a few hundred osv requests without a refusal); whether a published
+third-party version could have no blob (the coverage metric would show it); and the Desktop and CLI side beyond "no enable or disable switch".

@@ -1,0 +1,5 @@
+{
+  "$comment": "Automatic yanks a person cancelled (docs/plans/marketplace-auto-yank.md): the plugin, the version and the advisory it was for. A new, different advisory can still yank. Owner is the code owner of this file.",
+  "schema": 1,
+  "suppressions": []
+}
