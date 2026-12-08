@@ -10,7 +10,7 @@
  * A source that does not answer (osv.dev, the marketplace) is no action and not red.
  */
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,9 +41,23 @@ export async function run({ root = REPO_ROOT, environment = process.env, argumen
   const now = ctxOptions.now ?? new Date();
   const workDirectory = join(tmpdir(), `marketplace-yank-${process.pid}`);
   const ctx = createContext({ workDirectory, now, ...ctxOptions });
+  // The highest `seq` of the head seen so far is kept with the cache: a head with a lower one is an older head played back, and nothing is done with it.
+  const seqPath = option("--cache-dir") ? join(option("--cache-dir"), "head-seq.json") : null;
+  let minimumSeq = 0;
+  if (seqPath && existsSync(seqPath)) {
+    try {
+      minimumSeq = Number(JSON.parse(readFileSync(seqPath, "utf8")).seq) || 0;
+    } catch {
+      minimumSeq = 0;
+    }
+  }
   let head;
   try {
-    head = await readHead(ctx);
+    head = await readHead(ctx, { minimumSeq });
+    if (seqPath && Number.isInteger(head.seq) && head.seq >= minimumSeq) {
+      mkdirSync(option("--cache-dir"), { recursive: true });
+      writeFileSync(seqPath, JSON.stringify({ seq: head.seq }));
+    }
   } catch (error) {
     if (error instanceof SourceUnavailable) {
       log(`no action: ${error.message}`);

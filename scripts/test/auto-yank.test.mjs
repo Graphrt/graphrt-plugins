@@ -508,3 +508,30 @@ test("a package with an advisory is never cached as clean, so it is asked about 
     assert.ok(!Object.keys(JSON.parse(readFileSync(join(cache, "osv-clean.json"), "utf8"))).includes("bad-pkg@1.0.0"));
   });
 });
+
+test("the age of an advisory counts from its last modification too, so a just-extended old advisory waits", () => {
+  assert.equal(advisoryIsOldEnough(MINUTES(1000), NOW, null, { modified: MINUTES(1000) }), true);
+  assert.equal(advisoryIsOldEnough(MINUTES(1000), NOW, null, { modified: MINUTES(20) }), false, "extended 20 minutes ago");
+  assert.equal(advisoryIsOldEnough(MINUTES(1000), NOW, MINUTES(100), { modified: MINUTES(45) }), true, "extended 45 minutes ago and seen twice");
+  assert.equal(advisoryIsOldEnough(MINUTES(1000), NOW, null, { modified: MINUTES(45), opening: true }), true);
+  assert.equal(advisoryIsOldEnough(MINUTES(1000), NOW, null, { modified: "not a time" }), true, "an unreadable modified time is no later than published");
+});
+
+test("an older head played back is not read: a head with a seq lower than the highest seen is no action; the shadow run keeps the highest seq with its cache", async () => {
+  await withDirectory(async (directory) => {
+    const ctx = contextFor(directory, market());
+    assert.equal((await readHead(ctx, { minimumSeq: 7 })).seq, 7);
+    await assert.rejects(readHead(ctx, { minimumSeq: 8 }), (error) => error instanceof SourceUnavailable && /lower than 8 seen before/.test(error.message));
+    const root = join(directory, "root");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "marketplace-state.json"), '{"plugins": {}, "skills": {}}');
+    const cache = join(directory, "cache");
+    const options = { root, gh: () => "[]", log: () => {}, environment: {}, argumentList: ["--cache-dir", cache, "--no-issue"], ctxOptions: { fetch: market().fetch, now: NOW, verifyEnvelope: testVerifier } };
+    await runShadow(options);
+    assert.equal(JSON.parse(readFileSync(join(cache, "head-seq.json"), "utf8")).seq, 7);
+    writeFileSync(join(cache, "head-seq.json"), JSON.stringify({ seq: 99 }));
+    const replayed = await runShadow(options);
+    assert.deepEqual([replayed.exitCode, replayed.noAction], [0, true], "a head older than the one seen is no action");
+    assert.equal(JSON.parse(readFileSync(join(cache, "head-seq.json"), "utf8")).seq, 99, "the highest seq is not lowered");
+  });
+});

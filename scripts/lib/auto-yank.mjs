@@ -70,11 +70,15 @@ export function createContext({ fetch: fetchImpl = globalThis.fetch, baseUrl = D
   return { fetch: fetchImpl, baseUrl, now, workDirectory, publicKeyPath, minisignBinary, osvQueryUrl, osvVulnUrl, timeoutMs, verifyEnvelope };
 }
 
-/** The signed head of the marketplace, verified, and not expired. */
-export async function readHead(ctx) {
+/**
+ * The signed head of the marketplace, verified, and not expired. With `minimumSeq` (the highest `seq` seen before, kept by the caller) a head with
+ * a lower `seq` is an older head played back: no action (SourceUnavailable), because it would show a list of versions that is not the current one.
+ */
+export async function readHead(ctx, { minimumSeq = 0 } = {}) {
   const bytes = await getBytes(ctx, `${ctx.baseUrl}/v1/head`, { max: 16 * 1024 * 1024 });
   const { document } = ctx.verifyEnvelope(bytes, "head", { workDirectory: ctx.workDirectory, publicKeyPath: ctx.publicKeyPath, minisignBinary: ctx.minisignBinary, label: "head" });
   if (Date.parse(document.expires_at) <= ctx.now.getTime()) throw new SourceUnavailable("the head has expired");
+  if (Number.isInteger(minimumSeq) && Number.isInteger(document.seq) && document.seq < minimumSeq) throw new SourceUnavailable(`the head has seq ${document.seq}, lower than ${minimumSeq} seen before: an older head is not read`);
   return document;
 }
 
@@ -249,7 +253,7 @@ export async function malwareAdvisories(ctx, packages, { cacheDirectory = null }
     for (const spec of [...specs].sort()) {
       const name = spec.slice(0, spec.lastIndexOf("@"));
       const names = (record.affected ?? []).filter((affected) => affected?.package?.ecosystem === "npm").map((affected) => affected.package.name);
-      if (names.includes(name)) advisories.push({ id, package: spec, published: record.published });
+      if (names.includes(name)) advisories.push({ id, package: spec, published: record.published, ...(typeof record.modified === "string" ? { modified: record.modified } : {}) });
       else clean[spec] = now;
     }
   }
@@ -266,8 +270,10 @@ export async function malwareAdvisories(ctx, packages, { cacheDirectory = null }
  * Whether an advisory is old enough: at least MIN_ADVISORY_AGE_MS, or at least MIN_SEEN_TWICE_AGE_MS and a first query (`firstSeenAt`) at least
  * SECOND_QUERY_AFTER_MS before this one.
  */
-export function advisoryIsOldEnough(published, now, firstSeenAt = null, { opening = false } = {}) {
-  const age = now.getTime() - Date.parse(published);
+export function advisoryIsOldEnough(published, now, firstSeenAt = null, { opening = false, modified = null } = {}) {
+  // Age counts from the later of `published` and `modified`: an old advisory that was just extended to a package it did not name before is as young as the extension.
+  const since = Math.max(Date.parse(published), modified ? Date.parse(modified) || 0 : 0);
+  const age = now.getTime() - since;
   if (age >= MIN_ADVISORY_AGE_MS) return true;
   // The workflow opens a pull request once the advisory is MIN_SEEN_TWICE_AGE_MS old; the check, later, wants the second query (`firstSeenAt`).
   if (opening) return age >= MIN_SEEN_TWICE_AGE_MS;
@@ -325,7 +331,7 @@ export function judgeVersion(version, advisories, { name, suppressions = [], fir
   if (mine.length === 0) return { state: "clean", ...base, packages: version.packages.length };
   const live = mine.filter((advisory) => !suppressions.some((item) => item.plugin === name && item.version === version.version && item.advisory === advisory.id));
   if (live.length === 0) return { state: "suppressed", ...base };
-  const old = live.filter((advisory) => advisoryIsOldEnough(advisory.published, now, firstSeenAt, { opening }));
+  const old = live.filter((advisory) => advisoryIsOldEnough(advisory.published, now, firstSeenAt, { opening, modified: advisory.modified }));
   if (old.length === 0) return { state: "waiting", ...base, evidence: live };
   return { state: "candidate", ...base, evidence: old, reason: autoYankReason(old.map(({ id, package: spec }) => ({ id, package: spec }))) };
 }

@@ -316,8 +316,13 @@ age gate; limits as section 4; YARA out of version 1; the class is a prefix of t
   gap ("could not be checked"), not a checked one.
 - **Volume and noise**: one batch of distinct packages per run, and a package found clean is not asked about again for 30 minutes (the check never uses the cache); the alert issue is
   commented only when the findings change (a fingerprint in its body), and its label is created when missing; the count of the last 24 hours parses the JSON of each pull request's file.
-- Not done (noted): the age gate reads `published`, not `modified`; the head's `seq` is not checked for rollback; for a merge queue group of several pull requests the number comes from
-  the group's last one.
+- **The age gate counts from the later of `published` and `modified`** (an old advisory that was just extended to a package waits as a young one does), and **the shadow run keeps the
+  highest `seq` of the head it has seen** with its cache and does nothing with a head that has a lower one (an older head played back). The check keeps no such memory (it has nowhere
+  to keep it) and relies on the head being current and unexpired; a replay would need the marketplace's own TLS endpoint, and its only effect would be on the list of versions seen.
+- **To verify when the check is made required**: for a merge queue group of several pull requests, the check takes the number from the group's `head_ref` (the last pull request).
+  Before the ruleset change, queue two pull requests that touch the file in one group and read what `base_sha`, `head_sha` and `head_ref` are and which approval and creation time
+  are read; if the group can hold more than one pull request that touches the file, the check must read every number of the group (the compare of `base_sha...head_sha` already
+  lists the files of all of them).
 
 **Still not verified:** whether a `pull_request` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
 same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
