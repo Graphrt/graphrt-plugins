@@ -114,9 +114,11 @@ export const MANIFEST_FEATURES = Object.freeze([
   },
   {
     // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox, graphrt 0.13): a graphrt without
-    // them refuses the manifest as having unknown fields. Desktop 0.4.x pins an older graphrt, so the next release
-    // that moves the pin to 0.13 or newer is the first that reads the keys; Desktop 0.4.x shows "Needs Graphrt
-    // Desktop 0.5.0 or newer" instead of failing the install.
+    // them refuses the manifest as having unknown fields. Desktop 0.4.4 (the latest release when this was written, on
+    // graphrt 0.12.1) builds graphrt-plugin without its `sandbox` feature, so no 0.4.x release reads the keys, whatever
+    // graphrt it pins. The first Desktop that does needs a change that turns the feature on, which is a minor
+    // release by the usual rule, so 0.5.0 is the safe floor: it never lets an app that cannot read the keys install
+    // the plugin. It is provisional. The Desktop pull request that enables `sandbox` must set the real number here.
     id: "plugin-sandbox",
     minAppVersion: "0.5.0",
     reason: "declares the hosts, folders and programs the plugin uses (manifest `permissions.domains`, `fs`, `exec`)",

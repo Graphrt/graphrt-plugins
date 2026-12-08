@@ -1,8 +1,9 @@
 /**
  * Runs every plugin that declares sandbox permissions through a real graphrt with `--plugin-sandbox enforce`, and
- * checks that the process starts confined, loads its code and answers. It is the proof that a declaration is not too
- * small: a plugin whose folders, hosts or programs are missing from its manifest fails here, on a start the sandbox
- * stopped, instead of in a person's workflow.
+ * checks that the process starts confined, loads its code and answers. That is all it proves: the plugin starts under
+ * its folders, its programs and its network rules and its first operation reaches the plugin's own code. It does not
+ * call each host the plugin can use (that needs credentials): the hosts are checked against the code by
+ * scripts/test/plugin-sandbox-hosts.test.mjs, and `--network` makes real calls through the proxy to two public APIs.
  *
  * Each plugin is called with its first operation and a placeholder for every required field. Answering with an error of its own (`invalid_input`,
  * `auth_error`: no credential) counts, because the plugin ran. What does not count is graphrt failing to start it

@@ -441,7 +441,9 @@ export const pluginDefinition = {
 
 Declare only what someone checked the plugin does. A plugin with no declaration still runs (graphrt `warn` says that it has every access of the user) and `--plugin-sandbox enforce` refuses it, which is the right answer for a plugin nobody looked at. A manifest that declares anything gets `min_graphrt_version` 0.13.0, because an older graphrt refuses the keys.
 
-`node scripts/check-sandbox-runs.mjs --graphrt <binary>` starts every plugin that declares permissions with `--plugin-sandbox enforce` and checks that the process loads and answers (an error of the plugin's own counts: it ran). `--network` also calls two public APIs that need no key, through the proxy. `--lower-min-version` is for a graphrt build from before the release. A plugin whose manifest is too small fails there, not in a person's workflow. Node must be 22.21 or newer (or 24) for plugins with `domains`: the proxy is reached through `HTTPS_PROXY`, which `fetch` honours only from that version.
+A host the plugin calls besides its API (a token endpoint, a live host next to a sandbox one) goes in `sandboxDomains` of the spec. `scripts/test/plugin-sandbox-hosts.test.mjs` fails when the code of a plugin names an `https://` host that its `domains` do not allow.
+
+`node scripts/check-sandbox-runs.mjs --graphrt <binary>` starts every plugin that declares permissions with `--plugin-sandbox enforce` and checks that the process loads and answers (an error of the plugin's own counts: it ran). It does not call every host, the static test above covers those. `--network` also calls two public APIs that need no key, through the proxy. `--lower-min-version` is for a graphrt build from before the release. A plugin whose manifest is too small fails there, not in a person's workflow. Node must be 22.21 or newer (or 24) for plugins with `domains`: the proxy is reached through `HTTPS_PROXY`, which `fetch` honours only from that version.
 
 ## Load-time validation
 `defineRestPlugin` checks the spec when `definition.mjs` is imported (so `npm run sync` fails at once).
