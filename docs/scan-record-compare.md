@@ -1,0 +1,86 @@
+# The `compare` section of a scan record
+
+The marketplace scanner (Graphrt/graphrt-marketplace) writes, into the scan record of an update, how the new version compares
+with the last version that was published. The review queue of this repo (`scripts/marketplace-submissions.mjs`) reads it for the
+scan report in the review pull request and for the `version-bump-only` label. This page is the contract: the marketplace writes
+exactly this, and the reader (`scripts/lib/scan-compare.mjs`) treats anything else as **invalid**: no per-file section, no label,
+and a line at the top of the report saying the comparison data is not valid.
+
+It follows `Comparison` schema 1 of the `graphrt-plugin-scan` crate (Graphrt/graphrt PR 305, `crates/graphrt-plugin-scan/src/compare.rs`,
+`COMPARISON_SCHEMA = 1`). The scanner calls `compare(approved, approved_sha256, new)` and writes its answer unchanged.
+
+## Where
+
+In the scan record `publish/scans/<sha256>.json` (or `publish/scans/submissions/<id>.json`), next to `report`:
+
+```json
+{
+  "schema": "graphrt.scan/1",
+  "sha256": "<archive of this submission>",
+  "report": { "...": "..." },
+  "compare": {
+    "approved_sha256": "<64 hex: the sha256 of the tarball of the last published version>",
+    "comparison": { "schema": 1, "eligible": false, "...": "..." }
+  }
+}
+```
+
+A first submission has no `compare`. An update whose scanner could not compare (the published tarball cannot be read, the
+approved scan is not usable) has no `compare` either. The comparison is never half written: a record has all of it or none.
+
+## `compare`
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `approved_sha256` | string, 64 lowercase hex | sha256 of the **published tarball** the comparison's approved report is about: the canonical repack at `blobs/tarballs/<name>-<version>.tar.gz`, not the publisher's upload (see below) |
+| `comparison` | object | the engine's `Comparison`, unchanged |
+
+## `comparison` (schema 1)
+
+Every field is required unless it says otherwise. A missing field, a field of another type, an unknown `schema` or an element of
+the wrong type in a list makes the whole comparison invalid. Unknown extra fields are ignored (a field is only ever added).
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `schema` | integer, `1` | `COMPARISON_SCHEMA` |
+| `eligible` | boolean | the update only raises the version number and both reports could be trusted |
+| `reasons` | string[] | why not, one sentence each; empty when `eligible` |
+| `inherited` | string[] | paths identical in both versions |
+| `version_only` | string[] | paths that differ only in the field `version` (the manifest, a `package.json`, the root package of a lockfile) |
+| `changed` | string[] | paths that differ in anything else |
+| `new_files` | string[] | paths the published version does not have |
+| `removed` | string[] | paths the published version has and this one does not |
+| `findings_new` | `[{path, findings}]` | findings above `info` that this version has and the published one did not; `path` is a string or `null` (a finding about no file); `findings` is a list of findings. **No finding may be class `block`** (a block is rejected before a pull request exists) |
+| `findings_inherited` | `[{path, findings}]` | findings above `info` the published version had too (what a person saw) |
+| `added` | `[{group, item}]` | capabilities this version has that the published one did not; `group` is `manifest`, `exec`, `observed`, `domain`, `command` or `dependency`; both strings |
+| `version` | `{from, to}`, optional | the manifest's `version` in both, when it differs; each a string or `null` |
+
+A finding is `{code: string, class: "info"|"review"|"block", message: string, file?: string, line?: integer}`, the same as in
+`report.findings`.
+
+## What the reader checks besides the shape
+
+- `compare.approved_sha256` is the sha256 of the last **published** version, proved by the queue, not taken from the record
+  (below). Otherwise the comparison is invalid.
+- When `comparison.version` is there: `from` is the version of that published version, and `to` is `report.version` of this record.
+
+## The label `version-bump-only`
+
+Set only when all of these hold (`versionBumpOnly` in `scripts/lib/scan-report.mjs`): the comparison is valid and tied to the
+published version; `eligible` is true with no `reasons`; `version_only` contains `graphrt-plugin.json`; `changed`, `new_files`
+and `removed` are empty; `findings_new` holds no finding; `added` and `report.permissions_added` are empty; the scan is complete
+(no banner) and its verdict is not a rejection. It marks a draft pull request for a person; nothing publishes it by itself
+(owner decision of 2026-12-08: an update that changes code is read by a person).
+
+## Which sha256, and why
+
+The registry entry of a marketplace plugin (`community-plugins.json`) has `tarball_sha256`: the sha256 of the publisher's **upload**,
+which the review pinned. What is published is a canonical **repack** of that upload, mirrored by the release at
+`blobs/tarballs/<name>-<version>.tar.gz`, with notes at `publish/mirrors/community-<name>-v<version>.md` that record both
+(`Original asset sha256` and `Mirrored (canonical repack) sha256`). They are different hashes of different bytes.
+
+The scanner reads the baseline from the mirrored tarball, so the approved report is about the repack, and `approved_sha256` is the
+repack's sha256. The queue proves it from the registry rather than believing the record: for the registry's `tag` it reads the
+mirrored tarball and the notes, and the version counts as published only when the notes' upload sha256 is the registry's
+`tarball_sha256`, the notes' repack sha256 is the sha256 of the bytes it read, and the version is not yanked in
+`marketplace-state.json`. A registry entry that was merged but not released yet (no mirror) is not a published version: no label.

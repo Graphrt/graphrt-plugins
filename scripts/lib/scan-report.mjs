@@ -20,13 +20,16 @@ export const VERSION_BUMP_LABEL = "version-bump-only";
 export const VERSION_BUMP_LABEL_DESCRIPTION = "The scan found nothing but a higher version number; a reviewer still reads and merges it";
 
 const MAX_TEXT = 160;
+const MAX_ITEM_TEXT = 80;
 const MAX_LISTED_FINDINGS = 40;
 const MAX_LISTED_FILES = 40;
-const MAX_LISTED_ITEMS = 25;
-const MAX_REPORT_CHARS = 45_000;
+const MAX_LISTED_ITEMS = 15;
+/** The report never goes over this; the rest of a pull request body is bounded by construction and the whole stays under GitHub's 65,536. */
+export const MAX_REPORT_CHARS = 40_000;
 
-// Control characters, bidi controls and overrides, zero width characters, line and paragraph separators, the BOM.
-const INVISIBLE = new RegExp("[" + ["0000-001f","007f-009f","00ad","061c","180e","200b-200f","2028-202e","2060-206f","feff","fff9-fffb"].map((range) => range.split("-").map((hex) => "\\u" + hex).join("-")).join("") + "]", "gu");
+// Control characters, bidi controls and overrides, zero width and filler characters (Hangul and braille blanks), Unicode tag characters,
+// line and paragraph separators, the BOM: nothing a reader (or a model reading the body) cannot see.
+const INVISIBLE = new RegExp("[" + ["0000-001f","007f-009f","00ad","034f","061c","115f-1160","180e","200b-200f","2028-202e","2060-206f","2800","3164","feff","ffa0","fff9-fffb","e0000-e007f"].map((range) => range.split("-").map((hex) => "\\u{" + hex + "}").join("-")).join("") + "]", "gu");
 
 /**
  * Text from the archive as an inline code span: readable, inert and one line.
@@ -50,7 +53,7 @@ export function inert(text, max = MAX_TEXT) {
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const strings = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string") : []);
 
-function listed(items, render = inert) {
+function listed(items, render = (item) => inert(item, MAX_ITEM_TEXT)) {
   if (items.length === 0) return "none";
   const shown = items.slice(0, MAX_LISTED_ITEMS).map((item) => render(item));
   if (items.length > shown.length) shown.push(`and ${items.length - shown.length} more`);
@@ -75,7 +78,7 @@ function addedBy(added) {
   return result;
 }
 
-/** What the plugin can do, for a first submission. */
+/** What the plugin can do, for a first submission. Every value goes through `inert`, whatever its type. */
 function capabilityLines(report) {
   const capabilities = isObject(report.capabilities) ? report.capabilities : {};
   const manifest = isObject(capabilities.manifest) ? capabilities.manifest : {};
@@ -96,109 +99,159 @@ function findingLine(finding) {
 
 const count = (findings, className) => findings.filter((finding) => finding.class === className).length;
 
-function listFindings(findings) {
-  if (findings.length === 0) return ["No findings above info.", ""];
-  const lines = findings.slice(0, MAX_LISTED_FINDINGS).map(findingLine);
-  if (findings.length > MAX_LISTED_FINDINGS) lines.push(`- and ${findings.length - MAX_LISTED_FINDINGS} more`);
-  return [...lines, ""];
+/** A section of units (a unit is one whole line or one file with its findings) that is cut between units, never inside one. */
+function section({ heading = [], units, footer = [], empty = null }) {
+  return { heading, units, footer, empty };
 }
 
 /**
- * Whether the submission only raises the version, for the label: the comparison in the scan record says eligible, it
- * lists no file that differs in anything but `version`, no new or removed file and nothing added, the manifest is among
- * the files that changed, and the scan was complete. The owner's decision of 2026-12-08: code changes are read by a
- * person; only this one is labelled, and the label publishes nothing.
+ * Puts the top (always whole) and then the sections together up to `maxChars`. A section that does not fit entirely keeps the
+ * units that fit and says how many are not shown; its footer (`</details>`) is always written; a section whose heading does not
+ * fit is replaced by one line. Nothing is ever cut inside a unit, so no code span or block is left open.
+ */
+function assemble(top, sections, limit) {
+  // Room for the line that says sections are missing, so that line can never push the report over.
+  const maxChars = limit - 120;
+  const parts = [top.join("\n")];
+  let used = parts[0].length;
+  let hidden = 0;
+  for (const part of sections) {
+    const heading = part.heading.join("\n");
+    const footer = part.footer.join("\n");
+    const noteRoom = 80;
+    const fixed = heading.length + footer.length + noteRoom + 3;
+    if (used + fixed > maxChars) {
+      hidden += 1;
+      continue;
+    }
+    const chunk = [heading];
+    let size = used + fixed;
+    let shown = 0;
+    for (const unit of part.units) {
+      if (size + unit.length + 1 > maxChars) break;
+      chunk.push(unit);
+      size += unit.length + 1;
+      shown += 1;
+    }
+    if (part.units.length === 0 && part.empty) chunk.push(part.empty);
+    if (shown < part.units.length) chunk.push(`- and ${part.units.length - shown} more, not shown: the report is longer than a pull request body can hold`);
+    if (footer) chunk.push(footer);
+    const text = chunk.join("\n");
+    parts.push(text);
+    used += text.length + 2;
+  }
+  if (hidden > 0) parts.push(`(${hidden} more section${hidden === 1 ? "" : "s"} not shown: the report is longer than a pull request body can hold)`);
+  return `${parts.join("\n\n").trimEnd()}\n`;
+}
+
+const findingUnits = (findings) => findings.map(findingLine);
+
+/**
+ * Whether the submission only raises the version, for the label. Every condition has to hold: the comparison in the scan record
+ * is valid and tied to the published version, the engine says eligible with no reasons, only the manifest (and files that differ
+ * in `version` alone) differs, no file is changed, new or removed, the update brings no finding and no capability, the scan is
+ * complete and did not reject. The owner's decision of 2026-12-08: code changes are read by a person; the label publishes nothing.
  *
+ * @param input.comparison - A valid comparison (checkComparison) or null (object|null)
  * @returns `{versionOnly, why}` (object)
  */
 export function versionBumpOnly({ record, comparison, incomplete = [] }) {
-  if (!comparison) return { versionOnly: false, why: "the scan record has no comparison with the published version" };
+  if (!comparison) return { versionOnly: false, why: "there is no valid comparison with the published version" };
   if (incomplete.length > 0) return { versionOnly: false, why: "the scan is incomplete" };
+  if (record.report.verdict === "reject" || record.report.findings.some((finding) => finding.class === "block")) return { versionOnly: false, why: "the scan rejected this archive" };
   if (!comparison.eligible || comparison.reasons.length > 0) return { versionOnly: false, why: "the comparison does not accept this update" };
-  if (record.report.verdict === "reject") return { versionOnly: false, why: "the scan rejected this archive" };
   if (comparison.changed.length > 0 || comparison.new_files.length > 0 || comparison.removed.length > 0) return { versionOnly: false, why: "files other than the version number changed, so a person reads them" };
-  if (comparison.added.length > 0 || (record.report.permissions_added?.length ?? 0) > 0) return { versionOnly: false, why: "the update adds capabilities" };
+  if (comparison.findings_new.some((entry) => entry.findings.length > 0)) return { versionOnly: false, why: "the update brings new findings" };
+  if (comparison.added.length > 0 || (Array.isArray(record.report.permissions_added) && record.report.permissions_added.length > 0)) return { versionOnly: false, why: "the update adds capabilities" };
   if (!comparison.version_only.includes(MANIFEST_FILE_NAME)) return { versionOnly: false, why: "the manifest's version did not change" };
   return { versionOnly: true, why: "only version numbers differ from the published version" };
 }
 
 /**
- * The report as markdown.
+ * The report as markdown, at most `maxChars` long.
  *
  * @param input.record - The checked scan record of this submission (object)
  * @param input.incomplete - Fixed sentences about why the scan is incomplete, empty when it is complete (string[])
- * @param input.baseline - The last published version `{version, sha256}`, or null for a first submission (object|null)
- * @param input.comparison - The comparison read from the scan record (scan-compare.mjs), or null (object|null)
+ * @param input.published - The last published version (scan-compare.mjs `publishedBaseline`), or null for a first submission (object|null)
+ * @param input.compare - `readComparison(...)`: `{state: "absent"|"invalid"|"ok", comparison?, why?}` (object)
  * @returns `{markdown, labels}` (object)
  */
-export function renderScanReport({ record, incomplete = [], baseline = null, comparison = null }) {
+export function renderScanReport({ record, incomplete = [], published = null, compare = { state: "absent" }, maxChars = MAX_REPORT_CHARS }) {
   const report = record.report;
   const findings = report.findings;
+  const comparison = compare.state === "ok" ? compare.comparison : null;
   const update = versionBumpOnly({ record, comparison, incomplete });
-  const out = ["## Scan report", ""];
+  const top = ["## Scan report", ""];
 
   if (incomplete.length > 0) {
-    out.push(`> **The scan is incomplete, so a person has to read everything.** ${incomplete.join("; ")}. The verdict and the lists below show only what was read, and there is no \`${VERSION_BUMP_LABEL}\` label.`, "");
+    top.push(`> **The scan is incomplete, so a person has to read everything.** ${incomplete.join("; ")}. The verdict and the lists below show only what was read, and there is no \`${VERSION_BUMP_LABEL}\` label.`, "");
   }
-  const baselineVersion = baseline?.version ?? null;
-  const kind = !baseline ? "First submission of this plugin"
-    : `Update${baselineVersion ? ` from ${baselineVersion}` : ""}${typeof report.version === "string" ? ` to ${report.version}` : ""}`;
-  out.push(`**Verdict: ${report.verdict}** · ${inert(kind, 80)} · ruleset ${inert(report.ruleset, 40)} · scanned ${inert(record.scanned_at, 40)}`, "");
-  out.push(`${count(findings, "block")} block, ${count(findings, "review")} review, ${count(findings, "info")} info findings. The scan reads the files and never runs the plugin, so clean is not a guarantee.`, "");
+  if (compare.state === "invalid") {
+    top.push(`> **The comparison data in the scan record is not valid** (${compare.why}), so it is ignored: there is no per-file section and no \`${VERSION_BUMP_LABEL}\` label. Read the source in the commit.`, "");
+  }
+  const publishedVersion = published?.version ?? null;
+  const kind = !published ? "First submission of this plugin"
+    : `Update${publishedVersion ? ` from ${publishedVersion}` : ""}${typeof report.version === "string" ? ` to ${report.version}` : ""}`;
+  top.push(`**Verdict: ${report.verdict}** · ${inert(kind, 80)} · ruleset ${inert(report.ruleset, 40)} · scanned ${inert(record.scanned_at, 40)}`, "");
+  top.push(`${count(findings, "block")} block, ${count(findings, "review")} review, ${count(findings, "info")} info findings. The scan reads the files and never runs the plugin, so clean is not a guarantee.`, "");
   if (update.versionOnly) {
-    out.push(`> **Version bump only.** ${update.why}. Labelled \`${VERSION_BUMP_LABEL}\`. It is still a draft for a person to merge; nothing publishes it by itself.`, "");
+    top.push(`> **Version bump only.** ${update.why}. Labelled \`${VERSION_BUMP_LABEL}\`. It is still a draft for a person to merge; nothing publishes it by itself.`, "");
   }
 
-  if (!baseline) {
-    out.push("### What it can do", "", ...capabilityLines(report), "");
-    out.push("### Findings (all new: there is no published version)", "", ...listFindings(findings.filter((finding) => finding.class !== "info")));
+  const sections = [];
+  const above = findings.filter((finding) => finding.class !== "info");
+  if (!published) {
+    top.push("### What it can do", "", ...capabilityLines(report), "");
+    sections.push(section({ heading: ["### Findings (all new: there is no published version)", ""], units: findingUnits(above), empty: "No findings above info." }));
   } else {
     const added = comparison ? comparison.added : (report.baseline_compared === true && Array.isArray(report.permissions_added) ? report.permissions_added.filter((item) => isObject(item) && typeof item.group === "string" && typeof item.item === "string") : null);
     if (added) {
       const groups = addedBy(added);
       const total = [...groups.values()].reduce((sum, list) => sum + list.length, 0);
-      out.push(`### Added since ${baselineVersion ? inert(baselineVersion, 40) : "the published version"}`, "");
-      if (total === 0) out.push("Nothing: no new capability, domain, program or dependency.", "");
+      top.push(`### Added since ${publishedVersion ? inert(publishedVersion, 40) : "the published version"}`, "");
+      if (total === 0) top.push("Nothing: no new capability, domain, program or dependency.", "");
       else {
-        for (const [title, items] of groups) out.push(`- ${title[0].toUpperCase()}${title.slice(1)}: ${listed(items)}`);
-        out.push("");
+        for (const [title, items] of groups) top.push(`- ${title[0].toUpperCase()}${title.slice(1)}: ${listed(items)}`);
+        top.push("");
       }
     } else {
-      out.push("### What it can do", "", "The scan did not compare with the published version, so nothing is shown as added.", "", ...capabilityLines(report), "");
+      top.push("### What it can do", "", "The scan did not compare with the published version, so nothing is shown as added.", "", ...capabilityLines(report), "");
     }
-    if (comparison) out.push(...updateSections(comparison));
+    if (comparison) sections.push(...updateSections(comparison));
     else {
-      out.push("### Findings", "", "Which files changed is not shown: the scan record has no comparison with the published version. Read the source in the commit.", "");
-      out.push(...listFindings(findings.filter((finding) => finding.class !== "info")));
+      sections.push(section({
+        heading: ["### Findings", "", "Which files changed is not shown: the scan record has no usable comparison with the published version. Read the source in the commit.", ""],
+        units: findingUnits(above), empty: "No findings above info.",
+      }));
     }
   }
-
-  let markdown = out.join("\n").trimEnd();
-  if (markdown.length > MAX_REPORT_CHARS) markdown = `${markdown.slice(0, MAX_REPORT_CHARS)}\n\n(the report was cut: it is longer than a pull request body can hold; run \`graphrt plugin check\` on the upload for the rest)`;
-  return { markdown: `${markdown}\n`, labels: update.versionOnly ? [VERSION_BUMP_LABEL] : [] };
+  return { markdown: assemble(top, sections, maxChars), labels: update.versionOnly ? [VERSION_BUMP_LABEL] : [] };
 }
 
-/** Files that differ with their new findings, then the findings inherited from the published version, closed. */
+/** Files that differ with their new findings, new findings elsewhere, then the inherited findings in a closed section. */
 function updateSections(comparison) {
-  const out = [];
-  const newBy = new Map(comparison.findings_new.map((entry) => [entry.path, entry.findings]));
+  const newBy = new Map();
+  for (const entry of comparison.findings_new) newBy.set(entry.path, [...(newBy.get(entry.path) ?? []), ...entry.findings]);
   const touched = [...comparison.changed.map((path) => ["changed", path]), ...comparison.new_files.map((path) => ["new", path]), ...comparison.removed.map((path) => ["removed", path])];
-  out.push(`### Files that differ (${comparison.changed.length} changed, ${comparison.new_files.length} new, ${comparison.removed.length} removed, ${comparison.version_only.length} with a new version number only, ${comparison.inherited.length} identical)`, "");
-  if (touched.length === 0) out.push("No file differs from the published version except for version numbers.", "");
-  for (const [what, path] of touched.slice(0, MAX_LISTED_FILES)) {
-    out.push(`- ${what} ${inert(path, 100)}`);
+  const touchedPaths = new Set(touched.map(([, path]) => path));
+  const units = touched.map(([what, path]) => {
     const fresh = newBy.get(path) ?? [];
-    for (const finding of fresh.slice(0, 10)) out.push(`  - **${finding.class}** ${inert(finding.code, 60)}${Number.isInteger(finding.line) ? `, line ${finding.line}` : ""}: ${inert(finding.message)}`);
-    if (fresh.length > 10) out.push(`  - and ${fresh.length - 10} more in this file`);
-  }
-  if (touched.length > MAX_LISTED_FILES) out.push(`- and ${touched.length - MAX_LISTED_FILES} more files`);
-  if (comparison.version_only.length > 0) out.push(`- version number only: ${listed(comparison.version_only)}`);
-  out.push("");
-  const general = (newBy.get(null) ?? []).concat(comparison.findings_new.filter((entry) => entry.path !== null && !touched.some(([, path]) => path === entry.path)).flatMap((entry) => entry.findings));
-  if (general.length > 0) out.push("### New findings in files that did not change or that are not about one file", "", ...listFindings(general));
+    const lines = [`- ${what} ${inert(path, 100)}`];
+    for (const finding of fresh.slice(0, 10)) lines.push(`  - **${finding.class}** ${inert(finding.code, 60)}${Number.isInteger(finding.line) ? `, line ${finding.line}` : ""}: ${inert(finding.message)}`);
+    if (fresh.length > 10) lines.push(`  - and ${fresh.length - 10} more in this file`);
+    return lines.join("\n");
+  });
+  if (comparison.version_only.length > 0) units.push(`- version number only: ${listed(comparison.version_only)}`);
+  const sections = [section({
+    heading: [`### Files that differ (${comparison.changed.length} changed, ${comparison.new_files.length} new, ${comparison.removed.length} removed, ${comparison.version_only.length} with a new version number only, ${comparison.inherited.length} identical)`, ""],
+    units, empty: "No file differs from the published version except for version numbers.",
+  })];
+  const elsewhere = [...newBy].filter(([path]) => path === null || !touchedPaths.has(path)).flatMap(([, findings]) => findings);
+  if (elsewhere.length > 0) sections.push(section({ heading: ["### New findings in files that did not change or that are not about one file", ""], units: findingUnits(elsewhere) }));
   const inherited = comparison.findings_inherited.flatMap((entry) => entry.findings);
-  out.push("<details>", `<summary>${inherited.length} finding${inherited.length === 1 ? "" : "s"} inherited from the published version (not new in this update)</summary>`, "");
-  out.push(...(inherited.length === 0 ? ["None.", ""] : listFindings(inherited)));
-  out.push("</details>", "");
-  return out;
+  sections.push(section({
+    heading: ["<details>", `<summary>${inherited.length} finding${inherited.length === 1 ? "" : "s"} inherited from the published version (not new in this update)</summary>`, ""],
+    units: findingUnits(inherited), empty: "None.", footer: ["", "</details>"],
+  }));
+  return sections;
 }

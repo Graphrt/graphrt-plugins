@@ -25,6 +25,9 @@ export const SCAN_RECORD_SCHEMA = "graphrt.scan/1";
 export const SCAN_RECORDS_PREFIX = "publish/scans/";
 const SUBMISSION_ID = /^[0-9]{8}-[0-9a-f]{12}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
+const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const PUBLISHER_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 const FINDING_CLASSES = ["info", "review", "block"];
 const VERDICTS = ["clean", "review", "reject"];
 const MAX_RECORD_BYTES = 8 * 1024 * 1024;
@@ -83,7 +86,7 @@ export function checkScanRecord(raw, { sha256 }) {
   const incomplete = [];
   if (raw.failure !== null && raw.failure !== undefined) incomplete.push("the scan failed before it finished");
   if (!isObject(raw.layers) || raw.layers.clamav !== true || raw.layers.yara !== true || raw.layers.osv !== true) incomplete.push("a scan layer (malware signatures, malware patterns or advisories) did not run");
-  if (Array.isArray(raw.feeds) ? raw.feeds.some((feed) => !isObject(feed) || feed.stale !== false) : true) incomplete.push("a feed the scan depends on was stale or missing");
+  if (!Array.isArray(raw.feeds) || raw.feeds.length === 0 || raw.feeds.some((feed) => !isObject(feed) || feed.stale !== false)) incomplete.push("a feed the scan depends on was stale or missing");
   if (report.complete !== true) incomplete.push("the scan did not read the whole archive");
   return { record: raw, incomplete };
 }
@@ -99,27 +102,39 @@ function readJson(store, key, workDirectory) {
   }
 }
 
+/** Whether the fields of the submission record that end up in branch names, titles, paths and the pull request body are safe. */
+export function submissionIdentityProblem(submission) {
+  if (!SUBMISSION_ID.test(submission?.id ?? "")) return "the submission id is not one the marketplace makes";
+  if (!SHA256.test(submission.sha256 ?? "")) return "the submission has no sha256";
+  if (!PLUGIN_NAME.test(submission.name ?? "") || !PUBLISHER_SLUG.test(submission.publisher ?? "") || !VERSION.test(submission.version ?? "")) return "the submission's name, publisher or version is not one the marketplace accepts";
+  return null;
+}
+
+/** The id for a log line or a workflow command: the id when it is well formed, else a fixed word. */
+export function printableId(submission) {
+  return SUBMISSION_ID.test(submission?.id ?? "") ? submission.id : "(invalid id)";
+}
+
 /**
- * Finds and checks the scan record of a submission. The record the submission names (`scan.record_key`) is the one
- * used, and it has to be one of the two keys the marketplace writes for it; without a name, the record of the
- * archive's sha256 is looked for.
+ * Finds and checks the scan record of a submission: the one the submission names in `scan.record_key`, which has to be one of
+ * the two keys the marketplace writes for it. A submission that names none (no scan yet, or a provisional decision made
+ * without a record, `record_key: ""`) is waiting, and no record is looked for under its sha256: that one may have been made
+ * for another baseline.
  *
- * @returns `{record}` or `{problem, rejected?}` (object)
+ * @returns `{record, incomplete}` or `{problem, kind}` with kind `waiting` (no record yet), `rejected` or `invalid` (object)
  */
 export function loadScanRecord(store, submission, workDirectory) {
-  if (!SUBMISSION_ID.test(submission.id ?? "")) return { problem: "the submission id is not one the marketplace makes" };
-  if (!SHA256.test(submission.sha256 ?? "")) return { problem: "the submission has no sha256" };
-  const allowed = scanRecordKeysFor(submission.id, submission.sha256);
+  const identity = submissionIdentityProblem(submission);
+  if (identity) return { problem: identity, kind: "invalid" };
   const named = submission.scan?.record_key;
-  if (named !== undefined && named !== null && !allowed.includes(named)) return { problem: "the submission names a scan record at a place the marketplace does not write" };
-  const candidates = named ? [named] : allowed;
-  for (const key of candidates) {
-    const read = readJson(store, key, workDirectory);
-    if (read.missing) continue;
-    if (read.problem) return { problem: read.problem };
-    return checkScanRecord(read.value, { sha256: submission.sha256 });
-  }
-  return { problem: "there is no scan record for this archive" };
+  if (named === undefined || named === null || named === "") return { problem: "there is no scan record for this archive yet", kind: "waiting" };
+  if (!scanRecordKeysFor(submission.id, submission.sha256).includes(named)) return { problem: "the submission names a scan record at a place the marketplace does not write", kind: "invalid" };
+  const read = readJson(store, named, workDirectory);
+  if (read.missing) return { problem: "the scan record the submission names is not there", kind: "waiting" };
+  if (read.problem) return { problem: read.problem, kind: "invalid" };
+  const checked = checkScanRecord(read.value, { sha256: submission.sha256 });
+  if (checked.record) return checked;
+  return { problem: checked.problem, kind: checked.rejected ? "rejected" : "invalid" };
 }
 
 /**
@@ -129,11 +144,11 @@ export function loadScanRecord(store, submission, workDirectory) {
  */
 export function evaluateScanGate(store, submission, workDirectory) {
   const loaded = loadScanRecord(store, submission, workDirectory);
-  if (!loaded.record) return { ok: false, problem: loaded.problem, rejected: Boolean(loaded.rejected) };
+  if (!loaded.record) return { ok: false, problem: loaded.problem, kind: loaded.kind, rejected: loaded.kind === "rejected" };
   const key = uploadKeyOf(submission);
-  if (!key) return { ok: false, problem: "the submission does not say where its archive is (upload_key)" };
+  if (!key) return { ok: false, kind: "invalid", problem: "the submission does not say where its archive is (upload_key)" };
   const stored = store.get(key, join(workDirectory, `${submission.id}.tar.gz`));
-  if (!stored) return { ok: false, problem: "the archive of the submission is not in the marketplace uploads" };
-  if (sha256Hex(stored.bytes) !== loaded.record.sha256) return { ok: false, problem: "the archive downloaded here does not have the sha256 of the scan record" };
+  if (!stored) return { ok: false, kind: "invalid", problem: "the archive of the submission is not in the marketplace uploads" };
+  if (sha256Hex(stored.bytes) !== loaded.record.sha256) return { ok: false, kind: "invalid", problem: "the archive downloaded here does not have the sha256 of the scan record" };
   return { ok: true, record: loaded.record, incomplete: loaded.incomplete, uploadBytes: stored.bytes };
 }

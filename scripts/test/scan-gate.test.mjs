@@ -26,7 +26,7 @@ function setup(action, { upload = archive, recordFor = ARCHIVE_SHA, record, subm
     if (!skipRecord) put(`publish/scans/${ARCHIVE_SHA}.json`, JSON.stringify(stored));
     const work = join(root, "work");
     mkdirSync(work);
-    const entry = { id: SUBMISSION_ID, sha256: ARCHIVE_SHA, upload_key: `publish/uploads/${SUBMISSION_ID}.tar.gz`, scan: { record_key: `publish/scans/${ARCHIVE_SHA}.json` }, ...submission };
+    const entry = { id: SUBMISSION_ID, name: "acme-crm", publisher: "acme", version: "1.0.0", sha256: ARCHIVE_SHA, upload_key: `publish/uploads/${SUBMISSION_ID}.tar.gz`, scan: { record_key: `publish/scans/${ARCHIVE_SHA}.json` }, ...submission };
     return action({ store, work, submission: entry, put });
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -47,12 +47,26 @@ test("a review verdict still passes: a human decides it in the pull request", ()
   setup(({ store, work, submission }) => assert.equal(evaluateScanGate(store, submission, work).ok, true), { record });
 });
 
-test("no scan record: not opened", () => {
+test("a named record that is not there: not opened, waiting", () => {
   setup(({ store, work, submission }) => {
     const gate = evaluateScanGate(store, submission, work);
     assert.equal(gate.ok, false);
-    assert.match(gate.problem, /no scan record/);
+    assert.equal(gate.kind, "waiting");
+    assert.match(gate.problem, /not there/);
   }, { skipRecord: true });
+});
+
+test("a submission whose name, publisher or version is not one the marketplace accepts is invalid (it ends up in a branch, a path and a title)", () => {
+  for (const change of [{ name: "../x" }, { name: "A b" }, { publisher: "a`b" }, { version: "1.0.0\nx" }, { version: "" }, { name: undefined }]) {
+    setup(({ store, work, submission }) => {
+      const gate = evaluateScanGate(store, submission, work);
+      assert.deepEqual([gate.ok, gate.kind], [false, "invalid"]);
+    }, { submission: change });
+  }
+});
+
+test("an empty list of feeds is not a complete scan", () => {
+  setup(({ store, work, submission }) => assert.match(evaluateScanGate(store, submission, work).incomplete.join(" "), /feed/), { record: { ...scanRecord({ sha256: ARCHIVE_SHA, files: [file("a")] }), feeds: [] } });
 });
 
 test("a block verdict is not opened and is marked as a rejection, whatever the verdict field says", () => {
@@ -125,8 +139,13 @@ test("the archive has to be where the marketplace writes it, and the record wher
   setup(({ store, work, submission }) => assert.equal(evaluateScanGate(store, submission, work).ok, false), { upload: null });
 });
 
-test("without a pointer in the submission the record of the sha256 is found, and one of the submission as well", () => {
-  setup(({ store, work, submission }) => assert.equal(evaluateScanGate(store, submission, work).ok, true), { submission: { scan: undefined } });
+test("a submission that names no record waits, even when a record of its sha256 exists (it may be for another baseline); one of the submission is used", () => {
+  for (const scan of [undefined, null, {}, { record_key: "" }, { record_key: null, provisional: true }]) {
+    setup(({ store, work, submission }) => {
+      const gate = evaluateScanGate(store, submission, work);
+      assert.deepEqual([gate.ok, gate.kind], [false, "waiting"]);
+    }, { submission: { scan } });
+  }
   setup(({ store, work, submission, put }) => {
     put(`publish/scans/submissions/${SUBMISSION_ID}.json`, JSON.stringify(scanRecord({ sha256: ARCHIVE_SHA, files: [file("a")] })));
     assert.equal(evaluateScanGate(store, { ...submission, scan: { record_key: `publish/scans/submissions/${SUBMISSION_ID}.json` } }, work).ok, true);

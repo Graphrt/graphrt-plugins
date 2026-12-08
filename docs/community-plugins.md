@@ -290,7 +290,8 @@ graphrt plugin publish --status
    verdict, whether it is a first submission or an update, what the update adds, the files that differ with their
    new findings, and the findings it inherits. An update that only raises the version number is labelled
    `version-bump-only`; every update that changes code is read by a maintainer (owner decision, 2026-12-08), and the
-   label does not publish anything.
+   label does not publish anything. The scan record's `compare` section is specified in
+   [scan-record-compare.md](scan-record-compare.md).
 4. A maintainer reviews the code in the pull request, as for any community plugin, sets `status`, `status_reason`,
    `tos_risk`, `reviewed_by` and `reviewed_at`, and merges it, or closes it with a comment saying why (the
    publisher sees that comment as the reason).

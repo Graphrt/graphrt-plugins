@@ -20,8 +20,9 @@ import { REPO_ROOT } from "./plugins.mjs";
 import { COMMUNITY_PLUGINS_FILE_NAME, SUBMISSIONS_DIRECTORY_NAME } from "./lib/community-plugins.mjs";
 import { rebuildSubmittedPlugin } from "./lib/community-rebuild.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store } from "./lib/marketplace-publish.mjs";
-import { baselineOf, readComparison } from "./lib/scan-compare.mjs";
-import { evaluateScanGate } from "./lib/scan-gate.mjs";
+import { publishedBaseline, readComparison } from "./lib/scan-compare.mjs";
+import { evaluateScanGate, printableId } from "./lib/scan-gate.mjs";
+import { readMarketplaceState } from "./lib/marketplace-state.mjs";
 import { VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, renderScanReport } from "./lib/scan-report.mjs";
 import {
   PUBLISHER_RECORDS_PREFIX, readPublisherRecord, readSubmissionRecords, recordAfterReview, registryEntryForSubmission, reviewPullRequest,
@@ -58,12 +59,18 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
   // run); a rejection was already made by the marketplace. A scan that did not finish is opened for a person, with a banner.
   const gate = evaluateScanGate(store, record, workDirectory);
   if (!gate.ok) {
-    console.error(`submission ${record.id}: not opened: ${gate.problem}`);
-    if (!gate.rejected && process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${record.id} waits for a scan::${gate.problem}`);
-    return;
+    const id = printableId(record);
+    console.error(`submission ${id}: not opened: ${gate.problem}`);
+    // `waiting` is a scan that has not arrived (watched, see moveQueueAlong); `rejected` was decided by the marketplace; the rest
+    // is a record or archive that does not add up, which is an error for a person to look at.
+    if (gate.kind === "invalid" && process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id} has a scan record that cannot be used::${gate.problem}`);
+    return { opened: false, kind: gate.kind };
   }
   const publisher = readPublisherRecord(store, record.publisher, workDirectory)?.record;
-  if (!publisher) return rejectSubmission(store, item, `the publisher \`${record.publisher}\` is not registered`, workDirectory, dryRun);
+  if (!publisher) {
+    rejectSubmission(store, item, `the publisher \`${record.publisher}\` is not registered`, workDirectory, dryRun);
+    return { opened: false, kind: "rejected" };
+  }
   const branch = `submission/${record.id}`;
   runCommand("git", ["checkout", "-q", "-B", branch, "origin/main"]);
   try {
@@ -71,14 +78,15 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     try {
       written = writeReviewSource(gate.uploadBytes, record, REPO_ROOT);
     } catch (error) {
-      return rejectSubmission(store, item, error.message, workDirectory, dryRun);
+      rejectSubmission(store, item, error.message, workDirectory, dryRun);
+      return { opened: false, kind: "rejected" };
     }
     const registryPath = join(REPO_ROOT, COMMUNITY_PLUGINS_FILE_NAME);
     const registry = JSON.parse(readFileSync(registryPath, "utf8"));
     // The last published version of this plugin is the entry as it is on main, before this submission replaces it.
-    const baseline = baselineOf(registry[record.name]);
+    const published = publishedBaseline(store, record.name, registry[record.name], readMarketplaceState(), workDirectory);
     const scanReport = renderScanReport({
-      record: gate.record, incomplete: gate.incomplete, baseline, comparison: baseline ? readComparison(gate.record, baseline.sha256) : null,
+      record: gate.record, incomplete: gate.incomplete, published, compare: published ? readComparison(gate.record, published) : { state: "absent" },
     });
     registry[record.name] = registryEntryForSubmission(record, publisher, written.manifest);
     const sorted = Object.fromEntries(Object.keys(registry).sort().map((name) => [name, registry[name]]));
@@ -88,12 +96,13 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     try {
       rebuildSubmittedPlugin({ pluginName: record.name, sourceDirectory: written.directory, workDirectory });
     } catch (error) {
-      return rejectSubmission(store, item, `it cannot be built from its source: ${error.message}`, workDirectory, dryRun);
+      rejectSubmission(store, item, `it cannot be built from its source: ${error.message}`, workDirectory, dryRun);
+      return { opened: false, kind: "rejected" };
     }
     const pullRequest = reviewPullRequest(record, publisher, written, scanReport.markdown);
     if (dryRun) {
       console.error(`submission ${record.id}: would open "${pullRequest.title}"`);
-      return;
+      return { opened: false, kind: "dry-run" };
     }
     runCommand("git", ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
       "commit", "-q", "-m", pullRequest.title, "-m", `Marketplace submission ${record.id}; upload sha256 ${record.sha256}.`]);
@@ -105,6 +114,7 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, runCommand);
     writeRecord(store, item.key, { ...record, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
     console.error(`submission ${record.id}: in review at ${url}`);
+    return { opened: true };
   } finally {
     runCommand("git", ["checkout", "-q", "-f", "main"], { allowFailure: true });
     runCommand("git", ["clean", "-q", "-fd", "--", SUBMISSIONS_DIRECTORY_NAME], { allowFailure: true });
@@ -135,26 +145,52 @@ function followReview(store, item, { workDirectory, dryRun }) {
   }
 }
 
+/** A submission that waits this long for a scan record is an error, not a note: nobody else will see that it is stuck. */
+export const WAITING_ERROR_AFTER_HOURS = 24;
+
 /**
- * One pass of the queue, as the workflow runs it every 15 minutes: every `pending` submission goes through
- * `openReview` (whose first step is the scan gate), every `in_review` one through `followReview`.
+ * One pass of the queue, as the workflow runs it every 15 minutes: every `pending` submission goes through `openReview` (whose
+ * first step is the scan gate), every `in_review` one through `followReview`.
+ *
+ * A `pending` submission without a scan record (the scan has not arrived, or the marketplace decided without one: a provisional
+ * decision, `scan.record_key` empty) is not opened: with no record there is nothing to report and nothing says the archive was
+ * read. The marketplace watches a provisional decision for a late record and writes a failed record when its scanner fails, which
+ * opens it with the incomplete-scan banner. When no record ever comes (a scanner killed before it could write one, a message in the
+ * dead letter queue), the submission would hang unseen, so the pass says so: a warning for each, and a failure of the run once one
+ * has waited WAITING_ERROR_AFTER_HOURS.
  *
  * @returns The number of submissions that failed (number)
  */
-export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run }) {
+export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date() }) {
   let failures = 0;
   runCommand("git", ["fetch", "-q", "origin", "main"]);
   for (const item of readSubmissionRecords(store, workDirectory)) {
     try {
-      if (item.record.status === "pending") openReview(store, item, { workDirectory, dryRun, run: runCommand });
-      else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun });
+      if (item.record.status === "pending") {
+        const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand });
+        if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
+        else if (outcome?.kind === "invalid") failures += 1;
+      } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun });
     } catch (error) {
       failures += 1;
-      console.error(`submission ${item.record.id}: ${error.message}`);
-      if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${item.record.id}::${error.message.split("\n")[0].replace(/[\r\n%]/g, " ")}`);
+      const id = printableId(item.record);
+      console.error(`submission ${id}: ${error.message}`);
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id}::${error.message.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);
     }
   }
   return failures;
+}
+
+/** Says that a submission waits for a scan record; 1 when it has waited too long (or its age cannot be read), else 0. */
+function reportWaiting(record, now) {
+  const id = printableId(record);
+  const since = Date.parse(record.created_at);
+  const hours = Number.isFinite(since) ? (now.getTime() - since) / 3_600_000 : Number.POSITIVE_INFINITY;
+  const stale = !(hours < WAITING_ERROR_AFTER_HOURS);
+  if (process.env.GITHUB_ACTIONS === "true") {
+    console.log(`::${stale ? "error" : "warning"} title=submission ${id} waits for a scan record::no pull request is opened until the scan record exists${stale ? ` (waiting for more than ${WAITING_ERROR_AFTER_HOURS} hours)` : ""}`);
+  }
+  return stale ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
