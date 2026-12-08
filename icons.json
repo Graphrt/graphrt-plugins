@@ -857,6 +857,12 @@
     "version": "16.38.1",
     "color": "#26A5E4"
   },
+  "text-compare": {
+    "source": "lucide",
+    "slug": "git-compare",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "threads-api": {
     "source": "simple-icons",
     "slug": "threads",

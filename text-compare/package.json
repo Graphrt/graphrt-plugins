@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-text-compare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "graphrt plugin: compare a written narrative with a reference text and write a Markdown report, with no model",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}
