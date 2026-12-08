@@ -184,11 +184,43 @@ jobs:
       - name: Parity tests against the fresh build
         run: node --test wasm/test/*.test.mjs
 
+  # The official plugins, scanned by `graphrt plugin check --profile first-party` (an official release of the graphrt CLI, pinned in
+  # plugin-scan-cli.json with the sha256 of its asset; nothing is built from source here). A block finding fails, and so does a
+  # plugin that can do more than plugin-capabilities.json says it could: that file is rewritten in the same pull request, so the
+  # growth is a diff a reviewer reads. While no graphrt release has `plugin check` the pin has no version and this job only says so.
+  plugin-scan:
+    name: Plugin scan
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: The pinned graphrt version
+        id: pin
+        run: node scripts/check-first-party-scan.mjs --print-pin >> "$GITHUB_OUTPUT"
+
+      - name: Install the pinned graphrt release
+        id: graphrt
+        if: steps.pin.outputs.version != ''
+        run: echo "path=$(node scripts/install-graphrt-cli.mjs "$RUNNER_TEMP/graphrt")" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the official plugins
+        env:
+          GRAPHRT: ${{ steps.graphrt.outputs.path }}
+        run: |
+          if [ -n "$GRAPHRT" ]; then node scripts/check-first-party-scan.mjs --graphrt "$GRAPHRT"; else node scripts/check-first-party-scan.mjs; fi
+
   # The required check. Jobs that a pull request skips never report on their own, so the ruleset requires this job
   # instead of them. scripts/test/ci-workflow.test.mjs keeps `needs` in step with the jobs above.
   ci-ok:
     name: ci-ok
-    needs: [changes, audit, test, wasm]
+    needs: [changes, audit, test, wasm, plugin-scan]
     # Also when a needed job failed or was skipped, so the check always reports.
     if: ${{ always() }}
     runs-on: ubuntu-latest
