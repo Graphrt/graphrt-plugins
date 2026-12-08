@@ -119,7 +119,7 @@ test("the paths the owner named are owned, and what is left out on purpose is no
     assert.deepEqual(ownersOf(rules, owned), [OWNER], owned);
   }
   const pluginFolder = readdirSync(REPO_ROOT, { withFileTypes: true }).find((entry) => entry.isDirectory() && existsSync(join(REPO_ROOT, entry.name, "graphrt-plugin.json")));
-  for (const free of [`${pluginFolder.name}/plugin.mjs`, `${pluginFolder.name}/graphrt-plugin.json`, "marketplace-auto-yanks.json", "docs/plugin-scan.md", "plugin-names.json", "plugin-status.json", "README.md"]) {
+  for (const free of [`${pluginFolder.name}/plugin.mjs`, `${pluginFolder.name}/graphrt-plugin.json`, "marketplace-auto-yanks.json", "community-auto-updates.json", "docs/plugin-scan.md", "plugin-names.json", "plugin-status.json", "README.md"]) {
     assert.deepEqual(ownersOf(rules, free), [], `${free} is not locked`);
   }
 });

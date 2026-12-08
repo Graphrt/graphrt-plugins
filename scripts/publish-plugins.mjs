@@ -71,6 +71,7 @@ import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
+import { prepareAutoUpdates } from "./lib/auto-update-release.mjs";
 import { readMarketplaceState, withholdMalwareFromCommunity, withholdYankedFromStaticCatalog } from "./lib/marketplace-state.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
 import {
@@ -585,7 +586,21 @@ async function collectCommunityPlugins(options, targetCommit) {
     console.error(`community: skipping every community plugin, community-plugins.json is unreadable: ${error.message}`);
     return { released: [], skipped: [{ name: "community-plugins.json", source: COMMUNITY_SOURCE, reason: error.message }] };
   }
+  const submissionAccess = marketplaceSubmissionAccess(options);
+  const { store: marketplaceStore = null, ...submissionContext } = submissionAccess;
+  // Versions published automatically (community-auto-updates.json, docs/plans/marketplace-auto-version-update.md). Off unless MARKETPLACE_AUTOUPDATE=1;
+  // with no entries (the file missing or empty) this is an empty Map and the ingest below is the one that exists without it.
+  let derived = new Map();
+  try {
+    ({ derived } = prepareAutoUpdates({
+      root: REPO_ROOT, registry, state: readMarketplaceState(), now: Date.now(), switchOn: process.env.MARKETPLACE_AUTOUPDATE === "1" && !options.catalogOnly && !options.skillsOnly,
+      store: marketplaceStore, mirror: submissionContext.blobMirror ?? null, officialNames: new Set(listPluginNames()), workDirectory: join(options.outputDirectory, "auto-updates"),
+    }));
+  } catch (error) {
+    console.error(`auto-update: the automatic updates are not used (${String(error.message).slice(0, 120)})`);
+  }
   return ingestCommunityPlugins(registry, {
+    derived,
     officialNames: listRepoDirectoryNames(),
     workDirectory: join(options.outputDirectory, "community"),
     catalogOnly: options.catalogOnly || options.skillsOnly,
@@ -595,7 +610,7 @@ async function collectCommunityPlugins(options, targetCommit) {
     downloadTarball: (url) => downloadHttpsBytes(url),
     // Marketplace submissions (MARKETPLACE_PUBLISH with the marketplace role): uploads from the quarantine, mirrors
     // to the marketplace's blobs. Without it a submission entry is skipped with its reason.
-    ...marketplaceSubmissionAccess(options),
+    ...submissionContext,
     findPublishedCatalogSha256: createPublishedCatalogLookup(options.outputDirectory),
   });
 }
@@ -605,6 +620,7 @@ function marketplaceSubmissionAccess(options) {
   const store = createS3Store(process.env[MARKETPLACE_BUCKET_VARIABLE]?.trim() || DEFAULT_MARKETPLACE_BUCKET);
   const workDirectory = join(options.outputDirectory, "submissions");
   return {
+    store,
     blobMirror: createSubmissionMirror(store, workDirectory),
     downloadSubmission: (submissionId) => readSubmissionUpload(store, submissionId, workDirectory),
   };

@@ -30,12 +30,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
+import { AUTO_UPDATES_FILE_NAME } from "./auto-update-constants.mjs";
+import { derivedYanks, readAutoUpdatesFile } from "./auto-update-registry.mjs";
 import { AUTO_YANKS_PATH, isMalwareReason, readAutoYanks, reportIgnored, securityReasonProblem } from "./auto-yanks.mjs";
 import { listPluginNames } from "./plugin-package.mjs";
 import { CHANNELS, channelForVersion, compareSemver } from "./marketplace.mjs";
 
 export const MARKETPLACE_STATE_FILE_NAME = "marketplace-state.json";
 export const MARKETPLACE_STATE_PATH = join(REPO_ROOT, MARKETPLACE_STATE_FILE_NAME);
+const AUTO_UPDATES_PATH = join(REPO_ROOT, AUTO_UPDATES_FILE_NAME);
 const MAX_REASON_LENGTH = 500;
 const SECTIONS = ["plugins", "skills"];
 const ENTRY_KEYS = new Set(["yanked", "deprecated", "stable", "beta"]);
@@ -47,7 +50,7 @@ const ENTRY_KEYS = new Set(["yanked", "deprecated", "stable", "beta"]);
  * @returns `{plugins, skills}` (object); empty sections when the file does not exist
  * @throws Error - Listing every shape problem
  */
-export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH, autoYanksPath = filePath === MARKETPLACE_STATE_PATH ? AUTO_YANKS_PATH : null, officialNames = autoYanksPath ? new Set(listPluginNames()) : new Set()) {
+export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH, autoYanksPath = filePath === MARKETPLACE_STATE_PATH ? AUTO_YANKS_PATH : null, officialNames = autoYanksPath ? new Set(listPluginNames()) : new Set(), autoUpdatesPath = filePath === MARKETPLACE_STATE_PATH ? AUTO_UPDATES_PATH : null) {
   let text;
   try {
     text = readFileSync(filePath, "utf8");
@@ -58,24 +61,36 @@ export function readMarketplaceState(filePath = MARKETPLACE_STATE_PATH, autoYank
   const state = JSON.parse(text);
   const problems = findStateShapeProblems(state);
   if (problems.length > 0) throw new Error(`${MARKETPLACE_STATE_FILE_NAME} is not valid:\n  ${problems.join("\n  ")}`);
-  return withAutoYanks({ plugins: state.plugins ?? {}, skills: state.skills ?? {} }, autoYanksPath, officialNames);
+  return withAutoYanks({ plugins: state.plugins ?? {}, skills: state.skills ?? {} }, autoYanksPath, officialNames, autoUpdatesPath);
 }
 
 /**
  * Merges the automatic yanks into a state: the same object when there are none (so what is built from it does not change by a byte), else a
  * copy whose `yanked` also has them and whose `autoYanked` says which they are.
  */
-function withAutoYanks(state, autoYanksPath, officialNames) {
+function withAutoYanks(state, autoYanksPath, officialNames, autoUpdatesPath = null) {
   if (!autoYanksPath) return state;
   const { plugins: auto, ignored } = readAutoYanks(autoYanksPath, { officialNames });
   reportIgnored(ignored);
-  if (Object.keys(auto).length === 0) return state;
   const plugins = { ...state.plugins };
-  for (const [name, versions] of Object.entries(auto)) {
-    const entry = Object.hasOwn(plugins, name) ? plugins[name] : {};
-    plugins[name] = { ...entry, yanked: { ...versions, ...(entry.yanked ?? {}) } };
+  const merged = { ...auto };
+  const mergeYanks = (yanks) => {
+    for (const [name, versions] of Object.entries(yanks)) {
+      const entry = Object.hasOwn(plugins, name) ? plugins[name] : {};
+      plugins[name] = { ...entry, yanked: { ...versions, ...(entry.yanked ?? {}) } };
+      merged[name] = { ...(Object.hasOwn(merged, name) ? merged[name] : {}), ...versions };
+    }
+  };
+  mergeYanks(auto);
+  // A version that was derived (published automatically) from a base that is yanked as malware is yanked too: they share the base's lockfile. Read
+  // with the same never-throwing reader the release uses; a missing or empty file adds nothing and leaves the state the same object.
+  if (autoUpdatesPath) {
+    const { entries, problems } = readAutoUpdatesFile(autoUpdatesPath, { knownPlugins: new Set(Object.keys(plugins)), officialNames });
+    for (const problem of problems) reportIgnored([problem]);
+    mergeYanks(derivedYanks({ entries, state: { plugins } }));
   }
-  return { ...state, plugins, autoYanked: auto };
+  if (Object.keys(merged).length === 0) return state;
+  return { ...state, plugins, autoYanked: merged };
 }
 
 const isReason = (value) => typeof value === "string" && value.trim() !== "" && value.length <= MAX_REASON_LENGTH && !/[\u0000-\u001f]/.test(value);
