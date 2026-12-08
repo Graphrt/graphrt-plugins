@@ -189,7 +189,7 @@ const getUsage = {
 
 const restDefinition = defineRestPlugin({
   name: "luma-ai",
-  version: "0.1.0",
+  version: "1.0.0-beta.1",
   description: "Luma AI (Agents API): Ray 3.2 text/image to video, video edit and reframe, uni-1 images as polled jobs with downloads, credits and usage",
   apiName: "Luma Agents API",
   baseUrl: "https://agents.lumalabs.ai/v1",

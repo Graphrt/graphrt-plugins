@@ -311,13 +311,16 @@ export function renderHead(head) {
 /**
  * Lists where the head disagrees with `index-v2.json`: every index plugin and skill must be the head's pointer of its
  * channel, and the head must list nothing the index does not. Names in `movedByState` (marketplace-state.json yanks
- * or pins their pointers, see marketplace-state.mjs) only need to be in the head.
+ * or pins their pointers, see marketplace-state.mjs) only need to be in the head. `prereleasePlugins` (index-v2
+ * entries of pre-release versions, kept out of the static index) are checked against the head's beta channel.
  *
  * @returns One message per difference, empty when they agree (string[])
  */
-export function compareHeadWithIndex(head, indexV2, { movedByState = new Set() } = {}) {
+export function compareHeadWithIndex(head, indexV2, { movedByState = new Set(), prereleasePlugins = [] } = {}) {
   const problems = [];
-  for (const [kind, indexEntries] of [["plugin", indexV2.plugins ?? []], ["skill", indexV2.skills ?? []]]) {
+  // Pre-release versions (1.0.0-beta.1) are not in the static index but are in the head's beta channel, so a plugin
+  // that has only a pre-release is in the head and not in index-v2.json.
+  for (const [kind, indexEntries] of [["plugin", [...(indexV2.plugins ?? []), ...prereleasePlugins]], ["skill", indexV2.skills ?? []]]) {
     const headSection = head[`${kind}s`] ?? {};
     const indexNames = new Set();
     for (const entry of indexEntries) {
@@ -400,7 +403,7 @@ export function writeMarketplaceFiles(outputDirectory, {
   if (regressions.length > 0) throw new Error(`refusing to change published versions in the marketplace:\n  ${regressions.join("\n  ")}`);
   const rendered = statements.map((statement) => renderReleaseStatement(statement));
   const head = renderHead(adjustHead(buildHead(rendered, { previousHead, generatedAt })));
-  const problems = compareHeadWithIndex(head.head, indexV2, { movedByState });
+  const problems = compareHeadWithIndex(head.head, indexV2, { movedByState, prereleasePlugins });
   if (problems.length > 0) throw new Error(`the marketplace head disagrees with index-v2.json:\n  ${problems.join("\n  ")}`);
 
   rmSync(outputDirectory, { recursive: true, force: true });
