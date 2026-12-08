@@ -15,14 +15,16 @@
     "env": [
       "OPENAI_API_KEY",
       "OPENAI_AUDIO_OUTPUT_DIR",
-      "OPENAI_AUDIO_UPLOAD_DIR"
+      "OPENAI_AUDIO_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_OPENAI_AUDIO_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_OPENAI_AUDIO_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${OPENAI_AUDIO_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_OPENAI_AUDIO_UPLOAD_DIR}"
       ],
       "write": [
-        "${OPENAI_AUDIO_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_OPENAI_AUDIO_OUTPUT_DIR}"
       ]
     },
     "exec": false

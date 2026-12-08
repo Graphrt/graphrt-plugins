@@ -14,12 +14,13 @@
     "secrets": true,
     "env": [
       "LUMA_API_KEY",
-      "LUMA_OUTPUT_DIR"
+      "LUMA_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${LUMA_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR}"
       ]
     },
     "exec": false

@@ -21,12 +21,13 @@
       "GOOGLE_DRIVE_UPLOAD_DIR",
       "GOOGLE_DRIVE_TOOL_FOLDER_ALLOWLIST",
       "GOOGLE_DRIVE_DOWNLOAD_DIR",
-      "GOOGLE_DRIVE_TOOL_TOKEN_SOURCE"
+      "GOOGLE_DRIVE_TOOL_TOKEN_SOURCE",
+      "GRAPHRT_PLUGIN_GOOGLE_DRIVE_DOWNLOAD_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GOOGLE_DRIVE_DOWNLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_GOOGLE_DRIVE_DOWNLOAD_DIR}"
       ]
     },
     "exec": false

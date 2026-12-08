@@ -21,12 +21,13 @@
       "GMAIL_TOOL_RECIPIENT_ALLOWLIST",
       "GMAIL_ATTACHMENT_DIR",
       "GMAIL_TOOL_ALLOW_SEND",
-      "GMAIL_API_TOOL_TOKEN_SOURCE"
+      "GMAIL_API_TOOL_TOKEN_SOURCE",
+      "GRAPHRT_PLUGIN_GMAIL_API_GMAIL_ATTACHMENT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GMAIL_ATTACHMENT_DIR}"
+        "${GRAPHRT_PLUGIN_GMAIL_API_GMAIL_ATTACHMENT_DIR}"
       ]
     },
     "exec": false

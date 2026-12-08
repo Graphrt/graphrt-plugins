@@ -15,14 +15,16 @@
     "env": [
       "ELEVENLABS_API_KEY",
       "ELEVENLABS_OUTPUT_DIR",
-      "ELEVENLABS_UPLOAD_DIR"
+      "ELEVENLABS_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_ELEVENLABS_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_ELEVENLABS_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${ELEVENLABS_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_ELEVENLABS_UPLOAD_DIR}"
       ],
       "write": [
-        "${ELEVENLABS_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_ELEVENLABS_OUTPUT_DIR}"
       ]
     },
     "exec": false

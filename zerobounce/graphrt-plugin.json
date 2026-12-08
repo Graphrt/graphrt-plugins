@@ -17,14 +17,16 @@
       "ZEROBOUNCE_REGION",
       "ZEROBOUNCE_TOOL_ALLOW_BATCH",
       "ZEROBOUNCE_FILE_DIR",
-      "ZEROBOUNCE_OUTPUT_DIR"
+      "ZEROBOUNCE_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_ZEROBOUNCE_FILE_DIR",
+      "GRAPHRT_PLUGIN_ZEROBOUNCE_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${ZEROBOUNCE_FILE_DIR}"
+        "${GRAPHRT_PLUGIN_ZEROBOUNCE_FILE_DIR}"
       ],
       "write": [
-        "${ZEROBOUNCE_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_ZEROBOUNCE_OUTPUT_DIR}"
       ]
     },
     "exec": false

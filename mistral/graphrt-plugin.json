@@ -16,14 +16,16 @@
       "MISTRAL_API_KEY",
       "MISTRAL_UPLOAD_DIR",
       "MISTRAL_OUTPUT_DIR",
-      "MISTRAL_TOOL_ALLOW_BATCH"
+      "MISTRAL_TOOL_ALLOW_BATCH",
+      "GRAPHRT_PLUGIN_MISTRAL_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_MISTRAL_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${MISTRAL_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_MISTRAL_UPLOAD_DIR}"
       ],
       "write": [
-        "${MISTRAL_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_MISTRAL_OUTPUT_DIR}"
       ]
     },
     "exec": false

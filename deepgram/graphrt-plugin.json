@@ -15,14 +15,16 @@
     "env": [
       "DEEPGRAM_API_KEY",
       "DEEPGRAM_UPLOAD_DIR",
-      "DEEPGRAM_OUTPUT_DIR"
+      "DEEPGRAM_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_DEEPGRAM_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_DEEPGRAM_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${DEEPGRAM_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_DEEPGRAM_UPLOAD_DIR}"
       ],
       "write": [
-        "${DEEPGRAM_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_DEEPGRAM_OUTPUT_DIR}"
       ]
     },
     "exec": false

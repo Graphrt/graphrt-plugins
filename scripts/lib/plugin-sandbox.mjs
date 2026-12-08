@@ -8,9 +8,10 @@
  *   domain, a region), an operation with a base URL of its own that is not fixed, downloads of result URLs, file
  *   inputs that may be https URLs. Then `domains` is left out and `network: true` keeps its old meaning (the network
  *   is open), while files and programs are still confined.
- * - Its folders are the ones its operations name: `${ENV}` of `multipart.fileDirEnv` and `fileBody.fileDirEnv` to read
- *   (uploads), of `download.saveTo.envDir` and `response.binary.envDir` to write. graphrt grants the value of that
- *   variable in its own environment, which is the folder the person who runs the plugin chose.
+ * - Its folders are the ones its operations name: `multipart.fileDirEnv` and `fileBody.fileDirEnv` to read (uploads),
+ *   `download.saveTo.envDir` and `response.binary.envDir` to write. graphrt grants the value of a variable in its own
+ *   namespace, `GRAPHRT_PLUGIN_<PLUGIN>_<NAME>` (shared/lib/operations.mjs `folderGrantName`), which the person who runs
+ *   the plugin sets on purpose. The plugin still reads the variable it always read, filled from the grant when unset.
  * - No official plugin starts another program except the ones that say so (`sandbox.exec` in their definition).
  * - `sandboxDomains: ["host"]` on the definition adds hosts the plugin calls besides its API (a token endpoint, the live
  *   host next to a sandbox one). scripts/test/plugin-sandbox-hosts.test.mjs fails when the code names a host that is missing.
@@ -21,6 +22,7 @@
  *
  * A manifest that declares any of these needs a graphrt that knows the keys: `SANDBOX_MIN_GRAPHRT_VERSION`.
  */
+import { folderEnvNames, folderGrantName } from "../../shared/lib/operations.mjs";
 
 /** The first graphrt release with the permission keys `domains`, `fs`, `exec` (an older one refuses the manifest). */
 export const SANDBOX_MIN_GRAPHRT_VERSION = "0.13.0";
@@ -37,7 +39,7 @@ export function sandboxPermissionsFor(pluginDefinition) {
   if (!pluginDefinition.restSpec) return null;
   const restSpec = pluginDefinition.restSpec;
   const declared = { exec: false };
-  const fs = foldersOf(restSpec);
+  const fs = foldersOf(pluginDefinition);
   if (fs) declared.fs = fs;
   const domains = domainsOf(restSpec, pluginDefinition.sandboxDomains ?? []);
   if (domains) declared.domains = domains;
@@ -72,16 +74,12 @@ function orderKeys(declared) {
   return ordered;
 }
 
-/** The folders the operations of a REST spec read (uploads) and write (downloads, binary results), as `${ENV}`. */
-function foldersOf(restSpec) {
-  const read = new Set();
-  const write = new Set();
-  for (const operation of restSpec.operations) {
-    for (const envName of [operation.multipart?.fileDirEnv, operation.fileBody?.fileDirEnv]) if (envName) read.add(`\${${envName}}`);
-    for (const envName of [operation.download?.saveTo?.envDir, operation.response?.binary?.envDir]) if (envName) write.add(`\${${envName}}`);
-  }
-  if (read.size === 0 && write.size === 0) return null;
-  return { read: [...read].sort(), write: [...write].sort() };
+/** The folders the operations of a plugin read (uploads) and write (downloads), as the variables of their grants. */
+function foldersOf(pluginDefinition) {
+  const { read, write } = folderEnvNames(pluginDefinition);
+  const grant = (envName) => `\${${folderGrantName(pluginDefinition.name, envName)}}`;
+  if (read.length === 0 && write.length === 0) return null;
+  return { read: read.map(grant).sort(), write: write.map(grant).sort() };
 }
 
 /** The hosts of a REST plugin when they are all known in advance, else null. */

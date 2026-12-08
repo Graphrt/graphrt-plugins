@@ -238,8 +238,70 @@ export function offersNodeToken(pluginDefinition) {
 }
 
 function listPermittedEnv(pluginDefinition) {
-  const envNames = [pluginDefinition.tokenEnv, ...(pluginDefinition.extraEnv ?? []), toolTokenSourceEnv(pluginDefinition)].filter(Boolean);
+  const aliases = folderEnvAliases(pluginDefinition).map(({ alias }) => alias);
+  const envNames = [pluginDefinition.tokenEnv, ...(pluginDefinition.extraEnv ?? []), toolTokenSourceEnv(pluginDefinition), ...aliases].filter(Boolean);
   return [...new Set(envNames)];
+}
+
+/**
+ * The folders a REST plugin reads (uploads) and writes (downloads), as the environment variables its operations name.
+ *
+ * @param pluginDefinition - Plugin definition (object)
+ * @returns `{read: string[], write: string[]}` of variable names, sorted (object)
+ */
+export function folderEnvNames(pluginDefinition) {
+  const read = new Set();
+  const write = new Set();
+  for (const operation of pluginDefinition.restSpec?.operations ?? []) {
+    for (const name of [operation.multipart?.fileDirEnv, operation.fileBody?.fileDirEnv]) if (name) read.add(name);
+    for (const name of [operation.download?.saveTo?.envDir, operation.response?.binary?.envDir]) if (name) write.add(name);
+  }
+  return { read: [...read].sort(), write: [...write].sort() };
+}
+
+/**
+ * The variable that grants a folder to the sandbox of graphrt: `GRAPHRT_PLUGIN_<PLUGIN>_<NAME>`, in the namespace
+ * graphrt controls, so that only a person who sets that name on purpose gives the plugin a folder. The plugin reads
+ * the variable it always read (`ACME_UPLOAD_DIR`) and `withFolderAliases` fills it from this one.
+ *
+ * @param pluginName - Plugin name (string)
+ * @param envName - The variable the plugin reads (string)
+ * @returns The variable of the grant (string)
+ *
+ * @example
+ * folderGrantName("openai-audio", "OPENAI_AUDIO_UPLOAD_DIR"); // "GRAPHRT_PLUGIN_OPENAI_AUDIO_UPLOAD_DIR"
+ * folderGrantName("luma-ai", "LUMA_OUTPUT_DIR"); // "GRAPHRT_PLUGIN_LUMA_AI_LUMA_OUTPUT_DIR"
+ */
+export function folderGrantName(pluginName, envName) {
+  const own = pluginName.toUpperCase().replaceAll("-", "_");
+  return `GRAPHRT_PLUGIN_${envName.startsWith(`${own}_`) ? envName : `${own}_${envName}`}`;
+}
+
+/**
+ * Every folder variable of the plugin with the variable of its grant.
+ *
+ * @param pluginDefinition - Plugin definition (object)
+ * @returns `[{env, alias}]` (object[])
+ */
+export function folderEnvAliases(pluginDefinition) {
+  const { read, write } = folderEnvNames(pluginDefinition);
+  return [...new Set([...read, ...write])].map((env) => ({ env, alias: folderGrantName(pluginDefinition.name, env) }));
+}
+
+/**
+ * The environment with each folder variable filled from its grant when the plugin's own is not set: a person who set
+ * `GRAPHRT_PLUGIN_ACME_UPLOAD_DIR` for the sandbox has also said where `ACME_UPLOAD_DIR` points.
+ *
+ * @param pluginDefinition - Plugin definition (object)
+ * @param environment - Environment variables (object)
+ * @returns A copy of the environment, or the same object when there is nothing to fill (object)
+ */
+export function withFolderAliases(pluginDefinition, environment) {
+  const missing = folderEnvAliases(pluginDefinition).filter(({ env, alias }) => !environment[env] && environment[alias]);
+  if (missing.length === 0) return environment;
+  const filled = { ...environment };
+  for (const { env, alias } of missing) filled[env] = environment[alias];
+  return filled;
 }
 
 /**
@@ -307,7 +369,8 @@ function buildClientOptions(accessToken, environment, runnerOptions) {
  * @param streams - `{input, output}` for Plugin.run, for tests (object, default stdin/stdout)
  * @returns Promise that resolves when the host shuts the plugin down
  */
-export function startPlugin(pluginDefinition, environment = process.env, streams = undefined) {
+export function startPlugin(pluginDefinition, hostEnvironment = process.env, streams = undefined) {
+  const environment = withFolderAliases(pluginDefinition, hostEnvironment);
   const runOperation = createOperationRunner(pluginDefinition, environment);
   const toolDeadlineMs = resolveToolDeadlineMs(pluginDefinition);
   const plugin = new Plugin(pluginDefinition.name);

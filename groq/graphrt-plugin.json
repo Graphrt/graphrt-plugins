@@ -16,14 +16,16 @@
       "GROQ_API_KEY",
       "GROQ_UPLOAD_DIR",
       "GROQ_OUTPUT_DIR",
-      "GROQ_TOOL_ALLOW_BATCH"
+      "GROQ_TOOL_ALLOW_BATCH",
+      "GRAPHRT_PLUGIN_GROQ_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_GROQ_OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${GROQ_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_GROQ_UPLOAD_DIR}"
       ],
       "write": [
-        "${GROQ_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_GROQ_OUTPUT_DIR}"
       ]
     },
     "exec": false

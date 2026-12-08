@@ -24,12 +24,13 @@
       "DOCUSIGN_DOWNLOAD_DIR",
       "DOCUSIGN_TOOL_ALLOW_SEND",
       "DOCUSIGN_TOOL_ALLOW_VOID",
-      "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST"
+      "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST",
+      "GRAPHRT_PLUGIN_DOCUSIGN_DOWNLOAD_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${DOCUSIGN_DOWNLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_DOCUSIGN_DOWNLOAD_DIR}"
       ]
     },
     "exec": false

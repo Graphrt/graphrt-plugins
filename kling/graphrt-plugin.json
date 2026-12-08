@@ -14,12 +14,13 @@
     "secrets": true,
     "env": [
       "KLING_API_KEY",
-      "KLING_OUTPUT_DIR"
+      "KLING_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_KLING_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${KLING_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_KLING_OUTPUT_DIR}"
       ]
     },
     "exec": false
