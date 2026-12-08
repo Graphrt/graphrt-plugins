@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-talenta",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "description": "graphrt plugin: Mekari Talenta HR data: employees, attendance, time off, overtime, timesheets and turnover",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

@@ -1,0 +1,14 @@
+# Who is on leave in 2026? (sandbox: add TALENTA_ENVIRONMENT=sandbox)
+#   TALENTA_CLIENT_ID=... TALENTA_CLIENT_SECRET=... graphrt run talenta/example.yaml --plugins .
+version: "1"
+name: talenta-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: leave, type: talenta.list_time_off_requests, start_date: "2026-01-01", end_date: "2026-12-31", status: approved }
+    - id: answer
+      type: answer
+      answer: "{{#leave.data#}}"
+  edges:
+    - { source: start, target: leave }
+    - { source: leave, target: answer }
