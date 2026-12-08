@@ -8,7 +8,7 @@
  * - an `in_review` submission whose pull request was merged becomes `approved` (its publisher too), a closed one
  *   `rejected` with the reviewer's last comment.
  *
- * Usage: node scripts/marketplace-submissions.mjs [--dry-run]
+ * Usage: node scripts/marketplace-submissions.mjs [--dry-run | --clear-timeouts <submission id>]
  * Environment: GH_TOKEN (pull requests; the workflow passes a GitHub App token, the push uses the checkout credentials), MARKETPLACE_BUCKET, AWS credentials.
  */
 import { spawnSync } from "node:child_process";
@@ -59,7 +59,7 @@ function labelPullRequest(url, label, description, runCommand = run) {
 }
 
 /** Opens the review pull request of one `pending` submission. */
-export function openReview(store, item, { workDirectory, dryRun, run: runCommand = run, remainingMs = () => SUBMISSION_BUDGET_MS, now = new Date() }) {
+export function openReview(store, item, { workDirectory, dryRun, run: runCommand = run, remainingMs = () => SUBMISSION_BUDGET_MS, now = new Date(), repositoryRoot = REPO_ROOT, rebuild = rebuildSubmittedPlugin }) {
   const { record } = item;
   // Every command of this review runs inside what is left of the submission's time budget; the clean-up at the end does not.
   const timed = (command, argumentList, options = {}) => {
@@ -89,12 +89,12 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
   try {
     let written;
     try {
-      written = writeReviewSource(gate.uploadBytes, record, REPO_ROOT);
+      written = writeReviewSource(gate.uploadBytes, record, repositoryRoot);
     } catch (error) {
       rejectSubmission(store, item, error.message, workDirectory, dryRun);
       return { opened: false, kind: "rejected" };
     }
-    const registryPath = join(REPO_ROOT, COMMUNITY_PLUGINS_FILE_NAME);
+    const registryPath = join(repositoryRoot, COMMUNITY_PLUGINS_FILE_NAME);
     const registry = JSON.parse(readFileSync(registryPath, "utf8"));
     // The last published version of this plugin is the entry as it is on main, before this submission replaces it.
     const published = publishedBaseline(store, record.name, registry[record.name], readMarketplaceState(), workDirectory);
@@ -107,9 +107,11 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     timed("git", ["add", "--", COMMUNITY_PLUGINS_FILE_NAME, join(SUBMISSIONS_DIRECTORY_NAME, record.name, record.version)]);
     // The same rebuild the release runs: a source that cannot be built is refused now, not after the review.
     try {
-      rebuildSubmittedPlugin({ pluginName: record.name, sourceDirectory: written.directory, workDirectory, commandTimeoutMs: Math.min(REBUILD_TIMEOUT_MS, Math.max(remainingMs(), 1)) });
+      rebuild({ pluginName: record.name, sourceDirectory: written.directory, workDirectory, commandTimeoutMs: Math.min(REBUILD_TIMEOUT_MS, Math.max(remainingMs(), 1)) });
     } catch (error) {
-      rejectSubmission(store, item, `it cannot be built from its source: ${error.message}`, workDirectory, dryRun);
+      // A build that ran out of time says nothing about the submission (a registry that is slow or down): it is counted as a timeout, not a refusal.
+      if (isTimeoutError(error)) throw error;
+      rejectSubmission(store, item, `it cannot be built from its source: ${error.message.replaceAll(workDirectory, "<work>").replaceAll(repositoryRoot, "<repo>")}`, workDirectory, dryRun);
       return { opened: false, kind: "rejected" };
     }
     const pullRequest = reviewPullRequest(record, publisher, written, scanReport.markdown);
@@ -125,8 +127,7 @@ export function openReview(store, item, { workDirectory, dryRun, run: runCommand
     writeFileSync(bodyPath, pullRequest.body);
     const url = existing || timed("gh", ["pr", "create", "--draft", "--base", "main", "--head", branch, "--title", pullRequest.title, "--body-file", bodyPath]).stdout.trim();
     if (scanReport.labels.includes(VERSION_BUMP_LABEL)) labelPullRequest(url, VERSION_BUMP_LABEL, VERSION_BUMP_LABEL_DESCRIPTION, timed);
-    const { queue_timeouts: _count, ...withoutCount } = record;
-    writeRecord(store, item.key, { ...withoutCount, status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
+    writeRecord(store, item.key, { ...withoutTimeouts(record), status: "in_review", review_url: url, updated_at: isoNow() }, item.etag, workDirectory);
     console.error(`submission ${record.id}: in review at ${url}`);
     return { opened: true };
   } finally {
@@ -159,30 +160,68 @@ function followReview(store, item, { workDirectory, dryRun, run: runCommand = ru
   }
 }
 
-/** After this many passes in a row that failed on a timeout or the time budget, a submission is not tried again: a person looks at it. */
+/** After this many passes in a row that failed on a timeout or the time budget, a submission is parked: a person looks at it, or it is tried once more after PARK_COOLDOWN_HOURS. */
 export const MAX_TIMEOUT_PASSES = 3;
-const NEEDS_A_PERSON_NOTE = "The review queue could not open a pull request for this submission in 3 runs in a row (a command timed out or the time budget ran out). It is not tried again; a maintainer has to look at the workflow log.";
+export const PARK_COOLDOWN_HOURS = 6;
+/** The whole pass stops starting submissions after this long; the job has 30 minutes (marketplace-submissions.yml). */
+export const ROUND_BUDGET_MS = 25 * 60 * 1000;
+const NEEDS_A_PERSON_NOTE = "The review queue could not open a pull request for this submission in 3 runs in a row (a command timed out or the time budget ran out). It is tried again every 6 hours; a maintainer can look at the workflow log.";
 /** An error that is a command or budget running out of time (run, the S3 store, npm ci). */
 const isTimeoutError = (error) => /did not finish in|time budget|ETIMEDOUT/.test(String(error?.message));
 
+/** The count of timed out passes of a record: a non-negative integer, anything else (a string, a list, a negative number) is no count. */
+export function timeoutCount(record) {
+  return Number.isInteger(record?.queue_timeouts) && record.queue_timeouts > 0 ? record.queue_timeouts : 0;
+}
+
+/** Whether a record is parked: counted MAX_TIMEOUT_PASSES times and not yet PARK_COOLDOWN_HOURS since the last one. */
+export function isParked(record, now) {
+  if (timeoutCount(record) < MAX_TIMEOUT_PASSES) return false;
+  const last = Date.parse(record.queue_timeouts_at);
+  return Number.isFinite(last) && now.getTime() - last < PARK_COOLDOWN_HOURS * 3_600_000;
+}
+
+/** The record without the count of timed out passes, and without the note this script wrote for it. */
+function withoutTimeouts(record) {
+  const { queue_timeouts: _count, queue_timeouts_at: _at, ...rest } = record;
+  return rest.note === NEEDS_A_PERSON_NOTE ? (({ note: _note, ...others }) => others)(rest) : rest;
+}
+
 /**
- * Counts a pass of the queue that ended in a timeout (or, with `timedOut` false, clears the count). The count is `queue_timeouts` on the
- * submission record, which this script already writes (`in_review`, `rejected`); at MAX_TIMEOUT_PASSES the record also gets a `note`
- * that says a person has to look, and the status stays `pending`: the statuses of the design have no "needs a person", and `rejected`
- * would tell the publisher their plugin was refused. No new right is used.
+ * Counts a pass of the queue that ended in a timeout, or (`timedOut` false) clears the count. The count is `queue_timeouts` (with
+ * `queue_timeouts_at`) on the submission record, which this script already writes (`in_review`, `rejected`); at MAX_TIMEOUT_PASSES the
+ * record also gets a `note` that says a person can look, and the status stays `pending`: the statuses of the design have no "needs a
+ * person", and `rejected` would tell the publisher their plugin was refused. A parked submission is tried again after
+ * PARK_COOLDOWN_HOURS, so a long outage of GitHub or AWS parks nothing for good. No new right is used.
+ *
+ * @returns The count after this pass (number)
  */
-function recordTimeoutPass(store, item, timedOut, { workDirectory, dryRun }) {
-  const before = item.record.queue_timeouts ?? 0;
+function recordTimeoutPass(store, item, timedOut, { workDirectory, dryRun, now = new Date() }) {
+  const before = timeoutCount(item.record);
   const count = timedOut ? before + 1 : 0;
-  if (dryRun || count === before) return count;
-  const { queue_timeouts: _dropped, ...rest } = item.record;
-  const next = { ...rest, ...(count > 0 ? { queue_timeouts: count } : {}), ...(count >= MAX_TIMEOUT_PASSES ? { note: NEEDS_A_PERSON_NOTE } : {}), updated_at: isoNow() };
+  if (dryRun || (count === before && !(!timedOut && item.record.queue_timeouts !== undefined))) return count;
+  const next = { ...withoutTimeouts(item.record), ...(count > 0 ? { queue_timeouts: count, queue_timeouts_at: now.toISOString().replace(/\.\d{3}Z$/, "Z") } : {}), ...(count >= MAX_TIMEOUT_PASSES ? { note: NEEDS_A_PERSON_NOTE } : {}), updated_at: isoNow() };
   try {
     writeRecord(store, item.key, next, item.etag, workDirectory);
   } catch (error) {
     console.error(`${printableId(item.record)}: could not write the failure count: ${error.message.split("\n")[0]}`);
   }
   return count;
+}
+
+/**
+ * Takes a submission out of the parked state by hand (`node scripts/marketplace-submissions.mjs --clear-timeouts <id>`, with the AWS
+ * credentials of the workflow's role): the count and the note go, and the next pass tries it.
+ *
+ * @returns Whether the record was changed (boolean)
+ */
+export function clearTimeouts(store, id, workDirectory) {
+  if (!/^[0-9]{8}-[0-9a-f]{12}$/.test(id ?? "")) throw new Error("that is not a submission id");
+  const found = readSubmissionRecords(store, workDirectory).find((entry) => entry.record.id === id);
+  if (!found) throw new Error(`there is no pending or in_review submission ${id}`);
+  if (found.record.queue_timeouts === undefined && found.record.queue_timeouts_at === undefined) return false;
+  writeRecord(store, found.key, { ...withoutTimeouts(found.record), updated_at: isoNow() }, found.etag, workDirectory);
+  return true;
 }
 
 /** A submission that waits this long for a scan record is an error, not a note: nobody else will see that it is stuck. */
@@ -201,8 +240,9 @@ export const WAITING_ERROR_AFTER_HOURS = 24;
  *
  * @returns The number of submissions that failed (number)
  */
-export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date(), clock = Date.now, budgetMs = SUBMISSION_BUDGET_MS }) {
+export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runCommand = run, now = new Date(), clock = Date.now, budgetMs = SUBMISSION_BUDGET_MS, roundBudgetMs = ROUND_BUDGET_MS, openOptions = {} }) {
   let failures = 0;
+  const roundStart = clock();
   runCommand("git", ["fetch", "-q", "origin", "main"]);
   const items = readSubmissionRecords(store, workDirectory);
   // An object that cannot be used is marked and skipped, the others go on, and the run ends as failed so it is seen.
@@ -211,30 +251,55 @@ export function moveQueueAlong(store, { workDirectory, dryRun = false, run: runC
     console.error(`${printableKey(key)}: skipped: ${why}`);
     if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=${printableKey(key)} cannot be used::${why}`);
   }
-  for (const item of items) {
+  // Submissions that tried to open a pull request, and of those the ones that ended in a timeout: counted after the pass (below).
+  let attempted = 0;
+  const timedOut = [];
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (clock() - roundStart >= roundBudgetMs) {
+      // The job has 30 minutes: stop starting submissions in time to end the pass, and leave the rest for the next one. Not a failure.
+      const left = items.length - index;
+      console.error(`${left} submission${left === 1 ? "" : "s"} left for the next run: the budget of ${Math.round(roundBudgetMs / 60_000)} minutes for one run is used up`);
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=${left} submissions left for the next run::the budget of one run is used up`);
+      break;
+    }
     const deadline = clock() + budgetMs;
     try {
-      if (item.record.status === "pending" && (item.record.queue_timeouts ?? 0) >= MAX_TIMEOUT_PASSES) {
-        // Stopped after MAX_TIMEOUT_PASSES timeouts in a row; its note says a person has to look. Said once per pass, not an error.
+      if (item.record.status === "pending" && isParked(item.record, now)) {
+        // Counted MAX_TIMEOUT_PASSES times in a row; its note says so. It is tried again once PARK_COOLDOWN_HOURS have passed. Not an error.
         const id = printableId(item.record);
-        console.error(`submission ${id}: not tried again, it needs a person (it timed out ${item.record.queue_timeouts} runs in a row)`);
-        if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${id} needs a person::the review queue stopped trying after ${MAX_TIMEOUT_PASSES} timeouts in a row`);
+        console.error(`submission ${id}: parked after ${timeoutCount(item.record)} timeouts in a row, tried again ${PARK_COOLDOWN_HOURS} hours after the last one`);
+        if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=submission ${id} is parked::${timeoutCount(item.record)} timeouts in a row; tried again ${PARK_COOLDOWN_HOURS} hours after the last one, or clear it with --clear-timeouts`);
       } else if (item.record.status === "pending") {
-        const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now });
+        const outcome = openReview(store, item, { workDirectory, dryRun, run: runCommand, remainingMs: () => deadline - clock(), now, ...openOptions });
         if (outcome?.kind === "waiting") failures += reportWaiting(item.record, now);
         else if (outcome?.kind === "invalid") failures += 1;
-        if (!outcome?.opened && item.record.queue_timeouts) recordTimeoutPass(store, item, false, { workDirectory, dryRun });
+        else attempted += 1;
+        if (!outcome?.opened && item.record.queue_timeouts !== undefined) recordTimeoutPass(store, item, false, { workDirectory, dryRun, now });
       } else if (item.record.status === "in_review") followReview(store, item, { workDirectory, dryRun, run: runCommand });
     } catch (error) {
       failures += 1;
       const id = printableId(item.record);
+      const budgetUsed = clock() >= deadline;
       if (item.record.status === "pending") {
-        const count = recordTimeoutPass(store, item, isTimeoutError(error) || clock() >= deadline, { workDirectory, dryRun });
-        if (count >= MAX_TIMEOUT_PASSES) console.error(`submission ${id}: ${count} timeouts in a row, marked as needing a person`);
+        attempted += 1;
+        if (isTimeoutError(error) || budgetUsed) timedOut.push(item);
+        else if (item.record.queue_timeouts !== undefined) recordTimeoutPass(store, item, false, { workDirectory, dryRun, now });
       }
-      const why = clock() >= deadline ? `the time budget of ${Math.round(budgetMs / 60_000)} minutes was used up (${error.message})` : error.message;
+      const why = budgetUsed ? `the time budget of ${Math.round(budgetMs / 60_000)} minutes was used up (${error.message})` : error.message;
       console.error(`submission ${id}: skipped: ${why}`);
       if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=submission ${id} was skipped::${why.split("\n")[0].replace(/[\r\n%:]/g, " ")}`);
+    }
+  }
+  // When every submission that was tried timed out (and there were at least two), the cause is the network or the service, not the
+  // submissions: nothing is counted against them, so an outage of GitHub or AWS parks nobody.
+  if (timedOut.length >= 2 && timedOut.length === attempted) {
+    console.error(`${timedOut.length} of ${attempted} submissions timed out: counted as an outage, nothing is counted against them`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=every submission timed out::${timedOut.length} timeouts in one run look like an outage, not a problem of the submissions`);
+  } else {
+    for (const item of timedOut) {
+      const count = recordTimeoutPass(store, item, true, { workDirectory, dryRun, now });
+      if (count >= MAX_TIMEOUT_PASSES) console.error(`submission ${printableId(item.record)}: ${count} timeouts in a row, parked`);
     }
   }
   return failures;
@@ -263,6 +328,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const workDirectory = mkdtempSync(join(tmpdir(), "graphrt-submissions-"));
   let failures = 0;
   try {
+    const clearAt = process.argv.indexOf("--clear-timeouts");
+    if (clearAt !== -1) {
+      const changed = clearTimeouts(store, process.argv[clearAt + 1], workDirectory);
+      console.error(changed ? "the count of timeouts and its note are cleared; the next run tries the submission" : "nothing to clear");
+      process.exit(0);
+    }
     failures = moveQueueAlong(store, { workDirectory, dryRun });
   } finally {
     rmSync(workDirectory, { recursive: true, force: true });

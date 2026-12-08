@@ -11,7 +11,8 @@ import { dirname, join } from "node:path";
 import { createDirectoryStore } from "../lib/marketplace-publish.mjs";
 import { sha256Hex } from "../lib/plugin-package.mjs";
 import { createTarGz } from "../lib/tar-archive.mjs";
-import { moveQueueAlong } from "../marketplace-submissions.mjs";
+import { clearTimeouts, isParked, moveQueueAlong, timeoutCount } from "../marketplace-submissions.mjs";
+import { readSubmissionRecords } from "../lib/marketplace-submissions.mjs";
 import { SUBMISSION_ID, file, finding, scanRecord } from "./support/scan-records.mjs";
 
 const archive = createTarGz([{ path: "acme-crm", type: "directory" }, { path: "acme-crm/graphrt-plugin.json", type: "file", content: Buffer.from("{}") }], { mtimeSeconds: 1_700_000_000 });
@@ -307,5 +308,174 @@ test("a pass that fails on something other than a timeout, or does not fail, cle
     assert.equal(record.note, undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---- follow-ups: recovery after an outage, npm ci timeouts, reading records, round budget, count types ----
+
+/** One bucket with the pieces a pending submission needs; `records` are `[id, extra fields]`. Returns helpers over it. */
+function bucketWith(records, { archiveBytes = archive } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "scan-queue-more-"));
+  const put = (key, content) => {
+    const path = join(root, "bucket", "v1", key);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  };
+  const sha = sha256Hex(archiveBytes);
+  put("publish/publishers/acme.json", JSON.stringify({ slug: "acme", display_name: "Acme", account_id: "a", status: "approved" }));
+  put(`publish/scans/${sha}.json`, JSON.stringify(scanRecord({ sha256: sha, files: [file("graphrt-plugin.json")] })));
+  for (const [id, extra] of records) {
+    put(`publish/uploads/${id}.tar.gz`, archiveBytes);
+    put(`publish/submissions/${id}.json`, JSON.stringify({
+      id, account_id: "a", publisher: "acme", name: "acme-crm", version: "1.0.0", size_bytes: archiveBytes.length, sha256: sha, status: "pending",
+      created_at: "2026-12-08T00:00:00Z", updated_at: "x", upload_key: `publish/uploads/${id}.tar.gz`, scan: { record_key: `publish/scans/${sha}.json` }, ...extra,
+    }));
+  }
+  const work = join(root, "work");
+  mkdirSync(work);
+  mkdirSync(join(root, "repo"));
+  writeFileSync(join(root, "repo", "community-plugins.json"), "{}\n");
+  return {
+    root,
+    work,
+    store: createDirectoryStore(join(root, "bucket")),
+    read: (id) => JSON.parse(readFileSync(join(root, "bucket", "v1", `publish/submissions/${id}.json`), "utf8")),
+    done: () => rmSync(root, { recursive: true, force: true }),
+  };
+}
+
+function quiet(action) {
+  const saved = [console.error, console.log];
+  const lines = [];
+  const actions = process.env.GITHUB_ACTIONS;
+  console.error = () => {};
+  console.log = (line) => lines.push(line);
+  process.env.GITHUB_ACTIONS = "true";
+  try {
+    return { value: action(), lines };
+  } finally {
+    [console.error, console.log] = saved;
+    if (actions === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = actions;
+  }
+}
+
+const NOW = new Date("2026-12-08T10:00:00Z");
+const timesOutAtCheckout = (command, args) => {
+  if (command === "git" && args[0] === "checkout") throw new Error("git checkout did not finish in 120 seconds and was stopped");
+  return { status: 0, stdout: "", stderr: "" };
+};
+
+test("an outage is not counted against submissions: when every submission that was tried timed out, nothing is parked", () => {
+  const bucket = bucketWith([[IDS[0], {}], [IDS[1], {}], [IDS[2], {}]]);
+  try {
+    for (let pass = 0; pass < 4; pass += 1) quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: timesOutAtCheckout, now: NOW }));
+    for (const id of IDS) assert.equal(bucket.read(id).queue_timeouts, undefined, "four passes, none counted");
+    // One that fails alone is counted: the others did not time out, so it is the submission.
+    let first = true;
+    const onlyFirst = (command, args) => {
+      if (command === "git" && args[0] === "checkout" && first) {
+        first = false;
+        throw new Error("git checkout did not finish in 120 seconds and was stopped");
+      }
+      if (command === "git" && args[0] === "checkout") throw new Error("something else");
+      return { status: 0, stdout: "", stderr: "" };
+    };
+    quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: onlyFirst, now: NOW }));
+    assert.equal(bucket.read(IDS[0]).queue_timeouts, 1);
+    assert.equal(bucket.read(IDS[1]).queue_timeouts, undefined);
+  } finally {
+    bucket.done();
+  }
+});
+
+test("a parked submission is tried again after the cooldown, not before, and clearing it by hand works", () => {
+  const parked = (hoursAgo) => ({ queue_timeouts: 3, queue_timeouts_at: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString(), note: "parked" });
+  const bucket = bucketWith([[IDS[0], parked(1)], [IDS[1], parked(7)]]);
+  try {
+    const seen = [];
+    const run = (command, args) => {
+      if (command === "git" && args[0] === "checkout") {
+        seen.push(args.at(-2));
+        throw new Error("a different failure");
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    };
+    quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run, now: NOW }));
+    assert.deepEqual(seen, [`submission/${IDS[1]}`], "only the one parked more than 6 hours ago is tried");
+    assert.equal(bucket.read(IDS[1]).queue_timeouts, undefined, "a failure that is not a timeout clears its count");
+    assert.equal(bucket.read(IDS[0]).queue_timeouts, 3, "the other is left alone");
+    assert.equal(clearTimeouts(bucket.store, IDS[0], bucket.work), true);
+    assert.deepEqual([bucket.read(IDS[0]).queue_timeouts, bucket.read(IDS[0]).queue_timeouts_at], [undefined, undefined]);
+    assert.equal(clearTimeouts(bucket.store, IDS[0], bucket.work), false);
+    assert.throws(() => clearTimeouts(bucket.store, "../x", bucket.work), /not a submission id/);
+    assert.throws(() => clearTimeouts(bucket.store, "20261207-ffffffffffff", bucket.work), /no pending or in_review/);
+  } finally {
+    bucket.done();
+  }
+});
+
+test("the count of timeouts has to be a count: a string, a list, a negative or fractional number, or no time of the last one, parks nothing", () => {
+  for (const value of ["3", "9", [5], -7, 2.9, true, null, {}]) {
+    assert.equal(isParked({ queue_timeouts: value, queue_timeouts_at: NOW.toISOString() }, NOW), false, JSON.stringify(value));
+  }
+  assert.equal(isParked({ queue_timeouts: 3 }, NOW), false, "no time of the last timeout: tried again");
+  assert.equal(isParked({ queue_timeouts: 3, queue_timeouts_at: "not a time" }, NOW), false);
+  assert.equal(isParked({ queue_timeouts: 3, queue_timeouts_at: NOW.toISOString() }, NOW), true);
+  assert.equal(timeoutCount({ queue_timeouts: "3" }), 0);
+  assert.equal(timeoutCount({ queue_timeouts: 4 }), 4);
+});
+
+test("a build that times out is counted as a timeout and the submission stays pending; another build failure refuses it, without paths of the runner", () => {
+  const manifest = JSON.stringify({ name: "acme-crm", version: "1.0.0", display_name: "Acme", permissions: {} });
+  const good = createTarGz([{ path: "acme-crm", type: "directory" }, { path: "acme-crm/graphrt-plugin.json", type: "file", content: Buffer.from(manifest) }], { mtimeSeconds: 1_700_000_000 });
+  const bucket = bucketWith([[IDS[0], {}]], { archiveBytes: good });
+  try {
+    const repositoryRoot = join(bucket.root, "repo");
+    const git = () => ({ status: 0, stdout: "", stderr: "" });
+    const run = (command, args) => (command === "git" || command === "gh" ? git() : git());
+    const timeout = () => {
+      throw new Error(`${bucket.work}/x: npm ci did not finish in 600 seconds and was stopped`);
+    };
+    const { value: failures } = quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run, now: NOW, openOptions: { repositoryRoot, rebuild: timeout } }));
+    assert.equal(failures, 1);
+    assert.equal(bucket.read(IDS[0]).status, "pending");
+    assert.equal(bucket.read(IDS[0]).queue_timeouts, 1);
+    const broken = () => {
+      throw new Error(`${bucket.work}/rebuild/plugin: npm ci failed (exit 1)`);
+    };
+    quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run, now: NOW, openOptions: { repositoryRoot, rebuild: broken } }));
+    assert.equal(bucket.read(IDS[0]).status, "rejected");
+    assert.match(bucket.read(IDS[0]).note, /cannot be built from its source: <work>\/rebuild\/plugin: npm ci failed/);
+    assert.ok(!bucket.read(IDS[0]).note.includes(bucket.work));
+  } finally {
+    bucket.done();
+  }
+});
+
+test("the round has its own budget: no submission is started once it is used up, and that is not a failure", () => {
+  const bucket = bucketWith([[IDS[0], {}], [IDS[1], {}]]);
+  try {
+    const calls = [];
+    const { value: failures, lines } = quiet(() => moveQueueAlong(bucket.store, { workDirectory: bucket.work, run: (command, args) => { calls.push(`${command} ${args[0]}`); return { status: 0, stdout: "", stderr: "" }; }, now: NOW, roundBudgetMs: 0 }));
+    assert.deepEqual(calls, ["git fetch"]);
+    assert.equal(failures, 0);
+    assert.ok(lines.some((line) => /::warning title=2 submissions left for the next run/.test(line)));
+  } finally {
+    bucket.done();
+  }
+});
+
+test("the records are fetched with one download, and only the pending and in_review ones are read again", () => {
+  const bucket = bucketWith([[IDS[0], {}], [IDS[1], { status: "in_review" }], ["20261207-aaaaaaaaaa01", { status: "approved" }], ["20261207-aaaaaaaaaa02", { status: "rejected" }], ["20261207-aaaaaaaaaa03", { status: "scanning" }]]);
+  try {
+    const counts = { get: 0, download: 0 };
+    const counting = { ...bucket.store, get: (...args) => { counts.get += 1; return bucket.store.get(...args); }, download: (...args) => { counts.download += 1; return bucket.store.download(...args); } };
+    const items = readSubmissionRecords(counting, bucket.work);
+    assert.deepEqual(items.map((item) => item.record.id).sort(), [IDS[0], IDS[1]]);
+    assert.deepEqual(counts, { get: 2, download: 1 });
+    assert.deepEqual(items.unreadable, []);
+  } finally {
+    bucket.done();
   }
 });
