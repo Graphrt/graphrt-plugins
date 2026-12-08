@@ -3,7 +3,7 @@
 # base commit, never the pull request's head, and reads the pull request's files through the API as data only. A pull request that does not
 # touch the file passes at once.
 #
-# This repository does not use `pull_request_target` (scripts/test/plugin-quality.test.mjs forbids it), so the workflow file itself is the pull
+# This repository does not use the "target" variant of the pull request event (scripts/test/plugin-quality.test.mjs forbids it), so the workflow file itself is the pull
 # request's version: a pull request that edits THIS file or the scripts could weaken the check. That is why, **before this check is made
 # required in the ruleset**, CODEOWNERS (owner decision 2) must cover this file and `scripts/lib/auto-yank*.mjs`, `scripts/check-auto-yank.mjs`:
 # a pull request that touches them needs a person's review, which the merge queue does not skip. The check and that lock are one measure.
