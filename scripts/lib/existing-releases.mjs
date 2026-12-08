@@ -5,7 +5,7 @@
  * Nothing here touches the network: the signed catalog is loaded by a function that is passed in (it is only called when a release is not simply the build of
  * this run, so the normal run does not even read it), and so is the description of a version.
  */
-import { droppedSignedEntries, existingReleaseVerdict, signedVersionOf } from "./signed-catalog.mjs";
+import { existingReleaseVerdict, lostSignedEntries, signedVersionOf } from "./signed-catalog.mjs";
 
 /**
  * @param options.loadSigned - `() => signedShaIndex|null`: reads the live catalog and **verifies its signature**; it throws when it cannot, and then the run stops (function)
@@ -34,14 +34,18 @@ export function createExistingReleaseGuard({ loadSigned, log = console.error, an
     refuse,
 
     /**
-     * What this run's refusals would make the catalog lose: signed plugins and skills with no verified version left in it. Reads nothing new (a refusal means
-     * the signed reference was loaded already).
+     * What the catalog about to be signed would lose from the signed references, whatever the reason (a refused release, a deleted one, a replaced asset).
+     * Loads the reference (once) even when no release was refused: a deleted release leaves no refusal behind.
      *
-     * @param listed - `kind:name` of what the catalog will list (Set<string>)
+     * @param input.listed - `kind:name` of what the catalog will list (Set<string>)
+     * @param input.inRepository - `kind:name` this repository has (Set<string>)
+     * @param input.onPurpose - `kind:name` left out on purpose (Set<string>)
+     * @param input.isYanked - `(kind, name, version) => boolean` (function)
+     * @param input.isPrerelease - Whether a version is a pre-release (function)
      * @returns `["plugin alpha", ...]` (string[])
      */
-    droppedSigned(listed) {
-      return refusals.length === 0 ? [] : droppedSignedEntries({ refusals, listed, signed: signedIndex() });
+    lostSigned({ listed, inRepository, onPurpose, isYanked, isPrerelease }) {
+      return lostSignedEntries({ signed: signedIndex(), listed, inRepository, onPurpose, isYanked, isPrerelease });
     },
 
     /** The same verdict as `check`, registering nothing: for a read that has another way to be right. */

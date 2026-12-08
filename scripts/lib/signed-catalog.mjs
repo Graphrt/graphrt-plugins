@@ -19,35 +19,60 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 /** A release the job would not list, and why. */
 export class UntrustedReleaseError extends Error {}
 
+/** The name of the release asset a signed `tarball_url` points at, or null. */
+function assetNameOf(url) {
+  if (typeof url !== "string") return null;
+  try {
+    const name = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "");
+    return name === "" ? null : name;
+  } catch {
+    return null;
+  }
+}
+
+/** `{assetName: sha256}` of the tarballs one signed entry lists: its own and its platforms' (a plugin with a tarball per platform). */
+export function signedAssetsOf(entry, withPlatforms = true) {
+  const assets = {};
+  const add = (build) => {
+    const name = assetNameOf(build?.tarball_url);
+    if (name !== null && SHA256.test(build?.sha256 ?? "")) assets[name] = build.sha256;
+  };
+  add(entry);
+  if (withPlatforms && isObject(entry?.platforms)) for (const build of Object.values(entry.platforms)) add(build);
+  return assets;
+}
+
 /**
- * The shas the signed `index-v2.json` lists, per plugin and per skill: the tarball's, and for a plugin with a tarball per platform the platforms' too.
- * It never throws: what is not shaped like a catalog lists nothing.
+ * The tarballs the signed references list, per plugin and per skill, **by the name of the release asset**: a platform tarball is signed under its own name, so
+ * an asset of one platform that carries the bytes of another is not what was signed. It never throws: what is not shaped like a catalog lists nothing.
  *
  * @param indexV2 - The parsed, signature-verified `index-v2.json` (object|null)
- * @param marketplaceShas - From `readMarketplaceSignedShas`: `name@version` to shas, for every version of the signed marketplace head (Map)
- * @returns `{plugins, skills, versions}`: Maps of name to `{version, shas: Set}` for the current versions, and of `kind:name@version` to the shas of every signed version (object)
+ * @param marketplaceAssets - From `readMarketplaceSignedShas`: `name@version` to `{assetName: sha256}`, for every version of the signed marketplace head (Map)
+ * @returns `{plugins, skills, versions, names}`: Maps of name to `{version, assets}` for the versions of the static catalog, `kind:name@version` to the `Map` of
+ *   asset name to sha256 of every signed version, and the Set of `kind:name` of everything signed (object)
  */
-export function signedShaIndex(indexV2, marketplaceShas = new Map()) {
+export function signedShaIndex(indexV2, marketplaceAssets = new Map()) {
   const plugins = new Map();
   const skills = new Map();
-  // Every version the signed marketplace head lists, besides the one version per plugin the static catalog lists (a beta, or an older stable).
-  const versions = new Map([...marketplaceShas].map(([key, shas]) => [`plugin:${key}`, new Set([...shas].filter((sha) => SHA256.test(sha)))]));
-  // Every plugin and skill the signed references list, whatever its version: what a catalog must not lose (`kind:name`).
-  const names = new Set([...versions.keys()].map((key) => key.slice(0, key.lastIndexOf("@"))));
-  const collect = (target, list, withPlatforms) => {
+  const versions = new Map();
+  const names = new Set();
+  const addVersion = (key, assets) => {
+    const known = versions.get(key) ?? new Map();
+    for (const [assetName, sha256] of Object.entries(assets)) if (SHA256.test(sha256 ?? "")) known.set(assetName, sha256);
+    versions.set(key, known);
+    names.add(key.slice(0, key.lastIndexOf("@")));
+  };
+  for (const [key, assets] of marketplaceAssets) addVersion(`plugin:${key}`, isObject(assets) ? assets : {});
+  const collect = (target, list, kind) => {
     for (const entry of Array.isArray(list) ? list : []) {
       if (!isObject(entry) || typeof entry.name !== "string" || typeof entry.version !== "string") continue;
-      const shas = new Set();
-      if (SHA256.test(entry.sha256 ?? "")) shas.add(entry.sha256);
-      if (withPlatforms && isObject(entry.platforms)) for (const platform of Object.values(entry.platforms)) if (SHA256.test(platform?.sha256 ?? "")) shas.add(platform.sha256);
-      target.set(entry.name, { version: entry.version, shas });
-      const key = `${withPlatforms ? "plugin" : "skill"}:${entry.name}@${entry.version}`;
-      versions.set(key, new Set([...(versions.get(key) ?? []), ...shas]));
-      names.add(`${withPlatforms ? "plugin" : "skill"}:${entry.name}`);
+      const assets = signedAssetsOf(entry, kind === "plugin");
+      target.set(entry.name, { version: entry.version, assets });
+      addVersion(`${kind}:${entry.name}@${entry.version}`, assets);
     }
   };
-  collect(plugins, indexV2?.plugins, true);
-  collect(skills, indexV2?.skills, false);
+  collect(plugins, indexV2?.plugins, "plugin");
+  collect(skills, indexV2?.skills, "skill");
   return { plugins, skills, versions, names };
 }
 
@@ -66,7 +91,7 @@ export function existingReleaseVerdict({ kind, name, version, artifacts, local, 
   const equalsBuild = isObject(local) && artifacts.every(({ tarballName, sha256 }) => Object.hasOwn(local, tarballName) && local[tarballName] === sha256);
   if (equalsBuild) return { ok: true, via: "build" };
   const listed = signed?.versions?.get(`${kind === "skill" ? "skill" : "plugin"}:${name}@${version}`);
-  if (listed && artifacts.every(({ sha256 }) => listed.has(sha256))) return { ok: true, via: "signed" };
+  if (listed && artifacts.every(({ tarballName, sha256 }) => listed.get(tarballName) === sha256)) return { ok: true, via: "signed" };
   const wording = isObject(local) ? "differs from this run's build and is not what the signed catalog lists" : "is not what the signed catalog lists";
   return { ok: false, why: `${kind} ${name} ${version}: the existing GitHub release ${wording} (its tarball was not made by this run and was never signed)` };
 }
@@ -77,20 +102,35 @@ export function signedVersionOf(signed, kind, name) {
 }
 
 /**
- * The refused plugins and skills that the signed references list but the catalog about to be signed would lose. A refusal of something that was never signed
- * only keeps it out (nothing is lost); a refusal of something signed, with no verified version to keep it at, would make the catalog drop an entry that is in
- * the live signed catalog, and a catalog is never signed or uploaded like that (whoever can replace one release asset could pull a plugin out of the catalog).
+ * What the catalog about to be signed would lose: every plugin and skill the signed references list (the live `index-v2.json` and the signed marketplace head)
+ * that it does not list, except what was left out **on purpose**. A catalog is never signed or uploaded when it loses one: whoever can replace or delete a
+ * release (anyone with Contents write) could otherwise pull a plugin out of the catalog, by a refused release or by a deleted one.
  *
- * @param input.refusals - `[{kind, name, version}]` the guard refused (object[])
+ * Only what has a stable version is expected in the static catalog (a plugin with betas only is in the marketplace's beta channel, not in the static indexes).
+ *
+ * @param input.signed - `signedShaIndex(...)` or null (no reference: nothing is lost) (object|null)
  * @param input.listed - `kind:name` of every plugin and skill the catalog will list (Set<string>)
- * @param input.signed - `signedShaIndex(...)` or null (object|null)
+ * @param input.inRepository - `kind:name` of the plugins and skills this repository has (official, community registry, skills): one it does not have any more was removed by a commit (Set<string>)
+ * @param input.onPurpose - `kind:name` left out by a decision that is visible elsewhere: yanked or malware versions, skipped entries (Set<string>)
+ * @param input.isYanked - `(kind, name, version) => boolean`: the version is yanked in `marketplace-state.json`; a plugin whose every stable signed version is yanked is left out on purpose, with or without a release to read (function)
+ * @param input.isPrerelease - Whether a version is a pre-release (function)
  * @returns `["plugin alpha", ...]` (string[])
  */
-export function droppedSignedEntries({ refusals, listed, signed }) {
-  const dropped = new Set();
-  for (const { kind, name } of refusals) {
-    const key = `${kind}:${name}`;
-    if (signed?.names?.has(key) && !listed.has(key)) dropped.add(`${kind} ${name}`);
+export function lostSignedEntries({ signed, listed, inRepository, onPurpose, isYanked = () => false, isPrerelease }) {
+  const stableVersions = new Map();
+  for (const key of signed?.versions?.keys() ?? []) {
+    const at = key.lastIndexOf("@");
+    const nameKey = key.slice(0, at);
+    const version = key.slice(at + 1);
+    if (!isPrerelease(version)) stableVersions.set(nameKey, [...(stableVersions.get(nameKey) ?? []), version]);
   }
-  return [...dropped];
+  const lost = [];
+  for (const [nameKey, versions] of stableVersions) {
+    const [kind, ...rest] = nameKey.split(":");
+    const name = rest.join(":");
+    if (!inRepository.has(nameKey) || listed.has(nameKey) || onPurpose.has(nameKey)) continue;
+    if (versions.every((version) => isYanked(kind, name, version))) continue;
+    lost.push(`${kind} ${name}`);
+  }
+  return lost.sort();
 }
