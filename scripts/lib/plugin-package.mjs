@@ -334,7 +334,8 @@ export function isShippedSourcePath(pluginPath, { includeIcon = false } = {}) {
 }
 
 /**
- * Runs `npm ci --omit=dev` when the plugin has npm dependencies. Browser downloads and install scripts are
+ * Runs `npm ci --omit=dev` when the plugin has npm dependencies. Its output goes to stderr: npm prints `added N packages` to
+ * stdout, and the stdout of publish-plugins.mjs is a JSON result that callers parse. Browser downloads and install scripts are
  * disabled: the host installs Playwright's Chromium later. Optional dependencies are left out, except for a
  * native plugin's tarball (platform set), where npm installs the optional packages of that platform only (the
  * bindings). The other libc's variants and optional packages nothing installed needs are removed afterwards.
@@ -348,7 +349,7 @@ export function installProductionDependencies(stagedDirectory, commandEnvironmen
   const npmResult = spawnSync(
     "npm",
     npmInstallArguments(platform),
-    { cwd: stagedDirectory, stdio: ["ignore", "inherit", "inherit"], env: { ...commandEnvironment, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }, ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" } : {}) },
+    { cwd: stagedDirectory, stdio: ["ignore", 2, 2], env: { ...commandEnvironment, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }, ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" } : {}) },
   );
   if (npmResult.error?.code === "ETIMEDOUT") throw new Error(`${stagedDirectory}: npm ci did not finish in ${timeoutMs / 1000} seconds and was stopped`);
   if (npmResult.status !== 0) throw new Error(`${stagedDirectory}: npm ci failed (exit ${npmResult.status})`);
