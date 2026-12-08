@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "key": "8aad8800f41f20c9fe61546d107a67d2",
+  "request": {
+    "messages": [
+      {
+        "content": [
+          {
+            "text": "You write a short, polite reply to a customer. Keep tokens such as [EMAIL_1] exactly as written.",
+            "type": "text"
+          }
+        ],
+        "role": "system"
+      },
+      {
+        "content": [
+          {
+            "text": "Halo, saya [PERSON_1] ([EMAIL_1], [PHONE_1]), NIK [NIK_1]. Kartu [CARD_1] ditagih dua kali. Tiket [TICKET_REF_1]. Mohon bantu.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "model": "gpt-4o-mini",
+    "temperature": 0.0
+  },
+  "response": [
+    {
+      "text": "Terima kasih [PERSON_1]. Kami hubungi [EMAIL_1] dan [PHONE_1] untuk [TICKET_REF_1]."
+    },
+    {
+      "finish": "stop"
+    },
+    {
+      "usage": {
+        "prompt_tokens": 10,
+        "completion_tokens": 10,
+        "total_tokens": 20
+      }
+    }
+  ]
+}

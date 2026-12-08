@@ -1,0 +1,8 @@
+# Rules of this client for pii-mask, read by the mask and guard steps of example.yaml (config_file).
+# Built-in detectors (email, phone, NIK, NPWP, card, account) are on by default; add what is yours here.
+allow:
+  - support@contoh.test        # the company's own address may reach the model
+terms:
+  PERSON: [Budi Santoso]       # names have no shape: list the ones you know
+patterns:
+  - { name: TICKET_REF, regex: "TKT-\\d{6}" }

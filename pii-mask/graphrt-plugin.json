@@ -1,0 +1,213 @@
+{
+  "name": "pii-mask",
+  "version": "0.1.0",
+  "description": "Replace personal data (emails, phone numbers, NIK, NPWP, cards, bank accounts and your own fields) with tokens before a model sees it, restore it afterwards, and stop a run when personal data is still in a model's input; all local, no model",
+  "min_graphrt_version": "0.8.0",
+  "license": "Apache-2.0",
+  "runtime": "process",
+  "command": "node",
+  "args": [
+    "plugin.mjs"
+  ],
+  "permissions": {
+    "network": false,
+    "secrets": false,
+    "env": [
+      "PII_MASK_CONFIG_DIRS"
+    ]
+  },
+  "limits": {
+    "timeout_ms": 30000,
+    "max_concurrency": 4
+  },
+  "nodes": [
+    {
+      "kind": "pii-mask.mask",
+      "title": "Mask personal data",
+      "description": "Replaces personal data in a text or a record with tokens like [EMAIL_1], on this computer and without a model: emails, phone numbers (Indonesian and international), NIK, NPWP, card numbers, bank account numbers, plus the fields, words and patterns you list. The same value always gets the same token in one run. The token map stays in memory and is not an output; pass `vault` on to the restore step. Returns `masked`, `vault` and `counts`",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text to process"
+          },
+          "structured": {
+            "description": "Or an object or list (a record, the rows of a table) to process, keeping its shape"
+          },
+          "vault": {
+            "type": "string",
+            "description": "Which token map to use, at least 16 characters; give `{{#sys.run_id#}}` so every mask step of a run shares tokens. Empty: a new random one, returned as `vault`"
+          },
+          "ttl_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "default": 60,
+            "description": "Minutes without use after which the token map is forgotten (default 60)"
+          },
+          "config_file": {
+            "type": "string",
+            "description": "A YAML file with the settings below, next to the workflow (relative path), so each client keeps its own rules in a file. The node's own keys win over the file"
+          },
+          "detect": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account (default: all)"
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Exact values that may stay, e.g. the company's own support address"
+          },
+          "fields": {
+            "description": "Fields of structured input whose whole value is personal: a list of names, or a map of name to type (e.g. `customer_name: PERSON`)"
+          },
+          "terms": {
+            "type": "object",
+            "description": "Exact words to mask, by type: `PERSON: [Budi Santoso]`"
+          },
+          "patterns": {
+            "type": "array",
+            "description": "Your own patterns: a list of `{name, regex, flags?}`, e.g. `{name: EMPLOYEE_ID, regex: 'EMP-\\d{6}'}`"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "pii-mask.unmask",
+      "title": "Restore personal data",
+      "description": "Puts the original values back where tokens like [EMAIL_1] stand in a text or record (usually a model's answer), using the token map of the mask step. Tokens the map does not know are left as they are and listed in `unknown_tokens`. Its output holds personal data, so use it as the last step before saving or sending. Returns `restored`, `restored_count` and `unknown_tokens`",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text to process"
+          },
+          "structured": {
+            "description": "Or an object or list (a record, the rows of a table) to process, keeping its shape"
+          },
+          "vault": {
+            "type": "string",
+            "description": "The `vault` the mask step returned"
+          },
+          "strict": {
+            "type": "boolean",
+            "default": false,
+            "description": "true to fail when a token is not in the map (a model may invent one)"
+          },
+          "forget": {
+            "type": "boolean",
+            "default": false,
+            "description": "true to delete the token map after restoring (no later step needs it)"
+          }
+        },
+        "required": [
+          "vault"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "pii-mask.guard",
+      "title": "Fail when personal data is still there",
+      "description": "Checks a text or record, with the same local detectors as `mask`, and stops the run when personal data is still in it. Put it right before a model node as a safety net. The message names the types, the count and where (a field path or a line), never the values. With `mode: report` it does not stop but returns `clean` and `findings`, to branch on. Returns `clean`, `total`, `counts` and `findings`",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text to process"
+          },
+          "structured": {
+            "description": "Or an object or list (a record, the rows of a table) to process, keeping its shape"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "report"
+            ],
+            "default": "fail",
+            "description": "fail (default) stops the run; report only reports"
+          },
+          "config_file": {
+            "type": "string",
+            "description": "A YAML file with the settings below, next to the workflow (relative path), so each client keeps its own rules in a file. The node's own keys win over the file"
+          },
+          "detect": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Which built-in detectors run: email, phone, nik, npwp, card, account (default: all)"
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Exact values that may stay, e.g. the company's own support address"
+          },
+          "fields": {
+            "description": "Fields of structured input whose whole value is personal: a list of names, or a map of name to type (e.g. `customer_name: PERSON`)"
+          },
+          "terms": {
+            "type": "object",
+            "description": "Exact words to mask, by type: `PERSON: [Budi Santoso]`"
+          },
+          "patterns": {
+            "type": "array",
+            "description": "Your own patterns: a list of `{name, regex, flags?}`, e.g. `{name: EMPLOYEE_ID, regex: 'EMP-\\d{6}'}`"
+          }
+        },
+        "required": []
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    }
+  ],
+  "tools": []
+}

@@ -1,0 +1,34 @@
+# Answer a customer message with a model that never sees the customer's personal data:
+# mask -> guard -> model -> unmask. The model is a recorded one, so this needs no key and costs nothing.
+#   graphrt run pii-mask/example.yaml --plugins . --providers pii-mask/providers/providers.replay.yaml
+# With a real model, drop --providers and change `model` (the prompt then has to match no recording).
+version: "1"
+name: pii-mask-reply
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - id: complaint
+          variable: complaint
+          type: paragraph
+          required: true
+          max_length: 5000
+          default: "Halo, saya Budi Santoso (budi@contoh.test, 0812-3456-7890), NIK 3171015407900001. Kartu 4111 1111 1111 1111 ditagih dua kali. Tiket TKT-123456. Mohon bantu."
+    - { id: mask, type: pii-mask.mask, text: "{{#start.complaint#}}", vault: "{{#sys.run_id#}}", config_file: pii.yaml }
+    # The safety net: stops the run, naming types and places but no values, if personal data is still in the prompt.
+    - { id: check, type: pii-mask.guard, text: "{{#mask.data.masked#}}", config_file: pii.yaml }
+    - id: reply
+      type: llm
+      model: { provider: openai, name: gpt-4o-mini, completion_params: { temperature: 0 } }
+      prompt_template:
+        - { role: system, text: "You write a short, polite reply to a customer. Keep tokens such as [EMAIL_1] exactly as written." }
+        - { role: user, text: "{{#mask.data.masked#}}" }
+    - { id: restore, type: pii-mask.unmask, text: "{{#reply.text#}}", vault: "{{#mask.data.vault#}}", forget: true }
+    - { id: answer, type: answer, answer: "{{#restore.data.restored#}}" }
+  edges:
+    - { source: start, target: mask }
+    - { source: mask, target: check }
+    - { source: check, target: reply }
+    - { source: reply, target: restore }
+    - { source: restore, target: answer }
