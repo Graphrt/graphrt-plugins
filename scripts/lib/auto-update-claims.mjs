@@ -10,8 +10,14 @@
 import { AUTO_UPDATE_LIMITS } from "./auto-update-constants.mjs";
 
 export const CLAIM_APP_SEARCH_AUTHOR = "app/graphrt-plugins-autoupdate";
-/** How `gh` names that App's pull requests in `--json author`: the login with or without the `app/` qualifier. */
-const APP_LOGINS = new Set(["app/graphrt-plugins-autoupdate", "graphrt-plugins-autoupdate"]);
+/**
+ * How `gh` shows that App's pull requests in `--json author`: `{is_bot: true, login: "app/<slug>"}` (it gives no id for an App). The identity is the
+ * **exact** `app/` login **and** `is_bot`: a `/` cannot be in a user name, so `app/...` is an App and nothing else; a user account called like the slug, or a
+ * bot flag that is missing, is not the App. (A numeric id of the App cannot be read from `gh pr list`; the slug of the App is what the owner fixes when
+ * creating it, see docs/plans/owner-steps-automatic-paths.md.)
+ */
+const APP_LOGIN = "app/graphrt-plugins-autoupdate";
+const isAppAuthor = (author) => author?.is_bot === true && author?.login === APP_LOGIN;
 export const CLAIM_BRANCH_PREFIX = "auto-update/";
 const BRANCH = /^auto-update\/([0-9]{8}-[0-9a-f]{12})$/;
 export const PULL_REQUEST_FIELDS = "number,url,headRefName,author,isCrossRepository,createdAt,state,mergedAt";
@@ -30,10 +36,9 @@ export function claimsFromPullRequests(listed, { now, maxAgeMs = AUTO_UPDATE_LIM
   const stale = [];
   for (const item of Array.isArray(listed) ? listed : []) {
     const id = BRANCH.exec(typeof item?.headRefName === "string" ? item.headRefName : "")?.[1];
-    const login = typeof item?.author?.login === "string" ? item.author.login : "";
     const created = Date.parse(item?.createdAt ?? "");
     // The App's own pull request in this repository, and nobody else's: a fork can use any branch name.
-    if (!id || item.isCrossRepository !== false || !APP_LOGINS.has(login) || !Number.isFinite(created)) continue;
+    if (!id || item.isCrossRepository !== false || !isAppAuthor(item?.author) || !Number.isFinite(created)) continue;
     const ageMs = now - created;
     if (ageMs <= maxAgeMs && ageMs >= -5 * 60_000) claimed.add(id);
     else if (ageMs > maxAgeMs) stale.push({ number: item.number, url: item.url, id, ageMs });
@@ -61,8 +66,7 @@ export function declinedFromPullRequests(listed) {
   const declined = new Set();
   for (const item of Array.isArray(listed) ? listed : []) {
     const id = BRANCH.exec(typeof item?.headRefName === "string" ? item.headRefName : "")?.[1];
-    const login = typeof item?.author?.login === "string" ? item.author.login : "";
-    if (id && item.isCrossRepository === false && APP_LOGINS.has(login) && item.state === "CLOSED" && !item.mergedAt) declined.add(id);
+    if (id && item.isCrossRepository === false && isAppAuthor(item?.author) && item.state === "CLOSED" && !item.mergedAt) declined.add(id);
   }
   return declined;
 }

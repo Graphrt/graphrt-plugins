@@ -20,7 +20,7 @@ import { AUTO_SUBMISSION, HUMAN_SUBMISSION, NOW, PLUGIN, bucketFor, fakeMirror, 
 
 const quiet = () => {};
 /** A pull request as `gh pr list --json` shows the App's own, in this repository. */
-const appPullRequest = (id, overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${id}`, author: { login: "app/graphrt-plugins-autoupdate" }, isCrossRepository: false, createdAt: new Date(NOW - 3600_000).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
+const appPullRequest = (id, overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${id}`, author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, isCrossRepository: false, createdAt: new Date(NOW - 3600_000).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
 
 /** The repository (a clone of a bare `origin` with the reviewed source, the registry, the state and an empty file), the upload and the bucket. */
 function world({ uploadChange = (files) => tarballOf(files), bucketOptions = {} } = {}) {

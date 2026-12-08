@@ -210,6 +210,8 @@ holds an expired head keeps what it had.
 
 ## 9. What changes, and what the owner does on GitHub
 
+> The owner's steps for this path and for the version-only update are one list, in order: [owner-steps-automatic-paths.md](owner-steps-automatic-paths.md). It also records that the tag path to the signing key is closed (2026-12-08) and that **`1` of this path is not built yet** (the shadow runs; the opener is a later pull request). The list below is the design of what that pull request will need.
+
 **AWS: nothing.** The workflow and the check read the public API and the public blobs and verify the head with the committed public key. (The read-only
 OIDC role of the first version of this plan is not needed; if you want the workflow to read the bucket instead, a read-only role bound to the workflow
 file is a small landing-page PR, and nothing else changes.) No Lambda, queue, bucket policy, role of the scanner or reconcile, alarm or feeds change.

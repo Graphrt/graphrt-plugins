@@ -47,9 +47,13 @@ export function redactSecrets(text, secrets) {
 export function gitCredentialEnvironment(token) {
   return {
     GIT_TERMINAL_PROMPT: "0",
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: "credential.https://github.com.helper",
-    GIT_CONFIG_VALUE_0: `!f() { echo username=${USERNAME}; echo "password=$AUTOUPDATE_PUSH_TOKEN"; }; f`,
+    // Two settings, in order: an empty `credential.helper` first (it clears every helper of the machine's system and global configuration, so none of them can
+    // answer before ours), then ours for github.com only.
+    GIT_CONFIG_COUNT: "2",
+    GIT_CONFIG_KEY_0: "credential.helper",
+    GIT_CONFIG_VALUE_0: "",
+    GIT_CONFIG_KEY_1: "credential.https://github.com.helper",
+    GIT_CONFIG_VALUE_1: `!f() { echo username=${USERNAME}; echo "password=$AUTOUPDATE_PUSH_TOKEN"; }; f`,
     AUTOUPDATE_PUSH_TOKEN: token,
   };
 }

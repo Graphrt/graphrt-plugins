@@ -21,18 +21,22 @@ import { AUTO_SUBMISSION, NOW, PLUGIN, bucketFor, fakeMirror, setup, tarballOf, 
 const quiet = () => {};
 const ID = "20261208-0123456789cd";
 const hour = 3600_000;
-const appPullRequest = (overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${ID}`, author: { login: "app/graphrt-plugins-autoupdate" }, isCrossRepository: false, createdAt: new Date(NOW - hour).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
+const appPullRequest = (overrides = {}) => ({ number: 7, url: "https://github.com/Graphrt/graphrt-plugins/pull/7", headRefName: `${BRANCH_PREFIX}${ID}`, author: { login: "app/graphrt-plugins-autoupdate", is_bot: true }, isCrossRepository: false, createdAt: new Date(NOW - hour).toISOString(), state: "OPEN", mergedAt: null, ...overrides });
 
 // ---- (2) the claim cannot be forged and does not last for ever ------------------------------------------------------------------------------
 
 test("only the App's own pull request in this repository holds a submission, and only for 72 hours", () => {
   const claims = (listed) => claimsFromPullRequests(listed, { now: NOW });
   assert.deepEqual([...claims([appPullRequest()]).claimed], [ID]);
-  assert.deepEqual([...claims([appPullRequest({ author: { login: "graphrt-plugins-autoupdate" } })]).claimed], [ID], "the login with or without the app/ qualifier");
+  assert.equal(claims([appPullRequest({ author: { login: "graphrt-plugins-autoupdate", is_bot: true } })]).claimed.size, 0, "a login without the app/ qualifier is a user account, not the App");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate" } })]).claimed.size, 0, "without the bot flag it is not the App");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate", is_bot: "true" } })]).claimed.size, 0, "the flag has to be true");
+  assert.equal(claims([appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate", is_bot: false } })]).claimed.size, 0);
   const notClaims = {
     "a pull request from a fork": appPullRequest({ isCrossRepository: true }),
     "a fork with the field missing": (({ isCrossRepository, ...rest }) => rest)(appPullRequest()),
-    "another author": appPullRequest({ author: { login: "someone" } }),
+    "another author": appPullRequest({ author: { login: "someone", is_bot: false } }),
+    "another App": appPullRequest({ author: { login: "app/graphrt-plugins-yank", is_bot: true } }),
     "no author": appPullRequest({ author: null }),
     "an author that only looks like the App": appPullRequest({ author: { login: "app/graphrt-plugins-autoupdate-evil" } }),
     "a branch that is not a submission id": appPullRequest({ headRefName: `${BRANCH_PREFIX}../x` }),
@@ -62,7 +66,8 @@ test("an entry of the file holds its submission until it expires, then the peopl
   assert.deepEqual([...declinedFromPullRequests([closed()])], [ID]);
   assert.equal(declinedFromPullRequests([closed({ mergedAt: "2026-12-08T11:00:00Z" })]).size, 0, "a merged one is not declined");
   assert.equal(declinedFromPullRequests([closed({ isCrossRepository: true })]).size, 0, "a fork cannot decline a submission");
-  assert.equal(declinedFromPullRequests([closed({ author: { login: "someone" } })]).size, 0);
+  assert.equal(declinedFromPullRequests([closed({ author: { login: "someone", is_bot: false } })]).size, 0);
+  assert.equal(declinedFromPullRequests([closed({ author: { login: "graphrt-plugins-autoupdate", is_bot: true } })]).size, 0, "a user account with the slug is not the App");
 });
 
 test("the review queue asks for the claims with the App as author, and a pull request from a fork holds nothing", () => {
@@ -96,7 +101,8 @@ function fakeGh(state = {}) {
     if (args[0] === "pr" && args[1] === "create") return "https://github.com/Graphrt/graphrt-plugins/pull/9999\n";
     if (args[0] === "pr" && args[1] === "merge" && state.mergeFails) throw new Error("gh pr merge failed: not allowed");
     if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issues);
-    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1] }); return ""; }
+    if (args[0] === "issue" && args[1] === "create") { issues.push({ number: issues.length + 1, title: args[args.indexOf("--title") + 1], body: args[args.indexOf("--body") + 1], labels: [{ name: args[args.indexOf("--label") + 1] }] }); return ""; }
+    if (args[0] === "issue" && args[1] === "edit") { const issue = issues[Number(args[2]) - 1]; issue.body = args[args.indexOf("--body") + 1]; issue.labels = [{ name: args[args.indexOf("--add-label") + 1] }]; return ""; }
     return "";
   };
   return { gh, calls, issues };
@@ -137,6 +143,8 @@ test("a pull request that is not queued is an alarm, and the opener closes its o
     assert.equal(result.exitCode, 1, "the job is red");
     assert.ok(lines.some((line) => line.startsWith("::error title=automatic update::") && /not in the merge queue/.test(line)));
     assert.match(failing.issues[0].body, /NOT in the merge queue/);
+    assert.equal(failing.issues[0].labels[0].name, "auto-update-alert", "an alert from the start, not the label of a publication");
+    assert.match(failing.issues[0].body, /needs a person/);
     // 72 hours later it is still open: closed by the opener, an alarm issue, and the run is red; its submission is not claimed any more.
     const stale = fakeGh({ open: [appPullRequest({ createdAt: new Date(NOW - 80 * hour).toISOString() })] });
     const swept = await opener(w, { gh: stale.gh });
@@ -239,8 +247,11 @@ test("the token is never in an argument, a URL or a -c option; only the environm
   }
   const push = spawned.find((call) => call.name === "git" && call.args.includes("push"));
   assert.equal(push.env.AUTOUPDATE_PUSH_TOKEN, TOKEN);
-  assert.equal(push.env.GIT_CONFIG_KEY_0, "credential.https://github.com.helper");
-  assert.ok(!push.env.GIT_CONFIG_VALUE_0.includes(TOKEN), "the helper reads the variable, it does not hold the token");
+  assert.equal(push.env.GIT_CONFIG_COUNT, "2");
+  assert.equal(push.env.GIT_CONFIG_KEY_0, "credential.helper", "the machine's own helpers are cleared first");
+  assert.equal(push.env.GIT_CONFIG_VALUE_0, "");
+  assert.equal(push.env.GIT_CONFIG_KEY_1, "credential.https://github.com.helper");
+  assert.ok(!push.env.GIT_CONFIG_VALUE_1.includes(TOKEN), "the helper reads the variable, it does not hold the token");
   assert.equal(push.env.GIT_TERMINAL_PROMPT, "0");
   const fetchCall = spawned.find((call) => call.name === "git" && call.args.includes("fetch"));
   assert.equal(fetchCall.env.AUTOUPDATE_PUSH_TOKEN, undefined, "only a push authenticates");
