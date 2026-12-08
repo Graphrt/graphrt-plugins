@@ -452,11 +452,18 @@ function downloadLiveCatalog(outputDirectory, indexName = "index.json") {
 /** Rebuilds the catalog from published tarballs only; plugin releases are not touched. */
 function rebuildCatalogOnly(options) {
   rmSync(options.outputDirectory, { recursive: true, force: true });
-  const released = collectOtherPublishedPlugins(new Set(), options.outputDirectory);
+  return collectOtherPublishedPlugins(new Set(), options.outputDirectory);
+}
+
+/**
+ * Refuses a --catalog-only rebuild that would change a published plugin of the live catalog. Compared after the
+ * pre-release split and the yank filter (what the catalog really lists): a plugin whose newest release is a
+ * pre-release keeps its stable entry, and a yanked version is left out on purpose (`withheld`).
+ */
+function assertNoCatalogRegressions(options, listedPlugins, withheld) {
   const liveCatalog = downloadLiveCatalog(options.outputDirectory);
-  const regressions = liveCatalog ? findCatalogRegressions(liveCatalog, released.map(({ catalogEntry }) => catalogEntry)) : [];
+  const regressions = liveCatalog ? findCatalogRegressions(liveCatalog, listedPlugins.map(({ catalogEntry }) => catalogEntry), { withheld }) : [];
   if (regressions.length > 0) throw new Error(`rebuilt catalog would change published plugins:\n${regressions.join("\n")}`);
-  return released;
 }
 
 /** The GitHub side of skill releases (skill-release.mjs): read with gh, created once, never modified. */
@@ -670,6 +677,7 @@ async function main() {
   // Yanked versions (marketplace-state.json) are not listed in the static catalog either.
   const { kept: released, withheld } = withholdYankedFromStaticCatalog(unfiltered, readMarketplaceState(), COMMUNITY_SOURCE);
   for (const entry of withheld) console.error(`${entry} is yanked in marketplace-state.json; it is not listed in the static catalog`);
+  if (options.catalogOnly || options.skillsOnly) assertNoCatalogRegressions(options, released, withheld);
   const community = await collectCommunityPlugins(options, targetCommit);
   released.push(...community.released);
   skipped.push(...community.skipped);
