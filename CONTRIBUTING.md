@@ -467,6 +467,8 @@ Maintainers do the releasing; contributors never tag or publish.
   `image-tools`) has one `<plugin>-<version>-<platform>.tar.gz` per platform instead and needs
   `minGraphrtVersion: "0.10.0"` (see [Native plugins](docs/catalog.md#native-plugins)). A published release is never
   modified.
+- `npm run verify:release` (maintainers, needs `gh` and the network) compares every plugin's manifest version, `plugin-status.json`
+  label, GitHub Release (Pre-release only with a suffix) and marketplace pointer, and lists what does not match.
 - **Version scheme (production).** [SemVer](https://semver.org). A plugin that has passed the audit (quality gate,
   tests for every capability, no open high advisory, README and manifest complete) is released as **`1.0.0`**, a
   normal (stable) GitHub Release and the marketplace `stable` channel. After that: a fix is a patch (`1.0.1`), a

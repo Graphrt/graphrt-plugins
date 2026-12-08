@@ -12,6 +12,7 @@
     "check": "node scripts/sync-shared.mjs --check && node scripts/sync-plugin-status.mjs --check && node wasm/crates/rest-kit/export-spec.mjs --check && node scripts/check-app-requirements.mjs && node scripts/check-tool-effects.mjs && node scripts/check-skills.mjs && node scripts/check-marketplace-state.mjs && node scripts/marketplace-search-index.mjs check && node scripts/check-plugin-quality.mjs && node scripts/check-docs-links.mjs && node scripts/check-community-plugins.mjs",
     "check:release": "node scripts/sync-shared.mjs --check && node scripts/sync-plugin-status.mjs --check && node wasm/crates/rest-kit/export-spec.mjs --check && node scripts/check-app-requirements.mjs && node scripts/check-tool-effects.mjs && node scripts/check-skills.mjs --lenient && node scripts/check-marketplace-state.mjs && node scripts/marketplace-search-index.mjs check && node scripts/check-plugin-quality.mjs && node scripts/check-docs-links.mjs && node scripts/check-community-plugins.mjs --lenient",
     "test": "node scripts/run-tests.mjs",
+    "verify:release": "node scripts/verify-release-consistency.mjs --table",
     "audit": "node scripts/audit-dependencies.mjs",
     "check:quality": "node scripts/check-plugin-quality.mjs",
     "icons": "node scripts/generate-icons.mjs",
