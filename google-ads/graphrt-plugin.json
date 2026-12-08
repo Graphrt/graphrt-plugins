@@ -28,7 +28,8 @@
       "GOOGLE_ADS_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
-      "googleads.googleapis.com"
+      "googleads.googleapis.com",
+      "oauth2.googleapis.com"
     ],
     "exec": false
   },

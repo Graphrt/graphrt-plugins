@@ -22,7 +22,8 @@
       "GOOGLE_DOCS_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
-      "docs.googleapis.com"
+      "docs.googleapis.com",
+      "oauth2.googleapis.com"
     ],
     "exec": false
   },

@@ -205,6 +205,8 @@ const operations = [
 ];
 
 export const restDefinition = defineRestPlugin({
+  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+  sandboxDomains: ["identity.xero.com"],
   name: "xero",
   version: "1.0.0-beta.1",
   description: "Xero accounting: invoices and bills, contacts, chart of accounts, payments, bank transactions, items and profit and loss, balance sheet, trial balance and aged receivables reports; creating invoices and contacts needs an opt-in for agents",

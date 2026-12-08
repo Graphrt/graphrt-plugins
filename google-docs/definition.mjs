@@ -68,6 +68,8 @@ const operations = [
 ];
 
 const restDefinition = defineRestPlugin({
+  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-docs",
   version: "1.0.0-beta.1",
   description: "Google Docs: read documents (with tabs), create, insert text, replace text for templates, raw batch updates (OAuth or service account)",

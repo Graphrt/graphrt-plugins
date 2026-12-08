@@ -20,7 +20,8 @@
       "ZOOM_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
-      "api.zoom.us"
+      "api.zoom.us",
+      "zoom.us"
     ],
     "exec": false
   },

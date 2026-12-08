@@ -35,6 +35,7 @@ const SPEC_KEYS = [
   "idempotencyKeyHeader",
   "toolOutput",
   "toolUserToken",
+  "sandboxDomains",
   "operations",
 ];
 const AUTH_KEYS = {
@@ -82,6 +83,13 @@ export function validateRestSpec(spec) {
   validateOperations(spec, fail);
 }
 
+/** `sandboxDomains`: hosts the plugin calls besides its API (see scripts/lib/plugin-sandbox.mjs), as `host` or `host:port`. */
+function validateSandboxDomains(spec, fail) {
+  if (spec.sandboxDomains === undefined) return;
+  const valid = Array.isArray(spec.sandboxDomains) && spec.sandboxDomains.every((entry) => typeof entry === "string" && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$/.test(entry));
+  if (!valid) fail("`sandboxDomains` must be a list of hosts (`api.example.com` or `api.example.com:8443`), no scheme and no path");
+}
+
 function validatePluginBasics(spec, fail) {
   rejectUnknownKeys(spec, SPEC_KEYS, "spec", fail);
   if (typeof spec.name !== "string" || spec.name === "") fail("`name` is required");
@@ -90,6 +98,7 @@ function validatePluginBasics(spec, fail) {
   requireText(spec.description, "`description`", fail);
   validateHostSuffix(spec, fail);
   validateToolUserToken(spec, fail);
+  validateSandboxDomains(spec, fail);
   if (typeof spec.baseUrl !== "function") checkBaseUrl(spec.baseUrl, fail, spec.allowedHostSuffix);
   for (const envName of spec.extraEnv ?? []) checkEnvName(envName, "extraEnv", fail);
   for (const headerName of Object.keys(spec.defaultHeaders ?? {})) checkHeaderName(headerName, "defaultHeaders:", fail);

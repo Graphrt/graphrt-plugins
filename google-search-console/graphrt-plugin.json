@@ -22,6 +22,7 @@
       "GOOGLE_SEARCH_CONSOLE_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
+      "oauth2.googleapis.com",
       "searchconsole.googleapis.com"
     ],
     "exec": false

@@ -181,6 +181,8 @@ const OPERATIONS = [...orderOperations, ...paymentOperations, ...invoiceOperatio
 
 function buildRestDefinition(baseUrl) {
   return defineRestPlugin({
+    // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+    sandboxDomains: ["api-m.paypal.com"],
     name: "paypal",
     version: "1.0.0-beta.1",
     description: "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",

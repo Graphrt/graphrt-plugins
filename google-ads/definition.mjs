@@ -120,6 +120,8 @@ const rawMutateOperations = [
 ];
 
 const restDefinition = defineRestPlugin({
+  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-ads",
   version: "1.0.0-beta.1",
   description: "Google Ads API: accessible customers, GAQL search and searchStream, campaign/keyword/search-term reports; agent pause/enable and capped budget changes after opt-in, other mutates node only (OAuth or service account)",

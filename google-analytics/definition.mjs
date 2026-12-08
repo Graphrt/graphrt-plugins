@@ -99,6 +99,8 @@ const adminOperations = [
 ];
 
 const restDefinition = defineRestPlugin({
+  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-analytics",
   version: "1.0.0-beta.1",
   description: "Google Analytics 4: run reports, realtime, pivot and batch reports, metadata and compatibility checks, and list accounts, properties and data streams (read-only; OAuth or service account)",

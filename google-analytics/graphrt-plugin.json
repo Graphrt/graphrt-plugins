@@ -22,7 +22,8 @@
     ],
     "domains": [
       "analyticsadmin.googleapis.com",
-      "analyticsdata.googleapis.com"
+      "analyticsdata.googleapis.com",
+      "oauth2.googleapis.com"
     ],
     "exec": false
   },

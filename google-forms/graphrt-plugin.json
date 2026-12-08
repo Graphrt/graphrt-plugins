@@ -23,7 +23,8 @@
       "GOOGLE_FORMS_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
-      "forms.googleapis.com"
+      "forms.googleapis.com",
+      "oauth2.googleapis.com"
     ],
     "exec": false
   },

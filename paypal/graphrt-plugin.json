@@ -24,6 +24,7 @@
       "PAYPAL_TOOL_ALLOW_INVOICES"
     ],
     "domains": [
+      "api-m.paypal.com",
       "api-m.sandbox.paypal.com"
     ],
     "exec": false

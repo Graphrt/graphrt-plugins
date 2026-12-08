@@ -20,7 +20,8 @@
       "XERO_TOOL_ALLOW_WRITE"
     ],
     "domains": [
-      "api.xero.com"
+      "api.xero.com",
+      "identity.xero.com"
     ],
     "exec": false
   },

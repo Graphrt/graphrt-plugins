@@ -121,6 +121,8 @@ const watchOperations = [
 ];
 
 const restDefinition = defineRestPlugin({
+  // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+  sandboxDomains: ["oauth2.googleapis.com"],
   name: "google-forms",
   version: "1.0.0-beta.1",
   description: "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",

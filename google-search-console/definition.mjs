@@ -151,6 +151,8 @@ const urlInspectionOperation = {
 
 const basePluginDefinition = withGoogleCredentials(
   defineRestPlugin({
+    // Hosts of the sandbox besides the API: the token endpoint (or the live API) that the plugin calls too.
+    sandboxDomains: ["oauth2.googleapis.com"],
     name: "google-search-console",
     version: "1.0.0-beta.1",
     description: "Google Search Console: search analytics (clicks, impressions, CTR, position), URL inspection, sites and sitemaps; agent writes need an opt-in, removals are node only (OAuth or service account)",
