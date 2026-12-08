@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import * as fileSystemPromises from "node:fs/promises";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createBrowserSession } from "../lib/browser-session.mjs";
@@ -95,9 +96,15 @@ test("the session takes the lock on launch, refuses a busy profile, and releases
     assert.equal(await readLockPid(lockPath), process.pid);
     await session.close();
     assert.equal(existsSync(lockPath), false);
-    await writeFile(lockPath, String(process.ppid));
-    await assert.rejects(session.run(async () => {}), { kind: "browser_error" });
-    assert.equal(launcher.launches.length, 1, "no second browser was started on the busy profile");
+    // A live process of our own as the holder: the parent process is not always alive or visible on CI runners.
+    const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+    try {
+      await writeFile(lockPath, String(holder.pid));
+      await assert.rejects(session.run(async () => {}), { kind: "browser_error" });
+      assert.equal(launcher.launches.length, 1, "no second browser was started on the busy profile");
+    } finally {
+      holder.kill();
+    }
   }));
 
 test("a late close event from an old context does not release the new context's lock", () =>
