@@ -1,0 +1,25 @@
+# Compare a written narrative with the notes of a person, and save the result as Markdown.
+#   graphrt run text-compare/example.yaml --plugins .
+version: "1"
+name: text-compare-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - id: evaluate
+      type: text-compare.compare
+      actual:
+        - { title: Indonesia, status: "Indonesia converted 486 customers (18.16%) and drove USD 53,088 in sales." }
+        - { title: Philippines, status: "The Philippines converted 212 customers, 12.1% of all customers." }
+      reference: |
+        ## Indonesia
+        486 customers converted, 18.16% of customers, USD 53088 in sales.
+        ## Philippines
+        212 customers converted, 14.0% of customers.
+      rubric: { forbid: [";"], max_words: 60 }
+      report_title: Narrative evaluation of October
+    - id: answer
+      type: answer
+      answer: "{{#evaluate.data.markdown#}}"
+  edges:
+    - { source: start, target: evaluate }
+    - { source: evaluate, target: answer }

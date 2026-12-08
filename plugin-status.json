@@ -909,5 +909,10 @@
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
+  },
+  "text-compare": {
+    "status": "beta",
+    "reason": "Local and deterministic; reviewed and unit-tested with fixtures, not yet run on a client's real narrative.",
+    "tos_risk": "none"
   }
 }

@@ -2764,6 +2764,23 @@
    "examples": [
     "buat rapat Zoom dan ambil daftar peserta"
    ]
+  },
+  "text-compare": {
+   "id": [
+    "bandingkan narasi",
+    "evaluasi laporan",
+    "cocokkan angka dengan tulisan",
+    "laporan cek kualitas"
+   ],
+   "en": [
+    "compare narrative",
+    "evaluate report text",
+    "reference text",
+    "quality report"
+   ],
+   "examples": [
+    "bandingkan narasi laporan dengan tulisan CRM lead dan simpan hasilnya"
+   ]
   }
  }
 }
