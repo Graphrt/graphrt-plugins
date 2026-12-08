@@ -2,7 +2,7 @@
   "name": "google-veo",
   "version": "1.0.0-beta.1",
   "description": "Google Veo 3.1 on Vertex AI: text, image (first/last frame) and extend to video as long-running operations, with inline video saving",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -19,7 +19,14 @@
       "GOOGLE_CLOUD_PROJECT",
       "GOOGLE_CLOUD_LOCATION",
       "GOOGLE_VEO_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${GOOGLE_VEO_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

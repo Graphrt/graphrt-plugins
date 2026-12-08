@@ -2,7 +2,7 @@
   "name": "forecast",
   "version": "1.0.0",
   "description": "Sales and demand forecast from past numbers, offline: tests simple methods (moving average, trend, Holt, seasonal) on your own history and returns the best with a likely range and accuracy",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -12,7 +12,8 @@
   "permissions": {
     "network": false,
     "secrets": false,
-    "env": []
+    "env": [],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 30000,

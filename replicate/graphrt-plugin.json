@@ -2,6 +2,7 @@
   "name": "replicate",
   "version": "1.0.0-beta.1",
   "description": "Replicate: run models and deployments as predictions (waits for the job, downloads output files), browse models, versions and collections (paid per run)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,14 @@
       "REPLICATE_API_TOKEN",
       "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
       "REPLICATE_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${REPLICATE_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 360000,

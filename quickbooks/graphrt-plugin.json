@@ -2,7 +2,7 @@
   "name": "quickbooks",
   "version": "1.0.0-beta.1",
   "description": "QuickBooks Online accounting: company info, query, invoices, customers, suppliers, bills, items, accounts and profit and loss, balance sheet, cash flow, trial balance and aged receivables reports; creating invoices and customers needs an opt-in for agents",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,8 @@
       "QUICKBOOKS_CLIENT_SECRET",
       "QUICKBOOKS_REFRESH_TOKEN",
       "QUICKBOOKS_TOOL_ALLOW_WRITE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

@@ -2,7 +2,7 @@
   "name": "zendesk",
   "version": "1.0.0-beta.1",
   "description": "Zendesk Support: tickets, conversations, search, users and organizations; create and update tickets and internal notes need an opt-in for agents, and a public reply to the customer needs its own opt-in",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,7 +18,8 @@
       "ZENDESK_EMAIL",
       "ZENDESK_TOOL_ALLOW_WRITE",
       "ZENDESK_TOOL_ALLOW_REPLY"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 60000,

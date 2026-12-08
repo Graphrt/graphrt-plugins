@@ -2,6 +2,7 @@
   "name": "stable-audio",
   "version": "1.0.0-beta.1",
   "description": "Stability AI Stable Audio: music and sound effects from text, audio-to-audio and inpainting saved as audio files, plus credit balance",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,16 @@
       "STABILITY_API_KEY",
       "STABLE_AUDIO_OUTPUT_DIR",
       "STABLE_AUDIO_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${STABLE_AUDIO_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${STABLE_AUDIO_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 420000,

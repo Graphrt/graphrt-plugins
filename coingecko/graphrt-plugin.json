@@ -2,6 +2,7 @@
   "name": "coingecko",
   "version": "1.0.0",
   "description": "CoinGecko crypto data (public, Demo or Pro key): prices, markets, coin details, charts, OHLC, search, trending and global stats",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -14,7 +15,8 @@
     "env": [
       "COINGECKO_API_KEY",
       "COINGECKO_API_PLAN"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

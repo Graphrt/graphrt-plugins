@@ -26,6 +26,8 @@ const AGENT_POLICY = {
 
 const basePluginDefinition = {
   name: "threads-api",
+  // Declared for the plugin sandbox (graphrt plugin-sandbox.md): the one API host this plugin calls, no other program.
+  sandbox: { domains: ["graph.threads.net"], exec: false },
   version: "1.0.0-beta.1",
   description: "Threads profiles, posts, publishing, replies, mentions and search via the official Threads API",
   toolUserToken: true,

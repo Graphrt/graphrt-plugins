@@ -123,6 +123,11 @@ operation that is node only or opt-in.
   `toolOptInEnv` itself so the check sees the gate. `withToolEffects` also gives the manifest
   `min_graphrt_version` 0.7.0, so older hosts refuse the plugin (see
   [Minimum graphrt version](docs/catalog.md#minimum-graphrt-version)).
+- [ ] **Sandbox declarations.** A REST plugin gets `permissions.domains`, `fs` and `exec` from its spec on `npm run sync`
+  ([Sandbox permissions](docs/declarative-plugins.md#sandbox-permissions)). Any other plugin that runs with a
+  sandbox states them in `definition.mjs` (`sandbox: { domains, fs, exec }`) after checking what it connects to,
+  reads, writes and starts. `node scripts/check-sandbox-runs.mjs --graphrt <binary>` proves the process still starts
+  confined (`--plugin-sandbox enforce`).
 - [ ] **Recipient and target allowlists.** Sends to arbitrary recipients need an allowlist env (exact match,
   unset refuses everything) in addition to the opt-in. Writes that could move private data to a public or
   third-party place (public repos or channels, sharing, adding external users, extra folders) need a target

@@ -2,6 +2,7 @@
   "name": "wikipedia",
   "version": "1.0.0",
   "description": "Wikipedia (any language, no API key): search, page summaries, plain-text content, media lists, nearby pages and language links",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -13,7 +14,8 @@
     "secrets": false,
     "env": [
       "WIKIPEDIA_LANGUAGE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

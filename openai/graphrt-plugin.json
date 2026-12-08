@@ -2,6 +2,7 @@
   "name": "openai",
   "version": "1.0.0",
   "description": "OpenAI API: Responses and chat completions (non-streaming), embeddings, moderation, models, files and batches",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +18,16 @@
       "OPENAI_UPLOAD_DIR",
       "OPENAI_OUTPUT_DIR",
       "OPENAI_TOOL_ALLOW_BATCH"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${OPENAI_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${OPENAI_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

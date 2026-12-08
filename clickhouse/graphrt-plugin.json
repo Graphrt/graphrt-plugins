@@ -2,6 +2,7 @@
   "name": "clickhouse",
   "version": "1.0.0-beta.1",
   "description": "ClickHouse HTTP interface: read-only parameterised queries (readonly=1, time and result caps), databases, tables and columns, JSONEachRow inserts; DDL node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,8 @@
       "CLICKHOUSE_USER",
       "CLICKHOUSE_PASSWORD",
       "CLICKHOUSE_TOOL_ALLOW_WRITES"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 150000,

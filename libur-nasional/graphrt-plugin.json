@@ -2,6 +2,7 @@
   "name": "libur-nasional",
   "version": "1.0.0",
   "description": "Indonesian public holidays (libur nasional) and cuti bersama, 2011 to next year: list, check a date, upcoming holidays, working-day counts (no API key, cached)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -14,7 +15,8 @@
     "env": [
       "LIBUR_NASIONAL_API_URL",
       "LIBUR_NASIONAL_CACHE_TTL_SECONDS"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

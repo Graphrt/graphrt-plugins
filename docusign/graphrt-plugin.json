@@ -2,7 +2,7 @@
   "name": "docusign",
   "version": "1.0.0-beta.1",
   "description": "DocuSign eSignature: send documents or templates for signature, follow status, list envelopes and templates, download signed documents, and cancel; sending and cancelling need opt-ins for agents, and recipients must be approved",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -25,7 +25,14 @@
       "DOCUSIGN_TOOL_ALLOW_SEND",
       "DOCUSIGN_TOOL_ALLOW_VOID",
       "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${DOCUSIGN_DOWNLOAD_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

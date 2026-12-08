@@ -14,7 +14,8 @@ import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findSharedPlugins, REPO_ROOT, SHARED_LIB_DIR } from "./plugins.mjs";
 import { readOptionalSharedFiles } from "./lib/optional-shared.mjs";
-import { buildManifest, offersNodeToken } from "../shared/lib/operations.mjs";
+import { buildManifest, compareGraphrtVersions, offersNodeToken } from "../shared/lib/operations.mjs";
+import { withSandboxPermissions } from "./lib/plugin-sandbox.mjs";
 import { buildManifestTriggers, renderTriggerSection } from "./lib/plugin-triggers.mjs";
 
 const isCheckMode = process.argv.includes("--check");
@@ -59,7 +60,7 @@ async function syncManifest(pluginDirectory) {
   if (pluginDefinition.name !== basename(pluginDirectory)) {
     throw new Error(`${pluginDirectory}: definition name \`${pluginDefinition.name}\` must match the directory name`);
   }
-  const manifest = buildManifest(pluginDefinition);
+  const manifest = withSandboxPermissions(buildManifest(pluginDefinition), pluginDefinition, compareGraphrtVersions);
   const triggers = buildManifestTriggers(pluginDefinition);
   if (triggers.length > 0) manifest.triggers = triggers;
   // Server side services a collaboration server (`graphrt collab`) runs for workspaces; graphrt checks them.

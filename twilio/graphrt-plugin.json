@@ -2,7 +2,7 @@
   "name": "twilio",
   "version": "1.0.0-beta.1",
   "description": "Twilio: send SMS and WhatsApp, list and read messages and calls, place calls (node only), Lookup v2 and balance; agent sends need an opt-in and a recipient allowlist",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,7 +18,8 @@
       "TWILIO_TOOL_RECIPIENT_ALLOWLIST",
       "TWILIO_TOOL_ALLOW_LOOKUP",
       "TWILIO_TOOL_ALLOW_SEND"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

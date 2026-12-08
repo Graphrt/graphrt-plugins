@@ -2,6 +2,7 @@
   "name": "meta-ads",
   "version": "1.0.0-beta.1",
   "description": "Meta (Facebook/Instagram) ads: ad accounts, campaigns, ad sets, ads, creatives, insights and async reports, Lead Ads forms and leads; pause/activate and capped budget changes for agents after opt-in, creates and deletes node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +21,8 @@
       "META_ADS_TOOL_ALLOW_LEADS",
       "META_ADS_TOOL_ALLOW_WRITES",
       "META_ADS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 300000,

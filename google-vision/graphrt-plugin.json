@@ -2,7 +2,7 @@
   "name": "google-vision",
   "version": "1.0.0-beta.1",
   "description": "Google Cloud Vision with an API key: OCR, labels, faces, safe search, logos, landmarks and objects in images",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,11 @@
     "env": [
       "GOOGLE_VISION_API_KEY",
       "GOOGLE_VISION_UPLOAD_DIR"
-    ]
+    ],
+    "domains": [
+      "vision.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

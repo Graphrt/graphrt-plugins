@@ -2,7 +2,7 @@
   "name": "apollo",
   "version": "1.0.0-beta.1",
   "description": "Apollo.io: people and organization search, person and company enrichment (credits), contacts, accounts and sequences; agent bulk enrichment and contact writes need opt-ins, sequence enrolment and webhook enrichment are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "APOLLO_API_KEY",
       "APOLLO_TOOL_ALLOW_BULK_ENRICHMENT",
       "APOLLO_TOOL_ALLOW_CONTACT_WRITES"
-    ]
+    ],
+    "domains": [
+      "api.apollo.io"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

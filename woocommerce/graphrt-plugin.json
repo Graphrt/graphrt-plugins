@@ -2,7 +2,7 @@
   "name": "woocommerce",
   "version": "1.0.0-beta.1",
   "description": "WooCommerce REST API v3: products, variations, orders, customers, refunds; product and order-status writes opt-in, prices, stock and refunds node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -19,7 +19,8 @@
       "WOOCOMMERCE_TOOL_API_EXTRA_PATHS",
       "WOOCOMMERCE_TOOL_ALLOW_PRODUCTS",
       "WOOCOMMERCE_TOOL_ALLOW_ORDER_STATUS"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

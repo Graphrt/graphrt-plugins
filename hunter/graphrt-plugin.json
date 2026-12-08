@@ -2,7 +2,7 @@
   "name": "hunter",
   "version": "1.0.0-beta.1",
   "description": "Hunter.io: domain search, email finder and verifier (credits), email count, enrichment, company discovery, account, leads and leads lists; agent lead writes need an opt-in, deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,11 @@
     "env": [
       "HUNTER_API_KEY",
       "HUNTER_TOOL_ALLOW_LEAD_WRITES"
-    ]
+    ],
+    "domains": [
+      "api.hunter.io"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

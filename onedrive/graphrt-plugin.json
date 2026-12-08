@@ -2,6 +2,7 @@
   "name": "onedrive",
   "version": "1.0.0-beta.1",
   "description": "OneDrive (Microsoft Graph): browse, search, download to a directory, upload up to 250 MB, folders, rename/move/copy (agents: folder allowlist), sharing links and deletes node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +22,14 @@
       "ONEDRIVE_TOOL_API_EXTRA_PATHS",
       "ONEDRIVE_UPLOAD_DIR",
       "ONEDRIVE_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${ONEDRIVE_UPLOAD_DIR}"
+      ],
+      "write": []
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

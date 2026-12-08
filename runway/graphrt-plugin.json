@@ -2,7 +2,7 @@
   "name": "runway",
   "version": "1.0.0-beta.1",
   "description": "Runway API: image/text/video to video, video upscale and text to image as polled tasks (paid per credit), task status and credits",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,14 @@
     "env": [
       "RUNWAY_API_KEY",
       "RUNWAY_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${RUNWAY_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

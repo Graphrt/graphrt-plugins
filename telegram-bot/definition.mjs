@@ -39,6 +39,8 @@ const operations = [...updateOperations, ...sendingOperations, ...editingOperati
 
 const basePluginDefinition = {
   name: "telegram-bot",
+  // Declared for the plugin sandbox (graphrt plugin-sandbox.md): the one API host this plugin calls, no other program.
+  sandbox: { domains: ["api.telegram.org"], exec: false },
   version: "1.0.0",
   description: "Telegram Bot API: read updates, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook",
   tokenEnv: "TELEGRAM_BOT_TOKEN",

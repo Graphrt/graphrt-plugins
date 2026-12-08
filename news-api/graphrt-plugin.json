@@ -2,6 +2,7 @@
   "name": "news-api",
   "version": "1.0.0-beta.1",
   "description": "NewsAPI.org: search news articles and blogs, top headlines by country or category, and news sources",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -13,7 +14,11 @@
     "secrets": true,
     "env": [
       "NEWSAPI_API_KEY"
-    ]
+    ],
+    "domains": [
+      "newsapi.org"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

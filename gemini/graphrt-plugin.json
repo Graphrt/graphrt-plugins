@@ -2,7 +2,7 @@
   "name": "gemini",
   "version": "1.0.0",
   "description": "Google Gemini API: generateContent (non-streaming), countTokens, embeddings, models and files",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "GEMINI_API_KEY",
       "GEMINI_UPLOAD_DIR",
       "GEMINI_TOOL_ALLOW_URL_CONTEXT"
-    ]
+    ],
+    "domains": [
+      "generativelanguage.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

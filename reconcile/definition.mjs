@@ -8,6 +8,8 @@ import { reconcileOperations } from "./operations/reconcile-operations.mjs";
 export const pluginDefinition = withToolEffects(
   {
     name: "reconcile",
+    // Declared for the plugin sandbox: pure computation, no network, no files, no other program.
+    sandbox: { exec: false },
     version: "1.0.0",
     description: "Bank reconciliation, offline: match bank statement rows to invoices or ledger rows by amount, date and reference, list what is unmatched, and find double-entered transactions",
     localOnly: true,

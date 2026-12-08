@@ -2,7 +2,7 @@
   "name": "elasticsearch",
   "version": "1.0.0-beta.1",
   "description": "Elasticsearch: search, count and ES|QL, get and multi-get documents, index metadata; index/update need an opt-in for agents, deletes and bulk are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,8 @@
       "ELASTICSEARCH_TOOL_API_EXTRA_PATHS",
       "ELASTICSEARCH_TOOL_ALLOW_ESQL",
       "ELASTICSEARCH_TOOL_ALLOW_WRITES"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

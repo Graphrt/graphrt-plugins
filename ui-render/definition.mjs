@@ -9,6 +9,8 @@ import { uiOperations } from "./operations/ui-operations.mjs";
 
 export const pluginDefinition = {
   name: "ui-render",
+  // Declared for the plugin sandbox: pure computation, no network, no files, no other program.
+  sandbox: { exec: false },
   version: "1.0.0-beta.1",
   description: "Rich visual output for agents: Adaptive Cards (with inputs and buttons), bar/line/area/pie/donut charts, tables, KPI tiles and Mermaid diagrams, validated as graphrt UI blocks for the host to render",
   localOnly: true,

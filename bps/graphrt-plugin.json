@@ -2,6 +2,7 @@
   "name": "bps",
   "version": "1.0.0-beta.1",
   "description": "BPS (Statistics Indonesia) Web API: domains, subjects, variables and dynamic data, static tables, indicators, press releases, publications, search, glossary, KBLI and export/import",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -13,7 +14,11 @@
     "secrets": true,
     "env": [
       "BPS_API_KEY"
-    ]
+    ],
+    "domains": [
+      "webapi.bps.go.id"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

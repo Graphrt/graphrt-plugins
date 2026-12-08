@@ -2,6 +2,7 @@
   "name": "google-analytics",
   "version": "1.0.0-beta.1",
   "description": "Google Analytics 4: run reports, realtime, pivot and batch reports, metadata and compatibility checks, and list accounts, properties and data streams (read-only; OAuth or service account)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -18,7 +19,12 @@
       "GOOGLE_CLIENT_SECRET",
       "GOOGLE_SERVICE_ACCOUNT_JSON",
       "GOOGLE_ANALYTICS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "analyticsadmin.googleapis.com",
+      "analyticsdata.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

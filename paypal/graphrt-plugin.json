@@ -2,7 +2,7 @@
   "name": "paypal",
   "version": "1.0.0-beta.1",
   "description": "PayPal: orders, captures, refunds, draft invoices, balances and transactions; capture, refunds, invoice sending and payouts node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -22,7 +22,11 @@
       "PAYPAL_TOOL_ALLOWED_RETURN_HOSTS",
       "PAYPAL_TOOL_ALLOW_ORDERS",
       "PAYPAL_TOOL_ALLOW_INVOICES"
-    ]
+    ],
+    "domains": [
+      "api-m.sandbox.paypal.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

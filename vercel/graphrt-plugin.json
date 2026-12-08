@@ -2,6 +2,7 @@
   "name": "vercel",
   "version": "1.0.0-beta.1",
   "description": "Vercel REST API: deployments (list, inspect, build logs, cancel, redeploy), projects, environment variables and domains",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +18,11 @@
       "VERCEL_TOOL_API_EXTRA_PATHS",
       "VERCEL_TOOL_ALLOW_WRITE",
       "VERCEL_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.vercel.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

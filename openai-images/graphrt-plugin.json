@@ -2,6 +2,7 @@
   "name": "openai-images",
   "version": "1.0.0-beta.1",
   "description": "OpenAI Images: generate and edit images with GPT Image and DALL·E models, saved to a local folder (paid)",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,16 @@
       "OPENAI_API_KEY",
       "OPENAI_IMAGES_OUTPUT_DIR",
       "OPENAI_IMAGES_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${OPENAI_IMAGES_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${OPENAI_IMAGES_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 360000,

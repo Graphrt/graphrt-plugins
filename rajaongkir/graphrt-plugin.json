@@ -2,6 +2,7 @@
   "name": "rajaongkir",
   "version": "1.0.0-beta.1",
   "description": "RajaOngkir by Komerce: Indonesian shipping cost quotes (domestic and international), destination search and waybill tracking",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -13,7 +14,11 @@
     "secrets": true,
     "env": [
       "RAJAONGKIR_API_KEY"
-    ]
+    ],
+    "domains": [
+      "rajaongkir.komerce.id"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

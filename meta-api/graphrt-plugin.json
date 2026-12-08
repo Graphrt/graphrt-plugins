@@ -2,7 +2,7 @@
   "name": "meta-api",
   "version": "1.0.0-beta.1",
   "description": "Facebook Page, Instagram, Messenger and Instagram Direct via the official Meta Graph API",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -22,7 +22,11 @@
       "META_TOOL_ALLOW_DM",
       "META_TOOL_RECIPIENT_ALLOWLIST",
       "META_API_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "graph.facebook.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 420000,

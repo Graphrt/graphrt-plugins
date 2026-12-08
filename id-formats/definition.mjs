@@ -8,6 +8,8 @@ import { formatOperations } from "./operations/format-operations.mjs";
 export const pluginDefinition = withToolEffects(
   {
     name: "id-formats",
+    // Declared for the plugin sandbox: pure computation, no network, no files, no other program.
+    sandbox: { exec: false },
     version: "1.0.0",
     description: "Indonesian data formats, offline: amount in words (terbilang), Rupiah formatting, +62 phone cleanup, NPWP check and NIK structure",
     localOnly: true,

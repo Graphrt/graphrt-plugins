@@ -2,7 +2,7 @@
   "name": "google-ads",
   "version": "1.0.0-beta.1",
   "description": "Google Ads API: accessible customers, GAQL search and searchStream, campaign/keyword/search-term reports; agent pause/enable and capped budget changes after opt-in, other mutates node only (OAuth or service account)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -26,7 +26,11 @@
       "GOOGLE_ADS_TOOL_API_EXTRA_PATHS",
       "GOOGLE_ADS_TOOL_ALLOW_WRITES",
       "GOOGLE_ADS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "googleads.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 150000,

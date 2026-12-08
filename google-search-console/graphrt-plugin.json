@@ -2,7 +2,7 @@
   "name": "google-search-console",
   "version": "1.0.0-beta.1",
   "description": "Google Search Console: search analytics (clicks, impressions, CTR, position), URL inspection, sites and sitemaps; agent writes need an opt-in, removals are node only (OAuth or service account)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,11 @@
       "GOOGLE_SERVICE_ACCOUNT_JSON",
       "GOOGLE_SEARCH_CONSOLE_TOOL_ALLOW_WRITES",
       "GOOGLE_SEARCH_CONSOLE_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "searchconsole.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

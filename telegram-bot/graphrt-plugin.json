@@ -2,7 +2,7 @@
   "name": "telegram-bot",
   "version": "1.0.0",
   "description": "Telegram Bot API: read updates, send messages, photos and documents, edit and delete messages, answer button presses, manage the webhook",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "TELEGRAM_WEBHOOK_SECRET",
       "TELEGRAM_TOOL_ALLOW_SEND",
       "TELEGRAM_TOOL_RECIPIENT_ALLOWLIST"
-    ]
+    ],
+    "domains": [
+      "api.telegram.org"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

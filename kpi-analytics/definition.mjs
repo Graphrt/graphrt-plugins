@@ -8,6 +8,8 @@ import { kpiOperations } from "./operations/kpi-operations.mjs";
 export const pluginDefinition = withToolEffects(
   {
     name: "kpi-analytics",
+    // Declared for the plugin sandbox: pure computation, no network, no files, no other program.
+    sandbox: { exec: false },
     version: "1.0.0",
     description: "KPI maths for reports, offline: this period vs last, target status with traffic light and pace, series summary, unusual numbers, and ABC (Pareto) ranking",
     localOnly: true,

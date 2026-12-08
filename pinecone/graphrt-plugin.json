@@ -2,7 +2,7 @@
   "name": "pinecone",
   "version": "1.0.0-beta.1",
   "description": "Pinecone vector database (API 2026-07): indexes, stats, namespaces, query/fetch/list vectors, document search; upserts opt-in for agents, deletes node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,8 @@
       "PINECONE_INDEX_HOST",
       "PINECONE_TOOL_API_EXTRA_PATHS",
       "PINECONE_TOOL_ALLOW_WRITES"
-    ]
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

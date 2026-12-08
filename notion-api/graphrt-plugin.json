@@ -2,7 +2,7 @@
   "name": "notion-api",
   "version": "1.0.0-beta.1",
   "description": "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "NOTION_TOOL_ALLOW_PEOPLE",
       "NOTION_TOOL_ALLOW_COMMENT",
       "NOTION_API_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.notion.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

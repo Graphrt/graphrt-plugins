@@ -2,7 +2,7 @@
   "name": "hubspot",
   "version": "1.0.0-beta.1",
   "description": "HubSpot CRM (API 2026-09): contacts, companies, deals, tickets and other objects (list, get, search, create, update), associations, notes, properties, pipelines, owners; archiving is node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +15,11 @@
     "env": [
       "HUBSPOT_ACCESS_TOKEN",
       "HUBSPOT_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.hubapi.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

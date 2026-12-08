@@ -2,7 +2,7 @@
   "name": "calendly",
   "version": "1.0.0-beta.1",
   "description": "Calendly: current user, event types and open times, scheduled events and invitees, availability and busy times, single-use links and bookings (agent opt-in), cancel (node only)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,11 @@
       "CALENDLY_TOOL_ALLOW_SCHEDULING_LINK",
       "CALENDLY_TOOL_ALLOW_BOOKING",
       "CALENDLY_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.calendly.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

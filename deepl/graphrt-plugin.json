@@ -2,6 +2,7 @@
   "name": "deepl",
   "version": "1.0.0-beta.1",
   "description": "DeepL API: translate and rephrase text, translate documents, usage, languages and glossaries",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +17,16 @@
       "DEEPL_API_URL",
       "DEEPL_UPLOAD_DIR",
       "DEEPL_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${DEEPL_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${DEEPL_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 300000,

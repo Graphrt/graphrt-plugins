@@ -2,7 +2,7 @@
   "name": "groq",
   "version": "1.0.0-beta.1",
   "description": "Groq API: fast chat completions (non-streaming), Whisper transcription, text to speech, models, files and batches",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +17,16 @@
       "GROQ_UPLOAD_DIR",
       "GROQ_OUTPUT_DIR",
       "GROQ_TOOL_ALLOW_BATCH"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${GROQ_UPLOAD_DIR}"
+      ],
+      "write": [
+        "${GROQ_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 600000,

@@ -2,7 +2,7 @@
   "name": "google-docs",
   "version": "1.0.0-beta.1",
   "description": "Google Docs: read documents (with tabs), create, insert text, replace text for templates, raw batch updates (OAuth or service account)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,11 @@
       "GOOGLE_SERVICE_ACCOUNT_JSON",
       "GOOGLE_DOCS_TOOL_ALLOW_BATCH_UPDATE",
       "GOOGLE_DOCS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "docs.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

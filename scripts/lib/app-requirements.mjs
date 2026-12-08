@@ -112,6 +112,17 @@ export const MANIFEST_FEATURES = Object.freeze([
     limitKeys: ["max_file_bytes"],
     uses: (manifest) => Object.hasOwn(manifest.permissions ?? {}, "files") || Object.hasOwn(manifest.limits ?? {}, "max_file_bytes"),
   },
+  {
+    // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox, graphrt 0.13): a graphrt without
+    // them refuses the manifest as having unknown fields. Desktop 0.4.x pins an older graphrt, so the next release
+    // that moves the pin to 0.13 or newer is the first that reads the keys; Desktop 0.4.x shows "Needs Graphrt
+    // Desktop 0.5.0 or newer" instead of failing the install.
+    id: "plugin-sandbox",
+    minAppVersion: "0.5.0",
+    reason: "declares the hosts, folders and programs the plugin uses (manifest `permissions.domains`, `fs`, `exec`)",
+    permissionKeys: ["domains", "fs", "exec", "secret_names"],
+    uses: (manifest) => ["domains", "fs", "exec", "secret_names"].some((key) => Object.hasOwn(manifest.permissions ?? {}, key)),
+  },
 ]);
 
 /**

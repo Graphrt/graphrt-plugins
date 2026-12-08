@@ -2,6 +2,7 @@
   "name": "assemblyai",
   "version": "1.0.0-beta.1",
   "description": "AssemblyAI: upload audio, transcribe with speakers, PII redaction and audio intelligence, subtitles and word search, and LLM Gateway prompts",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -15,7 +16,14 @@
       "ASSEMBLYAI_API_KEY",
       "ASSEMBLYAI_REGION",
       "ASSEMBLYAI_UPLOAD_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${ASSEMBLYAI_UPLOAD_DIR}"
+      ],
+      "write": []
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 900000,

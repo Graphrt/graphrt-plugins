@@ -2,7 +2,7 @@
   "name": "dropbox-sign",
   "version": "1.0.0-beta.1",
   "description": "Dropbox Sign (HelloSign) e-signature: send a file or a template for signature, list requests and templates, check status, download signed documents and cancel; sending and cancelling need opt-ins for agents, and recipients must be approved",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -20,7 +20,14 @@
       "DROPBOX_SIGN_TOOL_ALLOW_SEND",
       "DROPBOX_SIGN_TOOL_ALLOW_CANCEL",
       "DROPBOX_SIGN_TOOL_RECIPIENT_ALLOWLIST"
-    ]
+    ],
+    "fs": {
+      "read": [],
+      "write": [
+        "${DROPBOX_SIGN_DOWNLOAD_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

@@ -2,7 +2,7 @@
   "name": "clickup",
   "version": "1.0.0-beta.1",
   "description": "ClickUp: workspaces, spaces, folders, lists, tasks (list, filter, get, create, update), comments and time entries (read); task deletes are node only",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -16,7 +16,11 @@
       "CLICKUP_API_TOKEN",
       "CLICKUP_TOOL_ALLOW_WRITE",
       "CLICKUP_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "api.clickup.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

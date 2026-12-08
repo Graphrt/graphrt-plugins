@@ -2,7 +2,7 @@
   "name": "google-forms",
   "version": "1.0.0-beta.1",
   "description": "Google Forms: read forms and responses, create forms, batch edits and publish settings behind opt-ins, Pub/Sub watches (OAuth or service account)",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -21,7 +21,11 @@
       "GOOGLE_FORMS_TOOL_ALLOW_EDIT",
       "GOOGLE_FORMS_TOOL_ALLOW_PUBLISH",
       "GOOGLE_FORMS_TOOL_TOKEN_SOURCE"
-    ]
+    ],
+    "domains": [
+      "forms.googleapis.com"
+    ],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 120000,

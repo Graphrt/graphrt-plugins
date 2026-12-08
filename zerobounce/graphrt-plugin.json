@@ -2,6 +2,7 @@
   "name": "zerobounce",
   "version": "1.0.0-beta.1",
   "description": "ZeroBounce email validation API v2 (default, US or EU host): validate one address (credits), batches of up to 100 (agent opt-in), credits and usage; bulk file upload, status, results and delete are node only",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -17,7 +18,16 @@
       "ZEROBOUNCE_TOOL_ALLOW_BATCH",
       "ZEROBOUNCE_FILE_DIR",
       "ZEROBOUNCE_OUTPUT_DIR"
-    ]
+    ],
+    "fs": {
+      "read": [
+        "${ZEROBOUNCE_FILE_DIR}"
+      ],
+      "write": [
+        "${ZEROBOUNCE_OUTPUT_DIR}"
+      ]
+    },
+    "exec": false
   },
   "limits": {
     "timeout_ms": 300000,

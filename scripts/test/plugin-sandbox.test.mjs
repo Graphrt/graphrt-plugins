@@ -1,0 +1,102 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT, findSharedPlugins } from "../plugins.mjs";
+import { SANDBOX_MIN_GRAPHRT_VERSION, sandboxPermissionsFor, withSandboxPermissions } from "../lib/plugin-sandbox.mjs";
+import { compareGraphrtVersions } from "../../shared/lib/operations.mjs";
+import { defineRestPlugin } from "../../shared/lib/rest-plugin.mjs";
+
+const op = { name: "list_items", title: "List items", description: "List the items of the account", path: "/v1/items" };
+const rest = (extra = {}) => defineRestPlugin({
+  name: "acme", version: "0.1.0", description: "Acme: list the items of the account", baseUrl: "https://api.acme.com",
+  auth: { type: "bearer", env: "ACME_TOKEN" }, operations: [op], ...extra,
+});
+
+test("a REST plugin with one fixed host declares that host, no programs and no folders", () => {
+  assert.deepEqual(sandboxPermissionsFor(rest()), { domains: ["api.acme.com"], exec: false });
+});
+
+test("a base URL with a port keeps it, and a host the plugin names itself is added", () => {
+  assert.deepEqual(sandboxPermissionsFor(rest({ baseUrl: "https://api.acme.com:8443" })).domains, ["api.acme.com:8443"]);
+  assert.deepEqual(sandboxPermissionsFor(rest({ operations: [{ ...op, baseUrl: "https://upload.acme.com" }] })).domains, ["api.acme.com", "upload.acme.com"]);
+});
+
+test("a plugin that can reach hosts it cannot name in advance declares no domains, and keeps the network open", () => {
+  const dynamic = rest({ baseUrl: (environment) => `https://${environment.ACME_REGION}.acme.com`, allowedHostSuffix: ".acme.com" });
+  assert.deepEqual(sandboxPermissionsFor(dynamic), { exec: false });
+  const downloads = rest({ operations: [{ ...op, download: { saveTo: { urlPaths: ["[].url"], envDir: "ACME_REPORT_DIR" } } }] });
+  assert.equal(sandboxPermissionsFor(downloads).domains, undefined, "result URLs can be any host");
+  const upload = rest({
+    operations: [{ name: "upload", title: "Upload", description: "Upload a file to the account", method: "POST", write: "unsafe", path: "/files", bodyMode: "multipart",
+      multipart: { fileDirEnv: "ACME_UPLOAD_DIR" }, params: { file: { in: "body", type: "string", file: true, required: true } } }],
+  });
+  assert.equal(sandboxPermissionsFor(upload).domains, undefined, "a file can be an https URL of any host");
+});
+
+test("the folders of uploads and downloads are the ones the person's environment names", () => {
+  const plugin = rest({
+    operations: [
+      { name: "upload", title: "Upload", description: "Upload a file to the account", method: "POST", write: "unsafe", path: "/files", bodyMode: "multipart",
+        multipart: { fileDirEnv: "ACME_UPLOAD_DIR" }, params: { file: { in: "body", type: "string", file: true, required: true } } },
+      { ...op, name: "export", download: { saveTo: { urlPaths: ["[].url"], envDir: "ACME_REPORT_DIR" } } },
+    ],
+  });
+  assert.deepEqual(sandboxPermissionsFor(plugin).fs, { read: ["${ACME_UPLOAD_DIR}"], write: ["${ACME_REPORT_DIR}"] });
+});
+
+test("OAuth adds the host of the token URL", () => {
+  const plugin = rest({ auth: { type: "oauth2", grant: "refresh_token", refreshTokenEnv: "ACME_REFRESH_TOKEN", tokenUrl: "https://auth.acme.com/oauth/token", scope: "items", clientIdEnv: "ACME_CLIENT_ID", clientSecretEnv: "ACME_CLIENT_SECRET", refreshTokenEnv: "ACME_REFRESH_TOKEN" } });
+  assert.deepEqual(sandboxPermissionsFor(plugin).domains, ["api.acme.com", "auth.acme.com"]);
+});
+
+test("a definition states its own declarations, and they are checked", () => {
+  const own = { name: "tool", sandbox: { exec: ["ffmpeg"], fs: { read: ["/srv/in"], write: ["${OUT_DIR}"] } } };
+  assert.deepEqual(sandboxPermissionsFor(own), { fs: { read: ["/srv/in"], write: ["${OUT_DIR}"] }, exec: ["ffmpeg"] });
+  assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { exec: "yes" } }), /exec must be/);
+  assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { domain: [] } }), /unknown keys/);
+  assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { domains: [""] } }), /non-empty strings/);
+});
+
+test("a plugin nobody has looked at declares nothing", () => {
+  assert.equal(sandboxPermissionsFor({ name: "custom", operations: [] }), null);
+  const manifest = { name: "custom", version: "1.0.0", description: "d", license: "Apache-2.0", permissions: { network: true } };
+  assert.equal(withSandboxPermissions(manifest, { name: "custom" }, compareGraphrtVersions), manifest);
+});
+
+test("declaring raises the minimum graphrt version, because an older graphrt refuses the keys", () => {
+  const manifest = { name: "acme", version: "0.1.0", description: "d", min_graphrt_version: "0.7.0", license: "Apache-2.0", permissions: { network: true, env: [] } };
+  const declared = withSandboxPermissions(manifest, rest(), compareGraphrtVersions);
+  assert.equal(declared.min_graphrt_version, SANDBOX_MIN_GRAPHRT_VERSION);
+  assert.deepEqual(declared.permissions, { network: true, env: [], domains: ["api.acme.com"], exec: false });
+  const newer = withSandboxPermissions({ ...manifest, min_graphrt_version: "0.20.0" }, rest(), compareGraphrtVersions);
+  assert.equal(newer.min_graphrt_version, "0.20.0", "a higher floor stays");
+  assert.deepEqual(Object.keys(withSandboxPermissions({ ...manifest, min_graphrt_version: undefined }, rest(), compareGraphrtVersions)).slice(0, 5), ["name", "version", "description", "min_graphrt_version", "license"]);
+});
+
+test("every declaration in the generated manifests is well formed and names a variable the plugin is told", () => {
+  let declared = 0;
+  for (const directory of findSharedPlugins()) {
+    const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
+    const permissions = manifest.permissions;
+    if (permissions.domains === undefined && permissions.fs === undefined && permissions.exec === undefined) continue;
+    declared += 1;
+    assert.ok(compareGraphrtVersions(manifest.min_graphrt_version, SANDBOX_MIN_GRAPHRT_VERSION) >= 0, `${manifest.name}: declares permissions, so it needs graphrt ${SANDBOX_MIN_GRAPHRT_VERSION}`);
+    for (const entry of permissions.domains ?? []) assert.match(entry, /^(\*\.)?[a-z0-9.-]+(:\d+)?$/, `${manifest.name}: domain ${entry}`);
+    for (const path of [...(permissions.fs?.read ?? []), ...(permissions.fs?.write ?? [])]) {
+      const variable = /^\$\{([A-Z0-9_]+)\}(\/.*)?$/.exec(path)?.[1];
+      if (path.startsWith("${")) assert.ok(permissions.env.includes(variable), `${manifest.name}: ${path} is not in permissions.env`);
+    }
+    if (permissions.domains) assert.equal(permissions.network, true, `${manifest.name}: domains without network`);
+  }
+  assert.ok(declared > 50, `only ${declared} plugins declare permissions`);
+});
+
+test("no declared manifest reads or writes a file at a path it was not given", () => {
+  // The REST layer's file features go through the folders of their environment variables, which the declaration names.
+  for (const directory of findSharedPlugins()) {
+    const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
+    for (const path of [...(manifest.permissions.fs?.read ?? []), ...(manifest.permissions.fs?.write ?? [])]) assert.ok(path.startsWith("${"), `${manifest.name}: ${path}`);
+  }
+  assert.ok(REPO_ROOT.length > 0);
+});
