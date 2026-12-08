@@ -34,11 +34,7 @@
 /community-plugins.json                @bima-catalystlabs
 /submissions/                          @bima-catalystlabs
 
-# Data that ends up in a signed statement or that decides whether a plugin may ship: the maturity label, reason and ToS risk of every
-# official plugin (they become `status`, `status_reason` and `tos_risk` of the catalog entry, and an `experimental` label makes
-# `graphrt plugin install` ask for confirmation), and the exceptions to the quality gate (an entry lets a plugin that fails a rule
-# ship, for example `dangerous-code` or `npm-audit`).
-/plugin-status.json                    @bima-catalystlabs
+# The exceptions to the quality gate: an entry lets a plugin that fails a rule ship (for example `dangerous-code` or `npm-audit`).
 /quality-baseline.json                 @bima-catalystlabs
 
 # What is yanked, what a plugin may do, which scan CLI runs, and who may cancel an automatic yank.
