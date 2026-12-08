@@ -24,6 +24,10 @@
 # (scripts/marketplace-search-index.mjs, docs/plans/marketplace-plugin-search.md): vectors of every indexed plugin text
 # with Bedrock (Cohere Embed Multilingual v3, only the texts that changed), a signed manifest, uploaded to
 # `v1/search/` for POST /v1/search. A failure of that step is an error annotation but does not fail a real run (a dry run fails).
+# The jobs (docs/plans/release-job-separation.md): `plan` decides what to release, `verify` runs the plugins' tests and
+# `build` packs and verifies the tarballs, both without any secret and without OIDC (they are the only jobs that run
+# plugin code or npm install scripts), and `publish` holds the credentials: it only receives the finished tarballs with
+# the sha256 of `packed.json` that `build` passed on, recomputes every tarball's sha256, and runs no plugin code.
 # The publish job runs in the `catalog-release` environment, which only `main` and release tags may deploy to, so
 # the catalog signing key (an environment secret there) never reaches a run from another branch.
 name: Release plugins
@@ -51,10 +55,9 @@ on:
         type: boolean
         default: false
 
+# Read-only by default: only the `publish` job asks for more.
 permissions:
-  contents: write
-  actions: read # the wait-for-earlier-runs step lists this workflow's runs
-  id-token: write # OIDC for the marketplace bucket
+  contents: read
 
 # Runs must not overlap: each one rebuilds and re-uploads the `catalog` release from what is published.
 # A single shared group would serialize them, but GitHub keeps only the newest *pending* run of a group and
@@ -65,13 +68,207 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # No secret, no OIDC, no environment, no plugin code: it reads manifests and versions as data (fs and git only).
+  plan:
     # `community-<name>-v<version>` tags are mirror releases created by publish-plugins.mjs, not plugins of this repo.
     if: github.event_name != 'push' || !startsWith(github.ref_name, 'community-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      # release: test, pack and publish `plugins` (empty: all); skills: only the skill release; refresh: only re-sign the head;
+      # nothing: this push changes nothing that is released.
+      mode: ${{ steps.plan.outputs.mode }}
+      plugins: ${{ steps.plan.outputs.plugins }}
+      state_changed: ${{ steps.plan.outputs.state_changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PLUGINS: ${{ inputs.plugins }}
+        run: |
+          set -euo pipefail
+          mode=release
+          plugins=""
+          state_changed=false
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            mode=refresh
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
+            # A merge to main: publish only when it left a version without a release (a version bump).
+            unreleased="$(node scripts/find-unreleased.mjs)"
+            if [ -z "$unreleased" ]; then
+              echo "every plugin and skill version on this commit is released; nothing to publish"
+              mode=nothing
+              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head.
+              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json 2>/dev/null; then
+                echo "marketplace-state.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
+                mode=release
+                state_changed=true
+              fi
+            else
+              echo "unreleased versions:"
+              echo "$unreleased"
+            fi
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then
+            skill_name="${REF_NAME#skill-}"
+            skill_name="${skill_name%-v*}"
+            tag_version="${REF_NAME##*-v}"
+            # As for plugins below: the name is validated by the script and SKILL.md is read with fs.
+            skill_version="$(node scripts/read-skill-version.mjs "$skill_name")"
+            if [ "$skill_version" != "$tag_version" ]; then
+              echo "::error::tag $REF_NAME does not match skills/${skill_name}/SKILL.md metadata.version $skill_version"
+              exit 1
+            fi
+            mode=skills
+          elif [ "$EVENT_NAME" = "push" ]; then
+            plugin_name="${REF_NAME%-v*}"
+            tag_version="${REF_NAME##*-v}"
+            # The name comes from the tag: the script validates it and reads the manifest with fs (no code interpolation).
+            manifest_version="$(node scripts/read-manifest-version.mjs "$plugin_name")"
+            if [ "$manifest_version" != "$tag_version" ]; then
+              echo "::error::tag $REF_NAME does not match ${plugin_name}/graphrt-plugin.json version $manifest_version"
+              exit 1
+            fi
+            plugins="$plugin_name"
+          else
+            plugins="$INPUT_PLUGINS"
+          fi
+          {
+            echo "mode=$mode"
+            echo "plugins=$plugins"
+            echo "state_changed=$state_changed"
+          } >> "$GITHUB_OUTPUT"
+
+  # Runs plugin code (npm install scripts, the plugins' tests, the agent tests): so no secret, no OIDC, no environment,
+  # a read-only token, and nothing it produces is trusted by `publish` except as the names of the plugins that passed.
+  verify:
+    needs: plan
+    if: needs.plan.outputs.mode == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Without the plugins' own node_modules, dependency-backed plugin tests would fail or skip at publish time.
+      - name: Install plugin dependencies
+        run: scripts/install-plugin-dependencies.sh
+
+      # Lenient for community-plugins.json: an invalid entry is an error annotation and the publish skips it,
+      # so it never blocks official releases. Pull requests get the strict `npm run check` (ci.yml).
+      - name: Check generated files
+        run: npm run check:release
+
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+
+      - name: Test release tooling
+        run: node --test scripts/test/*.test.mjs
+
+      - name: Test the plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PLUGINS: ${{ needs.plan.outputs.plugins }}
+        run: |
+          set -euo pipefail
+          # Word splitting is intended; the script rejects unknown names.
+          # shellcheck disable=SC2206
+          plugin_args=($INPUT_PLUGINS)
+          node scripts/publish-plugins.mjs --test-only --out tested "${plugin_args[@]}"
+
+      - name: Keep the test result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-tested
+          path: tested/tested.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # Packs the plugins that passed (`npm ci --omit=dev --ignore-scripts` of a staging copy, then the tarball checks) in a fresh
+  # runner: nothing the test job installed or ran is here. No secret, no OIDC, no environment.
+  build:
+    needs: [plan, verify]
+    if: needs.plan.outputs.mode == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      packed_sha256: ${{ steps.pack.outputs.packed_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: plugin-tested
+          path: tested
+
+      - name: Pack and verify the tarballs
+        id: pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PLUGINS: ${{ needs.plan.outputs.plugins }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2206
+          plugin_args=($INPUT_PLUGINS)
+          result="$(node scripts/publish-plugins.mjs --pack-only --tested tested/tested.json --out dist "${plugin_args[@]}")"
+          echo "$result"
+          echo "packed_sha256=$(jq -r .packedSha256 <<<"$result")" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the packed plugins
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-packed
+          path: |
+            dist/*.tar.gz
+            dist/packed.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job with credentials. It runs no plugin code and no npm install: it takes the tarballs `build` made, recomputes
+  # their sha256 against packed.json (whose own sha256 `build` passed as an output) and releases them.
+  publish:
+    needs: [plan, build]
+    # `build` is skipped for a skill tag and the weekly run; a failed or cancelled `verify` or `build` releases nothing.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mode != 'nothing' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: catalog-release
     # Up to 60 minutes waiting for earlier runs, then the publish itself.
     timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: read # the wait-for-earlier-runs step lists this workflow's runs
+      id-token: write # OIDC for the marketplace bucket
     steps:
       # Queue behind every earlier run of this workflow that has not finished (run ids grow with creation time).
       - name: Wait for earlier release runs
@@ -93,28 +290,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # gh releases use GH_TOKEN; nothing here pushes with git, so no token stays in .git/config.
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
-      # Without the plugins' own node_modules, dependency-backed plugin tests would fail or skip at publish time.
-      - name: Install plugin dependencies
-        if: github.event_name != 'schedule'
-        run: scripts/install-plugin-dependencies.sh
-
-      # Lenient for community-plugins.json: an invalid entry is an error annotation and the publish skips it,
-      # so it never blocks official releases. Pull requests get the strict `npm run check` (ci.yml).
-      - name: Check generated files
-        if: github.event_name != 'schedule'
-        run: npm run check:release
-
       - name: Install minisign
         run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
 
-      - name: Test release tooling
-        if: github.event_name != 'schedule'
-        run: node --test scripts/test/*.test.mjs
+      - name: Fetch the packed plugins
+        if: needs.plan.outputs.mode == 'release'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: plugin-packed
+          path: dist
 
       # The catalog signing key is the GRAPHRT_CATALOG_SIGNING_KEY secret itself (the unencrypted minisign secret
       # key file's text, or its base64), passed to the publish step as a variable: the script writes it to a
@@ -145,59 +336,26 @@ jobs:
           GRAPHRT_CATALOG_SIGNING_KEY: ${{ secrets.GRAPHRT_CATALOG_SIGNING_KEY }}
           GRAPHRT_PLUGINS_REPOSITORY: ${{ github.repository }}
           MARKETPLACE_PUBLISH: ${{ vars.MARKETPLACE_PUBLISH }}
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_PLUGINS: ${{ inputs.plugins }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          STATE_CHANGED: ${{ needs.plan.outputs.state_changed }}
+          PACKED_SHA256: ${{ needs.build.outputs.packed_sha256 }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           publish_args=()
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
-            # A merge to main: publish only when it left a version without a release (a version bump).
-            unreleased="$(node scripts/find-unreleased.mjs)"
-            if [ -z "$unreleased" ]; then
-              echo "every plugin and skill version on this commit is released; nothing to publish"
-              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head.
-              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json 2>/dev/null; then
-                echo "marketplace-state.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
-                node scripts/publish-plugins.mjs
-                echo "state_changed=true" >> "$GITHUB_OUTPUT"
-              fi
-              exit 0
-            fi
-            echo "unreleased versions:"
-            echo "$unreleased"
-          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then
-            skill_name="${REF_NAME#skill-}"
-            skill_name="${skill_name%-v*}"
-            tag_version="${REF_NAME##*-v}"
-            # As for plugins below: the name is validated by the script and SKILL.md is read with fs.
-            skill_version="$(node scripts/read-skill-version.mjs "$skill_name")"
-            if [ "$skill_version" != "$tag_version" ]; then
-              echo "::error::tag $REF_NAME does not match skills/${skill_name}/SKILL.md metadata.version $skill_version"
-              exit 1
-            fi
+          if [ "$MODE" = "skills" ]; then
             publish_args+=(--skills-only)
-          elif [ "$EVENT_NAME" = "push" ]; then
-            plugin_name="${REF_NAME%-v*}"
-            tag_version="${REF_NAME##*-v}"
-            # The name comes from the tag: the script validates it and reads the manifest with fs (no code interpolation).
-            manifest_version="$(node scripts/read-manifest-version.mjs "$plugin_name")"
-            if [ "$manifest_version" != "$tag_version" ]; then
-              echo "::error::tag $REF_NAME does not match ${plugin_name}/graphrt-plugin.json version $manifest_version"
-              exit 1
-            fi
-            publish_args+=("$plugin_name")
           else
-            # Word splitting is intended; the script rejects unknown names.
-            # shellcheck disable=SC2206
-            publish_args+=($INPUT_PLUGINS)
-            if [ "$INPUT_DRY_RUN" = "true" ]; then publish_args+=(--dry-run); fi
+            # The tarballs of the build job, nothing is tested or packed here.
+            publish_args+=(--from-packed dist --packed-sha256 "$PACKED_SHA256")
           fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then publish_args+=(--dry-run); fi
           node scripts/publish-plugins.mjs "${publish_args[@]}"
-          echo "published=true" >> "$GITHUB_OUTPUT"
+          if [ "$STATE_CHANGED" = "true" ]; then
+            echo "state_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish to the marketplace
         id: marketplace

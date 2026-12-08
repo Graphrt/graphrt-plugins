@@ -63,12 +63,13 @@ test("the ci.yml gate job `ci-ok` waits for every other job and always reports",
 
 test("the release workflow tells skill tags from plugin tags and never treats a skill as a plugin", () => {
   const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
-  const skillBranchStart = workflowText.indexOf('if [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then');
+  const skillBranchStart = workflowText.indexOf('elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then');
   const pluginBranchStart = workflowText.indexOf('elif [ "$EVENT_NAME" = "push" ]; then');
   assert.ok(skillBranchStart !== -1 && pluginBranchStart > skillBranchStart, "a skill-<name>-v<version> tag is handled before the plugin branch");
   const skillBranch = workflowText.slice(skillBranchStart, pluginBranchStart);
   assert.match(skillBranch, /node scripts\/read-skill-version\.mjs "\$skill_name"/);
-  assert.match(skillBranch, /publish_args\+=\(--skills-only\)/);
+  assert.match(skillBranch, /mode=skills/);
+  assert.match(workflowText, /if \[ "\$MODE" = "skills" \]; then\n\s+publish_args\+=\(--skills-only\)/);
   assert.doesNotMatch(skillBranch, /read-manifest-version/);
   // The tag text only ever reaches scripts as a quoted argument, never as code.
   assert.doesNotMatch(workflowText, /node -e/);
@@ -78,23 +79,25 @@ test("a merge to main publishes only unreleased versions, and the publish job ho
   const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
   assert.match(workflowText, /^ {4}branches: \[main\]$/m, "a push to main triggers the release");
   assert.match(workflowText, /^ {4}environment: catalog-release$/m, "the publish job runs in the catalog-release environment");
+  assert.equal(workflowText.match(/^ {4}environment:/gm).length, 1, "only the publish job has an environment");
   const branchStart = workflowText.indexOf('if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then');
   const skillBranchStart = workflowText.indexOf('elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == skill-* ]]; then');
   assert.ok(branchStart !== -1 && skillBranchStart > branchStart, "a branch push is handled before the tag branches");
   const branchBlock = workflowText.slice(branchStart, skillBranchStart);
   assert.match(branchBlock, /node scripts\/find-unreleased\.mjs/);
-  assert.match(branchBlock, /exit 0/);
+  assert.match(branchBlock, /mode=nothing/, "a push that bumps nothing releases nothing");
 });
 
 test("the marketplace upload sits behind MARKETPLACE_PUBLISH, after the static catalog, and the weekly run only re-signs", () => {
   const workflowText = readFileSync(join(REPO_ROOT, ".github", "workflows", "release.yml"), "utf8");
-  const publishAt = workflowText.indexOf("node scripts/publish-plugins.mjs");
+  const publishAt = workflowText.indexOf('node scripts/publish-plugins.mjs "${publish_args[@]}"');
   const uploadAt = workflowText.indexOf("node scripts/marketplace-publish.mjs publish");
   assert.ok(publishAt !== -1 && uploadAt > publishAt, "the marketplace upload runs after the static catalog publish");
   assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && steps\.publish\.outputs\.published == 'true'/);
   assert.match(workflowText, /node scripts\/marketplace-publish\.mjs compare --seq "\$SEQ"/);
   assert.match(workflowText, /if: vars\.MARKETPLACE_PUBLISH == '1' && \(github\.event_name == 'schedule' \|\| steps\.publish\.outputs\.state_changed == 'true'\)\n\s+env:[\s\S]*?marketplace-publish\.mjs refresh/);
   assert.match(workflowText, /git diff --quiet "\$BEFORE_SHA" HEAD -- marketplace-state\.json/, "a merged state change re-signs the head");
+  assert.match(workflowText, /if \[ "\$STATE_CHANGED" = "true" \]; then\n\s+echo "state_changed=true" >> "\$GITHUB_OUTPUT"/, "a state-only run does not publish to the marketplace, it only re-signs");
   assert.match(workflowText, /- "marketplace-state\.json"/);
   const publishStep = workflowText.slice(workflowText.indexOf("      - name: Publish\n"), workflowText.indexOf("      - name: Publish to the marketplace"));
   assert.match(publishStep, /if: github\.event_name != 'schedule'/);

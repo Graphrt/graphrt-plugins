@@ -16,6 +16,12 @@
  *   --skills-only  treat plugins as --catalog-only does (no plugin is tested, packed or released, and the same
  *                refusal applies), but release the agent skills that have no release yet. The release workflow
  *                uses it for a pushed `skill-<name>-v<version>` tag.
+ *   --test-only  only run the plugins' tests and write `<out>/tested.json` (release.yml job `verify`: no credential)
+ *   --pack-only --tested <tested.json>  pack and verify the plugins that passed, write `<out>/packed.json` and print its
+ *                sha256 (job `build`: no credential, no plugin code is run)
+ *   --from-packed <dir> --packed-sha256 <sha256>  release the tarballs of `<dir>/packed.json` after recomputing their
+ *                sha256; no test, no pack, no plugin code (job `publish`, the one with the signing key).
+ *                See docs/plans/release-job-separation.md.
  *
  * Steps: check generated files are in sync, run each plugin's tests (failing plugins
  * are skipped), pack and verify tarballs, create every missing `<name>-v<version>`
@@ -83,17 +89,23 @@ import { compareGraphrtVersions } from "../shared/lib/operations.mjs";
 import { listRepoDirectoryNames, readCommunityPlugins } from "./lib/community-plugins.mjs";
 import { downloadHttpsBytes, ingestCommunityPlugins, selectCommunityGraphrtBinary } from "./lib/community-ingest.mjs";
 import { runTestSuite } from "./lib/plugin-test-runner.mjs";
+import { readPacked, readTested, writePacked, writeTested } from "./lib/release-split.mjs";
 import { findSkillCatalogRegressions } from "./lib/skill-package.mjs";
 import { releaseSkills } from "./lib/skill-release.mjs";
 
 function parsePublishArguments(argumentList) {
-  const options = { pluginNames: [], target: "HEAD", outputDirectory: resolve(REPO_ROOT, "dist"), dryRun: false, catalogOnly: false, skillsOnly: false };
+  const options = { pluginNames: [], target: "HEAD", outputDirectory: resolve(REPO_ROOT, "dist"), dryRun: false, catalogOnly: false, skillsOnly: false, testOnly: false, packOnly: false, testedPath: null, fromPacked: null, packedSha256: null };
   const knownPlugins = listPluginNames();
   for (let index = 0; index < argumentList.length; index += 1) {
     const argument = argumentList[index];
     if (argument === "--dry-run") options.dryRun = true;
     else if (argument === "--catalog-only") options.catalogOnly = true;
     else if (argument === "--skills-only") options.skillsOnly = true;
+    else if (argument === "--test-only") options.testOnly = true;
+    else if (argument === "--pack-only") options.packOnly = true;
+    else if (argument === "--tested") options.testedPath = resolve(argumentList[++index] ?? "");
+    else if (argument === "--from-packed") options.fromPacked = resolve(argumentList[++index] ?? "");
+    else if (argument === "--packed-sha256") options.packedSha256 = argumentList[++index];
     else if (argument === "--target") options.target = argumentList[++index];
     else if (argument === "--out") options.outputDirectory = resolve(argumentList[++index] ?? "");
     else if (knownPlugins.includes(argument)) options.pluginNames.push(argument);
@@ -101,6 +113,13 @@ function parsePublishArguments(argumentList) {
   }
   if (options.catalogOnly && options.skillsOnly) throw new Error("--catalog-only and --skills-only cannot be combined");
   if (options.skillsOnly && options.pluginNames.length > 0) throw new Error("--skills-only releases no plugins; do not also name plugins");
+  const splitModes = [options.testOnly, options.packOnly, options.fromPacked !== null].filter(Boolean).length;
+  if (splitModes > 1) throw new Error("--test-only, --pack-only and --from-packed are separate jobs of the release; use one");
+  if (splitModes > 0 && (options.catalogOnly || options.skillsOnly)) throw new Error("--test-only, --pack-only and --from-packed release plugins; they do not combine with --catalog-only or --skills-only");
+  if (options.packOnly && !options.testedPath) throw new Error("--pack-only needs --tested <tested.json>: it packs only what passed the tests");
+  if (options.testedPath && !options.packOnly) throw new Error("--tested goes with --pack-only");
+  if (options.fromPacked && !options.packedSha256) throw new Error("--from-packed needs --packed-sha256 <sha256 of packed.json>");
+  if (options.packedSha256 && !options.fromPacked) throw new Error("--packed-sha256 goes with --from-packed");
   if (options.pluginNames.length === 0) options.pluginNames = knownPlugins;
   return options;
 }
@@ -617,18 +636,42 @@ function holdPluginsForGraphrt(pluginNames) {
   return { releasable, held: held.map(({ name, needs, released }) => ({ name, reason: `needs graphrt ${needs}, newest graphrt release is ${released}` })) };
 }
 
-function publishPlugins(options, targetCommit) {
+/** Runs the tests of the plugins and returns the names that passed: the job without credentials (`--test-only`) or a local run. */
+function runTests(options, targetCommit) {
   const tested = selectPassingPlugins(options.pluginNames);
   const { releasable: passing, held } = holdPluginsForGraphrt(tested.passing);
   const skipped = [...tested.skipped, ...held];
   // A notice, not an error: holding a plugin until graphrt is released is the intended outcome.
   if (process.env.GITHUB_ACTIONS === "true") held.forEach(({ name, reason }) => console.log(`::notice title=plugin ${name}::held back: ${reason}`));
   passing.forEach((pluginName) => assertPluginMatchesTarget(pluginName, targetCommit));
-  rmSync(options.outputDirectory, { recursive: true, force: true });
-  const packedPlugins = packPlugins(passing, options.outputDirectory);
+  return { passing, skipped };
+}
+
+/** Packs the plugins and checks every tarball. No credential and no plugin code: `npm ci --ignore-scripts` of a staging copy, then verification. */
+function packAndVerify(passing, outputDirectory) {
+  rmSync(outputDirectory, { recursive: true, force: true });
+  const packedPlugins = packPlugins(passing, outputDirectory);
   for (const artifact of packedPlugins.flatMap((packed) => packed.artifacts)) {
     const verified = verifyTarball(artifact.tarballPath, { graphrtBinary: process.env.GRAPHRT_BIN || null });
     if (process.env.GRAPHRT_BIN && !verified.graphrtChecked) console.error(`${artifact.tarballName}: verified without graphrt (built for ${verified.platform})`);
+  }
+  return packedPlugins;
+}
+
+function publishPlugins(options, targetCommit) {
+  let packedPlugins;
+  let skipped;
+  let passing;
+  if (options.fromPacked) {
+    // The job that holds the key: it takes finished tarballs, recomputes their sha256 and runs no plugin code.
+    const read = readPacked(options.fromPacked, { expectedSha256: options.packedSha256, commit: targetCommit, knownNames: listPluginNames() });
+    packedPlugins = read.packedPlugins;
+    skipped = read.skipped;
+    passing = packedPlugins.map(({ name }) => name);
+    options.outputDirectory = options.fromPacked;
+  } else {
+    ({ passing, skipped } = runTests(options, targetCommit));
+    packedPlugins = packAndVerify(passing, options.outputDirectory);
   }
   const released = publishPluginReleases(packedPlugins, { targetCommit, outputDirectory: options.outputDirectory, dryRun: options.dryRun });
   released.push(...collectOtherPublishedPlugins(new Set(passing), options.outputDirectory));
@@ -671,6 +714,21 @@ function buildMarketplaceFiles(catalogFiles, catalogDirectory, options) {
 async function main() {
   const options = parsePublishArguments(process.argv.slice(2));
   const targetCommit = runCommand("git", ["rev-parse", "--verify", `${options.target}^{commit}`]).stdout.trim();
+  if (options.testOnly) {
+    const { passing, skipped } = runTests(options, targetCommit);
+    mkdirSync(options.outputDirectory, { recursive: true });
+    writeTested(options.outputDirectory, { commit: targetCommit, tested: options.pluginNames, passing, skipped });
+    console.log(JSON.stringify({ commit: targetCommit, passing, skipped }, null, 2));
+    return;
+  }
+  if (options.packOnly) {
+    const { passing, skipped } = readTested(options.testedPath, { commit: targetCommit, knownNames: listPluginNames() });
+    const requested = new Set(options.pluginNames);
+    const packedPlugins = packAndVerify(passing.filter((name) => requested.has(name)), options.outputDirectory);
+    const { path, sha256 } = writePacked(options.outputDirectory, { commit: targetCommit, packedPlugins, skipped });
+    console.log(JSON.stringify({ commit: targetCommit, packed: packedPlugins.map(({ name, version, sha256: tarballSha256 }) => ({ name, version, sha256: tarballSha256 })), file: path, packedSha256: sha256 }, null, 2));
+    return;
+  }
   const published = options.catalogOnly || options.skillsOnly ? { released: rebuildCatalogOnly(options), skipped: [] } : publishPlugins(options, targetCommit);
   const { skipped } = published;
   const { stable: unfiltered, prereleases } = splitPrereleases(published.released, options.outputDirectory);
