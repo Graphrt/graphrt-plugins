@@ -65,7 +65,7 @@ import { CATALOG_V2_INDEX_NAME, MAX_RELEASE_ASSETS, RELEASE_ASSETS_WARNING_COUNT
 import { renderReleaseNotes } from "./lib/release-notes.mjs";
 import { signCatalogIndexes } from "./lib/catalog-signing.mjs";
 import { isPrereleaseVersion, writeMarketplaceFiles } from "./lib/marketplace.mjs";
-import { readMarketplaceState, withholdYankedFromStaticCatalog } from "./lib/marketplace-state.mjs";
+import { readMarketplaceState, withholdMalwareFromCommunity, withholdYankedFromStaticCatalog } from "./lib/marketplace-state.mjs";
 import { DEFAULT_MARKETPLACE_BUCKET, MARKETPLACE_BUCKET_VARIABLE, createS3Store, createSubmissionMirror, readSubmissionUpload } from "./lib/marketplace-publish.mjs";
 import {
   findPublishedTarballs,
@@ -679,7 +679,10 @@ async function main() {
   for (const entry of withheld) console.error(`${entry} is yanked in marketplace-state.json; it is not listed in the static catalog`);
   if (options.catalogOnly || options.skillsOnly) assertNoCatalogRegressions(options, released, withheld);
   const community = await collectCommunityPlugins(options, targetCommit);
-  released.push(...community.released);
+  // A community version yanked as malware is not in the static catalog either (the filter above leaves community entries alone).
+  const communityListed = withholdMalwareFromCommunity(community.released, readMarketplaceState());
+  for (const entry of communityListed.withheld) console.error(`${entry} is yanked as malware; it is not listed in the static catalog`);
+  released.push(...communityListed.kept);
   skipped.push(...community.skipped);
   const skills = collectSkills(options, targetCommit);
   skipped.push(...skills.skipped);

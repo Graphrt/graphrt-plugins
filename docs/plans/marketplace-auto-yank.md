@@ -274,10 +274,27 @@ There is **no IAM change** in version 1, no change to the scanner, feeds, reconc
 The five decisions of the first version (first-party, hold, limits, YARA, class as a prefix) are settled: first-party never automatically; no hold for S1 beyond the
 age gate; limits as section 4; YARA out of version 1; the class is a prefix of the signed reason.
 
-**Not verified:** how osv.dev treats withdrawn advisories in `querybatch` (the plan reads each `MAL-*` id and drops a `withdrawn` one, so it does not depend
-on it), osv.dev's availability and rate limits from the runners (a failure is "no action"); whether a `pull_request_target` check satisfies the ruleset for the
-pull request's head and whether the merge queue needs its own run of the same check (P4a runs it on both events and tests it with a throwaway pull request
-before the ruleset change); the exact URLs of the public statements (read in P4a from the Desktop's code); that the `community` entries are what the
-static catalog lists for third-party plugins (the code path above says so; a test settles it); the content of `blobs/tarballs/` against the list of published
-third-party versions (the coverage metric measures it); and the whole of the Desktop and CLI side beyond "no enable or disable switch" (read in the code, to be
-confirmed by the client PRs).
+**Verified while building P4a (2026-12-08), with real queries:**
+
+- **osv.dev `querybatch` and withdrawn advisories.** A withdrawn record is not returned by `querybatch`: `GHSA-q5pp-5q2h-g8rv` (withdrawn 2024-01-03, "introduced 0",
+  so it would match every version of `tinymce`) is absent from the answer for `tinymce@5.10.7` and `tinymce@6.0.0`, while the record itself, read with
+  `GET /v1/vulns/<id>`, carries `withdrawn`. I found **no withdrawn `MAL-*` record** to try (400 ids of each of 2022 to 2024 sampled), so for `MAL-*` it is the
+  GHSA case that is shown; the code reads every `MAL-*` record and drops a `withdrawn` one anyway, and a test covers it. A real `MAL-*`: `flatmap-stream@0.1.1`
+  returns `MAL-2025-20690` (published 2025-08-14, npm, not withdrawn) and the code finds exactly that, and nothing for `tinymce@5.10.7`, `lodash@4.17.21`
+  or `event-stream@3.3.6` (a GHSA only).
+- **osv.dev from the runners.** The workflow runs on a pull request that changes it (path filter), so the runner of that pull request reaches the marketplace and
+  osv.dev for real: the result is in the pull request.
+- **The public URLs.** `GET https://plugins.graphrt.com/v1/head` is the signed head envelope; `GET /v1/plugins/<name>/<version>` returns `{kind, name, version,
+  channel, yanked, statement, signature}`, and `sha256(statement)` equals the sha256 the head pins; third-party tarballs are at `/blobs/tarballs/<name>-<version>.tar.gz`
+  (a missing one answers 403), official ones at the GitHub release assets the statement names. **A real run against the live head (seq 21): 402 versions of 174
+  plugins, all official, 402 checked (100 percent), no `MAL-*`, in 5 minutes cold.** It found that the statements are signed by **both** keys (the previous one too):
+  the reader accepts the active and the previous public key, as the release does (`acceptedPublicKeyPaths`); with the active key alone 212 of the 402 did not verify.
+- **`blobs/tarballs/` against the published list.** The marketplace bucket's `blobs/tarballs/` and `publish/mirrors/` are **empty** and `community-plugins.json`
+  has no entries: **there is no published third-party version yet**, so the third-party inventory is 0 of 0 today and the path has nothing it could yank. It starts
+  to matter with the first marketplace submission that is published.
+- **Templates.** The reason names the first advisory and package (sorted) and how many more there are, not three packages as section 7 said.
+
+**Still not verified:** whether a `pull_request_target` check satisfies the ruleset for the pull request's head and whether the merge queue needs its own run of the
+same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
+the load of a real third-party inventory (the cold run above made 402 tarball downloads and a few hundred osv requests without a refusal); whether a published
+third-party version could have no blob (the coverage metric would show it); and the Desktop and CLI side beyond "no enable or disable switch".

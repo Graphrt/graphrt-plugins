@@ -1,0 +1,100 @@
+# The check `auto-yank-verify` (docs/plans/marketplace-auto-yank.md): a pull request that touches marketplace-auto-yanks.json passes only if
+# everything it adds is recomputed from public data (scripts/check-auto-yank.mjs). It runs the code of the BASE, never the pull request's:
+# `pull_request_target` checks out the base commit, and the pull request's files are read through the API and only parsed as data. A pull
+# request that does not touch the file passes at once. It is NOT yet a required check in the ruleset: that is the owner's step, after this lands.
+#
+# For a merge queue entry the same check runs on `merge_group` (the base is the commit the entry is queued on).
+name: Auto yank verify
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: auto-yank-verify-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  auto-yank-verify:
+    name: auto-yank-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_CREATED_AT: ${{ github.event.pull_request.created_at }}
+      QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      QUEUE_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+      QUEUE_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+    steps:
+      # The base only: the code that runs is the repository's, as it is on the branch the pull request wants to join.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Gather the pull request as data
+        id: gather
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/yank-data"
+          mkdir -p "$data"
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            base="$QUEUE_BASE_SHA"; head="$QUEUE_HEAD_SHA"
+            # gh-readonly-queue/main/pr-<number>-<sha>
+            number="$(printf '%s' "$QUEUE_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')"
+          else
+            base="$PR_BASE_SHA"; head="$PR_HEAD_SHA"; number="$PR_NUMBER"
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          gh api "repos/$REPOSITORY/compare/$base...$head" --paginate --jq '.files[].filename' > "$data/changed.txt"
+          if [ "$(wc -l < "$data/changed.txt")" -ge 300 ]; then echo "too many files to read the change as data"; exit 1; fi
+          if ! grep -qx 'marketplace-auto-yanks.json' "$data/changed.txt"; then
+            echo "touches=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "touches=true" >> "$GITHUB_OUTPUT"
+          fetch() { # ref path out
+            if ! gh api "repos/$REPOSITORY/contents/$2?ref=$1" --jq '.content' 2>/dev/null | base64 -d > "$3"; then rm -f "$3"; fi
+          }
+          fetch "$base" marketplace-auto-yanks.json "$data/base.json"
+          fetch "$head" marketplace-auto-yanks.json "$data/new.json"
+          fetch "$base" yank-suppressions.json "$data/base-suppressions.json"
+          fetch "$head" yank-suppressions.json "$data/new-suppressions.json"
+          created="$PR_CREATED_AT"
+          if [ -z "$created" ]; then created="$(gh api "repos/$REPOSITORY/pulls/$number" --jq .created_at)"; fi
+          echo "$created" > "$data/created-at.txt"
+          # An approving review of a person who can write to the repository (maintain or admin).
+          approved=false
+          for login in $(gh api "repos/$REPOSITORY/pulls/$number/reviews" --paginate --jq '.[] | select(.state == "APPROVED") | .user.login' | sort -u); do
+            permission="$(gh api "repos/$REPOSITORY/collaborators/$login/permission" --jq .permission 2>/dev/null || echo none)"
+            if [ "$permission" = "admin" ] || [ "$permission" = "maintain" ]; then approved=true; fi
+          done
+          echo "$approved" > "$data/approved.txt"
+
+      - name: Install minisign
+        if: steps.gather.outputs.touches == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+
+      - name: Recompute the evidence
+        if: steps.gather.outputs.touches == 'true'
+        env:
+          NUMBER: ${{ steps.gather.outputs.number }}
+        run: |
+          data="$RUNNER_TEMP/yank-data"
+          node scripts/check-auto-yank.mjs --changed-files "$data/changed.txt" --base-file "$data/base.json" --new-file "$data/new.json" \
+            --base-suppressions "$data/base-suppressions.json" --new-suppressions "$data/new-suppressions.json" \
+            --pull-request "$NUMBER" --pull-request-created-at "$(cat "$data/created-at.txt")" --approved "$(cat "$data/approved.txt")"
