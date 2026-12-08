@@ -115,11 +115,11 @@ test("a script that a credentialed workflow runs and CODEOWNERS leaves out is re
 });
 
 test("the paths the owner named are owned, and what is left out on purpose is not", () => {
-  for (const owned of [".github/workflows/release.yml", ".github/workflows/marketplace-yank.yml", ".github/CODEOWNERS", "scripts/lib/scan-gate.mjs", "scripts/lib/scan-report.mjs", "scripts/lib/scan-compare.mjs", "scripts/marketplace-submissions.mjs", "scripts/install-graphrt-cli.mjs", "scripts/lib/marketplace-state.mjs", "scripts/publish-plugins.mjs", "scripts/lib/auto-yank.mjs", "scripts/check-auto-yank.mjs", "marketplace-state.json", "plugin-capabilities.json", "plugin-scan-cli.json", "yank-suppressions.json", "catalog-signing.pub", "catalog-signing-previous.pub"]) {
+  for (const owned of [".github/workflows/release.yml", ".github/workflows/marketplace-yank.yml", ".github/CODEOWNERS", "scripts/lib/scan-gate.mjs", "scripts/lib/scan-report.mjs", "scripts/lib/scan-compare.mjs", "scripts/marketplace-submissions.mjs", "scripts/install-graphrt-cli.mjs", "scripts/lib/marketplace-state.mjs", "scripts/publish-plugins.mjs", "scripts/lib/auto-yank.mjs", "scripts/check-auto-yank.mjs", "marketplace-state.json", "community-plugins.json", "submissions/acme-crm/1.0.0/plugin.mjs", "submissions/acme-crm/1.0.0/graphrt-plugin.json", "plugin-status.json", "quality-baseline.json", "plugin-capabilities.json", "plugin-scan-cli.json", "yank-suppressions.json", "catalog-signing.pub", "catalog-signing-previous.pub"]) {
     assert.deepEqual(ownersOf(rules, owned), [OWNER], owned);
   }
   const pluginFolder = readdirSync(REPO_ROOT, { withFileTypes: true }).find((entry) => entry.isDirectory() && existsSync(join(REPO_ROOT, entry.name, "graphrt-plugin.json")));
-  for (const free of [`${pluginFolder.name}/plugin.mjs`, `${pluginFolder.name}/graphrt-plugin.json`, "marketplace-auto-yanks.json", "submissions/acme/1.0.0/plugin.mjs", "docs/plugin-scan.md", "README.md"]) {
+  for (const free of [`${pluginFolder.name}/plugin.mjs`, `${pluginFolder.name}/graphrt-plugin.json`, "marketplace-auto-yanks.json", "docs/plugin-scan.md", "plugin-names.json", "README.md"]) {
     assert.deepEqual(ownersOf(rules, free), [], `${free} is not locked`);
   }
 });

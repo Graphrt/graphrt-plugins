@@ -7,7 +7,7 @@
 # scripts/test/codeowners.test.mjs derives, from the credentialed workflows, every script they run and everything those import, and
 # fails when one of them is not covered here. Add a path here before a new script reaches a credentialed workflow.
 #
-# Not here, on purpose: plugin folders, submissions/, community-plugins.json, and marketplace-auto-yanks.json (it is guarded by the check
+# Not here, on purpose: plugin folders and marketplace-auto-yanks.json (it is guarded by the check
 # `auto-yank-verify`, so that the yank App can merge a yank without a person).
 #
 # The ruleset of `main` makes a code owner's review mandatory with zero other approvals: see the pull request that added this file.
@@ -27,6 +27,19 @@
 /wasm/crates/rest-kit/export-spec.mjs  @bima-catalystlabs
 /package.json                          @bima-catalystlabs
 /package-lock.json                     @bima-catalystlabs
+
+# Which third-party plugins are published (owner decision of 2026-12-08: publishing one is approved by the owner himself). The registry
+# of reviewed submissions, written into the pull request the review queue opens and read by the release (ingest, rebuild, mirror), and
+# the reviewed source that the release builds the shipped tarball from.
+/community-plugins.json                @bima-catalystlabs
+/submissions/                          @bima-catalystlabs
+
+# Data that ends up in a signed statement or that decides whether a plugin may ship: the maturity label, reason and ToS risk of every
+# official plugin (they become `status`, `status_reason` and `tos_risk` of the catalog entry, and an `experimental` label makes
+# `graphrt plugin install` ask for confirmation), and the exceptions to the quality gate (an entry lets a plugin that fails a rule
+# ship, for example `dangerous-code` or `npm-audit`).
+/plugin-status.json                    @bima-catalystlabs
+/quality-baseline.json                 @bima-catalystlabs
 
 # What is yanked, what a plugin may do, which scan CLI runs, and who may cancel an automatic yank.
 /marketplace-state.json                @bima-catalystlabs
