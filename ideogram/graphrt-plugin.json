@@ -15,14 +15,16 @@
     "env": [
       "IDEOGRAM_API_KEY",
       "IDEOGRAM_OUTPUT_DIR",
-      "IDEOGRAM_UPLOAD_DIR"
+      "IDEOGRAM_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_IDEOGRAM__UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_IDEOGRAM__OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${IDEOGRAM_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_IDEOGRAM__UPLOAD_DIR}"
       ],
       "write": [
-        "${IDEOGRAM_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_IDEOGRAM__OUTPUT_DIR}"
       ]
     },
     "exec": false

@@ -15,12 +15,13 @@
     "env": [
       "GEMINI_API_KEY",
       "GOOGLE_IMAGEN_UPLOAD_DIR",
-      "GOOGLE_IMAGEN_OUTPUT_DIR"
+      "GOOGLE_IMAGEN_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_GOOGLE_IMAGEN__OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GOOGLE_IMAGEN_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_GOOGLE_IMAGEN__OUTPUT_DIR}"
       ]
     },
     "exec": false

@@ -23,14 +23,16 @@
       "SUPABASE_TOOL_MAX_ROWS",
       "SUPABASE_TOOL_ALLOW_WRITES",
       "SUPABASE_DOWNLOAD_DIR",
-      "SUPABASE_UPLOAD_DIR"
+      "SUPABASE_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_SUPABASE__UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_SUPABASE__DOWNLOAD_DIR"
     ],
     "fs": {
       "read": [
-        "${SUPABASE_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_SUPABASE__UPLOAD_DIR}"
       ],
       "write": [
-        "${SUPABASE_DOWNLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_SUPABASE__DOWNLOAD_DIR}"
       ]
     },
     "exec": false

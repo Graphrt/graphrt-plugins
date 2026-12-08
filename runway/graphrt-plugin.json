@@ -14,12 +14,13 @@
     "secrets": true,
     "env": [
       "RUNWAY_API_KEY",
-      "RUNWAY_OUTPUT_DIR"
+      "RUNWAY_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_RUNWAY__OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${RUNWAY_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_RUNWAY__OUTPUT_DIR}"
       ]
     },
     "exec": false

@@ -15,12 +15,13 @@
     "env": [
       "REPLICATE_API_TOKEN",
       "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
-      "REPLICATE_OUTPUT_DIR"
+      "REPLICATE_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_REPLICATE_VIDEO__REPLICATE_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${REPLICATE_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_REPLICATE_VIDEO__REPLICATE_OUTPUT_DIR}"
       ]
     },
     "exec": false

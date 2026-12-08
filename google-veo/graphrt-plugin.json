@@ -18,12 +18,13 @@
       "GOOGLE_REFRESH_TOKEN",
       "GOOGLE_CLOUD_PROJECT",
       "GOOGLE_CLOUD_LOCATION",
-      "GOOGLE_VEO_OUTPUT_DIR"
+      "GOOGLE_VEO_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_GOOGLE_VEO__OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${GOOGLE_VEO_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_GOOGLE_VEO__OUTPUT_DIR}"
       ]
     },
     "exec": false

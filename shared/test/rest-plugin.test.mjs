@@ -34,7 +34,8 @@ async function rejectsDemo(operationName, args, responses, matcher, options) {
 test("defineRestPlugin returns a normal plugin definition: manifest, nodes, tools and api_request", () => {
   const manifest = buildManifest(demoDefinition);
   assert.equal(manifest.name, "demo-api");
-  assert.deepEqual(manifest.permissions, { network: true, secrets: true, env: ["DEMO_TOKEN", "DEMO_TOOL_ALLOW_SEARCH", "DEMO_OUTPUT_DIR", "DEMO_UPLOAD_DIR"] });
+  // Each folder is also granted to the sandbox by a variable in graphrt's namespace.
+  assert.deepEqual(manifest.permissions, { network: true, secrets: true, env: ["DEMO_TOKEN", "DEMO_TOOL_ALLOW_SEARCH", "DEMO_OUTPUT_DIR", "DEMO_UPLOAD_DIR", "GRAPHRT_PLUGIN_DEMO_API__DEMO_UPLOAD_DIR", "GRAPHRT_PLUGIN_DEMO_API__DEMO_OUTPUT_DIR"] });
   const nodeKinds = manifest.nodes.map((node) => node.kind);
   assert.ok(nodeKinds.includes("demo-api.delete_item"));
   assert.ok(nodeKinds.includes("demo-api.api_request"));

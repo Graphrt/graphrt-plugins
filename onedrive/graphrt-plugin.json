@@ -21,11 +21,12 @@
       "ONEDRIVE_DOWNLOAD_DIR",
       "ONEDRIVE_TOOL_API_EXTRA_PATHS",
       "ONEDRIVE_UPLOAD_DIR",
-      "ONEDRIVE_TOOL_TOKEN_SOURCE"
+      "ONEDRIVE_TOOL_TOKEN_SOURCE",
+      "GRAPHRT_PLUGIN_ONEDRIVE__UPLOAD_DIR"
     ],
     "fs": {
       "read": [
-        "${ONEDRIVE_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_ONEDRIVE__UPLOAD_DIR}"
       ],
       "write": []
     },

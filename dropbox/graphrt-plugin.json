@@ -20,14 +20,16 @@
       "DROPBOX_DOWNLOAD_DIR",
       "DROPBOX_UPLOAD_DIR",
       "DROPBOX_TOOL_ALLOW_MOVE",
-      "DROPBOX_TOOL_TOKEN_SOURCE"
+      "DROPBOX_TOOL_TOKEN_SOURCE",
+      "GRAPHRT_PLUGIN_DROPBOX__UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_DROPBOX__DOWNLOAD_DIR"
     ],
     "fs": {
       "read": [
-        "${DROPBOX_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_DROPBOX__UPLOAD_DIR}"
       ],
       "write": [
-        "${DROPBOX_DOWNLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_DROPBOX__DOWNLOAD_DIR}"
       ]
     },
     "exec": false

@@ -22,7 +22,8 @@ test("manifest: bulk files are node only, batch is opt-in, api_key never a tool 
   const toolNames = manifest.tools.map((tool) => tool.name);
   for (const nodeOnlyName of ["send_file", "get_file_status", "get_file", "delete_file"]) assert.equal(toolNames.includes(nodeOnlyName), false, nodeOnlyName);
   for (const operation of pluginDefinition.operations) assert.equal(Object.hasOwn(operation.parameters.properties, "api_key"), false, operation.name);
-  assert.deepEqual(manifest.permissions.env.sort(), ["ZEROBOUNCE_API_KEY", "ZEROBOUNCE_FILE_DIR", "ZEROBOUNCE_OUTPUT_DIR", "ZEROBOUNCE_REGION", "ZEROBOUNCE_TOOL_ALLOW_BATCH"]);
+  // The grants of the sandbox (GRAPHRT_PLUGIN_*) are the same folders under graphrt's names: not what this test is about.
+  assert.deepEqual(manifest.permissions.env.filter((name) => !name.startsWith("GRAPHRT_PLUGIN_")).sort(), ["ZEROBOUNCE_API_KEY", "ZEROBOUNCE_FILE_DIR", "ZEROBOUNCE_OUTPUT_DIR", "ZEROBOUNCE_REGION", "ZEROBOUNCE_TOOL_ALLOW_BATCH"]);
 });
 
 test("ZEROBOUNCE_REGION picks the default, US or EU host and refuses anything else", () => {

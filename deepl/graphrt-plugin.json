@@ -16,14 +16,16 @@
       "DEEPL_API_KEY",
       "DEEPL_API_URL",
       "DEEPL_UPLOAD_DIR",
-      "DEEPL_OUTPUT_DIR"
+      "DEEPL_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_DEEPL__UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_DEEPL__OUTPUT_DIR"
     ],
     "fs": {
       "read": [
-        "${DEEPL_UPLOAD_DIR}"
+        "${GRAPHRT_PLUGIN_DEEPL__UPLOAD_DIR}"
       ],
       "write": [
-        "${DEEPL_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_DEEPL__OUTPUT_DIR}"
       ]
     },
     "exec": false

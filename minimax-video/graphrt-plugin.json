@@ -15,12 +15,13 @@
     "env": [
       "MINIMAX_API_KEY",
       "MINIMAX_REGION",
-      "MINIMAX_OUTPUT_DIR"
+      "MINIMAX_OUTPUT_DIR",
+      "GRAPHRT_PLUGIN_MINIMAX_VIDEO__MINIMAX_OUTPUT_DIR"
     ],
     "fs": {
       "read": [],
       "write": [
-        "${MINIMAX_OUTPUT_DIR}"
+        "${GRAPHRT_PLUGIN_MINIMAX_VIDEO__MINIMAX_OUTPUT_DIR}"
       ]
     },
     "exec": false
