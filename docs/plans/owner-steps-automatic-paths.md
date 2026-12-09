@@ -8,8 +8,8 @@ except what is marked.
 
 | | Version-only update (`MARKETPLACE_AUTOUPDATE`) | Malware yank (`MARKETPLACE_AUTOYANK`) |
 |---|---|---|
-| Built | the reader, the check, the opener, the rehearsal (PR 210 to 213) | the reader, the check `auto-yank-verify`, the shadow report (PR 204) |
-| Today | **off** (variable unset): the job does not start | **shadow** (variable unset): it reads public data every 10 minutes and writes a summary and an alert issue |
+| Built | the reader, the check, the opener, the rehearsal (PR 210 to 213); the role L1 is live (landing-page PR 74) | the reader, the check `auto-yank-verify`, the shadow report (PR 204) |
+| Today | **`shadow` since 2026-12-09** (role, environment and variable are in place; the first run, 48235493924 at 05:22 UTC, succeeded and found 0 submissions) | **shadow** (variable unset): it reads public data every 10 minutes and writes a summary and an alert issue |
 | Needs an App | only for `1` | only for `1`, **and `1` is not built yet** (the opener of the yank path is a later pull request; `1` behaves as shadow) |
 | Needs AWS | a read-only role, for `shadow` and `1` | nothing |
 | Environment | `marketplace-auto-update` | none (it reads public data) |
@@ -86,20 +86,27 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 **1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Nothing else is needed for it until its opener exists.
 
 **2. Version-only update, `shadow`** (reads only, writes a job summary, opens nothing):
-1. **AWS, the read-only role** (role L1, a change of the landing-page repository, **not of this repository**; check first whether it exists:
-   `aws iam get-role --role-name gha-autoupdate-graphrt-plugins`; if it prints a role, compare its trust policy with the next line; if it does not, ask for L1):
-   `gha-autoupdate-graphrt-plugins`; trust policy requires
-   `sub = repo:Graphrt/graphrt-plugins:environment:marketplace-auto-update` **and**
-   `job_workflow_ref = Graphrt/graphrt-plugins/.github/workflows/marketplace-autoupdate.yml@refs/heads/main`, no wildcard. It reads `publish/uploads/`,
-   `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` and **writes nothing** (no signing key, head, catalog or delete).
-2. **GitHub environment** `marketplace-auto-update`: deployment branches `main` only (no tags), no reviewers, not `catalog-release`. Check:
+1. **AWS, the read-only role: done** (role L1, a change of the landing-page repository, `Graphrt/graphrt-landing-page` PR 74, live). To check it:
+   `aws iam get-role --role-name gha-autoupdate-graphrt-plugins` and compare its trust policy with the next lines. The role `gha-autoupdate-graphrt-plugins` trusts the
+   workflow only through **both** of these claims, no wildcard:
+   - `sub = repo:Graphrt@361351958/graphrt-plugins@1462507085:environment:marketplace-auto-update`. This is the **immutable** form, with the numeric ids of the owner and of the
+     repository: this repository has `use_immutable_subject` on, so GitHub puts that form in the token and **the plain form `repo:Graphrt/graphrt-plugins:environment:...`
+     never matches** (a role written with it rejects every run). A new role for this repository, or a rebuilt one, must use the immutable form; the ids do not change when
+     the repository or the organisation is renamed, which is the point of it.
+   - `job_workflow_ref = Graphrt/graphrt-plugins/.github/workflows/marketplace-autoupdate.yml@refs/heads/main`, the name form (it is not affected by that setting);
+     proven to match in run 48235493924.
+
+   It reads `publish/uploads/`, `publish/scans/`, `publish/submissions/`, `publish/publishers/` and `publish/mirrors/` and **writes nothing** (no signing key, head, catalog
+   or delete). **Its permission to list is limited to `v1/publish/submissions/`**, so a listing or a read of an object that does not exist is answered with **403, not 404**,
+   and the opener reports it as "could not be checked". That is how the role is built, not a fault of it: do not widen it to make the message go away.
+2. **GitHub environment** `marketplace-auto-update` (**done**: it exists and accepts only `main`): deployment branches `main` only (no tags), no reviewers, not `catalog-release`. Check:
    `gh api repos/Graphrt/graphrt-plugins/environments/marketplace-auto-update/deployment-branch-policies --jq '.branch_policies[].name'` must print `main` and nothing else.
    **Create the environment before the variable, always.** The job uses the environment as soon as the variable lets it start, and an environment that does not exist yet
    is created by GitHub with no branch restriction.
-3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`.** Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
+3. **Set the variable `MARKETPLACE_AUTOUPDATE` to `shadow`** (**done on 2026-12-09**). Read the job summary of `marketplace-autoupdate.yml` for as long as the plan's section 6 says.
    Unset or `0` turns it off again.
 
-**3. Before any App** (both paths): F1 (PR 217, merged), PR 218, PR 219 **and PR 220 (N-4, N-3, skills)** merged. Check that all four are in `main` before step 4.
+**3. Before any App** (both paths): F1 (PR 217), PR 218, PR 219 and PR 220 (N-4, N-3, skills) are **all merged** (done). The first real release with the four-job flow (plan, verify, build, publish) has run on that code: run 48209743156, marketplace `seq` 25. Check that they are in `main` before step 4.
 
 **4. Version-only update, `1`** (after step 3 and the plan's section 6):
 1. **The GitHub App `graphrt-plugins-autoupdate`** (the exact name: the opener recognises its pull requests and its issues by the login `app/graphrt-plugins-autoupdate`,
