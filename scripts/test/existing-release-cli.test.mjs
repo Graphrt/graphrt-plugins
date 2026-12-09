@@ -73,6 +73,7 @@ function world({ repoVersion, signedVersion, signedBytes, releases, signCatalog 
   writeFileSync(join(root, "alpha", "graphrt-plugin.json"), `${JSON.stringify({ ...REAL_MANIFEST, name: "alpha", version: repoVersion }, null, 2)}\n`);
   cpSync(join(REPO, "garment-segment", "icon.svg"), join(root, "alpha", "icon.svg"));
   writeFileSync(join(root, "plugin-names.json"), `${JSON.stringify({ alpha: "Alpha" })}\n`);
+  writeFileSync(join(root, "plugin-hosts.json"), "{}\n");
   writeFileSync(join(root, "community-plugins.json"), "{}\n");
   writeFileSync(join(root, "plugin-status.json"), `${JSON.stringify({ alpha: { status: "beta", reason: "A test plugin.", tos_risk: "none" } })}\n`);
   writeFileSync(join(root, "marketplace-state.json"), `${JSON.stringify({ plugins: {}, skills: {} })}\n`);
