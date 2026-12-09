@@ -103,6 +103,19 @@ test("carries the maturity status and ToS risk from plugin-status.json", () => {
   assert.throws(() => buildCatalogEntry({ ...sampleManifest, name: "ghost" }, { sha256: "0", sizeBytes: 1 }), /ghost: no entry in plugin-status.json/);
 });
 
+test("carries the ToS notes of a medium or high risk, the warning a host shows before an install", () => {
+  const statusOf = (tosRisk, tosNotes) => ({ "meta-api": { status: "experimental", reason: "Unofficial.", tos_risk: tosRisk, ...(tosNotes === undefined ? {} : { tos_notes: tosNotes }) } });
+  const entryOf = (tosRisk, tosNotes) => buildCatalogEntry(sampleManifest, { sha256: "0", sizeBytes: 1 }, statusOf(tosRisk, tosNotes));
+  assert.equal(entryOf("high", " Unofficial clients get numbers banned. ").tos_notes, "Unofficial clients get numbers banned.");
+  assert.equal(entryOf("medium", "Rate limits apply.").tos_notes, "Rate limits apply.");
+  // Nothing is shown for a low risk, so its notes stay out of the catalog.
+  assert.equal(Object.hasOwn(entryOf("low", "Spam rules."), "tos_notes"), false);
+  assert.equal(Object.hasOwn(entryOf("high", "  "), "tos_notes"), false);
+  assert.equal(Object.hasOwn(entryOf("none"), "tos_notes"), false);
+  const repoEntry = buildCatalogEntry({ ...sampleManifest, name: "whatsapp-web", nodes: [] }, { sha256: "0", sizeBytes: 1 });
+  assert.match(repoEntry.tos_notes, /numbers banned/);
+});
+
 test("marks Playwright plugins as needing a browser", () => {
   const entry = buildCatalogEntry({ ...sampleManifest, name: "whatsapp-web", nodes: [] }, { sha256: "0", sizeBytes: 1 });
   assert.equal(entry.needs_browser, true);

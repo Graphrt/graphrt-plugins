@@ -605,7 +605,8 @@ export function describeCatalogArtifacts(releasedManifest, tarball) {
  * @param listing.platforms - `{<platform>: {tarball_url, sha256, size_bytes}}` of a native plugin (object, optional;
  *   omitted from the entry when absent). The top-level tarball fields then describe its PRIMARY_NATIVE_PLATFORM entry
  * @param listing.needsBrowser - Whether the plugin depends on Playwright (boolean)
- * @param listing.statusEntry - `{status, reason, tos_risk}` (object)
+ * @param listing.statusEntry - `{status, reason, tos_risk, tos_notes?}` (object). `tos_notes` is copied to the entry
+ *   only for a `medium` or `high` risk: the one or two sentences a host shows as the warning before an install
  * @param listing.source - `"official"` or `"community"` (string)
  * @param listing.publisher - Who maintains the plugin (string)
  * @param listing.repositoryUrl - https URL of the plugin's source (string)
@@ -642,6 +643,7 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     status: listing.statusEntry.status,
     status_reason: listing.statusEntry.reason,
     tos_risk: listing.statusEntry.tos_risk,
+    ...tosNotesField(listing.statusEntry),
     source: listing.source,
     publisher: listing.publisher,
     repository_url: listing.repositoryUrl,
@@ -657,6 +659,25 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     ...(releasedManifest.min_graphrt_version ? { min_graphrt_version: releasedManifest.min_graphrt_version } : {}),
     readme_url: listing.readmeUrl,
   };
+}
+
+/** The `tos_risk` ratings a host warns about; only their `tos_notes` go into the catalog. */
+const TOS_RISKS_WITH_NOTES = new Set(["medium", "high"]);
+
+/**
+ * The catalog field with the terms-of-service note of a risky plugin.
+ *
+ * A host warns before it installs a plugin rated `medium` or `high` (Graphrt Desktop shows the note on the install
+ * card and tells its agent builder to pass it on). `status_reason` says why the plugin is not stable, not what the
+ * terms forbid, so the note is carried too. Lower ratings leave it out: nothing is shown for them, and the v1
+ * `index.json` has little room.
+ *
+ * @param statusEntry - `{tos_risk, tos_notes?}` (object)
+ * @returns `{tos_notes}`, or `{}` for a low or unrated risk and for an entry without notes (object)
+ */
+export function tosNotesField(statusEntry) {
+  const notes = typeof statusEntry.tos_notes === "string" ? statusEntry.tos_notes.trim() : "";
+  return TOS_RISKS_WITH_NOTES.has(statusEntry.tos_risk) && notes ? { tos_notes: notes } : {};
 }
 
 /** @returns This repo's tree URL of an official plugin at its release tag (string) */
