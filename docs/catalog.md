@@ -139,6 +139,11 @@ lists. Publishing warns above 1 MiB and refuses above 4 MiB.
   "detail_sha256": "<hex of the detail file>", "detail_size_bytes": 23849}]}
 ```
 
+An entry rated `tos_risk` `medium` or `high` also has `"tos_notes"`: the one or two sentences of
+[`plugin-status.json`](../plugin-status.json) on what the provider's terms forbid ("unofficial clients get numbers
+banned"). A host shows it as the warning before it installs the plugin; `status_reason` says why the plugin is not
+stable, which is another thing. Lower ratings leave the field out, and readers that do not know it ignore it.
+
 A native plugin's entry also has `platforms` (see [Native plugins](#native-plugins)). An entry that needs a newer
 app also has `"min_app_version": "0.2.0"` (see
 [Minimum app version](#minimum-app-version)); readers that do not know the field ignore it.
