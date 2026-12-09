@@ -23,6 +23,7 @@ import { ICON_FILE_NAME, readPluginIcon } from "./plugin-icons.mjs";
 import { displayNameFor } from "./plugin-names.mjs";
 import { readPluginStatuses, statusForPlugin } from "./plugin-status.mjs";
 import { appRequirementFields, readDeclaredRequirements } from "./app-requirements.mjs";
+import { pluginHostFields, readPluginHosts } from "./plugin-hosts.mjs";
 import { describeRuntimes, readRepositoryWasmRuntimes } from "./plugin-runtimes.mjs";
 import { SETTINGS_FILE_NAME, parsePluginSettings } from "./plugin-settings.mjs";
 import { createTarGz, readTarGz } from "./tar-archive.mjs";
@@ -557,6 +558,7 @@ export function buildCatalogEntry(releasedManifest, tarball, pluginStatuses = re
     readmeUrl: `https://github.com/${RELEASE_REPOSITORY}/blob/${tag}/${name}/README.md`,
     runtimes: describeRuntimes(name, wasmRuntimes),
     declaredRequirements: readDeclaredRequirements(),
+    pluginHosts: readPluginHosts(),
   });
 }
 
@@ -613,6 +615,8 @@ export function describeCatalogArtifacts(releasedManifest, tarball) {
  *   what the manifest uses they give `min_app_version`, the oldest graphrt Desktop that can use the plugin (see
  *   app-requirements.mjs); the field is left out for a plugin that runs on every release. A manifest's
  *   `min_graphrt_version` is copied as is
+ * @param listing.pluginHosts - Entries from plugin-hosts.json by plugin name (object, optional). A listed plugin gets
+ *   `desktop_only` and `desktop_only_reason` (see plugin-hosts.mjs); community entries pass none
  * @returns A catalog `plugins[]` entry (object)
  */
 export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, readmeText = null, settingsText = null }, listing) {
@@ -648,6 +652,7 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     ...(listing.runtimes ? { runtimes: listing.runtimes } : {}),
     ...(isMcpPreset(releasedManifest) ? { mcp_server: { url: releasedManifest.mcp.url, auth: releasedManifest.mcp.auth ?? "none" } } : {}),
     ...appRequirementFields(releasedManifest, listing.declaredRequirements ?? {}),
+    ...pluginHostFields(releasedManifest.name, listing.pluginHosts ?? {}),
     // The oldest graphrt that loads the plugin, so a host can tell before a download (graphrt docs/plugin-manifest.md).
     ...(releasedManifest.min_graphrt_version ? { min_graphrt_version: releasedManifest.min_graphrt_version } : {}),
     readme_url: listing.readmeUrl,
