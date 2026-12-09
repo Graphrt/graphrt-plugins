@@ -243,6 +243,14 @@ catalog marks such a plugin on its entry in `index-v2.json` and `index.json` wit
 host. A host that serves agents from a server (Studio) should hide the plugin or show it as unavailable with the
 reason, and the builder there should not choose it. Hosts that do not know the field ignore it.
 
+A plugin is marked when it needs a device or an application on the user's own computer that a server does not
+have: the microphone and speakers (`meeting-notes`), the desktop of a Mac (`computer-control`,
+`macos-notifications`), a browser session linked to the user's phone (`whatsapp-web`), the user's own folders
+and programs (`local-files`, `file-watcher`, `shell-exec`). It is not marked just because it reads
+`*_ALLOWED_DIRS` or runs a program: a plugin that drives a headless browser or talks to a service whose address
+the user can point at a remote server (`web-browser`, `google-maps-scraper`, `ollama` with `OLLAMA_URL`) can run
+on a server, so it is not marked. When in doubt leave a plugin out: a wrong mark hides a plugin that would work.
+
 The marks are written by hand in [`plugin-hosts.json`](../plugin-hosts.json) (plugin name to `desktop_only: true`
 and `reason`, at most 160 characters, no semicolons or arrows) and checked by `scripts/check-app-requirements.mjs`
 (part of `npm run check`): an unknown plugin, an unknown field or a missing reason fails. Like `min_app_version`,

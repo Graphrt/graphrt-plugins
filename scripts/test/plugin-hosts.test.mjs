@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 import { assembleCatalogEntry, buildCatalogEntry, listPluginNames } from "../lib/plugin-package.mjs";
 import { buildCatalogV2Entry, renderPluginDetail, buildPluginDetail } from "../lib/catalog-v2.mjs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { findPluginHostProblems, pluginHostFields, readPluginHosts } from "../lib/plugin-hosts.mjs";
 
 const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
@@ -46,10 +48,10 @@ test("the file's problems are named per plugin", () => {
 test("plugin-hosts.json is valid for this repo and names the plugins that need the local machine", () => {
   const hosts = readPluginHosts();
   assert.deepEqual(findPluginHostProblems(hosts, listPluginNames()), []);
-  for (const name of ["local-files", "meeting-notes", "file-watcher", "web-browser", "whatsapp-web", "computer-control", "shell-exec", "ollama"]) {
+  for (const name of ["local-files", "meeting-notes", "file-watcher", "whatsapp-web", "computer-control", "shell-exec", "macos-notifications"]) {
     assert.equal(hosts[name]?.desktop_only, true, `${name} needs this computer`);
   }
-  for (const name of ["whatsapp-api", "slack", "open-meteo", "postgres"]) assert.ok(!Object.hasOwn(hosts, name), `${name} runs on a server`);
+  for (const name of ["whatsapp-api", "slack", "open-meteo", "postgres", "web-browser", "google-maps-scraper", "ollama"]) assert.ok(!Object.hasOwn(hosts, name), `${name} runs on a server`);
 });
 
 test("catalog entries carry the mark in v1 and v2, and only for a listed plugin", () => {
@@ -73,4 +75,12 @@ test("a community entry never gets the mark from this repo", () => {
   };
   const community = assembleCatalogEntry({ ...repoManifest("open-meteo"), name: "local-files" }, tarball, listing);
   assert.ok(!Object.hasOwn(community, "desktop_only"));
+});
+
+test("a missing plugin-hosts.json fails with a clear message instead of marking nothing", () => {
+  const directory = mkdtempSync(join(tmpdir(), "plugin-hosts-"));
+  assert.throws(() => readPluginHosts(join(directory, "plugin-hosts.json")), /plugin-hosts\.json is missing.*mark no plugin as Desktop only/);
+  const emptyFile = join(directory, "empty.json");
+  writeFileSync(emptyFile, "{}\n");
+  assert.deepEqual(readPluginHosts(emptyFile), {}, "an empty object is a valid file");
 });

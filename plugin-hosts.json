@@ -1,12 +1,30 @@
 {
-  "computer-control": { "desktop_only": true, "reason": "Controls the apps on your own Mac, so it cannot run on a server." },
-  "file-watcher": { "desktop_only": true, "reason": "Watches folders on your own computer, which a server cannot see." },
-  "google-maps-scraper": { "desktop_only": true, "reason": "Needs a browser on your own computer, so it cannot run on a server." },
-  "local-files": { "desktop_only": true, "reason": "Reads and writes files and folders on your own computer, which a server cannot see." },
-  "macos-notifications": { "desktop_only": true, "reason": "Shows notifications on your own Mac, so it cannot run on a server." },
-  "meeting-notes": { "desktop_only": true, "reason": "Records your microphone and the sound of your computer, which a server does not have." },
-  "ollama": { "desktop_only": true, "reason": "Talks to a model that runs on your own computer, which a server cannot reach." },
-  "shell-exec": { "desktop_only": true, "reason": "Runs programs on your own computer, so it cannot run on a server." },
-  "web-browser": { "desktop_only": true, "reason": "Needs a browser on your own computer, so it cannot run on a server." },
-  "whatsapp-web": { "desktop_only": true, "reason": "Your personal WhatsApp is linked to your own computer, so it cannot run on a server." }
+  "computer-control": {
+    "desktop_only": true,
+    "reason": "Controls the apps on your own Mac, so it cannot run on a server."
+  },
+  "file-watcher": {
+    "desktop_only": true,
+    "reason": "Watches folders on your own computer, which a server cannot see."
+  },
+  "local-files": {
+    "desktop_only": true,
+    "reason": "Reads and writes files and folders on your own computer, which a server cannot see."
+  },
+  "macos-notifications": {
+    "desktop_only": true,
+    "reason": "Shows notifications on your own Mac, so it cannot run on a server."
+  },
+  "meeting-notes": {
+    "desktop_only": true,
+    "reason": "Records your microphone and the sound of your computer, which a server does not have."
+  },
+  "shell-exec": {
+    "desktop_only": true,
+    "reason": "Runs programs on your own computer, so it cannot run on a server."
+  },
+  "whatsapp-web": {
+    "desktop_only": true,
+    "reason": "Your personal WhatsApp is linked to your own computer, so it cannot run on a server."
+  }
 }

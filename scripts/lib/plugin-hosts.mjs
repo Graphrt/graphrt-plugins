@@ -26,11 +26,11 @@ const MAX_REASON_LENGTH = 160;
  * Reads `plugin-hosts.json`: plugin name to `{desktop_only: true, reason}`.
  *
  * @param hostsFilePath - File to read (string, default: the repo root file)
- * @returns The declared entries; empty when the file does not exist (object)
- * @throws Error - When the file is not valid JSON
+ * @returns The declared entries (object)
+ * @throws Error - When the file is missing (a missing file would silently ship every plugin as running everywhere) or is not valid JSON
  */
 export function readPluginHosts(hostsFilePath = join(REPO_ROOT, PLUGIN_HOSTS_FILE_NAME)) {
-  if (!existsSync(hostsFilePath)) return {};
+  if (!existsSync(hostsFilePath)) throw new Error(`${PLUGIN_HOSTS_FILE_NAME} is missing (${hostsFilePath}): without it the catalog would mark no plugin as Desktop only. Restore it; an empty object {} is a valid file`);
   return JSON.parse(readFileSync(hostsFilePath, "utf8"));
 }
 
