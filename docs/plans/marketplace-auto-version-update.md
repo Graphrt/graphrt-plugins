@@ -266,8 +266,12 @@ the role and the environment, then `shadow`, then (after F1, below) the App and 
   It is there today (the review queue's App has the right) and each new App adds an identity. **F1 (a pull request to come, release code, so reviewed): list an
   existing release only if its sha256 equals the local build's or the one the live signed catalog already lists for that tag.** F1 is a **prerequisite for `1`**
   (section 6, point 7) and for creating the App of this path.
-- **The AWS role** `gha-autoupdate-graphrt-plugins`: read only; reads `publish/uploads/`, `publish/scans/`, `publish/submissions/`, `publish/publishers/`,
-  `publish/mirrors/`; the trust policy requires the environment `marketplace-auto-update` **and** `job_workflow_ref` on `main`.
+- **The AWS role** `gha-autoupdate-graphrt-plugins` (live, L1): read only; reads `publish/uploads/`, `publish/scans/`, `publish/submissions/`, `publish/publishers/`,
+  `publish/mirrors/`; the trust policy requires **both** the environment `marketplace-auto-update` and `job_workflow_ref` on `main`, and no wildcard:
+  `sub = repo:Graphrt@361351958/graphrt-plugins@1462507085:environment:marketplace-auto-update` (the **immutable** subject: this repository has `use_immutable_subject`, so
+  the token carries the numeric ids of the owner and of the repository, and the plain `repo:Graphrt/graphrt-plugins:...` form never matches) and
+  `job_workflow_ref = Graphrt/graphrt-plugins/.github/workflows/marketplace-autoupdate.yml@refs/heads/main` (the name form, which matched in run 48235493924). Its permission
+  to list is limited to `v1/publish/submissions/`: an object that does not exist is answered with 403, and the opener reports it as "could not be checked".
 - **The App** `graphrt-plugins-autoupdate`: Contents, Pull requests and Issues read and write, nothing else; Contents write cannot be narrowed to some refs, so
   what protects the repository is that a tag cannot reach the key, that F1 holds, and the ruleset of `main` (the required checks and the merge queue); the App
   is a bypass actor of nothing. Two Apps, one per path, are recommended.
@@ -285,10 +289,10 @@ rehearsal (P3e). **Mode 1 cannot run until the owner makes the things in the own
 | M0 | marketplace | the engine release with PR 309 | marketplace review |
 | P3c | graphrt-plugins | the release reader, `auto_published`, the derived entry and provenance, void rules, the property test, the variable; the queue skips and closes | yes |
 | P3d | graphrt-plugins | `auto-update-verify` (workflow and script), not required yet | yes |
-| L1 | landing-page | the read-only role | landing-page review |
+| L1 | landing-page | the read-only role (**live**: `Graphrt/graphrt-landing-page` PR 74) | landing-page review |
 | P3e | graphrt-plugins | `marketplace-autoupdate.yml`, the opener (`shadow` and `1`), the claim of the review queue, the `auto_published` write after the upload, the report, the issue per publication, the rehearsal on fixtures | yes |
 | P3f | graphrt-plugins | (done inside P3e: `auto-update-rehearsal.test.mjs`, the whole path on fixtures) | |
-| (owner) | GitHub | App, environment, variable `shadow`, required check, then `1` after section 6 | owner |
+| (owner) | GitHub | environment (**done**), variable `shadow` (**set on 2026-12-09**; first run 48235493924 succeeded, 0 submissions), then App, required check, and `1` after section 6 | owner |
 
 Nothing in P3a to P3f turns the path on.
 
