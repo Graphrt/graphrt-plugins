@@ -54,3 +54,20 @@ test("staleKind tells a period from figures from a plain text", () => {
   assert.equal(staleKind("Top 3 campaigns, may drive sales"), null);
   assert.equal(staleKind("(c) 2026 Company"), null);
 });
+
+test("a text the fill wrote with the value the template already had is this month's, not last month's", () => {
+  // Round 30: the Uplift table of a deck was filled from the workbook, whose control group (2,600 customers) is the same as last
+  // month's: every such cell was flagged as the template's text. A box and a cell the map writes are not flagged, one it does not write is.
+  const map = checkTemplateMap({
+    version: 1,
+    slides: [
+      { match: { index: 1 }, shapes: [{ find: { starts_with: "CRM converted" }, text: "CRM converted 486 customers" }] },
+      { match: { index: 2 }, tables: [{ find: { contains: "Metric" }, label_column: 1, first_column: 2, rows: { Sales: "{{sales}}" } }] },
+    ],
+  });
+  const result = fillDeck({ bytes: DECK(), map, values: { sales: ["45043.47"] }, reportUnchanged: true });
+  const flags = result.flags.filter((flag) => flag.code === "unchanged_text");
+
+  assert.equal(flags.length, 1, JSON.stringify(flags));
+  assert.match(flags[0].message, /"September 2026"/, "the month nobody wrote stays flagged");
+});
