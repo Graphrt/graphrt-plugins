@@ -24,7 +24,7 @@
     "ci:local": "scripts/ci-local.sh"
   },
   "devDependencies": {
-    "lucide-static": "1.78.0",
-    "simple-icons": "16.38.1"
+    "lucide-static": "1.88.0",
+    "simple-icons": "16.40.0"
   }
 }
