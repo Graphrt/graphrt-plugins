@@ -1,6 +1,6 @@
 # collab-webhooks
 
-**Status:** beta · **ToS risk:** none. No third party API: posts to the address a workspace owner grants. Unit-tested with fakes; the service path checked end to end on a real graphrt collab server (granted secrets arrive, a loopback address is refused). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. No third party API: posts to the address a workspace owner grants. On 2026-12-10 `deliver` posted a test message and a version.saved event to a public HTTPS receiver: both arrived with a valid HMAC-SHA256 signature and delivery id, and loopback, private and http addresses were refused. The service path was checked earlier on a real graphrt collab server. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin service for the collaboration server (`graphrt collab`,
@@ -96,10 +96,8 @@ All notable changes to this plugin. Versions match the `collab-webhooks-v<versio
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `deliver`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

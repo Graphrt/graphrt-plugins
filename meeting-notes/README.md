@@ -1,6 +1,6 @@
 # meeting-notes
 
-**Status:** beta · **ToS risk:** none. Local only; detected a meeting app on the microphone, recorded both tracks, auto-stopped and transcribed live with the downloaded whisper.cpp (PipeWire 1.6, Ubuntu); not yet used on a real call. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; all seven operations run live on 2026-12-10 (PipeWire, Ubuntu): a stream named like a meeting app on the microphone was detected, both tracks were recorded, the recording stopped on its own when the app left and by hand, and played speech was transcribed correctly with the downloaded whisper.cpp. The meeting app was a stand-in, not a real call. See [plugin status](../README.md#plugin-status).
 
 > **Warning:** recording people may need their consent where you live. The plugin never records on its own; the
 > example workflow asks first and shows a reminder to tell the other participants.
@@ -114,9 +114,6 @@ They return `{ events, cursor }`; pass `cursor` back to continue without repeats
 | `api_error` | `pw-dump` or `whisper-cli` failed, a download did not match its SHA-256, or a stop timed out |
 | `cancelled` | The run was cancelled during a wait or a transcription |
 
-## Moving to stable
-`meeting-notes` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `meeting-notes-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -124,6 +121,7 @@ All notable changes to this plugin. Versions match the `meeting-notes-v<version>
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0. whisper.cpp (downloaded at run time) is MIT, © The ggml authors.

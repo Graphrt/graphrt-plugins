@@ -1,6 +1,6 @@
 # midtrans
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; run live in the sandbox on 2026-12-10: a Snap transaction, status, B2B status, cancel, expire and capture of a pre-authorized card, on test charges made with api_request. Refunds (need a settled transaction) and approve/deny (need a challenged one) are covered by fakes only; production not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for [Midtrans](https://docs.midtrans.com), the
@@ -96,9 +96,6 @@ npm test          # from the repo root
 Contract suite for every operation, plus host selection, Basic auth, the amount cap, body `status_code` errors and
 the `api_request` allowlist. Live check: the example with an invalid key gives `auth_error: API error 401: Unauthorized`.
 
-## Moving to stable
-`midtrans` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `midtrans-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -106,6 +103,7 @@ All notable changes to this plugin. Versions match the `midtrans-v<version>` tag
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

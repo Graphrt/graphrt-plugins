@@ -1,6 +1,6 @@
 # openai-images
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes. `list_models` ran live with a real key on 2026-12-10; no image was generated because the account has no credit. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the

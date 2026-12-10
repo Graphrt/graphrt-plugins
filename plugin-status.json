@@ -11,7 +11,7 @@
   },
   "anthropic": {
     "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "reason": "Official API; reviewed and unit-tested with fakes. Tried live on 2026-12-10 with a real key that is not scoped to a workspace: the API answers 400 until the request carries an `anthropic-workspace-id` header, which the plugin cannot send. Not verified until it runs with a workspace-scoped key (or can send that header).",
     "tos_risk": "none"
   },
   "apollo": {
@@ -32,7 +32,7 @@
   },
   "bigquery": {
     "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "reason": "Official API; reviewed and unit-tested with fakes. Reached BigQuery live on 2026-12-10 with a real access token, but the service account has no bigquery.jobs.create, so only a clean permission_denied was seen; no query has run on a real project yet.",
     "tos_risk": "none"
   },
   "biteship": {
@@ -92,8 +92,8 @@
     "tos_risk": "none"
   },
   "collab-webhooks": {
-    "status": "beta",
-    "reason": "No third party API: posts to the address a workspace owner grants. Unit-tested with fakes; the service path checked end to end on a real graphrt collab server (granted secrets arrive, a loopback address is refused).",
+    "status": "stable",
+    "reason": "No third party API: posts to the address a workspace owner grants. On 2026-12-10 `deliver` posted a test message and a version.saved event to a public HTTPS receiver: both arrived with a valid HMAC-SHA256 signature and delivery id, and loopback, private and http addresses were refused. The service path was checked earlier on a real graphrt collab server.",
     "tos_risk": "none"
   },
   "computer-control": {
@@ -149,8 +149,8 @@
     "tos_risk": "none"
   },
   "dynamodb": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; all nine operations run live against real AWS DynamoDB (ap-southeast-1) on 2026-12-10 on a temporary table: list, describe, put (also conditional), get, update, query, scan, batch get and delete.",
     "tos_risk": "none"
   },
   "elasticsearch": {
@@ -170,8 +170,8 @@
     "tos_notes": "Provider anti-spam rules and sending limits; the plugin has its own daily send cap."
   },
   "embeddings": {
-    "status": "beta",
-    "reason": "OpenAI-compatible /embeddings API for several providers; unit-tested with fakes, checked live only with an invalid key.",
+    "status": "stable",
+    "reason": "OpenAI-compatible /embeddings API for several providers; `embed_texts` and `rank_by_similarity` run live on 2026-12-10 against Azure OpenAI (text-embedding-3-large, as the `custom` provider). The other providers are covered by fakes only.",
     "tos_risk": "none"
   },
   "excel-csv": {
@@ -231,8 +231,8 @@
     "tos_risk": "none"
   },
   "github": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; run live with a real token on 2026-12-10: 16 read operations (user, repositories, contents, issues and their comments, pull requests and their files, releases, workflow runs, search, api_request), and an issue opened, commented on and closed. File commits, pull request writes, releases, re-runs and notifications are covered by fakes only.",
     "tos_risk": "none"
   },
   "gitlab": {
@@ -315,8 +315,8 @@
     "tos_risk": "none"
   },
   "google-veo": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; run live on Vertex AI on 2026-12-10 with a short-lived access token: one 4 s veo-3.1-lite video was started with generate_video, followed with get_operation and saved as an MP4. The refresh token credential, Cloud Storage output and image or video inputs are covered by fakes only.",
     "tos_risk": "none"
   },
   "google-vision": {
@@ -430,8 +430,8 @@
     "tos_notes": "Anti-spam law (consent for marketing email) and Mailchimp's acceptable use policy."
   },
   "meeting-notes": {
-    "status": "beta",
-    "reason": "Local only; detected a meeting app on the microphone, recorded both tracks, auto-stopped and transcribed live with the downloaded whisper.cpp (PipeWire 1.6, Ubuntu); not yet used on a real call.",
+    "status": "stable",
+    "reason": "Local only; all seven operations run live on 2026-12-10 (PipeWire, Ubuntu): a stream named like a meeting app on the microphone was detected, both tracks were recorded, the recording stopped on its own when the app left and by hand, and played speech was transcribed correctly with the downloaded whisper.cpp. The meeting app was a stand-in, not a real call.",
     "tos_risk": "none"
   },
   "meta-ads": {
@@ -459,8 +459,8 @@
     "tos_notes": "Microsoft APIs Terms of Use: no spam, tenant consent."
   },
   "midtrans": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "status": "stable",
+    "reason": "Official API; run live in the sandbox on 2026-12-10: a Snap transaction, status, B2B status, cancel, expire and capture of a pre-authorized card, on test charges made with api_request. Refunds (need a settled transaction) and approve/deny (need a challenged one) are covered by fakes only; production not tested.",
     "tos_risk": "none"
   },
   "minimax-video": {
@@ -504,8 +504,8 @@
     "tos_risk": "none"
   },
   "ollama": {
-    "status": "beta",
-    "reason": "Local Ollama API; unit-tested with fakes, checked live only with no server running (network_error).",
+    "status": "stable",
+    "reason": "Local Ollama API; all eleven operations run live against Ollama 0.22.0 (CPU) on 2026-12-10 with qwen2.5:0.5b: version, pull, list, show, generate, chat, embed, running models, copy, delete and api_request.",
     "tos_risk": "none"
   },
   "onedrive": {
@@ -525,12 +525,12 @@
   },
   "openai-audio": {
     "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "reason": "Official API; reviewed and unit-tested with fakes. `list_models` ran live with a real key on 2026-12-10; speech was refused because the account has no credit (429 credit_balance_exhausted), so no audio operation has run live yet.",
     "tos_risk": "none"
   },
   "openai-images": {
     "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "reason": "Official API; reviewed and unit-tested with fakes. `list_models` ran live with a real key on 2026-12-10; no image was generated because the account has no credit.",
     "tos_risk": "none"
   },
   "paypal": {
@@ -559,8 +559,8 @@
     "tos_risk": "none"
   },
   "pptx-template": {
-    "status": "beta",
-    "reason": "Local only; unit-tested on generated decks and run end to end on a real monthly report deck during the build.",
+    "status": "stable",
+    "reason": "Local only; unit-tested on generated decks and run on a real monthly report deck during the build. Run end to end through graphrt 0.16.0 on 2026-12-10: `fill` wrote the store sales example deck (4 slides, a list, a table and a [QC] flag) as a valid .pptx, and `read` read the template back.",
     "tos_risk": "none"
   },
   "qdrant": {
@@ -626,8 +626,8 @@
     "tos_risk": "none"
   },
   "s3": {
-    "status": "beta",
-    "reason": "SigV4 matches the AWS test vectors and a live round trip against MinIO passed (PR #37); not tested on real AWS or R2.",
+    "status": "stable",
+    "reason": "SigV4 matches the AWS test vectors. All eight operations run live against real AWS S3 (ap-southeast-1) on 2026-12-10 in a temporary bucket: put from text and from a file, list, head, get as text and as a file, copy, a presigned URL that downloaded, and delete. A round trip against MinIO passed earlier (PR #37); R2 not tested.",
     "tos_risk": "none"
   },
   "salesforce": {
@@ -695,8 +695,8 @@
     "tos_notes": "Platform rules: TikTok unaudited apps post SELF_ONLY only and its posting guidelines apply; YouTube API terms and quota; Instagram content publishing limits and Meta Platform Terms. Private/draft and dry run by default, agents private only."
   },
   "sql-lint": {
-    "status": "beta",
-    "reason": "Local only; unit-tested against sqlglot and over the plugin protocol, and run end to end through graphrt on generated BigQuery SQL during the build.",
+    "status": "stable",
+    "reason": "Local only; unit-tested against sqlglot and over the plugin protocol. `check` and `compare` run end to end through graphrt on 2026-12-10 on invented BigQuery SQL (a query that passed, and one that raised the five expected findings), and on generated BigQuery SQL during the build.",
     "tos_risk": "none"
   },
   "sqlite": {
@@ -725,8 +725,8 @@
     "tos_risk": "none"
   },
   "supabase": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",
+    "status": "stable",
+    "reason": "Official API; the Data API run live on a real project on 2026-12-10 with a publishable key and a temporary table (insert, select with filters, upsert, update, delete, api_request), plus list_buckets. Storage objects, get_api_schema (needs a secret key) and call_function are covered by fakes only.",
     "tos_risk": "none"
   },
   "talenta": {
@@ -791,8 +791,8 @@
     "tos_risk": "none"
   },
   "ui-render": {
-    "status": "beta",
-    "reason": "Local only, no dependencies; unit-tested with graphrt-ui's shared fixtures and over the stdio protocol.",
+    "status": "stable",
+    "reason": "Local only, no dependencies; unit-tested with graphrt-ui's shared fixtures and over the stdio protocol. All five operations (stats, chart, table, adaptive card, diagram) run end to end through graphrt on 2026-12-10 and returned the expected `$ui` blocks; how a host draws them was not looked at in that run.",
     "tos_risk": "none"
   },
   "upwork": {
@@ -911,13 +911,13 @@
     "tos_risk": "none"
   },
   "text-compare": {
-    "status": "beta",
-    "reason": "Local and deterministic; reviewed and unit-tested with fixtures, not yet run on a client's real narrative.",
+    "status": "stable",
+    "reason": "Local and deterministic; `compare` and `render_report` run end to end through graphrt on 2026-12-10 on invented narratives (the one differing figure was found and reported). Not yet run on a client's real narrative.",
     "tos_risk": "none"
   },
   "pii-mask": {
-    "status": "beta",
-    "reason": "Local and deterministic; unit-tested with invented data and run end to end through graphrt with a scripted model, not yet used on a client's real data.",
+    "status": "stable",
+    "reason": "Local and deterministic; `mask`, `guard` and `unmask` run end to end through graphrt on 2026-12-10 on invented data: text and structured rows, a custom pattern, a guard that stopped unmasked input, and the mask, model, unmask example with a recorded model. Not yet used on a client's real data.",
     "tos_risk": "none"
   }
 }

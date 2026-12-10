@@ -1,6 +1,6 @@
 # sql-lint
 
-**Status:** beta · **ToS risk:** none. Local only; unit-tested against sqlglot and over the plugin protocol, and run end to end through graphrt on generated BigQuery SQL during the build. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; unit-tested against sqlglot and over the plugin protocol. `check` and `compare` run end to end through graphrt on 2026-12-10 on invented BigQuery SQL (a query that passed, and one that raised the five expected findings), and on generated BigQuery SQL during the build. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that **checks SQL before anyone runs it** and **compares two
@@ -117,9 +117,6 @@ Scoring a generated query against the analyst's query of a documentation page (i
 | `invalid_input` | `block` out of range, SQL longer than 500,000 characters, or a reference that does not parse |
 | `sql_check` | `on_fail: error` and the SQL has an issue of severity error |
 
-## Moving to stable
-`sql-lint` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `sql-lint-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -127,6 +124,7 @@ All notable changes to this plugin. Versions match the `sql-lint-v<version>` tag
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ### [0.1.0] - Unreleased
 
