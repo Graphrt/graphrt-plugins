@@ -7,7 +7,7 @@ import { piiOperations } from "./operations/pii-operations.mjs";
 
 export const pluginDefinition = {
   name: "pii-mask",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "Replace personal data (emails, phone numbers, NIK, NPWP, cards, bank accounts, person names, addresses and your own fields) with tokens before a model sees it, restore it afterwards, and stop a run when personal data is still in a model's input; all local, no model",
   minGraphrtVersion: "0.8.0",
   localOnly: true,

@@ -17,6 +17,19 @@ const NIK_PROVINCES = new Set([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 31, 32, 3
 const digitsOf = (text) => text.replace(/\D/g, "");
 
 /**
+ * Whether a card network can have issued a number of that length: the first digit is 2 to 6 (Mastercard 2 and 5,
+ * American Express, JCB and Diners 3, Visa 4, Discover, UnionPay and RuPay 6), and 15 digits belong to American
+ * Express only. Order and invoice numbers of 16 to 18 digits often start with 1, and one in ten passes the Luhn check.
+ *
+ * @param digits - Digits only (string)
+ * @returns Whether the number can be a card (boolean)
+ */
+function issuedByACardNetwork(digits) {
+  const first = digits.charCodeAt(0) - 48;
+  return digits.length === 15 ? first === 3 : first >= 2 && first <= 6;
+}
+
+/**
  * Luhn checksum, the check every payment card number passes.
  *
  * @param digits - Digits only (string)
@@ -134,7 +147,7 @@ const SCANNERS = {
   nik: (text) => [...matches(SIXTEEN, text)].filter((span) => nikShaped(text.slice(span.start, span.end))),
   card: (text) => [...matches(CARD, text)].filter((span) => {
     const digits = digitsOf(text.slice(span.start, span.end));
-    return digits.length >= 15 && digits.length <= 19 && luhnValid(digits);
+    return digits.length >= 15 && digits.length <= 19 && issuedByACardNetwork(digits) && luhnValid(digits);
   }),
   npwp: (text) => [
     ...matches(NPWP_FORMATTED, text),
