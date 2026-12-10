@@ -1,6 +1,6 @@
 # bigquery
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes. Reached BigQuery live on 2026-12-10 with a real access token, but the service account has no bigquery.jobs.create, so only a clean permission_denied was seen; no query has run on a real project yet. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for **Google BigQuery** (API v2). It lists datasets and

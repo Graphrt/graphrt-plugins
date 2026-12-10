@@ -1,6 +1,6 @@
 # ollama
 
-**Status:** beta · **ToS risk:** none. Local Ollama API; unit-tested with fakes, checked live only with no server running (network_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local Ollama API; all eleven operations run live against Ollama 0.22.0 (CPU) on 2026-12-10 with qwen2.5:0.5b: version, pull, list, show, generate, chat, embed, running models, copy, delete and api_request. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for a local [Ollama](https://ollama.com) server
@@ -97,9 +97,6 @@ npm test          # from the repo root
 `test/contract.test.mjs` runs the generated contract suite plus Ollama-specific cases. Live check on a machine
 without Ollama running: clean `network_error: connect ECONNREFUSED 127.0.0.1:11434`.
 
-## Moving to stable
-`ollama` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `ollama-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -107,6 +104,7 @@ All notable changes to this plugin. Versions match the `ollama-v<version>` tags 
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

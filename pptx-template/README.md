@@ -1,6 +1,6 @@
 # pptx-template
 
-**Status:** beta · **ToS risk:** none. Local only; unit-tested on generated decks and run end to end on a real monthly report deck during the build. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local only; unit-tested on generated decks and run on a real monthly report deck during the build. Run end to end through graphrt 0.16.0 on 2026-12-10: `fill` wrote the store sales example deck (4 slides, a list, a table and a [QC] flag) as a valid .pptx, and `read` read the template back. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that **fills a PowerPoint template (.pptx) with values**,
@@ -188,9 +188,6 @@ replaces the template. `read` is a tool too: it reads from the allowed folders a
 
 Problems inside the deck (a slide, box or value not found) are not errors: the deck is saved (or read) and they come
 back as flags.
-
-## Moving to stable
-`pptx-template` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
 
 ## Changelog
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and

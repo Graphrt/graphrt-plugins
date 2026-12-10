@@ -1,6 +1,6 @@
 # dynamodb
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; all nine operations run live against real AWS DynamoDB (ap-southeast-1) on 2026-12-10 on a temporary table: list, describe, put (also conditional), get, update, query, scan, batch get and delete. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for **Amazon DynamoDB**. It calls the DynamoDB JSON API
@@ -103,10 +103,8 @@ All notable changes to this plugin. Versions match the `dynamodb-v<version>` tag
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `list_tables`, `describe_table`, `get_item`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

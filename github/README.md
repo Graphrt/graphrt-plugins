@@ -1,6 +1,6 @@
 # github
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official API; run live with a real token on 2026-12-10: 16 read operations (user, repositories, contents, issues and their comments, pull requests and their files, releases, workflow runs, search, api_request), and an issue opened, commented on and closed. File commits, pull request writes, releases, re-runs and notifications are covered by fakes only. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [GitHub REST API](https://docs.github.com/en/rest)
@@ -186,10 +186,8 @@ All notable changes to this plugin. Versions match the `github-v<version>` tags 
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `get_authenticated_user`, `list_my_repos`, `list_org_repos`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Verified live on 2026-12-10 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

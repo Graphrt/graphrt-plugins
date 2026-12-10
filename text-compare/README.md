@@ -1,6 +1,6 @@
 # text-compare
 
-**Status:** beta · **ToS risk:** none. Local and deterministic; reviewed and unit-tested with fixtures, not yet run on a client's real narrative. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local and deterministic; `compare` and `render_report` run end to end through graphrt on 2026-12-10 on invented narratives (the one differing figure was found and reported). Not yet run on a client's real narrative. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that checks a written narrative against a reference text

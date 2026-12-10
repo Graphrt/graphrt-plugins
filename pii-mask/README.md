@@ -1,6 +1,6 @@
 # pii-mask
 
-**Status:** beta · **ToS risk:** none. Local and deterministic; unit-tested with invented data and run end to end through graphrt with a scripted model, not yet used on a client's real data. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Local and deterministic; `mask`, `guard` and `unmask` run end to end through graphrt on 2026-12-10 on invented data: text and structured rows, a custom pattern, a guard that stopped unmasked input, and the mask, model, unmask example with a recorded model. Not yet used on a client's real data. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that keeps personal data away from an AI model. Before the

@@ -1,6 +1,6 @@
 # anthropic
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes. Tried live on 2026-12-10 with a real key that is not scoped to a workspace: the API answers 400 until the request carries an `anthropic-workspace-id` header, which the plugin cannot send. Not verified until it runs with a workspace-scoped key (or can send that header). See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [Claude API](https://platform.claude.com/docs/en/api).
