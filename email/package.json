@@ -10,6 +10,6 @@
   },
   "dependencies": {
     "imapflow": "2.12.2",
-    "nodemailer": "10.6.1"
+    "nodemailer": "10.6.4"
   }
 }
