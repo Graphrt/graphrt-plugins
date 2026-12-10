@@ -52,6 +52,15 @@ test("a 16-digit number laid out like a NIK is a NIK, one that is not and passes
   assert.deepEqual(detect("3171015407900001"), [["NIK", "3171015407900001"]]);
 });
 
+test("an order number that passes the checksum is not a card; the networks' test numbers are", () => {
+  // Invented order numbers of 18 and 16 digits starting with 1, each passing the Luhn check.
+  assert.deepEqual(detect("order 100000000000000008 shipped"), []);
+  assert.deepEqual(detect("order 1000000000000008 shipped"), []);
+  for (const card of ["2223000048400011", "378282246310005", "3530111333300000", "6011111111111117"]) {
+    assert.deepEqual(detect(`card ${card}`), [["CARD", card]], card);
+  }
+});
+
 test("detect narrows the built-in detectors; allow keeps exact values", () => {
   const text = "a@contoh.test 081234567890";
   assert.deepEqual(detect(text, { detect: ["email"] }), [["EMAIL", "a@contoh.test"]]);
