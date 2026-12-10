@@ -11,6 +11,8 @@ import { textOperations } from "./operations/text-operations.mjs";
 export function createTextCompareDefinition() {
   return {
     name: "text-compare",
+    // Declared for the plugin sandbox: texts in, texts out. No network, no files, no other program.
+    sandbox: { exec: false },
     version: "0.1.0",
     description: "Compare a written narrative with a reference text, entry by entry, with no model (numbers both have, numbers only one has, rubric issues), and render a Markdown report of checks",
     localOnly: true,

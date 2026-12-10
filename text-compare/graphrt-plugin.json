@@ -2,6 +2,7 @@
   "name": "text-compare",
   "version": "0.1.0",
   "description": "Compare a written narrative with a reference text, entry by entry, with no model (numbers both have, numbers only one has, rubric issues), and render a Markdown report of checks",
+  "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -11,7 +12,8 @@
   "permissions": {
     "network": false,
     "secrets": false,
-    "env": []
+    "env": [],
+    "exec": false
   },
   "limits": {
     "timeout_ms": 30000,
