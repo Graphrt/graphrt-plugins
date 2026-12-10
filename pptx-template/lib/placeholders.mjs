@@ -5,7 +5,7 @@
  * starts in; list paragraphs and table rows are copies of the marked one.
  */
 import { cellText, rowCells, tableRows } from "./shapes.mjs";
-import { cloneAfter, firstChild, NS, paragraphsOf, removeElement, runsOf, runText, setParagraphText, setRunText } from "./xml.mjs";
+import { cloneAfter, firstChild, NS, paragraphsOf, removeElement, runsOf, runText, setParagraphText, setRunText, WRITTEN } from "./xml.mjs";
 import { formatLike } from "./number-format.mjs";
 import { REFERENCE_PATTERN } from "./values.mjs";
 
@@ -131,6 +131,7 @@ export function setCellText(cell, text) {
   const textBody = firstChild(cell, NS.a, "txBody");
   if (!textBody) return;
   const paragraphs = paragraphsOf(textBody);
+  WRITTEN.add(cell);
   setParagraphText(paragraphs[0], text);
   paragraphs.slice(1).forEach(removeElement);
 }

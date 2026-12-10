@@ -122,6 +122,12 @@ export function cloneAfter(element) {
 }
 
 /**
+ * The paragraphs and table cells a fill wrote, even with the text they already had: a value of this month that is the same as
+ * last month's (a control group of 2,600 customers both months) is this month's, and `report_unchanged` does not flag it.
+ */
+export const WRITTEN = new WeakSet();
+
+/**
  * Replaces the whole text of a paragraph, keeping the first run's formatting: line breaks and fields are
  * removed, the first run gets the text, the other runs go.
  *
@@ -129,6 +135,7 @@ export function cloneAfter(element) {
  * @param text - New text (string)
  */
 export function setParagraphText(paragraph, text) {
+  WRITTEN.add(paragraph);
   for (const child of childElements(paragraph, NS.a)) {
     if (child.localName === "br" || child.localName === "fld") removeElement(child);
   }

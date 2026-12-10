@@ -18,7 +18,7 @@ import { DEFAULT_QC_PREFIX } from "./template-map.mjs";
 import { excerpt, staleKind } from "./stale-text.mjs";
 import {
   bodyText, childElements, cloneAfter, fillSection, firstChild, labelPattern, NS, paragraphsOf, paragraphText,
-  removeElement, setBodyText, setParagraphText, setTextAfterLabel,
+  removeElement, setBodyText, setParagraphText, setTextAfterLabel, WRITTEN,
 } from "./xml.mjs";
 
 const OVERFLOW_RATIO = 1.25;
@@ -96,6 +96,8 @@ class DeckFiller {
       }
       for (const [element, text, where] of current) {
         if (before.get(element) !== text) continue;
+        // The fill wrote it, and the value is the same as last month's: it is this month's.
+        if (WRITTEN.has(element)) continue;
         const kind = staleKind(text);
         if (!kind) continue;
         found += 1;
