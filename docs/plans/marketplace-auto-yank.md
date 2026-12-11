@@ -210,7 +210,7 @@ holds an expired head keeps what it had.
 
 ## 9. What changes, and what the owner does on GitHub
 
-> The owner's steps for this path and for the version-only update are one list, in order: [owner-steps-automatic-paths.md](owner-steps-automatic-paths.md). It also records that the tag path to the signing key is closed (2026-12-08) and that **`1` of this path is not built yet** (the shadow runs; the opener is a later pull request). The list below is the design of what that pull request will need.
+> The owner's steps for this path and for the version-only update are one list, in order: [owner-steps-automatic-paths.md](owner-steps-automatic-paths.md). It also records that the tag path to the signing key is closed (2026-12-08). The opener is built (section 13); the list below is its design, and the one-page list is what you follow.
 
 **AWS: nothing.** The workflow and the check read the public API and the public blobs and verify the head with the committed public key. (The read-only
 OIDC role of the first version of this plan is not needed; if you want the workflow to read the bucket instead, a read-only role bound to the workflow
@@ -241,7 +241,7 @@ CODEOWNERS (decision 2) covers `marketplace-state.json`, `marketplace-yank.yml`,
 | D1, G9 | desktop, graphrt | disable and recover; CLI output and `--allow-malware` | After G7 and G8, in the same weeks |
 | **P4a** | graphrt-plugins | the auto file and its reading in the release code, the grammar, the static-catalog filter for community entries, `scripts/lib/auto-yank.mjs`, the check `auto-yank-verify`, `yank-suppressions.json`, tests | Touches release code (`marketplace-state.mjs`, `publish-plugins.mjs`): **goes through the required review**. No workflow that opens pull requests yet |
 | (owner) | GitHub | O-1 and the ruleset line of section 9 | After P4a is merged |
-| **P4b** | graphrt-plugins | `marketplace-yank.yml`, coverage and alerts, shadow mode (variable absent) | Opens nothing until `MARKETPLACE_AUTOYANK=1` |
+| **P4b** | graphrt-plugins | the opener in `marketplace-yank.yml` (section 13) | Opens nothing until `MARKETPLACE_AUTOYANK=1` and the App exists; coverage, alerts and shadow came with P4a |
 | later | marketplace, landing-page | stage 2 of section 11 | Not started |
 
 There is **no IAM change** in version 1, no change to the scanner, feeds, reconcile or the template of the marketplace, and no change to signing, the key or
@@ -330,3 +330,24 @@ age gate; limits as section 4; YARA out of version 1; the class is a prefix of t
 same check (the workflow runs on both events; test it with a throwaway pull request before the ruleset change, which is the owner's step); osv.dev's rate limits under
 the load of a real third-party inventory (the cold run above made 402 tarball downloads and a few hundred osv requests without a refusal); whether a published
 third-party version could have no blob (the coverage metric would show it); and the Desktop and CLI side beyond "no enable or disable switch".
+
+## 13. The opener (P4b), as built
+
+`scripts/lib/auto-yank-opener.mjs`, run by the job `open` of `marketplace-yank.yml` (environment `marketplace-yank`, `main` only) when `MARKETPLACE_AUTOYANK` is `1`.
+Without a token of the yank App the run is a shadow run, and that is not a failure.
+
+- **One pull request at a time** (section 3, step 5), on a branch `auto-yank/<hash>`, with at most 50 entries and 200 in 24 hours (section 4). When the count
+  cannot be read, nothing is opened.
+- **"Seen twice" needs the check to run again.** A pull request opened at 30 minutes of an advisory's age fails `auto-yank-verify` on its first run (the second
+  query is not possible yet). The opener then rebuilds the branch from `main`, 30 minutes after the opening at the earliest and at most every 30 minutes, which
+  starts the check again and also resolves a conflict.
+- **An open pull request only loses entries**: the check counts the second query from the creation of the pull request, so an entry that was not there then is
+  never added; it waits for the next one. With nothing left to yank the App closes it.
+- **A person's close is a cancel** (section 8): that version is not opened again for that advisory, and the alert says it is held. The App's own close is not one.
+- **Queued only when `auto-yank-verify` is a required check of `main`** (read from the branch rules); otherwise auto-merge would not wait for it. The pull
+  request is then opened, not queued, and the alert says so.
+- **Two corrections to P4a**, without which `1` could not work: `release.yml` now runs on a merge of `marketplace-auto-yanks.json` (it did not, so a merged yank
+  would have waited for the weekly run), and the test that required the shipped file to be empty now requires it to be well formed (it would have failed `ci-ok`
+  on every pull request of the App).
+- Tested on fixtures only (`scripts/test/auto-yank-opener.test.mjs`): no real plugin is yanked, and `gh` and `git` are fakes. **Not verified live**: the App's token
+  with `gh pr merge --auto` and the merge queue, until the App exists (owner steps 12 to 14).

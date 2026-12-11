@@ -26,18 +26,40 @@ test("auto-yank-verify runs the base's code: it checks out the base, never the p
   assert.ok(!/\$\{\{\s*github\.event\.(pull_request|merge_group)/.test(runBlocks), "github.event values are passed with env, not interpolated into a script");
 });
 
-test("the shadow workflow has no secret, no App, no AWS, opens no pull request, and gives the workflow's own token no more than issues", () => {
+const jobsOf = (text) => {
+  const from = text.indexOf("\n  open:\n");
+  return { head: text.slice(0, text.indexOf("\njobs:\n")), shadow: text.slice(text.indexOf("\njobs:\n"), from), open: text.slice(from) };
+};
+
+test("the shadow job has no secret, no App, no environment, and gives the workflow's own token no more than issues", () => {
   const text = read("marketplace-yank.yml");
-  assert.ok(!/secrets\./.test(text));
-  assert.ok(!/create-github-app-token|aws-actions|id-token/.test(text));
-  assert.ok(!/gh pr (create|merge)|pull-requests: write|contents: write/.test(text));
-  assert.match(text, /issues: write # the alert issue/);
-  assert.match(text, /cron: "\*\/10 \* \* \* \*"/);
-  assert.match(text, /pull_request:\n\s+paths:/, "the pull request run is limited to this path's own files");
-  assert.match(text, /if \[ "\$EVENT_NAME" = "pull_request" \]; then flags="--no-issue"/);
-  assert.match(text, /group: marketplace-yank\n\s+cancel-in-progress: false/);
+  const { head, shadow } = jobsOf(text);
+  assert.ok(!/secrets\.|create-github-app-token|aws-actions|id-token|environment:|gh pr (create|merge)|pull-requests: write|contents: write/.test(shadow));
+  assert.match(shadow, /if: vars\.MARKETPLACE_AUTOYANK != '1' \|\| github\.event_name == 'pull_request' \|\| github\.ref != 'refs\/heads\/main'/);
+  assert.match(shadow, /issues: write # the alert issue/);
+  assert.match(shadow, /if \[ "\$EVENT_NAME" = "pull_request" \]; then flags="--no-issue"/);
+  assert.match(head, /cron: "\*\/10 \* \* \* \*"/);
+  assert.match(head, /pull_request:\n\s+paths:/, "the pull request run is limited to this path's own files");
+  assert.match(head, /group: marketplace-yank\n\s+cancel-in-progress: false/);
   const pinned = [...text.matchAll(/uses: ([^\s@]+)@([^\s]+)/g)];
-  assert.ok(pinned.length >= 4 && pinned.every(([, , ref]) => /^[0-9a-f]{40}$/.test(ref)), "every action is pinned to a commit");
+  assert.ok(pinned.length >= 9 && pinned.every(([, , ref]) => /^[0-9a-f]{40}$/.test(ref)), "every action is pinned to a commit");
+});
+
+test("the open job runs only when switched on, on main, never for a pull request, in the narrow environment, with an App token of three permissions", () => {
+  const { open } = jobsOf(read("marketplace-yank.yml"));
+  assert.match(open, /if: vars\.MARKETPLACE_AUTOYANK == '1' && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(open, /environment: marketplace-yank\n/);
+  assert.match(open, /persist-credentials: false/);
+  assert.match(open, /if: vars\.YANK_APP_CLIENT_ID != '' && env\.HAS_YANK_KEY == 'true'/, "without the App the step is skipped, not failed");
+  assert.match(open, /repositories: graphrt-plugins\n\s+permission-contents: write\n\s+permission-pull-requests: write\n\s+permission-issues: write\n\n/);
+  assert.ok(!/aws-actions|id-token|catalog-release|SIGNING/.test(open));
+  assert.deepEqual([...new Set([...open.matchAll(/secrets\.([A-Z_]+)/g)].map((match) => match[1]))], ["YANK_APP_PRIVATE_KEY"]);
+});
+
+test("a merged automatic yank re-signs the head: the release is triggered by the file and plans a release for it", () => {
+  const text = read("release.yml");
+  assert.match(text, /paths:\n(?:\s+- "[^\n]+\n)*?\s+- "marketplace-auto-yanks\.json"\n/);
+  assert.match(text, /git diff --quiet "\$BEFORE_SHA" HEAD -- marketplace-state\.json marketplace-auto-yanks\.json community-auto-updates\.json/);
 });
 
 test("the pull request that introduces the check is not failed by a script the base does not have yet, and nothing else is let through that way", () => {
