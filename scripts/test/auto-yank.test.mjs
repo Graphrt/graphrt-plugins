@@ -473,6 +473,45 @@ test("a byte order mark is dropped, and entries that cannot be read are reported
   });
 });
 
+test("a package version longer than a reason can name is a coverage gap of that version, and the rest of the run goes on", async () => {
+  await withDirectory(async (directory) => {
+    const long = `1.0.0-${"a".repeat(59)}`;
+    assert.equal(long.length, 65);
+    assert.deepEqual(packagesOfTarball(tarballWith("acme", [`bad-pkg@${long}`, `edge@${long.slice(0, 64)}`])).packages, [`edge@${long.slice(0, 64)}`]);
+    const fake = fakeMarketplace({
+      plugins: {
+        "acme-crm": { versions: { "1.0.0": { source: "community", packages: [`bad-pkg@${long}`] } } },
+        "beta-tool": { versions: { "1.0.0": { source: "community", packages: ["bad-pkg@1.0.0"] } } },
+      },
+      advisories: { "MAL-2026-1": { published: MINUTES(300), affected: [{ name: "bad-pkg" }] } },
+      osvMatches: { [`bad-pkg@${long}`]: ["MAL-2026-1"], "bad-pkg@1.0.0": ["MAL-2026-1"] },
+    });
+    const ctx = contextFor(directory, fake);
+    const scanned = await scanHead(ctx, await readHead(ctx), { official });
+    assert.deepEqual(scanned.candidates.map((item) => item.plugin), ["beta-tool"]);
+    assert.deepEqual(scanned.inventory.unchecked.map((item) => item.key), ["acme-crm@1.0.0"]);
+  });
+});
+
+test("a version whose reason cannot be built (an advisory id out of shape, a cached package list from before) is unchecked, not the end of the run", async () => {
+  await withDirectory(async (directory) => {
+    const id = `MAL-2026-${"9".repeat(60)}`;
+    const fake = fakeMarketplace({
+      plugins: {
+        "acme-crm": { versions: { "1.0.0": { source: "community", packages: ["odd-pkg@1.0.0"] } } },
+        "beta-tool": { versions: { "1.0.0": { source: "community", packages: ["bad-pkg@1.0.0"] } } },
+      },
+      advisories: { [id]: { published: MINUTES(300), affected: [{ name: "odd-pkg" }] }, "MAL-2026-1": { published: MINUTES(300), affected: [{ name: "bad-pkg" }] } },
+      osvMatches: { "odd-pkg@1.0.0": [id], "bad-pkg@1.0.0": ["MAL-2026-1"] },
+    });
+    const ctx = contextFor(directory, fake);
+    const scanned = await scanHead(ctx, await readHead(ctx), { official });
+    assert.deepEqual(scanned.candidates.map((item) => item.plugin), ["beta-tool"]);
+    assert.deepEqual(scanned.inventory.unchecked.map((item) => item.key), ["acme-crm@1.0.0"]);
+    assert.equal(scanned.inventory.thirdParty.checked, 1);
+  });
+});
+
 test("the questions to osv.dev follow the distinct packages, and a package found clean a moment ago is not asked about again", async () => {
   await withDirectory(async (directory) => {
     const many = { "acme-one": { versions: { "1.0.0": { source: "community", packages: ["zod@3.0.0", "left@1.0.0"] }, "1.1.0": { source: "community", packages: ["zod@3.0.0", "left@1.0.0"] } } }, "acme-two": { versions: { "1.0.0": { source: "community", packages: ["zod@3.0.0", "right@2.0.0"] } } } };

@@ -341,7 +341,7 @@ Without a token of the yank App the run is a shadow run, and that is not a failu
 - **"Seen twice" needs the check to run again.** A pull request opened at 30 minutes of an advisory's age fails `auto-yank-verify` on its first run (the second
   query is not possible yet). The opener then rebuilds the branch from `main`, 30 minutes after the opening at the earliest and at most every 30 minutes, which
   starts the check again and also resolves a conflict.
-- **An open pull request only loses entries**: the check counts the second query from the creation of the pull request, so an entry that was not there then is
+- **An open pull request only loses entries**, as soon as one is no candidate any more (also while its check is green, or it would hold the one slot): the check counts the second query from the creation of the pull request, so an entry that was not there then is
   never added; it waits for the next one. With nothing left to yank the App closes it.
 - **A person's close is a cancel** (section 8): that version is not opened again for that advisory, and the alert says it is held. The App's own close is not one.
 - **Queued only when `auto-yank-verify` is a required check of `main`** (read from the branch rules); otherwise auto-merge would not wait for it. The pull

@@ -5,7 +5,8 @@
  * those apart, as alerts).
  *
  * - **One pull request at a time.** While one is open nothing new is opened; what is found meanwhile is a candidate again at the next run.
- * - **An open one is rebuilt** from `main` when its check failed or it conflicts, with only the entries it already has that are still candidates:
+ * - **An open one is rebuilt** from `main` when one of its entries is no candidate any more (whatever its check says: the merge queue would refuse
+ *   it and it would hold the one slot), when its check failed or when it conflicts, with only the entries it already has that are still candidates:
  *   the check counts "seen twice" from the creation of the pull request, so an entry is never added to an open one. With none left it is closed.
  * - **A pull request a person closed is a cancel**: the same entry for the same advisory is not opened again.
  * - It is queued for merge only when `auto-yank-verify` is a required check of `main`: without that, auto-merge would not wait for the check.
@@ -176,11 +177,11 @@ function tendPullRequest(pull, context) {
   }
   const run = latestCheckRun(ghRead, repository, pull.headRefOid);
   if (run?.status === "completed" && run.conclusion !== "success") notes.push(`${CHECK_NAME} failed on ${pull.url}`);
-  if (pull.mergeable === "CONFLICTING" || shouldRunCheckAgain(run, pull.createdAt, now.getTime())) {
+  if (kept.length < entries.length || pull.mergeable === "CONFLICTING" || shouldRunCheckAgain(run, pull.createdAt, now.getTime())) {
     const { title, body } = renderPullRequest(kept);
     if (!pushBranch({ branch: pull.headRefName, entries: kept, root, git, title })) return;
     gh(["pr", "edit", pull.url, "--title", title, "--body", body]);
-    actions.push(`rebuilt ${pull.url} from main with ${kept.length} entries, so that the check runs again`);
+    actions.push(`rebuilt ${pull.url} from main with ${kept.length} entries`);
     queue({ url: pull.url, required, gh, notes, log });
     return;
   }

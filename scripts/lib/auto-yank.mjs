@@ -30,6 +30,8 @@ const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const QUERY_CHUNK = 500;
 const NPM_NAME = /^(?:@[a-z0-9._~-]{1,100}\/)?[a-z0-9._~-]{1,100}$/i;
 const NPM_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+/** The longest version a yank reason can name (PACKAGE_SPEC of auto-yanks.mjs). */
+const MAX_NPM_VERSION_LENGTH = 64;
 const SHA256 = /^[0-9a-f]{64}$/;
 const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -127,8 +129,8 @@ const parseJson = (buffer) => JSON.parse(buffer.toString("utf8").replace(/^\uFEF
  * The `name@version` of every npm package a tarball ships: from the `package.json` of each directory under `node_modules/` (what is
  * installed) and from the `package-lock.json` entries that `npm ci --omit=dev` installs, the union of both. A lock entry that is
  * `dev`, `optional`, `peer` or a link is not counted as installed: it is installed only if its directory is in the tarball, and then
- * the installed tree has it. A name or version that is not of npm's shape, or a file that is not JSON, is not asked about and is counted in
- * `skipped`, which the caller reports as "could not be checked" (a package that hides in a file that cannot be read must not look checked).
+ * the installed tree has it. A name or version that is not of npm's shape (or a version too long for a reason), or a file that is not JSON, is not
+ * asked about and is counted in `skipped`, which the caller reports as "could not be checked" (a package that hides in a file that cannot be read must not look checked).
  *
  * @returns `{packages: string[], skipped: number}` (object)
  */
@@ -137,7 +139,7 @@ export function packagesOfTarball(bytes) {
   const found = new Set();
   let skipped = 0;
   const add = (name, version) => {
-    if (typeof name === "string" && typeof version === "string" && NPM_NAME.test(name) && NPM_VERSION.test(version)) found.add(`${name}@${version}`);
+    if (typeof name === "string" && typeof version === "string" && NPM_NAME.test(name) && version.length <= MAX_NPM_VERSION_LENGTH && NPM_VERSION.test(version)) found.add(`${name}@${version}`);
     else skipped += 1;
   };
   for (const entry of entries) {
@@ -391,7 +393,14 @@ export async function scanHead(ctx, head, { suppressions = [], alreadyYanked = n
   }
   for (const item of listed) {
     const bucket = item.isOfficial ? inventory.official : inventory.thirdParty;
-    const result = judgeVersion(item, advisories, { name: item.name, suppressions, opening: true, now: ctx.now });
+    let result;
+    try {
+      result = judgeVersion(item, advisories, { name: item.name, suppressions, opening: true, now: ctx.now });
+    } catch (error) {
+      // What one version holds (published by anyone) never ends the run: that version is a gap, the others are judged.
+      inventory.unchecked.push({ key: item.key, origin: item.isOfficial ? "official" : "third-party", why: error.message.slice(0, 200) });
+      continue;
+    }
     if (item.skipped > 0) inventory.unchecked.push({ key: item.key, origin: item.isOfficial ? "official" : "third-party", why: `${item.skipped} entries of the tarball could not be read, so a package could be hidden in them` });
     else bucket.checked += 1;
     if (result.state === "waiting") log(`${item.key}: an advisory is too young to yank on (${result.evidence.map((entry) => entry.id).join(", ")})`);
