@@ -83,7 +83,16 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 
 ## The steps
 
-**1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Step 5 switches it on.
+**1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Step 5 switches it on. **Two things do not wait for step 5: do them
+right after the opener is merged, App or no App.**
+1. **Make `auto-yank-verify` a required check of `main`**: Settings, Rules, the ruleset of `main`, Require status checks, add `auto-yank-verify` with the source
+   **GitHub Actions**, next to `ci-ok`. Until then anyone with write access can merge an entry into `marketplace-auto-yanks.json` that nothing recomputed, and
+   a merged entry re-signs the head at once. Check that this prints `ci-ok 15368` and `auto-yank-verify 15368` (15368 is GitHub Actions):
+   `gh api repos/Graphrt/graphrt-plugins/rules/branches/main --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[] | "\(.context) \(.integration_id)"'`.
+2. **Try the merge queue without yanking anything**: open a pull request that changes only the text of `$comment` in `marketplace-auto-yanks.json` (the check
+   passes it: no entry is added or removed) and queue it together with a pull request of another file. Both must merge. This answers the open question of the
+   plan (section 12) about a queue group. If the other pull request is refused by `auto-yank-verify`, remove the required check again and report it. The merge
+   re-signs the head, with the same content.
 
 **2. Version-only update, `shadow`** (reads only, writes a job summary, opens nothing):
 1. **AWS, the read-only role: done** (role L1, a change of the landing-page repository, `Graphrt/graphrt-landing-page` PR 74, live). To check it:
@@ -147,14 +156,10 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 9. Create the label for the alert: `gh label create auto-yank-alert -R Graphrt/graphrt-plugins --description "The automatic yank found something to look at" --color B60205`
    (the shadow run creates it itself when it first raises an alert; "already exists" is fine).
 10. Allow auto-merge for the repository (it is on today). Check: `gh api repos/Graphrt/graphrt-plugins --jq .allow_auto_merge` prints `true`.
-11. In the ruleset of `main`, add **`auto-yank-verify`** to the required status checks, next to `ci-ok`. **Do not add the App to the bypass list**; keep the merge
-    queue and the code owner review as they are. Check:
-    `gh api repos/Graphrt/graphrt-plugins/rules/branches/main --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'`
-    prints `ci-ok` and `auto-yank-verify`. Without this the opener opens its pull request and **does not queue it**, and says so in the alert.
-12. **Try the merge queue without yanking anything**: open a pull request that changes only the text of `$comment` in `marketplace-auto-yanks.json` (the check
-    passes it: no entry is added or removed) and queue it together with a pull request of another file. Both must merge. This answers the open question of the
-    plan (section 12) about a queue group; if the other pull request is refused by `auto-yank-verify`, stop here and report it. The merge re-signs the head, with
-    the same content.
+11. Check that `auto-yank-verify` is still a required check (step 1 above, the same command) and that **the App is not on the bypass list** of the ruleset; keep
+    the merge queue and the code owner review as they are. Without the required check the opener opens its pull request and **does not queue it**, and says so in
+    the alert.
+12. Check that the trial of the merge queue (step 1 above) passed.
 13. **Set the variable, last**: `gh variable set MARKETPLACE_AUTOYANK -R Graphrt/graphrt-plugins --body 1` (a repository variable, not one of the environment).
 14. Run it once: `gh workflow run marketplace-yank.yml -R Graphrt/graphrt-plugins`. The job **Automatic yank (on)** runs, the job (shadow) is skipped, and with no
     candidate it is green. The first time it opens a pull request, check that `gh pr view <number> --json author --jq .author.login` prints `app/graphrt-plugins-yank`.
@@ -165,7 +170,18 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
   close it too.**
 - **Cancel one yank:** close its pull request. The same version is not opened again for the same advisory, and every run says so in the alert (red) until you
   either reopen it, or add the suppression to `yank-suppressions.json` in a reviewed pull request.
-- **Un-yank** is always a person: a reviewed pull request that removes the line from `marketplace-auto-yanks.json` and adds the suppression. No bot removes anything.
+- **A suppression is for one advisory**: `{"plugin": "<name>", "version": "<version>", "advisory": "MAL-..."}`. A reason with `(+N more)` stands for several, so add
+  **one line for each of them**, or the version is yanked again for the next one. The reason names only the first: the ids are in `candidates[].evidence` of the
+  artifact `auto-yank-candidates` of the run that found it (kept 14 days), or ask osv.dev for the packages the plugin ships.
+- **Un-yank** is always a person: one pull request that removes the line from `marketplace-auto-yanks.json` and adds those suppressions, and changes nothing else.
+  No bot removes anything. `auto-yank-verify` accepts it only with:
+  - an approval, of the pull request's **current head**, by an **admin** who is not its author. The only admin is `bima-catalystlabs`, so **another account opens
+    the pull request** and `bima-catalystlabs` approves it. (A `maintain` role does not count: the API the check reads reports it as `write`.) A new push
+    dismisses the approval;
+  - **a re-run of the check after the approval**, by hand, because a review does not start it:
+    `gh run rerun "$(gh run list -R Graphrt/graphrt-plugins --workflow auto-yank-verify.yml --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')" -R Graphrt/graphrt-plugins`.
+  A known limit: a version that already has a suppression on `main` (it was un-yanked once, then yanked for another advisory) cannot be un-yanked this way; the
+  check refuses the removal. Report it if it happens.
 - **A first-party plugin** is never yanked by this path: the alert names it and you decide (a reviewed pull request to `marketplace-state.json`).
 - **The alert** is one issue labelled `auto-yank-alert` that mentions you, and a red run. It says when a pull request is over an hour old, when its check failed,
   when it could not be queued, when 25 or more yanks happened in 24 hours, and when the App is configured but gives no token. It is not a pager.
@@ -175,7 +191,9 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 Two. One App would be one key and one installation to keep, and nothing else. With two: (a) a stolen key reaches one path, each guarded by its own required
 check, and revoking one leaves the other working; (b) the limits are counted from the pull requests by the App's author name, so with one App the counts of
 the two paths would mix; (c) the paths are decided and switched on at different times. The cost is a second App and its two secrets, made once. Neither App is
-a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can reach the signing key or put an unverified release into the catalog.
+a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can reach the signing key. **What stays:** a key with Contents and Pull requests write can open a pull request on any path
+that CODEOWNERS does not own, the plugin folders included, and merge it once the required checks pass; what is merged there is released. Keep the key only in its
+environment, and revoke it at the first doubt.
 
 ## The order, in one line
 

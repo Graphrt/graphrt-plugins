@@ -238,6 +238,27 @@ test("a pull request with nothing left to yank is closed by the App, and that is
   });
 });
 
+test("an entry that is no candidate any more leaves the open pull request even while its check is green, and the others stay", async () => {
+  await withWorld({}, async (w) => {
+    const extraPlugins = { "beta-tool": { versions: { "1.0.0": { source: "community", packages: ["other-bad@1.0.0"] } } } };
+    const both = (second) => fakeMarketplace({
+      plugins: { "acme-crm": { versions: { "1.0.0": { source: "community", packages: ["bad-pkg@1.0.0"] } } }, ...extraPlugins },
+      advisories: { "MAL-2026-1": { published: MINUTES(300), affected: [{ name: "bad-pkg" }] }, "MAL-2026-2": { published: MINUTES(300), affected: [{ name: "other-bad" }], ...second } },
+      osvMatches: { "bad-pkg@1.0.0": ["MAL-2026-1"], "other-bad@1.0.0": ["MAL-2026-2"] },
+    });
+    await w.go({ fake: both({}) });
+    assert.deepEqual(Object.keys(w.fileOf(w.pulls[0]).plugins), ["acme-crm", "beta-tool"]);
+    w.state.checkRuns = [{ status: "completed", conclusion: "success", started_at: NOW.toISOString(), completed_at: later(3).toISOString() }];
+    const withdrawn = both({ withdrawn: MINUTES(1) });
+    await w.go({ at: later(40), fake: withdrawn });
+    assert.deepEqual(Object.keys(w.fileOf(w.pulls[0]).plugins), ["acme-crm"]);
+    assert.equal(w.pulls[0].state, "OPEN");
+    assert.equal(w.pulls[0].queued, true);
+    await w.go({ at: later(50), fake: withdrawn });
+    assert.equal(w.state.commits, 2, "rebuilt once, not at every run");
+  });
+});
+
 test("a source that does not answer changes nothing about an open pull request", async () => {
   await withWorld({}, async (w) => {
     await w.go();
