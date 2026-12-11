@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUTO_YANKS_PATH, SUPPRESSIONS_FILE_NAME } from "../lib/auto-yanks.mjs";
+import { AUTO_YANKS_PATH, SUPPRESSIONS_FILE_NAME, checkAutoYanks } from "../lib/auto-yanks.mjs";
+import { listFirstPartyPlugins } from "../lib/first-party-scan.mjs";
 import { renderHead } from "../lib/marketplace.mjs";
 import { applyMarketplaceState, findStateShapeProblems, namesMovedByState, readMarketplaceState, withholdMalwareFromCommunity, withholdYankedFromStaticCatalog } from "../lib/marketplace-state.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
@@ -30,27 +31,34 @@ function withFiles(state, auto, action) {
   }
 }
 
-test("the file the repository ships is empty, so the release behaves as before: the state, the head and the catalog filters are the same bytes", () => {
+test("the file the repository ships is well formed: every entry in it is one the release reads", () => {
+  // Not "empty": the automatic path adds to it, and its pull request has to pass this test.
   const shipped = JSON.parse(readFileSync(AUTO_YANKS_PATH, "utf8"));
-  assert.deepEqual(shipped.plugins, {});
   assert.equal(shipped.schema, 1);
-  assert.deepEqual(JSON.parse(readFileSync(join(REPO_ROOT, SUPPRESSIONS_FILE_NAME), "utf8")).suppressions, []);
-  const merged = readMarketplaceState();
-  const withoutAuto = readMarketplaceState(join(REPO_ROOT, "marketplace-state.json"), null);
-  assert.deepEqual(merged, withoutAuto);
-  assert.equal(merged.autoYanked, undefined, "the state object does not even gain a key");
-  assert.equal(JSON.stringify(merged), JSON.stringify(withoutAuto));
-  // A head that pins what the repository's own state names, as the real one does.
-  const published = head(Object.fromEntries(Object.entries(merged.plugins).map(([name, state]) => [name, entry([...Object.keys(state.yanked ?? {}), "99.0.0"], "99.0.0")])));
-  const bytesOf = (state) => renderHead(applyMarketplaceState(published, state)).bytes;
-  assert.ok(bytesOf(merged).length > 1000);
-  assert.equal(Buffer.compare(bytesOf(merged), bytesOf(withoutAuto)), 0, "the head is the same bytes");
-  assert.deepEqual(namesMovedByState(merged), namesMovedByState(withoutAuto));
-  const entries = [{ catalogEntry: { name: "todoist", version: "0.2.1-beta.1", source: "official" } }, { catalogEntry: { name: "acme-crm", version: "1.0.0", source: "community" } }];
-  assert.deepEqual(withholdYankedFromStaticCatalog(entries, merged, "community"), withholdYankedFromStaticCatalog(entries, withoutAuto, "community"));
-  const communityListed = withholdMalwareFromCommunity([entries[1]], merged);
-  assert.deepEqual(communityListed, { kept: [entries[1]], withheld: [] });
-  assert.equal(communityListed.kept[0], entries[1], "the same objects: nothing is copied");
+  assert.deepEqual(checkAutoYanks(shipped, { officialNames: new Set(listFirstPartyPlugins(REPO_ROOT)) }).ignored, []);
+  assert.ok(Array.isArray(JSON.parse(readFileSync(join(REPO_ROOT, SUPPRESSIONS_FILE_NAME), "utf8")).suppressions));
+});
+
+test("with an empty file the release behaves as before: the state, the head and the catalog filters are the same bytes", () => {
+  withFiles({ plugins: {} }, { schema: 1, plugins: {} }, ({ auto }) => {
+    const humanState = join(REPO_ROOT, "marketplace-state.json");
+    const merged = readMarketplaceState(humanState, auto);
+    const withoutAuto = readMarketplaceState(humanState, null);
+    assert.deepEqual(merged, withoutAuto);
+    assert.equal(merged.autoYanked, undefined, "the state object does not even gain a key");
+    assert.equal(JSON.stringify(merged), JSON.stringify(withoutAuto));
+    // A head that pins what the repository's own state names, as the real one does.
+    const published = head(Object.fromEntries(Object.entries(merged.plugins).map(([name, state]) => [name, entry([...Object.keys(state.yanked ?? {}), "99.0.0"], "99.0.0")])));
+    const bytesOf = (state) => renderHead(applyMarketplaceState(published, state)).bytes;
+    assert.ok(bytesOf(merged).length > 1000);
+    assert.equal(Buffer.compare(bytesOf(merged), bytesOf(withoutAuto)), 0, "the head is the same bytes");
+    assert.deepEqual(namesMovedByState(merged), namesMovedByState(withoutAuto));
+    const entries = [{ catalogEntry: { name: "todoist", version: "0.2.1-beta.1", source: "official" } }, { catalogEntry: { name: "acme-crm", version: "1.0.0", source: "community" } }];
+    assert.deepEqual(withholdYankedFromStaticCatalog(entries, merged, "community"), withholdYankedFromStaticCatalog(entries, withoutAuto, "community"));
+    const communityListed = withholdMalwareFromCommunity([entries[1]], merged);
+    assert.deepEqual(communityListed, { kept: [entries[1]], withheld: [] });
+    assert.equal(communityListed.kept[0], entries[1], "the same objects: nothing is copied");
+  });
 });
 
 test("an automatic yank is merged into the yanks, and a person's reason for the same version wins", () => {

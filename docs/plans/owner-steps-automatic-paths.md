@@ -8,11 +8,11 @@ except what is marked.
 
 | | Version-only update (`MARKETPLACE_AUTOUPDATE`) | Malware yank (`MARKETPLACE_AUTOYANK`) |
 |---|---|---|
-| Built | the reader, the check, the opener, the rehearsal (PR 210 to 213); the role L1 is live (landing-page PR 74) | the reader, the check `auto-yank-verify`, the shadow report (PR 204) |
+| Built | the reader, the check, the opener, the rehearsal (PR 210 to 213); the role L1 is live (landing-page PR 74) | the reader, the check `auto-yank-verify`, the shadow report (PR 204), the opener (P4b) |
 | Today | **`shadow` since 2026-12-09** (role, environment and variable are in place; the first run, 48235493924 at 05:22 UTC, succeeded and found 0 submissions) | **shadow** (variable unset): it reads public data every 10 minutes and writes a summary and an alert issue |
-| Needs an App | only for `1` | only for `1`, **and `1` is not built yet** (the opener of the yank path is a later pull request; `1` behaves as shadow) |
+| Needs an App | only for `1` | only for `1`; with `1` and no App it stays shadow, without failing |
 | Needs AWS | a read-only role, for `shadow` and `1` | nothing |
-| Environment | `marketplace-auto-update` | none (it reads public data) |
+| Environment | `marketplace-auto-update` | `marketplace-yank`, only for `1` |
 
 ## What stays from the review of the tag path
 
@@ -83,7 +83,7 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 
 ## The steps
 
-**1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Nothing else is needed for it until its opener exists.
+**1. Now (nothing to create):** `MARKETPLACE_AUTOYANK` stays unset (the yank shadow runs). Step 5 switches it on.
 
 **2. Version-only update, `shadow`** (reads only, writes a job summary, opens nothing):
 1. **AWS, the read-only role: done** (role L1, a change of the landing-page repository, `Graphrt/graphrt-landing-page` PR 74, live). To check it:
@@ -127,10 +127,48 @@ have lost a plugin or skill that the signed catalog lists). The run is **red** o
 5. **Set `MARKETPLACE_AUTOUPDATE` to `1`, last** (after the environment, the secrets and the App exist; see the note on the environment in step 2). If the opener cannot queue a pull request, or one does not merge in 72 hours, the run is red, an
    `auto-update-alert` issue names you, the opener closes its pull request and the submission goes to the review queue of people.
 
-**5. Malware yank, `1`** (**later, when its opener exists**; this is the list that will apply, not something to do now): the GitHub App
-`graphrt-plugins-yank` with the same permissions as above (Contents, Pull requests, Issues read and write, nothing else); the environment `marketplace-yank`
-(`main` only, no reviewers, no signing key, no AWS) with the variable `YANK_APP_CLIENT_ID` and the secret `YANK_APP_PRIVATE_KEY`; allow auto-merge;
-`auto-yank-verify` as a required check, the App not a bypass actor; the labels `auto-yank` and `auto-yank-alert`; then `MARKETPLACE_AUTOYANK=1`.
+**5. Malware yank, `1`** (after the shadow has run long enough: the plan recommends 2 to 4 weeks with no candidate a person would not have yanked, and
+100 percent coverage). One step at a time, in this order:
+
+1. **Create the GitHub App `graphrt-plugins-yank`**, with exactly that name (the code recognises its pull requests by the login `app/graphrt-plugins-yank`,
+   counts the daily limit and finds a cancelled one by it; the name is a global slug that anyone can register while nobody has). Organisation Graphrt, Settings,
+   Developer settings, GitHub Apps, New GitHub App. Homepage: this repository. Webhook: **off**. Installable **only on this account**.
+2. In the same form, repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Issues: Read and write**, Metadata: Read.
+   **Everything else No access** (no Actions, Workflows, Administration, Secrets, Environments, Checks). No organisation permissions, no events.
+3. Install the App on **`Graphrt/graphrt-plugins` only**.
+4. Generate a private key and keep the file until step 7.
+5. **Create the environment `marketplace-yank`**: Settings, Environments, New environment. Deployment branches: **Selected branches, `main` only** (no tags),
+   no reviewers. It is not `catalog-release` and holds no signing key and no AWS role. Check that this prints `main` and nothing else:
+   `gh api repos/Graphrt/graphrt-plugins/environments/marketplace-yank/deployment-branch-policies --jq '.branch_policies[].name'`.
+   **The environment comes before the variable, always**: a job that names an environment that does not exist creates it without a branch rule.
+6. In that environment add the **variable** `YANK_APP_CLIENT_ID` (the App's client id).
+7. In that environment add the **secret** `YANK_APP_PRIVATE_KEY` (the whole content of the key file), then delete the file.
+8. Create the label for the pull requests: `gh label create auto-yank -R Graphrt/graphrt-plugins --description "An automatic malware yank" --color B60205`.
+9. Create the label for the alert: `gh label create auto-yank-alert -R Graphrt/graphrt-plugins --description "The automatic yank found something to look at" --color B60205`
+   (the shadow run creates it itself when it first raises an alert; "already exists" is fine).
+10. Allow auto-merge for the repository (it is on today). Check: `gh api repos/Graphrt/graphrt-plugins --jq .allow_auto_merge` prints `true`.
+11. In the ruleset of `main`, add **`auto-yank-verify`** to the required status checks, next to `ci-ok`. **Do not add the App to the bypass list**; keep the merge
+    queue and the code owner review as they are. Check:
+    `gh api repos/Graphrt/graphrt-plugins/rules/branches/main --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'`
+    prints `ci-ok` and `auto-yank-verify`. Without this the opener opens its pull request and **does not queue it**, and says so in the alert.
+12. **Try the merge queue without yanking anything**: open a pull request that changes only the text of `$comment` in `marketplace-auto-yanks.json` (the check
+    passes it: no entry is added or removed) and queue it together with a pull request of another file. Both must merge. This answers the open question of the
+    plan (section 12) about a queue group; if the other pull request is refused by `auto-yank-verify`, stop here and report it. The merge re-signs the head, with
+    the same content.
+13. **Set the variable, last**: `gh variable set MARKETPLACE_AUTOYANK -R Graphrt/graphrt-plugins --body 1` (a repository variable, not one of the environment).
+14. Run it once: `gh workflow run marketplace-yank.yml -R Graphrt/graphrt-plugins`. The job **Automatic yank (on)** runs, the job (shadow) is skipped, and with no
+    candidate it is green. The first time it opens a pull request, check that `gh pr view <number> --json author --jq .author.login` prints `app/graphrt-plugins-yank`.
+
+**After it is on:**
+
+- **Pause:** `gh variable set MARKETPLACE_AUTOYANK -R Graphrt/graphrt-plugins --body 0`. Nothing new is opened. **A pull request that is already open can still merge:
+  close it too.**
+- **Cancel one yank:** close its pull request. The same version is not opened again for the same advisory, and every run says so in the alert (red) until you
+  either reopen it, or add the suppression to `yank-suppressions.json` in a reviewed pull request.
+- **Un-yank** is always a person: a reviewed pull request that removes the line from `marketplace-auto-yanks.json` and adds the suppression. No bot removes anything.
+- **A first-party plugin** is never yanked by this path: the alert names it and you decide (a reviewed pull request to `marketplace-state.json`).
+- **The alert** is one issue labelled `auto-yank-alert` that mentions you, and a red run. It says when a pull request is over an hour old, when its check failed,
+  when it could not be queued, when 25 or more yanks happened in 24 hours, and when the App is configured but gives no token. It is not a pager.
 
 ## One App for the two paths, or two?
 
@@ -142,4 +180,4 @@ a bypass actor of the ruleset of `main`, and after step 0.1 and F1 neither can r
 ## The order, in one line
 
 0.1 (done) → F1 (merged), PR 218, 219 and 220 merged → role and environment → `shadow` (version update) → read the summaries → App and the mixed merge queue test → `1`; the yank path
-follows when its opener exists.
+follows after its shadow period, with step 5.

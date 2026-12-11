@@ -20,8 +20,8 @@
 # and head to plugins.graphrt.com's bucket (scripts/marketplace-publish.mjs, OIDC role gha-publish-graphrt-plugins)
 # and checks the live API against index-v2.json; a weekly scheduled run re-signs the head (D6: it expires after 14
 # days). Scheduled runs publish no plugin. Yanks, deprecations and channel pins live in marketplace-state.json
-# (scripts/lib/marketplace-state.mjs): every head this workflow signs applies it, and a merge that only changes it
-# re-signs the head.
+# (scripts/lib/marketplace-state.mjs), automatic yanks in marketplace-auto-yanks.json: every head this workflow signs
+# applies both, and a merge that only changes them re-signs the head.
 # With the repository variable MARKETPLACE_SEARCH_INDEX=1 as well, the run then builds the plugin search index
 # (scripts/marketplace-search-index.mjs, docs/plans/marketplace-plugin-search.md): vectors of every indexed plugin text
 # with Bedrock (Cohere Embed Multilingual v3, only the texts that changed), a signed manifest, uploaded to
@@ -42,6 +42,7 @@ on:
       - "skills/*/SKILL.md"
       - "community-plugins.json"
       - "marketplace-state.json"
+      - "marketplace-auto-yanks.json"
       - "community-auto-updates.json"
       - "marketplace-search-terms.json"
     tags: ["*-v[0-9]*"]
@@ -119,10 +120,11 @@ jobs:
             if [ -z "$unreleased" ]; then
               echo "every plugin and skill version on this commit is released; nothing to publish"
               mode=nothing
-              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) re-signs the head, and so does a merged change of
+              # A merged change of marketplace-state.json (a yank, deprecation or channel pin) or of marketplace-auto-yanks.json (an automatic yank) re-signs
+              # the head, and so does a merged change of
               # community-auto-updates.json (a version published automatically: the run that follows is the one that publishes it).
-              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json community-auto-updates.json 2>/dev/null; then
-                echo "marketplace-state.json or community-auto-updates.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
+              if [ -n "$BEFORE_SHA" ] && ! git diff --quiet "$BEFORE_SHA" HEAD -- marketplace-state.json marketplace-auto-yanks.json community-auto-updates.json 2>/dev/null; then
+                echo "marketplace-state.json, marketplace-auto-yanks.json or community-auto-updates.json changed; the static catalog is rebuilt (yanked versions are left out) and the marketplace head is re-signed"
                 mode=release
                 state_changed=true
                 if ! git diff --quiet "$BEFORE_SHA" HEAD -- community-auto-updates.json 2>/dev/null; then auto_changed=true; fi

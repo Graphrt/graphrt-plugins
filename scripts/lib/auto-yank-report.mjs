@@ -1,5 +1,5 @@
 /**
- * What the shadow run says: the job summary, the artifact and the alert issue (docs/plans/marketplace-auto-yank.md). Everything that comes
+ * What a run of the automatic yank says: the job summary, the artifact and the alert issue (docs/plans/marketplace-auto-yank.md). Everything that comes
  * from a plugin or an advisory goes through `inert` (a code span), as in the review reports; the reasons are built from the template.
  */
 import { createHash } from "node:crypto";
@@ -54,9 +54,11 @@ export function entriesUsedLast24h(gh, { repository, author, now, excludePullReq
 }
 
 /** The markdown of the job summary of one run. */
-export function renderSummary({ mode, inventory, candidates, queued, alerts, waiting = 0, usedLast24h, generatedAt, headSeq }) {
+export function renderSummary({ mode, inventory, candidates, queued, alerts, waiting = 0, usedLast24h, generatedAt, headSeq, notes = [], actions = [] }) {
   const lines = [`## Automatic yank, ${mode === "on" ? "on" : "shadow mode"}`, ""];
   lines.push(`Run at ${generatedAt}, head seq ${headSeq}. ${mode === "on" ? "" : "Shadow: nothing is opened; this is what the path would do."}`, "");
+  if (notes.length > 0) lines.push("### Needs a person", "", ...notes.slice(0, 40).map((note) => `- ${inert(note, 300)}`), "");
+  if (actions.length > 0) lines.push("### Done", "", ...actions.slice(0, 40).map((action) => `- ${inert(action, 300)}`), "");
   lines.push("### Coverage", "");
   lines.push(`- Official: ${inventory.official.checked} of ${inventory.official.published} published versions checked (${percent(inventory.official.checked, inventory.official.published)})`);
   lines.push(`- Third-party: ${inventory.thirdParty.checked} of ${inventory.thirdParty.published} published versions checked (${percent(inventory.thirdParty.checked, inventory.thirdParty.published)})`);
@@ -76,30 +78,32 @@ export function renderSummary({ mode, inventory, candidates, queued, alerts, wai
   lines.push("", "### First-party versions with a malware advisory (never yanked automatically: a person decides)", "");
   if (alerts.length === 0) lines.push("None.");
   for (const alert of alerts.slice(0, 60)) lines.push(`- ${inert(alert.key, 100)}: ${inert(alert.reason, 200)}`);
+  if (alerts.length > 0) lines.push("", "To yank one: a pull request, reviewed by a code owner, that adds the reason above to `marketplace-state.json` at `plugins.<name>.yanked.<version>`.");
   return `${lines.join("\n")}\n`;
 }
 
-const ALERT_TITLE = "Automatic yank: candidates (shadow mode)";
+const ALERT_TITLE = "Automatic yank: needs a look";
+const OWNER_MENTION = "@bima-catalystlabs";
 const ALERT_LABEL = "auto-yank-alert";
 const FINGERPRINT = /<!-- fingerprint: ([0-9a-f]{16}) -->/;
 
 /** A short hash of what the alert is about: the candidates and the first-party versions, by key and reason, in order. */
-export function fingerprintOf({ candidates, alerts, unchecked }) {
-  const lines = [...candidates.map((item) => `c ${item.plugin}@${item.version} ${item.reason}`), ...alerts.map((item) => `a ${item.key} ${item.reason}`), ...unchecked.map((item) => `u ${item.key}`)].sort();
+export function fingerprintOf({ candidates, alerts, unchecked, notes = [] }) {
+  const lines = [...candidates.map((item) => `c ${item.plugin}@${item.version} ${item.reason}`), ...alerts.map((item) => `a ${item.key} ${item.reason}`), ...unchecked.map((item) => `u ${item.key}`), ...notes.map((note) => `n ${note}`)].sort();
   return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
 }
 
 /**
  * Opens or updates the one alert issue when there is something to look at, and closes nothing (a person closes it). One issue, not one per
  * run, and **a comment only when what it is about changed**: the issue body keeps the fingerprint of the last findings, so the same candidate
- * does not add a comment every 10 minutes. The label is created when it is missing. Uses the workflow's own token (issues: write).
+ * does not add a comment every 10 minutes. The label is created when it is missing. The issue mentions the owner. `gh` has the App's token when the path is on, else the workflow's (issues: write).
  *
  * @param gh - `(args[]) => string` (function)
  * @returns `"created"`, `"updated"`, `"unchanged"` or `"none"` (string)
  */
 export function raiseAlert(gh, { repository, body, hasFindings, fingerprint }) {
   if (!hasFindings) return "none";
-  const marked = `${body}\n<!-- fingerprint: ${fingerprint} -->\n`;
+  const marked = `${OWNER_MENTION}\n\n${body}\n<!-- fingerprint: ${fingerprint} -->\n`;
   const found = JSON.parse(gh(["issue", "list", "-R", repository, "--label", ALERT_LABEL, "--state", "open", "--json", "number,title,body", "--limit", "5"]) || "[]").find((issue) => issue.title === ALERT_TITLE);
   if (found) {
     if (FINGERPRINT.exec(found.body ?? "")?.[1] === fingerprint) return "unchanged";

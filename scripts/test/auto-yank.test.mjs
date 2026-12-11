@@ -337,7 +337,7 @@ test("the shadow run reports candidates in the summary and the artifact, raises 
       if (args[0] === "pr" && args[1] === "list") return "[]";
       if (args[0] === "issue" && args[1] === "list") return JSON.stringify(issue ? [issue] : []);
       if (args[0] === "issue" && args[1] === "create") {
-        issue = { number: 5, title: "Automatic yank: candidates (shadow mode)", body: args[args.indexOf("--body") + 1] };
+        issue = { number: 5, title: "Automatic yank: needs a look", body: args[args.indexOf("--body") + 1] };
         return "";
       }
       if (args[0] === "issue" && args[1] === "edit") {
@@ -370,10 +370,10 @@ test("the shadow run reports candidates in the summary and the artifact, raises 
     assert.equal(ghCalls.filter((call) => call.startsWith("issue comment 5")).length, 1, "a different candidate is one comment");
     assert.equal(ghCalls.filter((call) => call.startsWith("issue edit 5")).length, 1);
     assert.ok(!ghCalls.some((call) => /^pr (create|merge|edit)|--add-label|api .*(git|contents|merge)/.test(call)), "shadow mode opens no pull request and changes nothing");
-    // With MARKETPLACE_AUTOYANK=1 the version is still shadow.
+    // With MARKETPLACE_AUTOYANK=1 and no token of the App it is still shadow.
     const on = await runShadow({ ...options, environment: { ...options.environment, MARKETPLACE_AUTOYANK: "1" } });
     assert.equal(on.exitCode, 1);
-    assert.ok(logs.some((line) => /is not in this version/.test(line)));
+    assert.ok(logs.some((line) => /without a token of the yank App/.test(line)));
   });
 });
 

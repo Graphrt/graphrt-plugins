@@ -1,11 +1,16 @@
 # The automatic yank of a published third-party plugin that ships an npm package with an OSV `MAL-*` advisory
-# (docs/plans/marketplace-auto-yank.md). SHADOW MODE: every 10 minutes this derives the package list of every published version from
-# its tarball (checked against the signed head), asks osv.dev, and reports what the path would do: a job summary, an artifact, and
-# (only when there is a candidate) one alert issue. It opens no pull request and needs no GitHub App, no AWS credential and no secret.
-# The repository variable MARKETPLACE_AUTOYANK is unset (shadow) by default; opening the pull request is the next change, behind `1`.
-# Red means "look": a candidate, a first-party version with an advisory, or a third-party version that could not be checked. A source
-# that does not answer (the marketplace, osv.dev) is no action and not red.
-name: Automatic yank (shadow)
+# (docs/plans/marketplace-auto-yank.md). Every 10 minutes this derives the package list of every published version from its tarball (checked
+# against the signed head), asks osv.dev, and reports: a job summary, an artifact, and (only when there is something to look at) one alert issue.
+# Red means "look": a candidate, a first-party version with an advisory, a third-party version that could not be checked, or a yank pull request
+# that needs a person. A source that does not answer (the marketplace, osv.dev) is no action and not red.
+#
+# The repository variable MARKETPLACE_AUTOYANK is the switch, and there is one job of the two per run:
+# - unset or 0: **shadow** (job `yank`). No App, no environment, no secret, no AWS; it opens no pull request.
+# - `1`, on `main`: job `open`, in the environment `marketplace-yank` (main only, no signing key). With the yank App (variable YANK_APP_CLIENT_ID,
+#   secret YANK_APP_PRIVATE_KEY) it opens the pull request that adds lines to marketplace-auto-yanks.json, which `auto-yank-verify` recomputes and
+#   the merge queue merges. Without the App it is shadow, and that is not a failure.
+# Create the environment **before** setting the variable: a job that names an environment that does not exist creates it, without a branch rule.
+name: Automatic yank
 
 on:
   schedule:
@@ -28,6 +33,8 @@ concurrency:
 jobs:
   yank:
     name: Automatic yank (shadow)
+    # Everything that is not the `open` job: the switch is off, or this is a pull request or another branch.
+    if: vars.MARKETPLACE_AUTOYANK != '1' || github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -65,6 +72,76 @@ jobs:
           flags=""
           if [ "$EVENT_NAME" = "pull_request" ]; then flags="--no-issue"; fi
           node scripts/marketplace-yank.mjs --cache-dir "$CACHE_DIR" --artifact-dir "$ARTIFACT_DIR" $flags
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: auto-yank-candidates
+          path: ${{ runner.temp }}/auto-yank-artifact
+          if-no-files-found: ignore
+          retention-days: 14
+
+  open:
+    name: Automatic yank (on)
+    if: vars.MARKETPLACE_AUTOYANK == '1' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: marketplace-yank
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # the alert issue while there is no App
+      checks: read # whether auto-yank-verify failed on the open pull request
+    env:
+      MARKETPLACE_AUTOYANK: ${{ vars.MARKETPLACE_AUTOYANK }}
+      HAS_YANK_KEY: ${{ secrets.YANK_APP_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+
+      # The package list of a tarball by its sha256 (immutable): only an optimisation of this run. The check never uses it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/auto-yank-cache
+          # Saved after every run, under a key of its own, because what is in it changes every run: the package lists by tarball sha256 and the
+          # packages found clean in the last 30 minutes (so osv.dev is asked about each distinct package at most every 30 minutes, not every
+          # version every 10). A few kilobytes per entry; the newest earlier one is restored, and GitHub drops the old ones.
+          key: auto-yank-packages-${{ github.run_id }}
+          restore-keys: auto-yank-packages-
+
+      # A GitHub App of its own (not the review queue's or the version update's, and not a bypass actor of the ruleset): Contents, Pull requests and
+      # Issues on this repository, nothing else. Skipped while the App is not set up; a failure is reported by the script, which then runs as shadow.
+      - name: Token of the yank GitHub App
+        id: app-token
+        if: vars.YANK_APP_CLIENT_ID != '' && env.HAS_YANK_KEY == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.YANK_APP_CLIENT_ID }}
+          private-key: ${{ secrets.YANK_APP_PRIVATE_KEY }}
+          repositories: graphrt-plugins
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Look for malware advisories in the published versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CACHE_DIR: ${{ runner.temp }}/auto-yank-cache
+          ARTIFACT_DIR: ${{ runner.temp }}/auto-yank-artifact
+          YANK_APP_CONFIGURED: ${{ vars.YANK_APP_CLIENT_ID != '' && env.HAS_YANK_KEY == 'true' }}
+          YANK_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/marketplace-yank.mjs --cache-dir "$CACHE_DIR" --artifact-dir "$ARTIFACT_DIR"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
