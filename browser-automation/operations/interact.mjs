@@ -4,7 +4,7 @@
  * waits for it to be visible, enabled and stable, and is never retried after an uncertain outcome.
  */
 import { invalidInput } from "../lib/errors.mjs";
-import { describeSessionPage, FALLBACKS_PROPERTY, FRAME_PROPERTY, performWrite, refuseFileInput, refusePasswordField, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
+import { describeSessionPage, FALLBACKS_PROPERTY, FRAME_PROPERTY, performWrite, refuseFileInput, refusePasswordField, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY, withHighlight } from "./common.mjs";
 
 export const MAX_TYPED_CHARS = 5000;
 const NAMED_KEYS = new Set([
@@ -114,7 +114,7 @@ const pressOperation = {
         if (context.args.target === undefined) await performWrite("Pressing the key", timeoutMs, () => session.page.keyboard.press(key));
         else {
           const { locator, usedFallback } = await resolveSingleElement(session, context.args);
-          await performWrite("Pressing the key on the element", timeoutMs, () => locator.press(key, { timeout: timeoutMs }));
+          await withHighlight(session, locator, () => performWrite("Pressing the key on the element", timeoutMs, () => locator.press(key, { timeout: timeoutMs })));
           return { ...(await describeSessionPage(session)), key, ...fallbackNote(usedFallback) };
         }
         return { ...(await describeSessionPage(session)), key };
@@ -158,7 +158,7 @@ function runElementAction(context, name, act, logDetails = {}) {
     async (session) => {
       const { locator, targetKind: resolvedKind, usedFallback } = await resolveSingleElement(session, context.args);
       targetKind = resolvedKind;
-      await act({ locator, timeoutMs });
+      await withHighlight(session, locator, () => act({ locator, timeoutMs }));
       return { ...(await describeSessionPage(session)), ...fallbackNote(usedFallback) };
     },
     { ...logDetails, get target() { return targetKind; } },

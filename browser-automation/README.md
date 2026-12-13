@@ -20,11 +20,13 @@ A [graphrt](https://github.com/Graphrt/graphrt) plugin that **acts on websites y
 appear, pull out values and take screenshots. It is built for dashboards and forms that need a few clicks, not for
 crawling.
 
-This is phase P3 of the [browser-automation spec](../docs/specs/browser-automation.md): the core operations of P1
+This is phase P5 of the [browser-automation spec](../docs/specs/browser-automation.md): the core operations of P1
 (allowlist, sessions, stable element targets, limits, agent policy), **saved logins** (P2: you log in once, by hand, in a
-visible browser, and later runs open the site already logged in) and the **click recorder** (P3: do a task once in a visible
-window and get it back as a workflow you can edit and run). **Not in this version:** the graphrt Desktop screens for the
-recorder and a sandbox declaration; see [Limitations](#limitations). A session without `profile` still starts logged out.
+visible browser, and later runs open the site already logged in), the **click recorder** (P3: do a task once in a visible
+window and get it back as a workflow you can edit and run) and, since P5, a **real pause** for the recorder and a **test run
+you can watch** (`open` with `headed` and `highlight`). The graphrt Desktop screens for the recorder are built in the Desktop
+app, not here. The plugin stays `experimental`; see [Limitations](#limitations) and
+[Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox). A session without `profile` still starts logged out.
 
 Which plugin to use:
 - Reading a public page (text, links, one screenshot): use [`web-browser`](../web-browser/README.md). It is read-only
@@ -49,8 +51,9 @@ Which plugin to use:
 - **`logout`** *(node only)*: deletes a profile's encrypted file.
 - **`session_status`:** whether a profile exists, when it was saved, for which domains, and whether its cookies still
   look usable. Starts no browser and contacts no site.
-- **`record_start`, `record_status`, `record_stop`** *(node only)*: record what you do in a visible window and get a
-  workflow. See [Recording clicks](#recording-clicks).
+- **`record_start`, `record_status`, `record_pause`, `record_resume`, `record_stop`** *(node only)*: record what you do in a
+  visible window and get a workflow. See [Recording clicks](#recording-clicks).
+- **`open` with `headed: true` and `highlight: true`** *(node only)*: a test run you can watch. See [Watching a run](#watching-a-run).
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 
@@ -140,6 +143,22 @@ How a profile is kept safe:
   nothing); `session_status` shows `last_login.status`.
 - Use an account made for automation with the fewest rights the site allows, and read the site's terms first.
 
+## Watching a run
+`open` takes two more switches for a **test run a person watches** (spec 5.6, "Coba jalankan"):
+
+```yaml
+- { id: open, type: browser-automation.open, url: "https://tugas.example.com/board", profile: dashboard-tugas, headed: true, highlight: true }
+```
+- **`headed: true`** opens the session in a **visible** Chromium window of its own (it needs a screen on the machine that runs the
+  plugin; without one `open` fails with `setup_required` and says so) instead of the hidden shared browser. The window is limited
+  exactly like a hidden session: the allowlist, the egress proxy, the page hardening, the action and time limits, popups closed. Closing the window
+  ends the session (`session_lost`).
+- **`highlight: true`** frames the element each `click`, `type`, `press` and `select` is about to act on for a **fixed 400 ms**, so
+  the person sees what the run does. Playwright draws the frame as an overlay element on the page, so a page script could notice
+  it: use it for a test run you watch, not for unattended runs. A fixed 400 ms is the time to *see*, not a disguise: there is still
+  no random delay anywhere. The action log gets `"headed": true` and `"highlight": true` on every line of such a session.
+- Both are **node only**: an agent tool that passes them gets `permission_denied`; an agent cannot open a window on your screen.
+
 ## Recording clicks
 Do a task once in a visible browser window and get it back as a workflow in YAML that you can edit and run (spec section 5).
 Not to be confused with `graphrt run --record`, which records model and tool *calls* for cheap, repeatable tests.
@@ -151,7 +170,8 @@ Not to be confused with `graphrt run --record`, which records model and tool *ca
 ```
 [`record.yaml`](record.yaml) is this workflow, ready to run. `record_start` opens a **visible** Chromium (it needs a screen) on
 an allowlisted page and returns at once with a `recording` id. The recording ends on `record_stop`, when you close the
-window, after 30 minutes, or after 500 steps. `record_status` shows the steps so far; `record_stop` returns `workflow` (the
+window, after 30 minutes, or after 500 steps. `record_status` shows the steps so far (`state` is `recording`, `paused` or
+`stopped`); `record_pause` and `record_resume` leave things out on purpose (see below); `record_stop` returns `workflow` (the
 YAML text), `inputs`, `warnings` and, when `BROWSER_AUTOMATION_RECORDINGS_DIR` is set, the `file` it was also saved to
 (folder mode 700, file mode 600, a new name each time). Pass `profile` to start logged in; the window then keeps to that
 login's domains, and the recording never writes cookies back to it.
@@ -246,11 +266,20 @@ session with `challenge_detected`; a `429` stops it with `rate_limited` and name
 fixed, deterministic gap between write actions (`BROWSER_AUTOMATION_MIN_ACTION_INTERVAL_MS`, default 500 ms) that keeps
 the plugin polite; it is never randomised.
 
+**Pause and resume.** `record_pause` stops the recording of what you do in the window until `record_resume`: nothing done in
+between becomes a step, a warning or a value the plugin looks at, and the field you were typing in is taken as it stands at the
+pause (and its text since then is dropped at the resume), so click away from a field before pausing if you want to type the rest
+later. When you resume on a **different page** than you paused on, the workflow opens that page itself at that point and says so
+in a warning; a login done during the pause is not part of the workflow (use a saved login). The 30 minute limit keeps counting.
+Pausing a paused recording, or resuming one that is not paused, changes nothing.
+
 ## Prerequisites
 - Node.js >= 20
 - graphrt 0.7.0 or newer (the manifest uses tool effects)
 - About 150 MB of disk for Chromium
-- For `login` and `record_start`: a desktop session (a screen) on the machine the plugin runs on
+- For `login`, `record_start` and `open` with `headed`: a desktop session (a screen) on the machine the plugin runs on. On Linux
+  graphrt gives a plugin process only the variables its manifest lists, so the manifest lists `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY`
+  (without them a window cannot find the screen); the graphrt process itself must have them, i.e. be started from the desktop session.
 
 ## Installation
 ```bash
@@ -286,7 +315,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
   `select` nodes.
 - **After a failure, start again from `open`.** A session that ended (closed, idle, over a limit, rate limited) answers
   `session_lost`; the plugin never recovers one silently.
-- **Agent tools:** every operation except `login`, `logout` and the three `record_*` operations is a tool (`browser-automation/open` and so on). Agents need
+- **Agent tools:** every operation except `login`, `logout` and the five `record_*` operations is a tool (`browser-automation/open` and so on). Agents need
   `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1` for `click`, `type`, `press` and `select` (see [Agent policy](#credentials-scopes-pricing-and-agent-policy)).
 
 ## Configuration
@@ -326,7 +355,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
 | `open` without `profile` | free | free (tool effect `read`) |
 | `open` **with** `profile` | free | only profiles listed in `BROWSER_AUTOMATION_TOOL_PROFILES` (none by default); tool effects `read` and `write`, since it carries your identity |
 | `session_status` | free | only for profiles listed in `BROWSER_AUTOMATION_TOOL_PROFILES` (stricter than a plain read: it names the sites you are logged in to) |
-| `login`, `logout`, `record_start`, `record_status`, `record_stop` | free | **node only**: never offered to an agent (an agent cannot open a window on your screen or watch what you do in it) |
+| `login`, `logout`, `record_start`, `record_status`, `record_pause`, `record_resume`, `record_stop`; `open` with `headed` or `highlight` | free | **node only**: never offered to an agent (an agent cannot open a window on your screen or watch what you do in it) |
 | `click`, `type`, `press`, `select` | free | needs `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1`, and counts as `write` **and** `send`: graphrt 1.0 asks a person before the agent runs them unless the workflow lists them in `auto_approve` |
 | `evaluate`, uploads, downloads, headers and cookies | do not exist | do not exist |
 
@@ -368,8 +397,13 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   login form is left out on purpose; selector stability is only proven on a local fixture site, not on live sites; ids are not
   compared across two page loads; a **two-step login** (user name on one screen, password on the next) is not recognised on the first screen,
   so the user name there is recorded as an ordinary input (check `inputs` and use `sensitive_steps`, or log in with `login` first
-  and start the recording from the page after it); there is no pause or resume and no live "mark as sensitive" button (use `sensitive_steps` on
+  and start the recording from the page after it); there is no live "mark as sensitive" button (use `sensitive_steps` on
   `record_stop`); the graphrt Desktop screens for it (live step panel, review and edit) are not part of this plugin.
+- **No sandbox declaration in the manifest, on purpose.** graphrt's plugin sandbox blocks the connection to the screen, so a
+  manifest that declared one would stop `login`, the recorder and `headed` sessions from opening a window for everybody on Linux.
+  Headless operations can be confined by an operator who wants that: see
+  [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox). `--plugin-sandbox enforce` refuses the plugin as shipped.
+- **Linux only for the sandbox**, and a graphrt process does not pass `DISPLAY` on to plugins (see Prerequisites).
 - Dialogs (`alert`, `confirm`, `prompt`) are dismissed and `beforeunload` is accepted.
 - `extract` and `snapshot` read the main frame (`extract` can take `frame`); content of cross-origin iframes is not part
   of a snapshot.
@@ -377,11 +411,38 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   plugins that need network access. Neither is used.
 - Experimental: only a local fixture site and a real Chromium were run. No live site has been tested.
 
+## Running under graphrt's plugin sandbox
+graphrt 0.13 and newer can confine a process plugin (Landlock and seccomp, Linux): `--plugin-sandbox enforce` runs only plugins that
+declare what they use. **This plugin does not declare anything in the shipped manifest**, so `enforce` refuses it (and `warn`, the
+default, runs it with every access of your user, as before). The reason is measured, not assumed: with a declaration, a window
+cannot reach the X11 socket, so `login`, `record_*` and `headed` would break for everybody who just runs the plugin on Linux.
+
+An operator who wants the **headless** operations (`open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`,
+`screenshot`, `close`, saved logins) confined can do it by hand. [`sandbox-profile.json`](sandbox-profile.json) is the declaration that was tested:
+1. Install Chromium **inside the plugin folder**: `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium`. The plugin uses
+   `node_modules/playwright-core/.local-browsers` when it exists (unless `PLAYWRIGHT_BROWSERS_PATH` is set). It has to be there because
+   `permissions.exec` names programs by path, and the one place that is the same on every machine is the plugin's own folder.
+2. Add the `permissions` of the profile to the plugin's `graphrt-plugin.json` (and `min_graphrt_version` 0.13.0), writing the **absolute
+   path** of the plugin folder where it says `<plugin folder>` (graphrt resolves a relative `exec` path against the folder it was started
+   in, not the plugin's).
+3. Name the three folders you allow it to write by setting `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR`, `..__SCREENSHOT_DIR` and
+   `..__RECORDINGS_DIR` in graphrt's environment (the plugin reads them when its own `BROWSER_AUTOMATION_*_DIR` variable is not set;
+   a folder you do not set cannot be written, and the error says which variable grants it).
+4. Run `graphrt run ... --plugin-sandbox enforce`.
+
+What it allows: reading `/proc` and `/sys` (Chromium needs both), starting programs only from the plugin's `.local-browsers`, writing only the
+folders you granted. Network access stays open (`domains` cannot be declared: the allowlist is yours, not the manifest's), which is why the
+plugin's own egress proxy and allowlist remain the network boundary. `test/sandbox.test.mjs` runs a real workflow through a real graphrt with
+exactly this profile (CI job `browser-automation`).
+
 ## Development
 ```bash
 npm test                                            # unit tests and fakes: no browser starts
 npm run test:e2e                                    # real Chromium against local fixture sites (needs `npx playwright install chromium`)
+xvfb-run -a npm run test:e2e                        # also the tests that open a REAL visible window (they skip without a display)
+BROWSER_AUTOMATION_E2E=1 BROWSER_AUTOMATION_SANDBOX_GRAPHRT=/path/to/graphrt node --test test/sandbox.test.mjs   # under --plugin-sandbox enforce
 ```
+CI runs all of this in one job, `browser-automation (real Chromium)`, under Xvfb, with Chromium installed inside the plugin folder.
 The end-to-end tests serve a fake task dashboard from `test/fixtures/site.mjs` on 127.0.0.1 (the allowlisted origin), a
 second origin on 127.0.0.2 (public but **not** allowlisted) and an `::1` server that stands for an internal target; they
 make 127.0.0.x "public" through the `allowedTestHosts` dependency, which exists only for tests and is never read from the
@@ -392,7 +453,10 @@ keyboard input in the recording window: they compare the recorded workflow with 
 replay it on two variants of the page (ids, classes and row order change, labels do not) and on a renamed button (the replay must
 fail with `not_found`), let a hostile page forge events, and search every output for typed code, card and password sentinels.
 `test/recorder-*.test.mjs` test the selector ranking, the step engine and the YAML writer without a browser; the YAML tests run
-`graphrt validate` when the CLI is installed. They run no paid calls and touch no real site.
+`graphrt validate` when the CLI is installed. `test/e2e-hostile.test.mjs` is the hostile-page suite (a window-opening loop, a meta refresh and a form
+that point at another site, `data:`/`file:` links, a page with thousands of elements, a closed shadow root, a page that never finishes loading,
+a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` repeats the window tests in a really visible window;
+`test/sandbox.test.mjs` runs a workflow under `--plugin-sandbox enforce`. They run no paid calls and touch no real site.
 - `lib/allowlist.mjs`, `lib/target.mjs` and `lib/navigation-policy.mjs` hold the pure rules.
 - `lib/profile-crypto.mjs`, `lib/profile-store.mjs` and `lib/profile-lock.mjs` are the encrypted profile files and their
   locks; `lib/login-manager.mjs` is the login window.
@@ -408,14 +472,16 @@ fail with `not_found`), let a hostile page forge events, and search every output
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.3, not released yet.
+Manifest version 0.1.0-experimental.4, not released yet.
 
 #### Added
+- Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests and a CI job that runs them.
 - Phase P3, the click recorder: `record_start`, `record_status` and `record_stop` (node only), `record.yaml`, and `BROWSER_AUTOMATION_RECORDINGS_DIR`. Targets take `has_text` (with `role` or `css`) and `fallbacks` (at most two, used only when the main target matches nothing, reported as `used_fallback`) on `click`, `type`, `press`, `select` and `wait_for`.
 - Phase P2, saved logins: `login` and `logout` (node only) and `session_status`; `open` takes `profile`, `close` takes `save_profile`. Profiles are Playwright `storageState` encrypted with AES-256-GCM under `BROWSER_AUTOMATION_SESSION_KEY`, bound to the domains allowlisted at login, locked per profile, and written atomically. New settings `BROWSER_AUTOMATION_SESSION_KEY`, `BROWSER_AUTOMATION_STATE_DIR` and `BROWSER_AUTOMATION_TOOL_PROFILES`; new error kind `session_expired`; `graphrt-settings.json`.
 - First version (phase P1): `open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`, `screenshot` and `close`, with the domain allowlist, sessions and limits, element targets and refs, the action log and the agent policy.
 
 #### Fixed
+- A folder the plugin cannot write (screenshots, saved logins, recordings) is now a clear `browser_error` that names the folder and what to check, instead of a raw `plugin_exception`; a recording that cannot be saved to `BROWSER_AUTOMATION_RECORDINGS_DIR` is still returned with a warning.
 - A templated value inside a nested object (`target: { name: "{{#start.x#}}" }`) arrives from graphrt with a `<key>_raw` sibling; those are now ignored instead of refused as unknown keys.
 
 ## License

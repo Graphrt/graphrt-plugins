@@ -26,3 +26,39 @@ test("a screenshot gets a generated name (host only) in a 700 folder as a 600 fi
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("a folder that cannot be used is a browser_error that names the folder and the sandbox grant, and quotes no file name", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ba-shots-"));
+  try {
+    const blocker = join(root, "a-file");
+    await writeFile(blocker, "x");
+    const error = await writeScreenshotFile(join(blocker, "inside"), Buffer.from("png"), "https://app.example/board").then(
+      () => null,
+      (failure) => failure,
+    );
+    assert.equal(error.kind, "browser_error");
+    assert.match(error.message, /^Could not save a screenshot in .*a-file\/inside: /);
+    assert.equal(/\.png/.test(error.message), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("folderWriteFailure: the reason is in words, and only a permission error points at the sandbox grant", async () => {
+  const { folderWriteFailure } = await import("../lib/errors.mjs");
+  const grant = "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR";
+  const table = [
+    ["EACCES", /permission denied.*set(ting)? GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR/s],
+    ["EPERM", /permission denied/],
+    ["EROFS", /read-only/],
+    ["ENOSPC", /disk is full/],
+    ["EWEIRD", /file system refused/],
+  ];
+  for (const [code, expected] of table) {
+    const error = folderWriteFailure("save a login", "/srv/state", Object.assign(new Error(`${code}: open '/srv/state/secret-name.profile'`), { code }), grant);
+    assert.equal(error.kind, "browser_error");
+    assert.match(error.message, expected, code);
+    assert.equal(error.message.includes("secret-name"), false, "the system's message, which names files, is not passed on");
+    if (!["EACCES", "EPERM"].includes(code)) assert.equal(error.message.includes(grant), false, code);
+  }
+});

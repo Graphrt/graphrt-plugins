@@ -267,6 +267,19 @@ describe("browser-automation recorder (real Chromium)", { skip }, () => {
       assert.ok(logSources.flat().some((line) => line.includes('"op":"record_type"') && line.includes('"text_length"')), "a typing step is logged by its length only");
     });
 
+    test("a recordings folder that cannot be written does not lose the recording: the workflow comes back with a warning", async () => {
+      const blocker = join(scratch, "not-a-folder");
+      await writeFile(blocker, "x");
+      const local = await plugin({ BROWSER_AUTOMATION_RECORDINGS_DIR: join(blocker, "inside") });
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await typeLike(page.getByLabel("Cari tugas"), "Laporan");
+      const { data } = await local.runNode("record_stop", { recording });
+      assert.equal(data.file, null);
+      assert.match(data.workflow, /browser-automation\.type/);
+      assert.ok(data.warnings.some((warning) => /Could not save the workflow in .*The workflow is in this result/.test(warning)), JSON.stringify(data.warnings));
+    });
+
     test("a login form is left out: no user name, no password, a comment and a warning instead", async () => {
       const local = await plugin();
       const { recording, page } = await startRecording(local, "/login");
@@ -311,6 +324,103 @@ describe("browser-automation recorder (real Chromium)", { skip }, () => {
       assert.equal((await rejection(local.runNode("record_status", { recording }))).kind, "not_found");
       assert.deepEqual(await readdir(recordingsDirectory).then((names) => names.length), 1, "one file, 600, in a folder only the owner can open");
       assert.equal((await stat(recordingsDirectory)).mode & 0o777, 0o700);
+    });
+  });
+
+  describe("pause and resume", () => {
+    const PAUSED_SENTINEL = "PAUSED-SENTINEL-5150";
+
+    test("what is done while paused is not recorded, not warned about and not logged; what comes after is", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await typeLike(page.getByLabel("Cari tugas"), "Laporan");
+      const paused = (await local.runNode("record_pause", { recording })).data;
+      assert.equal(paused.state, "paused");
+      assert.equal(paused.step_count, 2, "the field typed before the pause is in");
+      await typeLike(page.getByLabel("Cari tugas"), PAUSED_SENTINEL);
+      await clickLike(page.getByRole("row", { name: /Laporan Q4/ }).getByRole("button", { name: "Selesai" }));
+      await chooseLike(page, page.getByLabel("Status"), 2);
+      const during = (await local.runNode("record_status", { recording })).data;
+      assert.equal(during.state, "paused");
+      assert.equal(during.step_count, 2, "nothing was added while paused");
+      assert.deepEqual(during.warnings, []);
+      assert.equal((await local.runNode("record_pause", { recording })).data.state, "paused", "pausing twice changes nothing");
+      const resumed = (await local.runNode("record_resume", { recording })).data;
+      assert.equal(resumed.state, "recording");
+      assert.equal((await local.runNode("record_resume", { recording })).data.state, "recording", "resuming twice changes nothing");
+      await clickLike(page.getByLabel("Kirim notifikasi"));
+      const { data } = await local.runNode("record_stop", { recording });
+      const nodes = parse(data.workflow).graph.nodes.filter((node) => node.type?.startsWith("browser-automation."));
+      assert.deepEqual(nodes.map((node) => node.type.replace("browser-automation.", "")), ["open", "type", "select", "close"], "only the steps before the pause and after the resume");
+      assert.equal(site.state.completed.length, 1, "what was done while paused really happened on the site");
+      const everything = [...collected, ...logSources.flat(), await readFile(auditFile, "utf8"), ...(await filesUnder(scratch)), data.workflow];
+      assert.equal(everything.some((text) => text.includes(PAUSED_SENTINEL)), false);
+      assert.ok(logSources.flat().some((line) => line.includes('"op":"record_pause"')) && logSources.flat().some((line) => line.includes('"op":"record_resume"')));
+    });
+
+    test("a field typed in during the pause and still focused at the resume does not come out at the stop", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await local.runNode("record_pause", { recording });
+      await typeLike(page.getByLabel("Cari tugas"), PAUSED_SENTINEL);
+      await local.runNode("record_resume", { recording });
+      const { data } = await local.runNode("record_stop", { recording });
+      assert.equal(data.step_count, 1, "only the first page");
+      const everything = [...collected, ...logSources.flat(), await readFile(auditFile, "utf8"), ...(await filesUnder(scratch)), data.workflow];
+      assert.equal(everything.some((text) => text.includes(PAUSED_SENTINEL)), false);
+    });
+
+    test("resuming on another page than the one paused on opens that page in the workflow, with a warning", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await local.runNode("record_pause", { recording });
+      await page.goto(`${site.origin}/dupes`);
+      await local.runNode("record_resume", { recording });
+      await clickLike(page.getByRole("button", { name: "Simpan" }));
+      const { data } = await local.runNode("record_stop", { recording });
+      const nodes = parse(data.workflow).graph.nodes.filter((node) => node.type?.startsWith("browser-automation."));
+      const opens = nodes.filter((node) => node.type === "browser-automation.open");
+      assert.equal(opens.length, 2);
+      assert.match(opens[1].url, /\/dupes$/);
+      assert.ok(data.warnings.some((warning) => /resumed on a different page/.test(warning)), JSON.stringify(data.warnings));
+      assert.equal(nodes.some((node) => node.type === "browser-automation.click"), true);
+    });
+
+    test("a paused recording stops like any other, a finished one cannot be paused, and a field typed in during the pause is left out", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await local.runNode("record_pause", { recording });
+      await typeLike(page.getByLabel("Cari tugas"), PAUSED_SENTINEL);
+      const { data } = await local.runNode("record_stop", { recording });
+      assert.equal(data.step_count, 1, "only the first page");
+      assert.equal(data.workflow.includes(PAUSED_SENTINEL), false);
+      const ended = await plugin();
+      const second = await startRecording(ended);
+      await ended.runNode("record_stop", { recording: second.recording });
+      assert.equal((await rejection(ended.runNode("record_pause", { recording: second.recording }))).kind, "not_found", "a collected recording is gone");
+      const third = await startRecording(ended, "/board", { name: "kedua" });
+      await third.page.close();
+      let state;
+      for (let attempt = 0; attempt < 50 && state !== "stopped"; attempt += 1) {
+        await sleep(100);
+        state = (await ended.runNode("record_status", { recording: third.recording })).data.state;
+      }
+      assert.equal(state, "stopped");
+      assert.equal((await rejection(ended.runNode("record_pause", { recording: third.recording }))).kind, "invalid_input");
+      assert.equal((await rejection(ended.runNode("record_resume", { recording: third.recording }))).kind, "invalid_input");
+    });
+
+    test("a tool can neither pause nor resume: they are node only", async () => {
+      const local = await plugin();
+      for (const name of ["record_pause", "record_resume"]) {
+        const error = await rejection(local.runTool(name, { recording: "x" }));
+        assert.equal(error.kind, "invalid_input", name);
+        assert.match(error.message, /Unknown operation/);
+      }
     });
   });
 

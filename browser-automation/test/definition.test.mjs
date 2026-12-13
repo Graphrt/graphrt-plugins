@@ -14,15 +14,15 @@ import { createHarness, rejection } from "./harness.mjs";
 
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
 const definition = createPluginDefinition();
-const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
-const NODE_ONLY_OPERATIONS = ["login", "logout", "record_start", "record_status", "record_stop"];
+const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_pause", "record_resume", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const NODE_ONLY_OPERATIONS = ["login", "logout", "record_start", "record_status", "record_pause", "record_resume", "record_stop"];
 const TOOL_OPERATIONS = OPERATIONS.filter((name) => !NODE_ONLY_OPERATIONS.includes(name));
 const INPUT_OPERATIONS = ["click", "type", "press", "select"];
 
 describe("manifest", () => {
   const manifest = buildManifest(definition);
 
-  test("lists every operation as a node; login, logout and the three record operations are node only, so they are no tools", () => {
+  test("lists every operation as a node; login, logout and the five record operations are node only, so they are no tools", () => {
     assert.deepEqual(manifest.nodes.map((node) => node.kind), OPERATIONS.map((name) => `browser-automation.${name}`));
     assert.deepEqual(manifest.tools.map((tool) => tool.name), TOOL_OPERATIONS);
     for (const name of NODE_ONLY_OPERATIONS) assert.equal(manifest.tools.some((tool) => tool.name === name), false, name);
@@ -38,7 +38,7 @@ describe("manifest", () => {
 
   test("declares the environment it reads and needs the network but no secrets of its own", () => {
     assert.equal(manifest.permissions.network, true);
-    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES", "BROWSER_AUTOMATION_RECORDINGS_DIR"]) {
+    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES", "BROWSER_AUTOMATION_RECORDINGS_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"]) {
       assert.ok(manifest.permissions.env.includes(name), name);
     }
   });

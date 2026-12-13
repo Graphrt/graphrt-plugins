@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { folderWriteFailure } from "./errors.mjs";
 
 const SCREENSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Names writeScreenshotFile generates: <ISO timestamp>-<host>-<8 hex>.png. Other files are never touched.
@@ -19,12 +20,20 @@ const GENERATED_SCREENSHOT_NAME = /^\d{4}-\d{2}-\d{2}T[\d-]+Z-[a-z0-9._-]+-[0-9a
  * @returns Absolute file path (Promise<string>)
  */
 export async function writeScreenshotFile(screenshotDirectory, pngBuffer, pageUrl) {
-  await mkdir(screenshotDirectory, { recursive: true, mode: 0o700 });
+  try {
+    await mkdir(screenshotDirectory, { recursive: true, mode: 0o700 });
+  } catch (folderError) {
+    throw folderWriteFailure("save a screenshot", screenshotDirectory, folderError, "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR");
+  }
   await deleteOldScreenshots(screenshotDirectory, Date.now() - SCREENSHOT_MAX_AGE_MS);
   const hostSlug = (new URL(pageUrl).hostname.replace(/[^a-z0-9.-]/gi, "_") || "page").slice(0, 60);
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const filePath = join(screenshotDirectory, `${timestamp}-${hostSlug}-${randomBytes(4).toString("hex")}.png`);
-  await writeFile(filePath, pngBuffer, { mode: 0o600, flag: "wx" });
+  try {
+    await writeFile(filePath, pngBuffer, { mode: 0o600, flag: "wx" });
+  } catch (writeError) {
+    throw folderWriteFailure("save a screenshot", screenshotDirectory, writeError, "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR");
+  }
   return filePath;
 }
 

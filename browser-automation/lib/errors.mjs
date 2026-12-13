@@ -66,6 +66,22 @@ export function browserError(stepName, cause) {
 }
 
 /**
+ * Builds a `browser_error` for a folder the plugin cannot write to, saying what to check (permissions, or the folder grant
+ * of graphrt's plugin sandbox). The system's own message is not passed on: it can quote the file name.
+ *
+ * @param what - What was being saved, e.g. "save a screenshot" (string)
+ * @param directory - The folder (string)
+ * @param cause - The error from the file system (Error)
+ * @param grantName - The variable that grants this folder to the sandbox (string)
+ * @returns PluginError kind `browser_error`
+ */
+export function folderWriteFailure(what, directory, cause, grantName) {
+  const reason = { EACCES: "permission denied", EPERM: "permission denied", EROFS: "the folder is read-only", ENOSPC: "the disk is full", ENOENT: "the folder cannot be created", EDQUOT: "the quota is used up" }[cause?.code] ?? "the file system refused";
+  const hint = cause?.code === "EACCES" || cause?.code === "EPERM" ? ` Check the folder's permissions; under graphrt's plugin sandbox the folder must be granted by setting ${grantName}.` : "";
+  return new PluginError(`Could not ${what} in ${directory}: ${reason}.${hint}`, { kind: "browser_error" });
+}
+
+/**
  * Builds the `cancelled` error used when the host cancels an operation.
  *
  * @returns PluginError kind `cancelled`

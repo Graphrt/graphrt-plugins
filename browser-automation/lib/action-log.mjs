@@ -53,7 +53,7 @@ export function createActionLog({ auditFile = null, now = () => new Date(), writ
 /**
  * Builds the logged object from an entry, keeping only the known fields.
  *
- * @param entry - `{op, session, profile, url, target, result, durationMs, textLength}` (object)
+ * @param entry - `{op, session, profile, url, target, result, durationMs, textLength, headed, highlight}` (object)
  * @param timestamp - Date for `ts` (Date)
  * @returns Plain object ready for JSON.stringify (object)
  */
@@ -71,6 +71,9 @@ export function buildLogRecord(entry, timestamp) {
     duration_ms: Number.isFinite(entry.durationMs) ? Math.round(entry.durationMs) : null,
   };
   if (Number.isInteger(entry.textLength)) record.text_length = entry.textLength;
+  // Only when on: a visible window and a highlighted element are worth seeing in the log.
+  if (entry.headed === true) record.headed = true;
+  if (entry.highlight === true) record.highlight = true;
   return record;
 }
 

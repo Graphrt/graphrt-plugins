@@ -4,6 +4,7 @@
 import { evaluateInIsolatedWorld } from "../lib/page-reader.mjs";
 import { LIMITS, SENSITIVE_PATTERN_SOURCE, snapshotInPage } from "../lib/page-scripts.mjs";
 import { assertProfileName } from "../lib/profile-store.mjs";
+import { permissionDenied } from "../lib/errors.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 import { describeSessionPage, publicUrl, runOnSession, SESSION_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
 
@@ -28,6 +29,18 @@ const openOperation = {
         default: "load",
         description: "When the first page counts as loaded: `load` (default), `domcontentloaded` or `networkidle` (no requests for 500 ms)",
       },
+      headed: {
+        type: "boolean",
+        default: false,
+        description:
+          "Open the session in a VISIBLE browser window instead of a hidden one, so a person can watch it (a test run of a workflow). Needs a screen on the machine that runs the plugin. Workflow nodes only: an agent tool cannot open a window. The window is limited exactly like a hidden session",
+      },
+      highlight: {
+        type: "boolean",
+        default: false,
+        description:
+          "Mark the element each click, type, press and select is about to act on with a coloured frame for a moment (a fixed 400 ms), so a person watching a headed session sees what is done. Workflow nodes only. Logged as `highlight` in the action log. Playwright draws the frame as an overlay element on the page, so a page script could notice that it is there: meant for a test run you watch, not for unattended runs",
+      },
       timeout_seconds: OPEN_TIMEOUT_PROPERTY,
     },
     required: ["url"],
@@ -36,18 +49,23 @@ const openOperation = {
     const startedAt = Date.now();
     let outcome = "ok";
     const profile = args.profile === undefined || args.profile === "" ? undefined : args.profile;
+    const headed = asFlag(args.headed);
+    const highlight = asFlag(args.highlight);
     try {
+      if (source === "tool" && (headed || highlight)) {
+        throw permissionDenied("`headed` and `highlight` are for workflow nodes: an agent tool cannot open a window on a person's screen");
+      }
       if (profile !== undefined) {
         assertProfileName(profile);
         if (source === "tool") client.requireToolProfile(profile);
       }
-      const session = await client.sessions.open({ url: args.url, profile, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal });
+      const session = await client.sessions.open({ url: args.url, profile, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal, headed, highlight });
       const description = await describeSessionPage(session);
-      client.log.record({ op: "open", session: session.id, profile, url: session.page.url(), result: outcome, durationMs: Date.now() - startedAt });
-      return { data: { ...description, status: session.openStatus, ...(profile ? { profile } : {}), untrusted_content: true } };
+      client.log.record({ op: "open", session: session.id, profile, url: session.page.url(), result: outcome, durationMs: Date.now() - startedAt, headed, highlight });
+      return { data: { ...description, status: session.openStatus, ...(profile ? { profile } : {}), ...(headed ? { headed: true } : {}), ...(highlight ? { highlight: true } : {}), untrusted_content: true } };
     } catch (failure) {
       outcome = failure instanceof PluginError ? failure.kind : "browser_error";
-      client.log.record({ op: "open", session: null, profile, url: args.url, result: outcome, durationMs: Date.now() - startedAt });
+      client.log.record({ op: "open", session: null, profile, url: args.url, result: outcome, durationMs: Date.now() - startedAt, headed, highlight });
       throw failure;
     }
   },
@@ -83,6 +101,11 @@ const snapshotOperation = {
       };
     }),
 };
+
+/** A boolean argument that may arrive as text from a template (`"true"`). */
+export function asFlag(value) {
+  return value === true || String(value).toLowerCase() === "true";
+}
 
 function registerRef(session, element) {
   const { n, path, fingerprint, ...visible } = element;

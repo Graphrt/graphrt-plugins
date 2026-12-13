@@ -14,7 +14,7 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertUrlAllowed } from "./allowlist.mjs";
-import { invalidInput, limitReached, notFound, permissionDenied } from "./errors.mjs";
+import { folderWriteFailure, invalidInput, limitReached, notFound, permissionDenied } from "./errors.mjs";
 import { evaluateInIsolatedWorld } from "./page-reader.mjs";
 import { detectChallengeInPage, SENSITIVE_PATTERN_SOURCE } from "./page-scripts.mjs";
 import { parseSessionKey } from "./profile-crypto.mjs";
@@ -124,6 +124,7 @@ export function createRecorder(dependencies) {
   };
 
   const handleMessage = async (recording, raw, arrival) => {
+    // Paused: what the person does is not looked at at all, so nothing of it can reach a step or a warning.
     if (recording.state !== "recording") return;
     const message = parseMessage(raw, recording.nonce);
     if (message === null) return;
@@ -192,12 +193,14 @@ export function createRecorder(dependencies) {
   // Top-level navigations: a click's consequence needs no step, one made by hand (address bar, back, forward) is a new `open`.
   const handleNavigation = async (recording) => {
     drainViolations(recording);
-    if (recording.state !== "recording") return;
+    if (recording.state === "stopped") return;
     const history = await recording.cdp.send("Page.getNavigationHistory").catch(() => null);
     const entry = history?.entries?.[history.currentIndex];
     if (!entry) return;
     const wasSeen = recording.seenEntries.has(entry.id);
     recording.seenEntries.add(entry.id);
+    // While paused the page is followed (so a later back button is still recognised) but nothing becomes a step.
+    if (recording.state === "paused") return;
     if (recording.expectInitialNavigation) {
       recording.expectInitialNavigation = false;
       return;
@@ -277,6 +280,12 @@ export function createRecorder(dependencies) {
     await recording.queue;
   };
 
+  const describeState = (recording) => ({
+    recording: recording.id,
+    state: recording.state,
+    step_count: buildResult(recording).nodes.filter((node) => node.n !== undefined).length,
+  });
+
   const buildResult = (recording, { sensitiveSteps = new Set() } = {}) => {
     const built = linkRowTextToInputs(buildRecording(recording.events, { profile: recording.profileName, sensitiveSteps }));
     return { ...built, warnings: [...recording.warnings, ...built.warnings].slice(0, MAX_WARNINGS * 2) };
@@ -350,7 +359,7 @@ export function createRecorder(dependencies) {
     async status(id) {
       const recording = find(id);
       await recording.queue;
-      if (recording.state === "recording") drainViolations(recording);
+      if (recording.state !== "stopped") drainViolations(recording);
       const built = buildResult(recording);
       return {
         recording: recording.id,
@@ -365,6 +374,54 @@ export function createRecorder(dependencies) {
       };
     },
     /**
+     * Pauses a recording: what the person does until `resume` is not recorded. The field being typed in is taken as it
+     * stands first, so a half-typed value lands on this side of the pause. Pausing a paused recording changes nothing.
+     *
+     * @param id - Recording id (string)
+     * @returns `{recording, state, step_count}` (Promise<object>)
+     * @throws PluginError - `not_found` (unknown recording) or `invalid_input` (it already ended)
+     */
+    async pause(id) {
+      const recording = find(id);
+      if (recording.state === "stopped") throw invalidInput(`The recording has ended (${recording.stopReason}); collect it with record_stop`);
+      if (recording.state === "recording") {
+        await flushPending(recording);
+        drainViolations(recording);
+        if (recording.state === "stopped") throw invalidInput(`The recording has ended (${recording.stopReason}); collect it with record_stop`);
+        recording.state = "paused";
+        recording.pausedUrl = safeUrl(recording);
+        record(recording, "record_pause");
+      }
+      return describeState(recording);
+    },
+    /**
+     * Resumes a paused recording. When the page is no longer the one the recording was paused on, the next steps belong
+     * to a new `open` of that page (the steps between were not recorded), and a warning says so.
+     *
+     * @param id - Recording id (string)
+     * @returns `{recording, state, step_count}` (Promise<object>)
+     * @throws PluginError - `not_found` (unknown recording) or `invalid_input` (it already ended)
+     */
+    async resume(id) {
+      const recording = find(id);
+      if (recording.state === "stopped") throw invalidInput(`The recording has ended (${recording.stopReason}); collect it with record_stop`);
+      if (recording.state === "paused") {
+        // A field still being typed in since the pause is taken (and dropped) now, so its text cannot come out after the resume.
+        await flushPending(recording);
+        const url = safeUrl(recording);
+        if (url !== null && url !== recording.pausedUrl) {
+          recording.events.push({ kind: "open", url, reason: "resumed" });
+          recording.stepEvents += 1;
+          addWarning(recording, "The recording was resumed on a different page than it was paused on: the workflow opens that page itself at this point. If it needs a login, use a saved login (`login`).");
+        }
+        recording.pausedUrl = null;
+        recording.lastActionAt = 0;
+        recording.state = "recording";
+        record(recording, "record_resume");
+      }
+      return describeState(recording);
+    },
+    /**
      * Ends the recording and returns the workflow.
      *
      * @param id - Recording id (string)
@@ -375,8 +432,9 @@ export function createRecorder(dependencies) {
     async stop(id, { sensitiveSteps = new Set() } = {}) {
       const startedAt = Date.now();
       const recording = find(id);
-      if (recording.state === "recording") {
-        await flushPending(recording);
+      if (recording.state !== "stopped") {
+        // A paused recording is not flushed: what was typed since the pause is not part of it.
+        if (recording.state === "recording") await flushPending(recording);
         drainViolations(recording);
         await finish(recording, "stopped by record_stop");
       } else await recording.finishPromise;
@@ -387,7 +445,13 @@ export function createRecorder(dependencies) {
       const slug = slugifyName(recording.name);
       const hosts = [...new Set(built.nodes.filter((node) => node.op === "open").map((node) => new URL(node.url).hostname))];
       const workflow = emitWorkflow(built, { name: slug, profile: recording.profileName, recordedOn: now().toISOString().slice(0, 10), hosts });
-      const file = settings.recordingsDirectory ? await writeRecordingFile(settings.recordingsDirectory, slug, workflow, now()) : null;
+      // A recording that cannot be saved to the folder is still handed back: losing it would cost the person the whole task.
+      const file = settings.recordingsDirectory
+        ? await writeRecordingFile(settings.recordingsDirectory, slug, workflow, now()).catch((saveError) => {
+            built.warnings.push(`${saveError.message} The workflow is in this result, not in a file.`);
+            return null;
+          })
+        : null;
       finished.delete(recording.id);
       record(recording, "record_stop", { durationMs: Date.now() - startedAt });
       return {
@@ -413,7 +477,7 @@ export function createRecorder(dependencies) {
         const built = buildResult(recording);
         const slug = slugifyName(recording.name);
         const hosts = [...new Set(built.nodes.filter((node) => node.op === "open").map((node) => new URL(node.url).hostname))];
-        await writeRecordingFile(settings.recordingsDirectory, slug, emitWorkflow(built, { name: slug, profile: recording.profileName, recordedOn: now().toISOString().slice(0, 10), hosts }), now()).catch(() => {});
+        await writeRecordingFile(settings.recordingsDirectory, slug, emitWorkflow(built, { name: slug, profile: recording.profileName, recordedOn: now().toISOString().slice(0, 10), hosts }), now()).catch((saveError) => console.error(`[browser-automation] ${saveError.message}`));
       }
     },
   };
@@ -439,6 +503,7 @@ function createRecording({ name, target, profileName }) {
     state: "recording",
     stopReason: null,
     startedAt: Date.now(),
+    pausedUrl: null,
     events: [],
     warnings: [],
     stepEvents: 0,
@@ -537,10 +602,14 @@ function dropCandidate(element, target) {
 }
 
 async function writeRecordingFile(directory, slug, workflow, date) {
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  await chmod(directory, 0o700).catch(() => {});
-  const stamp = date.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-  const path = join(directory, `${slug}-${stamp}-${randomBytes(3).toString("hex")}.yaml`);
-  await writeFile(path, workflow, { flag: "wx", mode: 0o600 });
-  return path;
+  try {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    await chmod(directory, 0o700).catch(() => {});
+    const stamp = date.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    const path = join(directory, `${slug}-${stamp}-${randomBytes(3).toString("hex")}.yaml`);
+    await writeFile(path, workflow, { flag: "wx", mode: 0o600 });
+    return path;
+  } catch (writeError) {
+    throw folderWriteFailure("save the workflow", directory, writeError, "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR");
+  }
 }

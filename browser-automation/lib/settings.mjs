@@ -30,6 +30,16 @@ export const ENV = Object.freeze({
   recordingsDir: "BROWSER_AUTOMATION_RECORDINGS_DIR",
 });
 
+/**
+ * The variables that grant a folder to graphrt's plugin sandbox (`GRAPHRT_PLUGIN_BROWSER_AUTOMATION__<NAME>_DIR`). They are
+ * read only as a fallback for the folder variable of the same folder, so one variable is enough to run confined.
+ */
+export const FOLDER_GRANTS = Object.freeze({
+  [ENV.screenshotDir]: "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR",
+  [ENV.stateDir]: "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR",
+  [ENV.recordingsDir]: "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR",
+});
+
 export const PROFILE_NAME_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 export const DEFAULTS = Object.freeze({
@@ -54,7 +64,8 @@ const FALSE_VALUES = new Set(["0", "false", "no", "off"]);
  *   `auditFile` (string | null), `strictSubresources`, `liveViewDirectory`, `recordingsDirectory` (where `record_stop` also saves the workflow; null when unset) (object)
  * @throws PluginError kind `invalid_input` - When a variable has an invalid value
  */
-export function resolveSettings(environment = {}) {
+export function resolveSettings(rawEnvironment = {}) {
+  const environment = withFolderGrants(rawEnvironment);
   const homeDirectory = environment.HOME || homedir();
   return {
     allowlist: parseAllowedDomains(environment[ENV.allowedDomains]),
@@ -76,6 +87,13 @@ export function resolveSettings(environment = {}) {
     toolProfiles: parseProfileList(environment[ENV.toolProfiles]),
     recordingsDirectory: environment[ENV.recordingsDir]?.trim() ? resolveDirectory(environment[ENV.recordingsDir], ENV.recordingsDir, null, homeDirectory) : null,
   };
+}
+
+// A folder variable that is not set is filled from its sandbox grant, when the person set that one.
+function withFolderGrants(environment) {
+  const missing = Object.entries(FOLDER_GRANTS).filter(([own, grant]) => !String(environment[own] ?? "").trim() && String(environment[grant] ?? "").trim());
+  if (missing.length === 0) return environment;
+  return { ...environment, ...Object.fromEntries(missing.map(([own, grant]) => [own, environment[grant]])) };
 }
 
 function resolveDirectory(configuredPath, variableName, defaultPath, homeDirectory) {
