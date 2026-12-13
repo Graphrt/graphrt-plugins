@@ -288,6 +288,8 @@ jobs:
           echo "${GRAPHRT_SHA256}  $RUNNER_TEMP/graphrt/$asset" | sha256sum --check -
           tar -xzf "$RUNNER_TEMP/graphrt/$asset" -C "$RUNNER_TEMP/graphrt"
           echo "BROWSER_AUTOMATION_SANDBOX_GRAPHRT=$RUNNER_TEMP/graphrt/graphrt-x86_64-unknown-linux-musl/graphrt" >> "$GITHUB_ENV"
+          # On PATH as well, so the tests that run `graphrt validate` and the real CLI on the recorded workflows are not skipped.
+          echo "$RUNNER_TEMP/graphrt/graphrt-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
 
       # Which security modules this kernel has (the sandbox test says it is skipped when Landlock is not one of them).
       - name: Kernel security modules
