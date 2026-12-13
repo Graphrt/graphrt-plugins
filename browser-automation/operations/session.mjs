@@ -3,6 +3,7 @@
  */
 import { evaluateInIsolatedWorld } from "../lib/page-reader.mjs";
 import { LIMITS, SENSITIVE_PATTERN_SOURCE, snapshotInPage } from "../lib/page-scripts.mjs";
+import { assertProfileName } from "../lib/profile-store.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 import { describeSessionPage, publicUrl, runOnSession, SESSION_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
 
@@ -12,11 +13,15 @@ const openOperation = {
   name: "open",
   title: "Open browser session",
   description:
-    "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
+    "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. With `profile` the session starts logged in, using a login the owner saved once with `login` (an agent may only use the profiles the owner offered to tools); if the site no longer accepts it the error is `session_expired`, and the plugin never types a password itself. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
   parameters: {
     type: "object",
     properties: {
       url: { type: "string", description: "Page to open: an http:// or https:// URL on an allowlisted public host" },
+      profile: {
+        type: "string",
+        description: "Name of a saved login (lower-case letters, digits, -) to start logged in. It only works on the domains it was saved for, and only one session can use a profile at a time",
+      },
       wait_until: {
         type: "string",
         enum: ["load", "domcontentloaded", "networkidle"],
@@ -27,17 +32,22 @@ const openOperation = {
     },
     required: ["url"],
   },
-  run: async ({ client, args, signal }) => {
+  run: async ({ client, args, signal, source }) => {
     const startedAt = Date.now();
     let outcome = "ok";
+    const profile = args.profile === undefined || args.profile === "" ? undefined : args.profile;
     try {
-      const session = await client.sessions.open({ url: args.url, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal });
+      if (profile !== undefined) {
+        assertProfileName(profile);
+        if (source === "tool") client.requireToolProfile(profile);
+      }
+      const session = await client.sessions.open({ url: args.url, profile, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal });
       const description = await describeSessionPage(session);
-      client.log.record({ op: "open", session: session.id, url: session.page.url(), result: outcome, durationMs: Date.now() - startedAt });
-      return { data: { ...description, status: session.openStatus, untrusted_content: true } };
+      client.log.record({ op: "open", session: session.id, profile, url: session.page.url(), result: outcome, durationMs: Date.now() - startedAt });
+      return { data: { ...description, status: session.openStatus, ...(profile ? { profile } : {}), untrusted_content: true } };
     } catch (failure) {
       outcome = failure instanceof PluginError ? failure.kind : "browser_error";
-      client.log.record({ op: "open", session: null, url: args.url, result: outcome, durationMs: Date.now() - startedAt });
+      client.log.record({ op: "open", session: null, profile, url: args.url, result: outcome, durationMs: Date.now() - startedAt });
       throw failure;
     }
   },
@@ -84,13 +94,37 @@ function registerRef(session, element) {
 const closeOperation = {
   name: "close",
   title: "Close browser session",
-  description: "End a browser session and free its browser. Closing a session that has already ended is not an error.",
-  parameters: { type: "object", properties: { session: SESSION_PROPERTY }, required: ["session"] },
+  description:
+    "End a browser session and free its browser. Closing a session that has already ended is not an error. A session opened with a saved login writes its refreshed cookies back to the profile first (`save_profile`, default true), unless the page shows a login form; a session that ends by itself (idle, time or action limit) saves nothing.",
+  parameters: {
+    type: "object",
+    properties: {
+      session: SESSION_PROPERTY,
+      save_profile: { type: "boolean", default: true, description: "For a session opened with `profile`: save its cookies back to the profile (default true)" },
+    },
+    required: ["session"],
+  },
   run: async ({ client, args }) => {
     const startedAt = Date.now();
-    const wasOpen = await client.sessions.close(args.session, "closed");
-    client.log.record({ op: "close", session: String(args.session), result: "ok", durationMs: Date.now() - startedAt });
-    return { data: { session: String(args.session), closed: true, was_open: wasOpen } };
+    const saveProfile = args.save_profile !== false && String(args.save_profile).toLowerCase() !== "false";
+    const outcome = { wasOpen: false, profile: null, saved: false, notSavedReason: null };
+    let result = "ok";
+    try {
+      Object.assign(outcome, await client.sessions.close(args.session, "closed", { saveProfile }));
+    } catch (failure) {
+      result = failure instanceof PluginError ? failure.kind : "browser_error";
+      throw failure;
+    } finally {
+      client.log.record({ op: "close", session: String(args.session), profile: outcome.profile, result, durationMs: Date.now() - startedAt });
+    }
+    return {
+      data: {
+        session: String(args.session),
+        closed: true,
+        was_open: outcome.wasOpen,
+        ...(outcome.profile ? { profile: outcome.profile, profile_saved: outcome.saved, ...(outcome.notSavedReason ? { profile_not_saved_reason: outcome.notSavedReason } : {}) } : {}),
+      },
+    };
   },
 };
 

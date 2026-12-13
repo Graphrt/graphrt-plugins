@@ -10,16 +10,16 @@ const NOW = new Date("2026-12-13T10:00:00.000Z");
 describe("buildLogRecord", () => {
   test("keeps a fixed set of fields and drops the query string, fragment and credentials", () => {
     const record = buildLogRecord(
-      { op: "type", session: "0123456789abcdef0123456789abcdef", url: "https://user:pw@tasks.example.com:8443/board/1?token=SECRET#frag", target: "label", result: "ok", durationMs: 12.6, textLength: 8, secret: "SENTINEL", text: "SENTINEL", name: "SENTINEL" },
+      { op: "type", session: "0123456789abcdef0123456789abcdef", profile: "dashboard-tugas", url: "https://user:pw@tasks.example.com:8443/board/1?token=SECRET#frag", target: "label", result: "ok", durationMs: 12.6, textLength: 8, secret: "SENTINEL", text: "SENTINEL", name: "SENTINEL" },
       NOW,
     );
-    assert.deepEqual(record, { ts: "2026-12-13T10:00:00.000Z", op: "type", session: "01234567", host: "tasks.example.com:8443", path: "/board/1", target: "label", result: "ok", duration_ms: 13, text_length: 8 });
+    assert.deepEqual(record, { ts: "2026-12-13T10:00:00.000Z", op: "type", session: "01234567", profile: "dashboard-tugas", host: "tasks.example.com:8443", path: "/board/1", target: "label", result: "ok", duration_ms: 13, text_length: 8 });
     assert.equal(JSON.stringify(record).includes("SECRET"), false);
     assert.equal(JSON.stringify(record).includes("SENTINEL"), false);
   });
 
   test("tolerates missing parts", () => {
-    assert.deepEqual(buildLogRecord({ op: "close", result: "session_lost" }, NOW), { ts: NOW.toISOString(), op: "close", session: null, host: null, path: null, target: null, result: "session_lost", duration_ms: null });
+    assert.deepEqual(buildLogRecord({ op: "close", result: "session_lost" }, NOW), { ts: NOW.toISOString(), op: "close", session: null, profile: null, host: null, path: null, target: null, result: "session_lost", duration_ms: null });
     assert.deepEqual(describeUrlForLog("nonsense"), { host: null, path: null });
   });
 });

@@ -54,6 +54,21 @@ describe("resolveSettings", () => {
     assert.equal(settings.strictSubresources, true);
   });
 
+  test("profile settings: private state folder under the home, no key by default, no profile offered to agents", () => {
+    const settings = resolveSettings({ HOME: "/home/test" });
+    assert.equal(settings.stateDirectory, join("/home/test", ".graphrt", "browser-automation", "profiles"));
+    assert.equal(settings.sessionKey, null);
+    assert.deepEqual(settings.toolProfiles, []);
+    const configured = resolveSettings({ HOME: "/home/test", [ENV.stateDir]: "~/states", [ENV.sessionKey]: " abc ", [ENV.toolProfiles]: "dashboard-tugas, kas  dashboard-tugas" });
+    assert.equal(configured.stateDirectory, "/home/test/states");
+    assert.equal(configured.sessionKey, "abc", "the key is validated when a profile is used, not at start, so other operations keep working");
+    assert.deepEqual(configured.toolProfiles, ["dashboard-tugas", "kas"]);
+    for (const bad of ["Dashboard", "a_b", "x".repeat(41), "../x"]) {
+      assert.throws(() => resolveSettings({ [ENV.toolProfiles]: bad }), (error) => error.kind === "invalid_input" && error.message.includes(ENV.toolProfiles), bad);
+    }
+    assert.throws(() => resolveSettings({ [ENV.stateDir]: "relative/dir" }), (error) => error.kind === "invalid_input");
+  });
+
   test("the input opt-in is exactly 1: true, yes and 2 do not open it", () => {
     for (const value of ["true", "yes", "2", " ", "0"]) assert.equal(resolveSettings({ [ENV.toolAllowInput]: value }).toolAllowInput, false, value);
   });

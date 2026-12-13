@@ -12,27 +12,31 @@ import { createHarness, rejection } from "./harness.mjs";
 
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
 const definition = createPluginDefinition();
-const OPERATIONS = ["open", "snapshot", "close", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const NODE_ONLY_OPERATIONS = ["login", "logout"];
+const TOOL_OPERATIONS = OPERATIONS.filter((name) => !NODE_ONLY_OPERATIONS.includes(name));
 const INPUT_OPERATIONS = ["click", "type", "press", "select"];
 
 describe("manifest", () => {
   const manifest = buildManifest(definition);
 
-  test("lists exactly the P1 operations as nodes and tools, none node-only yet", () => {
+  test("lists every operation as a node; login and logout are node only, so they are no tools", () => {
     assert.deepEqual(manifest.nodes.map((node) => node.kind), OPERATIONS.map((name) => `browser-automation.${name}`));
-    assert.deepEqual(manifest.tools.map((tool) => tool.name), OPERATIONS);
+    assert.deepEqual(manifest.tools.map((tool) => tool.name), TOOL_OPERATIONS);
+    for (const name of NODE_ONLY_OPERATIONS) assert.equal(manifest.tools.some((tool) => tool.name === name), false, name);
   });
 
-  test("classifies every tool: reads are read, the four input tools are write and send", () => {
+  test("classifies every tool: reads are read, `open` is read and write (it can carry a login), the four input tools are write and send", () => {
     const effects = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
     for (const name of INPUT_OPERATIONS) assert.deepEqual(effects[name], ["write", "send"], name);
-    for (const name of OPERATIONS.filter((operation) => !INPUT_OPERATIONS.includes(operation))) assert.deepEqual(effects[name], ["read"], name);
+    assert.deepEqual(effects.open, ["read", "write"]);
+    for (const name of TOOL_OPERATIONS.filter((operation) => !INPUT_OPERATIONS.includes(operation) && operation !== "open")) assert.deepEqual(effects[name], ["read"], name);
     assert.equal(manifest.min_graphrt_version, "0.7.0");
   });
 
   test("declares the environment it reads and needs the network but no secrets of its own", () => {
     assert.equal(manifest.permissions.network, true);
-    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS"]) {
+    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES"]) {
       assert.ok(manifest.permissions.env.includes(name), name);
     }
   });
@@ -66,7 +70,7 @@ describe("manifest", () => {
 
   test("the user agent is a normal Chrome one that names the plugin honestly", () => {
     const agent = buildBrowserUserAgent("131.0.0.0", "linux");
-    assert.match(agent, /^Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/131\.0\.0\.0 Safari\/537\.36 graphrt-browser-automation\/\d+\.\d+\.\d+-experimental\.1 \(\+https:\/\/github\.com\/Graphrt\/graphrt-plugins\)$/);
+    assert.match(agent, /^Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/131\.0\.0\.0 Safari\/537\.36 graphrt-browser-automation\/\d+\.\d+\.\d+-experimental\.\d+ \(\+https:\/\/github\.com\/Graphrt\/graphrt-plugins\)$/);
   });
 });
 

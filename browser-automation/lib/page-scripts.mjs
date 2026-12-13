@@ -3,7 +3,7 @@
  * SELF-CONTAINED (no imports, no outer variables) and takes one JSON-serialisable argument.
  *
  * The plugin never runs script text that came from an agent or a workflow: these functions are the whole set.
- * `snapshotInPage` and `detectChallengeInPage` run in an isolated world (see page-reader.mjs),
+ * `snapshotInPage`, `detectChallengeInPage` and `detectPasswordFormInPage` run in an isolated world (see page-reader.mjs),
  * so the page's own replacements of built-ins cannot change them. Nothing here writes to the DOM.
  */
 
@@ -157,6 +157,21 @@ export function detectChallengeInPage() {
     return { detected: true, reason: "the page is a bot-verification page" };
   }
   return { detected: false, reason: null };
+}
+
+/**
+ * Tells whether the main frame shows a password field a person could type into: the sign that a saved login no longer
+ * works. It reads no value; only whether such a field is visible.
+ *
+ * @returns `{visible}` (object)
+ */
+export function detectPasswordFormInPage() {
+  for (const field of document.querySelectorAll("input[type=password]")) {
+    const box = field.getBoundingClientRect();
+    const style = getComputedStyle(field);
+    if (box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none" && !field.disabled) return { visible: true };
+  }
+  return { visible: false };
 }
 
 /**

@@ -1,7 +1,7 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.1",
-  "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Domains must be allowlisted; no JavaScript, uploads, downloads or bot-detection evasion.",
+  "version": "0.1.0-experimental.2",
+  "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -25,7 +25,10 @@
       "BROWSER_AUTOMATION_MIN_ACTION_INTERVAL_MS",
       "BROWSER_AUTOMATION_MAX_DOWNLOAD_MB",
       "BROWSER_AUTOMATION_AUDIT_FILE",
-      "BROWSER_AUTOMATION_STRICT_SUBRESOURCES"
+      "BROWSER_AUTOMATION_STRICT_SUBRESOURCES",
+      "BROWSER_AUTOMATION_STATE_DIR",
+      "BROWSER_AUTOMATION_SESSION_KEY",
+      "BROWSER_AUTOMATION_TOOL_PROFILES"
     ]
   },
   "limits": {
@@ -36,7 +39,7 @@
     {
       "kind": "browser-automation.open",
       "title": "Open browser session",
-      "description": "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
+      "description": "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. With `profile` the session starts logged in, using a login the owner saved once with `login` (an agent may only use the profiles the owner offered to tools); if the site no longer accepts it the error is `session_expired`, and the plugin never types a password itself. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -44,6 +47,10 @@
           "url": {
             "type": "string",
             "description": "Page to open: an http:// or https:// URL on an allowlisted public host"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Name of a saved login (lower-case letters, digits, -) to start logged in. It only works on the domains it was saved for, and only one session can use a profile at a time"
           },
           "wait_until": {
             "type": "string",
@@ -128,7 +135,7 @@
     {
       "kind": "browser-automation.close",
       "title": "Close browser session",
-      "description": "End a browser session and free its browser. Closing a session that has already ended is not an error.",
+      "description": "End a browser session and free its browser. Closing a session that has already ended is not an error. A session opened with a saved login writes its refreshed cookies back to the profile first (`save_profile`, default true), unless the page shows a login form; a session that ends by itself (idle, time or action limit) saves nothing.",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -137,6 +144,11 @@
             "type": "string",
             "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
           },
+          "save_profile": {
+            "type": "boolean",
+            "default": true,
+            "description": "For a session opened with `profile`: save its cookies back to the profile (default true)"
+          },
           "access_token": {
             "type": "string",
             "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
@@ -144,6 +156,127 @@
         },
         "required": [
           "session"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.login",
+      "title": "Log in once by hand",
+      "description": "Open a visible browser window on a page of an allowlisted site so YOU can log in by hand (password, 2FA, everything), and save the resulting login, encrypted, under `profile`. The plugin cannot see or record what you type, takes no screenshots and streams nothing from this window. Close the window when you are logged in; then the cookies are saved. Later `open` with the same `profile` starts logged in, headless, only on the domains allowlisted now. Needs BROWSER_AUTOMATION_SESSION_KEY (the encryption key) and a screen. Use an account made for automation with minimal rights, and read the site's terms first.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Name of the saved login: 1 to 40 lower-case letters, digits or -, e.g. `dashboard-tugas`"
+          },
+          "url": {
+            "type": "string",
+            "description": "The site's login page: an http:// or https:// URL on an allowlisted public host. Its address is remembered to recognise a lost login later"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 900,
+            "default": 300,
+            "description": "How long the window may stay open before its login is saved and it is closed (default 300, at most 900)"
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 0,
+            "description": "How long this step waits for you to finish (0 to 60). With 0 it returns at once and the window stays open: ask the person to confirm, then call `session_status`"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "profile",
+          "url"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.logout",
+      "title": "Delete a saved login",
+      "description": "Delete the saved login (the encrypted cookie file) of `profile`. It does not log you out on the site itself. Refused while a session or login window is using the profile. Deleting a profile that does not exist is not an error.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Name of the saved login: 1 to 40 lower-case letters, digits or -, e.g. `dashboard-tugas`"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "profile"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.session_status",
+      "title": "Saved login status",
+      "description": "Tell whether a saved login exists, when it was last saved, for which domains, and whether it still looks usable (it has cookies that have not expired). This is a hint from the saved cookies only: no browser is started and no site is contacted, so only `open` with the profile finds out whether the site still accepts it. Also says whether a login window is open for it. Never returns cookie values.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Name of the saved login: 1 to 40 lower-case letters, digits or -, e.g. `dashboard-tugas`"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "profile"
         ]
       },
       "outputs": [
@@ -568,13 +701,17 @@
   "tools": [
     {
       "name": "open",
-      "description": "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
+      "description": "Start a browser session on a page of an allowlisted site and return its `session` id. The host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS (nothing is allowed until the owner lists domains). Pass the id to the other operations. With `profile` the session starts logged in, using a login the owner saved once with `login` (an agent may only use the profiles the owner offered to tools); if the site no longer accepts it the error is `session_expired`, and the plugin never types a password itself. The session ends on `close`, when idle, after its time or action limit, or when the plugin stops. For just reading a public page use web-browser instead.",
       "parameters": {
         "type": "object",
         "properties": {
           "url": {
             "type": "string",
             "description": "Page to open: an http:// or https:// URL on an allowlisted public host"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Name of a saved login (lower-case letters, digits, -) to start logged in. It only works on the domains it was saved for, and only one session can use a profile at a time"
           },
           "wait_until": {
             "type": "string",
@@ -599,7 +736,8 @@
         ]
       },
       "effects": [
-        "read"
+        "read",
+        "write"
       ]
     },
     {
@@ -630,17 +768,41 @@
     },
     {
       "name": "close",
-      "description": "End a browser session and free its browser. Closing a session that has already ended is not an error.",
+      "description": "End a browser session and free its browser. Closing a session that has already ended is not an error. A session opened with a saved login writes its refreshed cookies back to the profile first (`save_profile`, default true), unless the page shows a login form; a session that ends by itself (idle, time or action limit) saves nothing.",
       "parameters": {
         "type": "object",
         "properties": {
           "session": {
             "type": "string",
             "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "save_profile": {
+            "type": "boolean",
+            "default": true,
+            "description": "For a session opened with `profile`: save its cookies back to the profile (default true)"
           }
         },
         "required": [
           "session"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "session_status",
+      "description": "Tell whether a saved login exists, when it was last saved, for which domains, and whether it still looks usable (it has cookies that have not expired). This is a hint from the saved cookies only: no browser is started and no site is contacted, so only `open` with the profile finds out whether the site still accepts it. Also says whether a login window is open for it. Never returns cookie values.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Name of the saved login: 1 to 40 lower-case letters, digits or -, e.g. `dashboard-tugas`"
+          }
+        },
+        "required": [
+          "profile"
         ]
       },
       "effects": [

@@ -240,7 +240,7 @@ describe("browser-automation end-to-end (real Chromium)", { skip }, () => {
       assert.equal(text.includes("SENTINEL"), false);
       assert.equal(text.includes("Cari tugas"), false);
       const typedLine = JSON.parse(harness.logLines.find((line) => line.includes('"op":"type"')));
-      assert.deepEqual(Object.keys(typedLine), ["ts", "op", "session", "host", "path", "target", "result", "duration_ms", "text_length"]);
+      assert.deepEqual(Object.keys(typedLine), ["ts", "op", "session", "profile", "host", "path", "target", "result", "duration_ms", "text_length"]);
       assert.equal(typedLine.text_length, 14);
       assert.equal(typedLine.target, "label");
       assert.equal(typedLine.session.length, 8);

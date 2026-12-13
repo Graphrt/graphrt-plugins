@@ -12,6 +12,12 @@
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 
+// A pretend account on the fixture site. Obviously fake; the tests search every output for these exact strings.
+export const FIXTURE_USER = "budi";
+export const FIXTURE_PASSWORD = "pw-SENTINEL-9f3a";
+export const FIXTURE_LOCAL_STORAGE = "LS-SENTINEL-77c1";
+const SESSION_COOKIE = "fx_sid";
+
 const TASKS = [
   { id: "1042", title: "Laporan Q4", done: false },
   { id: "1043", title: "Review kontrak", done: false },
@@ -25,7 +31,7 @@ const TASKS = [
  * @returns `{origin, port, state, hits, close()}`; `state` holds what the server saw: `completed`, `searches`, `posts` (Promise<object>)
  */
 export async function startFixtureSite({ host = "127.0.0.1", otherOrigin = () => "http://127.0.0.2:1", internalOrigin = () => "http://[::1]:1" } = {}) {
-  const state = { completed: [], posts: [], hits: [], upgrades: [], tasks: TASKS.map((task) => ({ ...task })) };
+  const state = { completed: [], posts: [], hits: [], upgrades: [], sessions: new Map(), tasks: TASKS.map((task) => ({ ...task })) };
   const handlers = buildHandlers(state, { otherOrigin, internalOrigin, getSelf: () => info.origin });
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, "http://local");
@@ -48,8 +54,11 @@ export async function startFixtureSite({ host = "127.0.0.1", otherOrigin = () =>
       state.completed.length = 0;
       state.posts.length = 0;
       state.hits.length = 0;
+      state.sessions.clear();
       state.tasks = TASKS.map((task) => ({ ...task }));
     },
+    /** Makes the server forget every login, as if the sessions had expired: cookies in a browser stop working. */
+    expireSessions: () => state.sessions.clear(),
     close: () => {
       server.closeAllConnections?.();
       return new Promise((resolve) => server.close(() => resolve()));
@@ -169,8 +178,48 @@ function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
       send(response, 200, "text/html", `<title>Leak</title><input id="t" autocomplete="off" name="secret_token" value="SENTINEL-FIELD-VALUE"><p>cookie sentinel</p>`, {
         "set-cookie": "session=SENTINEL-COOKIE; HttpOnly; Path=/",
       }),
+    "/login": (request, response) =>
+      send(response, 200, "text/html", `<title>Masuk</title><h1>Masuk</h1><form method="post" action="/login"><label>Nama pengguna <input name="username" autocomplete="username"></label>
+<label>Kata sandi <input name="password" type="password" autocomplete="current-password"></label><button type="submit">Masuk</button></form>`),
+    "POST /login": async (request, response) => {
+      const form = new URLSearchParams(await readBody(request));
+      if (form.get("username") !== FIXTURE_USER || form.get("password") !== FIXTURE_PASSWORD) return send(response, 401, "text/html", "<title>Gagal</title><h1>Gagal masuk</h1>");
+      const sessionId = `sid-${randomBytes(8).toString("hex")}`;
+      state.sessions.set(sessionId, { user: FIXTURE_USER });
+      response.writeHead(302, { location: "/account", "set-cookie": `${SESSION_COOKIE}=${sessionId}; HttpOnly; Path=/; Max-Age=3600` });
+      response.end();
+    },
+    "/account": (request, response) => {
+      if (!sessionOf(state, request)) {
+        response.writeHead(302, { location: "/login" });
+        return response.end();
+      }
+      send(response, 200, "text/html", `<title>Akun</title><h1>Halo, ${FIXTURE_USER}</h1><a href="/logout">Keluar</a><p id="ls">?</p><label>Catatan <input name="catatan"></label>
+<script>const before = localStorage.getItem("fx_ls"); document.getElementById("ls").textContent = "ls:" + (before ?? "kosong"); localStorage.setItem("fx_ls", "${FIXTURE_LOCAL_STORAGE}");</script>`);
+    },
+    // Replaces the session cookie and forgets the old one: only a client that keeps the NEW cookie stays logged in.
+    "/rotate": (request, response) => {
+      const current = sessionOf(state, request);
+      if (!current) return send(response, 401, "text/plain", "no session");
+      state.sessions.delete(current.id);
+      const sessionId = `sid-${randomBytes(8).toString("hex")}`;
+      state.sessions.set(sessionId, { user: FIXTURE_USER });
+      send(response, 200, "text/html", "<title>Diputar</title><h1>Diputar</h1>", { "set-cookie": `${SESSION_COOKIE}=${sessionId}; HttpOnly; Path=/; Max-Age=3600` });
+    },
+    "/logout": (request, response) => {
+      const current = sessionOf(state, request);
+      if (current) state.sessions.delete(current.id);
+      response.writeHead(302, { location: "/login", "set-cookie": `${SESSION_COOKIE}=; Path=/; Max-Age=0` });
+      response.end();
+    },
     "/self": (request, response) => send(response, 200, "text/plain", getSelf()),
   };
+}
+
+function sessionOf(state, request) {
+  const cookie = String(request.headers.cookie ?? "").split(/;\s*/).find((part) => part.startsWith(`${SESSION_COOKIE}=`));
+  const id = cookie?.slice(SESSION_COOKIE.length + 1);
+  return id && state.sessions.has(id) ? { id, ...state.sessions.get(id) } : null;
 }
 
 function markDone(state, response, id) {

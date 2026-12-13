@@ -68,6 +68,8 @@ function parseHost(candidate, entry) {
 export function isHostAllowed(allowlist, hostname) {
   const host = normalizeHostname(hostname);
   if (!host) return false;
+  // A profiled session is narrowed to the domains its profile was saved for (see restrictAllowlist).
+  if (allowlist.restrictedTo && !isHostAllowed(allowlist.restrictedTo, host)) return false;
   if (allowlist.exact.includes(host)) return true;
   return allowlist.wildcardSuffixes.some((suffix) => host.length > suffix.length + 1 && host.endsWith(`.${suffix}`));
 }
@@ -103,4 +105,29 @@ export function assertUrlAllowed(allowlist, url) {
   if (!isHostAllowed(allowlist, hostname)) {
     throw permissionDenied(`Host ${normalizeHostname(hostname)} is not in ${ALLOWED_DOMAINS_ENV}; browser-automation only acts on domains the owner lists`);
   }
+}
+
+/**
+ * Narrows an allowlist to what a second allowlist also allows: a host passes only when both list it.
+ *
+ * Used for sessions that carry a saved login: the owner's current list AND the domains the profile was saved for.
+ *
+ * @param allowlist - The owner's current allowlist (object)
+ * @param boundAllowlist - The profile's allowlist from login time (object)
+ * @returns A new allowlist object; the inputs are not changed (object)
+ */
+export function restrictAllowlist(allowlist, boundAllowlist) {
+  return { exact: allowlist.exact, wildcardSuffixes: allowlist.wildcardSuffixes, restrictedTo: boundAllowlist };
+}
+
+/**
+ * Checks that a stored allowlist (read back from a profile file) has the expected shape.
+ *
+ * @param value - Parsed JSON (unknown)
+ * @returns The allowlist `{exact, wildcardSuffixes}` or null when malformed (object | null)
+ */
+export function readStoredAllowlist(value) {
+  const isHostList = (list) => Array.isArray(list) && list.length <= MAX_ENTRIES && list.every((entry) => typeof entry === "string" && (HOST_PATTERN.test(entry) || /^[0-9a-f:.]+$/.test(entry)));
+  if (!value || typeof value !== "object" || !isHostList(value.exact) || !isHostList(value.wildcardSuffixes)) return null;
+  return { exact: [...value.exact], wildcardSuffixes: [...value.wildcardSuffixes] };
 }

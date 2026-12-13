@@ -1,6 +1,6 @@
 # Spec: plugin `browser-automation`
 
-Status dokumen: **P0 dan P1 sudah diimplementasikan** (P0: #235; P1: lihat [catatan implementasi P1](#catatan-implementasi-p1)); P2 dan seterusnya belum ada kode. Dokumen ini awalnya proposal yang diminta
+Status dokumen: **P0, P1 dan P2 sudah diimplementasikan** (P0: #235; P1: lihat [catatan implementasi P1](#catatan-implementasi-p1); P2: lihat [catatan implementasi P2](#catatan-implementasi-p2)); P3 dan seterusnya belum ada kode. Dokumen ini awalnya proposal yang diminta
 [CONTRIBUTING.md](../../CONTRIBUTING.md#open-an-issue-first-for-large-plugins) untuk plugin besar dengan browser dan
 ToS risk; setelah owner setuju, jadikan issue tracking per fase.
 
@@ -679,7 +679,7 @@ merge. Satu PR per fase (CONTRIBUTING: satu PR per plugin; P0 dan P4 di luar plu
 |------|-----|----------|
 | **P0** Ekstraksi lapisan jaringan (selesai, #235) | Pindahkan `address-policy`, `egress-proxy`, `request-guard`, `url-policy`, `page-hardening` (+ varian wss), `live-view`, `slot-limiter` ke `shared/optional/`; `web-browser` bump versi, suite lama hijau tanpa perubahan perilaku | 2-3 hari |
 | **P1** Inti plugin (selesai, lihat catatan di bawah) | Scaffold plugin + manifest, allowlist, session manager, `open/snapshot/click/type/press/select/wait_for/extract/screenshot/close`, target + ref, batas, log aksi, kebijakan agent, fixture situs, tes unit + E2E dasar, README + peringatan, status, tos-audit | 8-10 hari |
-| **P2** Profil dan login | Enkripsi state, `login/logout/session_status`, lock, `session_expired`, tes kebocoran, `graphrt-settings.json` | 4-5 hari |
+| **P2** Profil dan login (selesai, lihat catatan di bawah) | Enkripsi state, `login/logout/session_status`, lock, `session_expired`, tes kebocoran, `graphrt-settings.json` | 4-5 hari |
 | **P3** Recorder | Skrip tangkap di isolated world, engine selector + peringkat + verifikasi, penyatuan langkah, parameterisasi sensitif, emitter YAML, `record_*`, `record.yaml`, suite ketahanan A/B | 7-9 hari |
 | **P4** Desktop | Dialog rekam, panel langkah langsung, review/edit, "Coba jalankan" berhighlight (repo `graphrt-builder-desktop`; bergantung pada Q6) | 5-7 hari |
 | **P5** Pengerasan dan rilis | Suite hostile page, review keamanan (silent-failure, test coverage), deklarasi sandbox, cek live manual, rilis `0.1.0` experimental | 4-5 hari |
@@ -709,6 +709,19 @@ Hal yang berbeda dari, atau menambah, teks di atas:
 - Jeda tetap 150 ms setelah tiap aksi tulis memberi waktu pada popup dan navigasi yang dipicu klik untuk terlihat guard; ini konstanta
   deterministik, bukan jeda acak.
 - Tes E2E (`BROWSER_AUTOMATION_E2E=1`) memakai Chromium nyata dan situs fixture lokal; CI membiarkannya skip seperti `web-browser`.
+
+### Catatan implementasi P2
+Hal yang berbeda dari, atau menambah, teks di atas. Pertanyaan terbuka di bagian 10 belum dijawab owner; P2 memakai usulan default spec dan asumsi berikut:
+
+- Versi manifest `0.1.0-experimental.2`. Env baru: `BROWSER_AUTOMATION_SESSION_KEY`, `BROWSER_AUTOMATION_STATE_DIR`, `BROWSER_AUTOMATION_TOOL_PROFILES`; `graphrt-settings.json` ditambahkan; error kind baru `session_expired`.
+- **`login` tidak menahan satu panggilan node selama menit-menit** (batas `limits.timeout_ms` 100 dtk): ia membuka jendela headed dan langsung kembali `waiting_for_login`. Login disimpan saat user **menutup jendela**, saat `timeout_seconds` (default 300, maks 900) habis, atau saat plugin berhenti. `wait_seconds` (0-60) membuat langkah menunggu dan mengembalikan `{saved, cookies, domains}`. Tombol "Selesai" di Desktop belum ada; `login.yaml` memakai `human-input` lalu `session_status`. Hanya satu jendela login pada satu waktu.
+- Jendela login tidak membaca halaman sama sekali (tanpa live view, screenshot, atau skrip dalam halaman); satu-satunya yang diambil adalah `storageState` saat jendela ditutup. Salinan cadangan di memori diambil setelah tiap navigasi, kalau-kalau browser mati mendadak. Jendela baru yang dibuka halaman (popup "masuk dengan ...") ditutup, jadi halaman masuk harus berada di host yang di-allowlist.
+- **Format file**: `<profil>.profile` = `BAP1` + nonce 12 byte + tag 16 byte + JSON terenkripsi; nama profil menjadi associated data. Isi: `storageState`, `allowed_domains` saat login, URL login (host + path, tanpa query) untuk heuristik `session_expired`, `saved_at`. Batas 8 MB. Q5 (usulan default): `storageState`, bukan direktori profil Chromium.
+- **Ikatan domain** (4.1) berlaku juga di dalam sesi: allowlist sesi berprofil = allowlist sekarang **irisan** domain saat login (navigasi, frame, `wss:`). Kunci tidak ada, bukan 32 byte base64, atau salah: `setup_required` / `browser_error` tanpa pernah mengutip kunci atau isi.
+- **robots.txt (Q2, usulan default):** diperiksa pada sesi tanpa profil, tidak pada sesi berprofil dan tidak pada jendela login.
+- **`session_status`** hanya membaca file (tanpa browser, tanpa menghubungi situs): `looks_logged_in` = ada cookie yang belum kedaluwarsa; hanya `open` yang tahu apakah situs masih menerimanya. **Lebih ketat dari spec:** sebagai tool, `session_status` juga hanya untuk profil di `BROWSER_AUTOMATION_TOOL_PROFILES` (hasilnya menyebut situs tempat user login). `open` ditandai tool effect `read` **dan** `write`.
+- `session_expired`: terdeteksi saat `open` (redirect ke path login yang tercatat, atau field password terlihat); sesi diakhiri, file tidak ditimpa, lock dilepas. `close` hanya menulis cookie kembali bila halaman tidak menampilkan form login dan login belum kedaluwarsa; sesi yang berakhir sendiri (idle, batas) tidak menyimpan apa pun. `save_profile: false` mematikan penyimpanan.
+- Tes: fixture situs dengan login palsu (`/login`, `/account`, `/rotate`, `/logout`, kedaluwarsa sisi server), E2E Chromium nyata (`test/e2e-profiles.test.mjs`) termasuk tes sentinel yang mencari password, nilai cookie, localStorage dan kunci di hasil, error, log, file audit, nama file, dan isi file profil. Jendela login di CI memakai Chromium headless sebagai pengganti (tidak ada layar); jendela headed sungguhan belum dicoba di CI. Deklarasi sandbox tetap P5 (Q7).
 
 Risiko estimasi: (a) integrasi host di P4 (Q6) paling tidak pasti; (b) selector engine recorder ketahanannya baru
 terbukti di situs nyata yang beragam, bukan hanya fixture; (c) sandbox dengan `domains` dinamis (Q7).
