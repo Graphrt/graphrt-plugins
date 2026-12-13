@@ -129,3 +129,10 @@ test("resolvePublicAddresses stops waiting for DNS when the operation is cancell
   await assert.rejects(guard.resolvePublicAddresses("hang.example", { signal: AbortSignal.abort() }), { kind: "cancelled" });
   clearTimeout(keepAlive);
 });
+
+test("the refusal names web-browser by default and the plugin that owns the guard otherwise", async () => {
+  const defaultGuard = createHostGuard({ resolveHostAddresses: createFakeResolver() });
+  await assert.rejects(defaultGuard.assertPublicHost("internal.example"), /web-browser only visits public hosts/);
+  const otherGuard = createHostGuard({ resolveHostAddresses: createFakeResolver(), pluginName: "browser-automation" });
+  await assert.rejects(otherGuard.assertPublicHost("internal.example"), /browser-automation only visits public hosts/);
+});
