@@ -121,6 +121,17 @@ test("marks Playwright plugins as needing a browser", () => {
   assert.equal(entry.needs_browser, true);
 });
 
+test("browser-automation's catalog entry asks Desktop to install Chromium and carries its experimental label and ToS warning", () => {
+  const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "browser-automation", "graphrt-plugin.json"), "utf8"));
+  const entry = buildCatalogEntry(manifest, { sha256: "0", sizeBytes: 1 });
+  assert.equal(entry.needs_browser, true);
+  assert.equal(entry.status, "experimental");
+  assert.equal(entry.tos_risk, "medium");
+  assert.match(entry.tos_notes, /terms/i);
+  assert.match(manifest.version, /-experimental\.\d+$/);
+  assert.match(manifest.min_graphrt_version, /^0\.\d+\.\d+$/);
+});
+
 test("sorts catalog plugins and uses an RFC 3339 timestamp", () => {
   const catalog = buildCatalog([{ name: "b" }, { name: "a" }], new Date("2026-11-18T10:00:00.123Z"));
   assert.equal(catalog.schema, 1);
