@@ -225,14 +225,17 @@ from every kind of worker, built-in tampering, a busy-looping page) and check th
 - `lib/readable.mjs` holds the pure text, markdown and link functions over a DOM snapshot.
 - `lib/page-snapshot.mjs` holds the fixed in-page readers.
 - `lib/page-reader.mjs` runs them in an isolated world; `lib/snapshot-limits.mjs` re-checks their results.
-- `lib/page-hardening.mjs` is the init script that removes WebRTC and WebSockets from pages and workers.
-- `lib/egress-proxy.mjs` and `lib/request-guard.mjs` hold the network guards.
+- `lib/page-hardening.mjs` (a copy of `shared/optional/lib/`; edit it there) is the init script that removes WebRTC and WebSockets from pages and workers.
+- `lib/egress-proxy.mjs` and `lib/request-guard.mjs` (copies too) hold the network guards.
 
 ## Changelog
 All notable changes to this plugin. Versions match the `web-browser-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
 ### [Unreleased]
-Manifest version 0.2.2, not released yet.
+Manifest version 1.0.1, not released yet.
+
+#### Changed
+- The network layer (`address-policy`, `egress-proxy`, `request-guard`, `url-policy`, `page-hardening`, `live-view`, `slot-limiter`) now lives once in `shared/optional/lib/` and is copied here by `npm run sync`, so other browser plugins can share it. No change in behaviour: the same tests pass unchanged.
 
 #### Fixed
 - Windows: live view no longer turns off for a page when a viewer has the frame open while a new one is written (the rename over it fails with EPERM for a moment). The rename is tried again, and a frame that still cannot be placed is skipped and written at the next interval (#116).

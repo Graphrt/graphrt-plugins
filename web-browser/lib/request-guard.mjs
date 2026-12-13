@@ -31,12 +31,13 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * @param options.skippedResourceTypes - Playwright resource types to abort quietly, e.g. ["image"] (string[])
  * @param options.maxRequests - Requests allowed per page load (number)
  * @param options.navigationTimeoutMs - Timeout for each hop fetched by the guard (number)
+ * @param options.pluginName - Plugin name for the stderr log prefix (string, default "web-browser")
  * @returns `{handleRoute(route), watchPage(page), report()}` (object)
  */
-export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTypes = [], maxRequests, navigationTimeoutMs = 30000 }) {
+export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTypes = [], maxRequests, navigationTimeoutMs = 30000, pluginName = "web-browser" }) {
   const skippedTypes = new Set(skippedResourceTypes);
   const state = { requestCount: 0, blocked: [], navigationViolation: null, navigationUrls: [] };
-  const checks = { hostGuard, robotsChecker, state, navigationTimeoutMs };
+  const checks = { hostGuard, robotsChecker, state, navigationTimeoutMs, pluginName };
   const handleRoute = async (route) => {
     const request = route.request();
     const url = request.url();
@@ -64,7 +65,7 @@ export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTy
 async function followRedirectsSafely(route, checks) {
   let hopUrl = route.request().url();
   for (let hopCount = 0; hopCount <= MAX_NAVIGATION_REDIRECTS; hopCount += 1) {
-    const response = await fetchHop(route, hopUrl, checks.navigationTimeoutMs);
+    const response = await fetchHop(route, hopUrl, checks.navigationTimeoutMs, checks.pluginName);
     if (!response) return settleRoute(() => route.abort("failed"));
     const location = REDIRECT_STATUSES.has(response.status()) ? response.headers().location : null;
     if (!location) {
@@ -78,11 +79,11 @@ async function followRedirectsSafely(route, checks) {
   return blockRoute(route, checks.state, hopUrl, `more than ${MAX_NAVIGATION_REDIRECTS} redirects`);
 }
 
-async function fetchHop(route, hopUrl, timeoutMs) {
+async function fetchHop(route, hopUrl, timeoutMs, pluginName) {
   try {
     return await route.fetch({ url: hopUrl, maxRedirects: 0, timeout: timeoutMs });
   } catch (fetchError) {
-    console.error(`[web-browser] fetching ${shortenUrl(hopUrl)} failed: ${String(fetchError?.message ?? fetchError).split("\n")[0]}`);
+    console.error(`[${pluginName}] fetching ${shortenUrl(hopUrl)} failed: ${String(fetchError?.message ?? fetchError).split("\n")[0]}`);
     return null;
   }
 }

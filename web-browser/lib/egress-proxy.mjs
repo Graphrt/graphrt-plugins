@@ -36,9 +36,11 @@ const MAX_RECORDED_BLOCKS = 50;
 const TLS_HANDSHAKE_RECORD = 0x16;
 const MAX_TUNNEL_PREAMBLE_BYTES = 16 * 1024;
 const HEADER_END = "\r\n\r\n";
-const PROXY_USERNAME = "graphrt-web-browser";
-const AUTHENTICATION_REQUIRED_RESPONSE =
-  'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="graphrt-web-browser"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n';
+const DEFAULT_PLUGIN_NAME = "web-browser";
+
+function buildAuthenticationRequiredResponse(realm) {
+  return `HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="${realm}"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`;
+}
 
 /**
  * Starts an egress proxy for one operation.
@@ -47,6 +49,7 @@ const AUTHENTICATION_REQUIRED_RESPONSE =
  * @param options.hostGuard - From createHostGuard (object)
  * @param options.maxResponseBytes - Download budget for everything the page loads (number)
  * @param options.socketIdleMs - Idle timeout for each connection (number, default 30000)
+ * @param options.pluginName - Plugin name for the log prefix, proxy realm and block page (string, default "web-browser")
  * @returns `{url, credentials: {username, password}, stats(), close()}`; `stats()` gives
  *   `{bytesReceived, budgetExceeded, blocked: [{target, reason}], blockedHosts: Set}` (Promise<object>)
  *
@@ -56,7 +59,8 @@ const AUTHENTICATION_REQUIRED_RESPONSE =
  * // ... browse ...
  * await proxy.close();
  */
-export async function startEgressProxy({ hostGuard, maxResponseBytes, socketIdleMs = DEFAULT_SOCKET_IDLE_MS }) {
+export async function startEgressProxy({ hostGuard, maxResponseBytes, socketIdleMs = DEFAULT_SOCKET_IDLE_MS, pluginName = DEFAULT_PLUGIN_NAME }) {
+  const realm = `graphrt-${pluginName}`;
   const state = { bytesReceived: 0, budgetExceeded: false, blocked: [], blockedHosts: new Set(), sockets: new Set() };
   const trackSocket = (socket) => {
     state.sockets.add(socket);
@@ -68,25 +72,25 @@ export async function startEgressProxy({ hostGuard, maxResponseBytes, socketIdle
     state.bytesReceived += byteCount;
     if (state.bytesReceived <= maxResponseBytes || state.budgetExceeded) return;
     state.budgetExceeded = true;
-    console.error(`[web-browser] download budget of ${maxResponseBytes} bytes spent; cutting all connections`);
+    console.error(`[${pluginName}] download budget of ${maxResponseBytes} bytes spent; cutting all connections`);
     for (const socket of state.sockets) socket.destroy();
   };
-  const credentials = { username: PROXY_USERNAME, password: randomBytes(24).toString("hex") };
+  const credentials = { username: realm, password: randomBytes(24).toString("hex") };
   const expectedAuthorization = Buffer.from(`Basic ${Buffer.from(`${credentials.username}:${credentials.password}`).toString("base64")}`);
   const isAuthorized = (request) => {
     const presented = Buffer.from(String(request.headers["proxy-authorization"] ?? ""));
     return presented.length === expectedAuthorization.length && timingSafeEqual(presented, expectedAuthorization);
   };
-  const context = { hostGuard, state, trackSocket, countBytes, isAuthorized };
+  const context = { hostGuard, state, trackSocket, countBytes, isAuthorized, pluginName, realm };
   const server = http.createServer((request, response) =>
-    forwardHttpRequest(context, request, response).catch((forwardError) => failRequest(response, forwardError)),
+    forwardHttpRequest(context, request, response).catch((forwardError) => failRequest(context, response, forwardError)),
   );
   server.on("connection", trackSocket);
   server.on("connect", (request, clientSocket, head) =>
-    openTunnel(context, request, clientSocket, head).catch((tunnelError) => failSocket(clientSocket, tunnelError)),
+    openTunnel(context, request, clientSocket, head).catch((tunnelError) => failSocket(context, clientSocket, tunnelError)),
   );
   server.on("upgrade", (request, clientSocket) => {
-    if (!isAuthorized(request)) return requireAuthentication(clientSocket);
+    if (!isAuthorized(request)) return requireAuthentication(context, clientSocket);
     refuseSocket(context, clientSocket, request.url, "WebSocket connections are not allowed");
   });
   await new Promise((resolve, reject) => {
@@ -103,7 +107,7 @@ export async function startEgressProxy({ hostGuard, maxResponseBytes, socketIdle
 
 async function forwardHttpRequest(context, request, response) {
   if (!context.isAuthorized(request)) {
-    response.writeHead(407, { "proxy-authenticate": 'Basic realm="graphrt-web-browser"', connection: "close" });
+    response.writeHead(407, { "proxy-authenticate": `Basic realm="${context.realm}"`, connection: "close" });
     return response.end();
   }
   const target = parseAbsoluteHttpUrl(request.url);
@@ -130,7 +134,7 @@ async function forwardHttpRequest(context, request, response) {
 }
 
 async function openTunnel(context, request, clientSocket, head) {
-  if (!context.isAuthorized(request)) return requireAuthentication(clientSocket);
+  if (!context.isAuthorized(request)) return requireAuthentication(context, clientSocket);
   const target = parseConnectTarget(request.url);
   if (!target) return refuseSocket(context, clientSocket, request.url, "malformed CONNECT target");
   const pinnedAddress = await checkTarget(context, target.hostname, request.url);
@@ -141,7 +145,7 @@ async function openTunnel(context, request, clientSocket, head) {
   if (!preamble) return clientSocket.destroy();
   const refusal = describeTunnelRefusal(preamble);
   if (refusal) {
-    recordBlock(context.state, request.url, refusal);
+    recordBlock(context, request.url, refusal);
     return clientSocket.destroy();
   }
   connectTunnelUpstream(context, clientSocket, { address: pinnedAddress.address, port: target.port, firstChunk: preamble });
@@ -210,36 +214,36 @@ async function checkTarget(context, hostname, targetLabel) {
   }
 }
 
-function failRequest(response, forwardError) {
-  console.error(`[web-browser] proxy request failed: ${forwardError?.message ?? forwardError}`);
+function failRequest(context, response, forwardError) {
+  console.error(`[${context.pluginName}] proxy request failed: ${forwardError?.message ?? forwardError}`);
   if (response.headersSent) response.destroy();
   else response.writeHead(502).end();
 }
 
-function failSocket(clientSocket, tunnelError) {
-  console.error(`[web-browser] proxy tunnel failed: ${tunnelError?.message ?? tunnelError}`);
+function failSocket(context, clientSocket, tunnelError) {
+  console.error(`[${context.pluginName}] proxy tunnel failed: ${tunnelError?.message ?? tunnelError}`);
   clientSocket.destroy();
 }
 
 function refuseHttp(context, response, targetLabel, reason) {
-  recordBlock(context.state, targetLabel, reason);
+  recordBlock(context, targetLabel, reason);
   response.writeHead(403, { "content-type": "text/plain; charset=utf-8", [BLOCKED_HEADER]: "1" });
-  response.end(`Blocked by graphrt web-browser: ${reason}\n`);
+  response.end(`Blocked by graphrt ${context.pluginName}: ${reason}\n`);
 }
 
-function requireAuthentication(clientSocket) {
+function requireAuthentication(context, clientSocket) {
   clientSocket.on("error", () => {});
-  clientSocket.end(AUTHENTICATION_REQUIRED_RESPONSE);
+  clientSocket.end(buildAuthenticationRequiredResponse(context.realm));
 }
 
 function refuseSocket(context, clientSocket, targetLabel, reason) {
-  recordBlock(context.state, targetLabel, reason);
+  recordBlock(context, targetLabel, reason);
   clientSocket.end(`HTTP/1.1 403 Forbidden\r\n${BLOCKED_HEADER}: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
   clientSocket.on("error", () => {});
 }
 
-function recordBlock(state, targetLabel, reason) {
-  console.error(`[web-browser] blocked ${shortenUrl(targetLabel)}: ${reason}`);
+function recordBlock({ state, pluginName }, targetLabel, reason) {
+  console.error(`[${pluginName}] blocked ${shortenUrl(targetLabel)}: ${reason}`);
   if (state.blocked.length < MAX_RECORDED_BLOCKS) state.blocked.push({ target: shortenUrl(targetLabel), reason });
 }
 

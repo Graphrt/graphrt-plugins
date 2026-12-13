@@ -89,17 +89,18 @@ export function normalizeHostname(hostname) {
  * @param options.allowedTestHosts - Hosts that skip the internal-address check. TESTS ONLY: never read from env (string[])
  * @param options.cacheTtlMs - How long a checked answer is reused (number, default 30000)
  * @param options.now - Clock for the cache (() => number)
+ * @param options.pluginName - Plugin name used in the refusal message (string, default "web-browser")
  * @returns `{resolvePublicAddresses(hostname, {signal}), assertPublicHost(hostname, {signal})}`; an aborted
  *   `signal` stops waiting for DNS with `cancelled` (or `timeout` for a deadline) (object)
  */
-export function createHostGuard({ resolveHostAddresses = resolveWithDns, allowedTestHosts = [], cacheTtlMs = DEFAULT_CACHE_TTL_MS, now = Date.now } = {}) {
+export function createHostGuard({ resolveHostAddresses = resolveWithDns, allowedTestHosts = [], cacheTtlMs = DEFAULT_CACHE_TTL_MS, now = Date.now, pluginName = "web-browser" } = {}) {
   const testHosts = new Set(allowedTestHosts.map(normalizeHostname));
   const answerCache = new Map();
   const resolvePublicAddresses = async (rawHostname, { signal } = {}) => {
     const hostname = normalizeHostname(rawHostname);
     const cachedAnswer = answerCache.get(hostname);
     if (cachedAnswer && cachedAnswer.expiresAt > now()) return cachedAnswer.addresses;
-    const resolution = resolveAndCheck(hostname, { resolveHostAddresses, isTestHost: testHosts.has(hostname) });
+    const resolution = resolveAndCheck(hostname, { resolveHostAddresses, isTestHost: testHosts.has(hostname), pluginName });
     const addresses = await raceWithAbort(resolution, signal);
     rememberAnswer(answerCache, hostname, { addresses, expiresAt: now() + cacheTtlMs });
     return addresses;
@@ -127,12 +128,12 @@ function raceWithAbort(resolution, signal) {
   return Promise.race([resolution, aborted]).finally(() => signal.removeEventListener("abort", onAbort));
 }
 
-async function resolveAndCheck(hostname, { resolveHostAddresses, isTestHost }) {
+async function resolveAndCheck(hostname, { resolveHostAddresses, isTestHost, pluginName }) {
   if (!hostname) throw permissionDenied("The URL has no host name");
-  if (!isTestHost && (hostname === "localhost" || hostname.endsWith(".localhost"))) throw refuseHost(hostname);
+  if (!isTestHost && (hostname === "localhost" || hostname.endsWith(".localhost"))) throw refuseHost(hostname, pluginName);
   const addresses = isIP(hostname) ? [hostname] : await lookupHost(hostname, resolveHostAddresses);
   if (addresses.length === 0) throw notFound(`Host ${hostname} has no addresses`);
-  if (!isTestHost && addresses.some(isInternalAddress)) throw refuseHost(hostname);
+  if (!isTestHost && addresses.some(isInternalAddress)) throw refuseHost(hostname, pluginName);
   return addresses;
 }
 
@@ -145,9 +146,9 @@ async function lookupHost(hostname, resolveHostAddresses) {
   }
 }
 
-function refuseHost(hostname) {
+function refuseHost(hostname, pluginName) {
   return permissionDenied(
-    `Host ${hostname} is a loopback, private, link-local or otherwise internal address; web-browser only visits public hosts`,
+    `Host ${hostname} is a loopback, private, link-local or otherwise internal address; ${pluginName} only visits public hosts`,
   );
 }
 

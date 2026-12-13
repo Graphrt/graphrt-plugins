@@ -197,3 +197,21 @@ function readUntilEnd(socket) {
     socket.on("error", () => resolve(text));
   });
 }
+
+test("the proxy realm, block page and credentials carry the plugin name, web-browser by default", async () => {
+  for (const [proxyOptions, expectedName] of [[{}, "web-browser"], [{ pluginName: "browser-automation" }, "browser-automation"]]) {
+    await withProxyAndServer({}, proxyOptions, async ({ server, proxy }) => {
+      assert.equal(proxy.credentials.username, `graphrt-${expectedName}`);
+      const blocked = await requestThroughProxy(proxy, `http://127.0.0.1:${server.port}/`);
+      assert.equal(blocked.status, 403);
+      assert.match(blocked.body, new RegExp(`Blocked by graphrt ${expectedName}:`));
+      const anonymous = await new Promise((resolve, reject) => {
+        const proxyAddress = new URL(proxy.url);
+        http.request({ host: proxyAddress.hostname, port: proxyAddress.port, method: "GET", path: "http://public.test/" }, resolve).on("error", reject).end();
+      });
+      assert.equal(anonymous.statusCode, 407);
+      assert.equal(anonymous.headers["proxy-authenticate"], `Basic realm="graphrt-${expectedName}"`);
+      anonymous.resume();
+    });
+  }
+});
