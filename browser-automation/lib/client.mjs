@@ -6,6 +6,8 @@
 import { createHostGuard } from "./address-policy.mjs";
 import { createActionLog } from "./action-log.mjs";
 import { createBrowserHost } from "./browser-host.mjs";
+import { createLoginManager } from "./login-manager.mjs";
+import { createProfileStore } from "./profile-store.mjs";
 import { startEgressProxy } from "./egress-proxy.mjs";
 import { permissionDenied } from "./errors.mjs";
 import { createNavigationRateLimiter } from "./navigation-policy.mjs";
@@ -14,7 +16,7 @@ import { writeScreenshotFile } from "./screenshots.mjs";
 import { createSessionManager } from "./session-manager.mjs";
 import { ENV, resolveSettings } from "./settings.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.1";
+export const PLUGIN_VERSION = "0.1.0-experimental.2";
 export const PROJECT_URL = "https://github.com/Graphrt/graphrt-plugins";
 export const PRODUCT_TOKEN = "graphrt-browser-automation";
 const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "Windows NT 10.0; Win64; x64" };
@@ -24,6 +26,7 @@ const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "W
  *
  * @param dependencies - Overrides for tests (object, all optional)
  * @param dependencies.launchBrowser - `async () => Browser` (function)
+ * @param dependencies.launchHeadedBrowser - `async () => Browser` for login windows; tests pass a headless launcher (function)
  * @param dependencies.resolveHostAddresses - `async (hostname) => string[]` (function)
  * @param dependencies.allowedTestHosts - Hosts exempt from the public-host check. TESTS ONLY, never read from env (string[])
  * @param dependencies.fetchRobotsFile - Replaces the robots.txt fetcher (function)
@@ -44,6 +47,7 @@ export function createClientFactory(dependencies = {}) {
     /** Ends every session and closes every browser this process opened (plugin shutdown). */
     async closeAllClients() {
       await Promise.all([...clientsBySettings.values()].map(async (client) => {
+        await client.logins.closeAll();
         await client.sessions.closeAll();
         await client.browserHost.close();
         await client.log.flush();
@@ -54,7 +58,7 @@ export function createClientFactory(dependencies = {}) {
 
 function buildClient(settings, dependencies) {
   const hostGuard = createHostGuard({ resolveHostAddresses: dependencies.resolveHostAddresses, allowedTestHosts: dependencies.allowedTestHosts, pluginName: "browser-automation" });
-  const browserHost = createBrowserHost({ launchBrowser: dependencies.launchBrowser, timers: dependencies.timers });
+  const browserHost = createBrowserHost({ launchBrowser: dependencies.launchBrowser, launchHeadedBrowser: dependencies.launchHeadedBrowser, timers: dependencies.timers });
   const robotsChecker = settings.respectRobots
     ? createRobotsChecker({
         hostGuard,
@@ -64,23 +68,40 @@ function buildClient(settings, dependencies) {
         optOutHint: `Set ${ENV.respectRobots}=0 to ignore robots.txt on a site you own.`,
       })
     : null;
-  const sessions = createSessionManager({
+  const log = createActionLog({ auditFile: settings.auditFile, writeLine: dependencies.writeLine });
+  const profileStore = createProfileStore({ directory: settings.stateDirectory });
+  const sessionDependencies = {
     settings,
     hostGuard,
     browserHost,
     robotsChecker,
+    profileStore,
     startProxy: dependencies.startProxy ?? startEgressProxy,
     rateLimiter: createNavigationRateLimiter({ maxPerMinute: settings.maxNavigationsPerMinute }),
     resolveUserAgent: async () => buildBrowserUserAgent(await browserHost.version(), process.platform),
     timers: dependencies.timers,
-  });
+  };
+  const sessions = createSessionManager(sessionDependencies);
+  const logins = createLoginManager({ ...sessionDependencies, log });
   return {
     settings,
     sessions,
+    logins,
+    profileStore,
     browserHost,
     hostGuard,
-    log: createActionLog({ auditFile: settings.auditFile, writeLine: dependencies.writeLine }),
+    log,
     writeScreenshot: (pngBuffer, pageUrl) => writeScreenshotFile(settings.screenshotDirectory, pngBuffer, pageUrl),
+    /**
+     * Fails when an agent tool asks for a profile the owner did not offer to tools.
+     *
+     * @param profile - Profile name (string)
+     * @throws PluginError kind `permission_denied` - The name is not in BROWSER_AUTOMATION_TOOL_PROFILES
+     */
+    requireToolProfile(profile) {
+      if (settings.toolProfiles.includes(profile)) return;
+      throw permissionDenied(`An agent may not use the saved login "${profile}": it is not listed in ${ENV.toolProfiles}. A workflow node can use it.`);
+    },
     /** Fails unless an opt-in variable is exactly "1". Used for agent tool calls to write operations. */
     requireOptIn(environmentName, actionDescription) {
       if (settings.toolAllowInput && environmentName === ENV.toolAllowInput) return;

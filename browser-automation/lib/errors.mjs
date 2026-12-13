@@ -90,12 +90,16 @@ export function setupRequired() {
  * Classifies a Chromium launch failure.
  *
  * @param launchError - Error from `chromium.launch` or the playwright import (Error)
+ * @param options - `{headed}`: true for a visible login window (object, optional)
  * @returns PluginError kind `setup_required` or `browser_error`
  */
-export function classifyLaunchError(launchError) {
+export function classifyLaunchError(launchError, { headed = false } = {}) {
   const message = String(launchError?.message ?? launchError);
   if (/Executable doesn't exist|Cannot find (module|package) 'playwright'|ERR_MODULE_NOT_FOUND|playwright install/i.test(message)) {
     return setupRequired();
+  }
+  if (headed && /Missing X server|\$DISPLAY|no display|headed browser/i.test(message)) {
+    return new PluginError("A login window needs a screen, and the machine the plugin runs on has no display. Run `login` in a desktop session of that machine.", { kind: "browser_error" });
   }
   return new PluginError(`Failed to start the browser: ${message.split("\n")[0]}`, { kind: "browser_error" });
 }
@@ -203,4 +207,27 @@ export function uncertainWrite(message, kind = "browser_error") {
     kind,
     retryable: false,
   });
+}
+
+/**
+ * Builds a `session_expired` error: a saved login no longer works (the site sent the page to its login form).
+ *
+ * @param profile - Profile name (string)
+ * @returns PluginError kind `session_expired`; never retryable, because only a person can log in again
+ */
+export function sessionExpired(profile) {
+  return new PluginError(
+    `The saved login of profile "${profile}" no longer works: the site shows its login page. Run the \`login\` operation again for this profile. The plugin never logs in with a password by itself.`,
+    { kind: "session_expired", retryable: false },
+  );
+}
+
+/**
+ * Builds a `setup_required` error for the profile settings (the encryption key is missing or malformed).
+ *
+ * @param message - What is missing and how to set it up; never contains the key itself (string)
+ * @returns PluginError kind `setup_required`
+ */
+export function profileSetupRequired(message) {
+  return new PluginError(message, { kind: "setup_required" });
 }

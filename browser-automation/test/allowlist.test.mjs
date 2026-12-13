@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { assertUrlAllowed, hasAllowedDomains, isHostAllowed, parseAllowedDomains } from "../lib/allowlist.mjs";
+import { assertUrlAllowed, hasAllowedDomains, isHostAllowed, parseAllowedDomains, readStoredAllowlist, restrictAllowlist } from "../lib/allowlist.mjs";
 
 describe("parseAllowedDomains", () => {
   test("reads exact hosts and wildcard suffixes, lower-cased and de-duplicated", () => {
@@ -62,5 +62,26 @@ describe("assertUrlAllowed", () => {
     assertUrlAllowed(allowlist, "https://tasks.example.com/board?x=1");
     assert.throws(() => assertUrlAllowed(allowlist, "https://other.example.com/"), (error) => error.kind === "permission_denied" && /other\.example\.com/.test(error.message));
     assert.throws(() => assertUrlAllowed(allowlist, "not a url"), (error) => error.kind === "permission_denied");
+  });
+});
+
+describe("restrictAllowlist", () => {
+  const current = parseAllowedDomains("tasks.example.com, *.corp.example, other.example");
+  const bound = parseAllowedDomains("tasks.example.com, other.example");
+  const narrowed = restrictAllowlist(current, bound);
+
+  test("a host passes only when BOTH the current list and the profile's list have it", () => {
+    assert.equal(isHostAllowed(narrowed, "tasks.example.com"), true);
+    assert.equal(isHostAllowed(narrowed, "other.example"), true);
+    assert.equal(isHostAllowed(narrowed, "x.corp.example"), false, "allowed now, but the profile was not saved for it");
+    assert.equal(isHostAllowed(restrictAllowlist(bound, parseAllowedDomains("tasks.example.com")), "other.example"), false, "saved for it, but the owner no longer lists it");
+    assert.equal(isHostAllowed(current, "x.corp.example"), true, "the original list is not changed");
+  });
+
+  test("a stored allowlist is read back only in the exact expected shape", () => {
+    assert.deepEqual(readStoredAllowlist({ exact: ["tasks.example.com", "127.0.0.1"], wildcardSuffixes: ["corp.example"] }), { exact: ["tasks.example.com", "127.0.0.1"], wildcardSuffixes: ["corp.example"] });
+    for (const bad of [null, "x", {}, { exact: "a", wildcardSuffixes: [] }, { exact: ["*"], wildcardSuffixes: [] }, { exact: [], wildcardSuffixes: [5] }, { exact: ["a b"], wildcardSuffixes: [] }]) {
+      assert.equal(readStoredAllowlist(bad), null, JSON.stringify(bad));
+    }
   });
 });

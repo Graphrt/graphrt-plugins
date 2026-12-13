@@ -14,13 +14,15 @@
 import { randomBytes } from "node:crypto";
 import { PluginError } from "./shared/graphrt-plugin.mjs";
 import { closeWithTimeout } from "./browser-host.mjs";
-import { cancelled, challengeDetected, invalidInput, limitReached, networkError, notFound, permissionDenied, rateLimited, runStep, sessionLost, timeoutError } from "./errors.mjs";
+import { cancelled, challengeDetected, invalidInput, limitReached, networkError, notFound, permissionDenied, rateLimited, runStep, sessionExpired, sessionLost, timeoutError } from "./errors.mjs";
 import { startLiveView, buildFrameName } from "./live-view.mjs";
 import { createNavigationPolicy } from "./navigation-policy.mjs";
-import { assertUrlAllowed, isHostAllowed } from "./allowlist.mjs";
+import { assertUrlAllowed, isHostAllowed, restrictAllowlist } from "./allowlist.mjs";
 import { buildHardeningArgument, hardenScopeInPage } from "./page-hardening.mjs";
 import { evaluateInIsolatedWorld } from "./page-reader.mjs";
-import { detectChallengeInPage } from "./page-scripts.mjs";
+import { detectChallengeInPage, detectPasswordFormInPage } from "./page-scripts.mjs";
+import { parseSessionKey } from "./profile-crypto.mjs";
+import { assertProfileName } from "./profile-store.mjs";
 import { createRequestGuard, isMainFrameNavigation } from "./request-guard.mjs";
 import { hostnameOf, isHttpUrl, parseNavigableUrl, shortenUrl } from "./url-policy.mjs";
 
@@ -34,8 +36,8 @@ export const SETTLE_AFTER_WRITE_MS = 150;
 /**
  * Creates the session manager.
  *
- * @param dependencies - `{settings, hostGuard, browserHost, startProxy, robotsChecker, rateLimiter, resolveUserAgent, timers, now}` (object)
- * @returns `{open(request), find(sessionId), run(session, options, task), close(sessionId, reason), closeAll(), count()}` (object)
+ * @param dependencies - `{settings, hostGuard, browserHost, profileStore, startProxy, robotsChecker, rateLimiter, resolveUserAgent, timers, now}` (object)
+ * @returns `{open(request), find(sessionId), run(session, options, task), close(sessionId, reason, options), closeAll(), count()}` (object)
  */
 export function createSessionManager(dependencies) {
   const { settings, browserHost, timers = globalThis } = dependencies;
@@ -52,8 +54,10 @@ export function createSessionManager(dependencies) {
     timers.clearTimeout(session.idleTimer);
     timers.clearTimeout(session.durationTimer);
     await session.liveView?.stop().catch(() => {});
-    await closeWithTimeout(session.context, "context");
+    await session.closeContext();
     await session.proxy.close().catch(() => {});
+    // The profile is free only once its browser context is gone.
+    await session.profile?.release().catch(() => {});
     noteCount();
   };
 
@@ -71,9 +75,18 @@ export function createSessionManager(dependencies) {
         throw limitReached(`${sessions.size} sessions are open, the most BROWSER_AUTOMATION_MAX_SESSIONS allows; close one first`);
       }
       const operationSignal = combineSignals(request.signal, AbortSignal.timeout(request.timeoutMs + 25000));
-      await dependencies.hostGuard.assertPublicHost(target.hostname, { signal: operationSignal });
-      if (dependencies.robotsChecker) await dependencies.robotsChecker.assertAllowed(target.href, { signal: operationSignal });
-      const session = await buildSession(dependencies);
+      // A saved login is loaded (and locked) before anything is launched; it is released again on every failure path.
+      const profile = request.profile === undefined ? null : await loadProfile(dependencies, request.profile, target);
+      let session = null;
+      try {
+        await dependencies.hostGuard.assertPublicHost(target.hostname, { signal: operationSignal });
+        // robots.txt is a crawler rule: it applies to anonymous sessions, not to a person's own logged-in session.
+        if (dependencies.robotsChecker && !profile) await dependencies.robotsChecker.assertAllowed(target.href, { signal: operationSignal });
+        session = await buildSession(dependencies, { profile });
+      } catch (setupError) {
+        await profile?.release().catch(() => {});
+        throw setupError;
+      }
       sessions.set(session.id, session);
       noteCount();
       session.durationTimer = timers.setTimeout(() => endSession(session, `over the ${Math.round(settings.maxSessionMs / 60000)} minute session limit`), settings.maxSessionMs);
@@ -122,11 +135,27 @@ export function createSessionManager(dependencies) {
         }
       });
     },
-    async close(sessionId, reason = "closed") {
+    /**
+     * Ends a session. A session with a saved login writes its cookies back first (unless `saveProfile` is false).
+     *
+     * @param sessionId - Session id (string)
+     * @param reason - Why it ended, for `session_lost` messages (string)
+     * @param options - `{saveProfile}` (object, optional)
+     * @returns `{wasOpen, profile, saved, notSavedReason}` (Promise<object>)
+     */
+    async close(sessionId, reason = "closed", { saveProfile = true } = {}) {
       const session = sessions.get(String(sessionId ?? ""));
-      if (!session) return false;
-      await session.queue.run(() => endSession(session, reason));
-      return true;
+      if (!session) return { wasOpen: false, profile: null, saved: false, notSavedReason: null };
+      const outcome = { wasOpen: true, profile: session.profile?.name ?? null, saved: false, notSavedReason: null };
+      await session.queue.run(async () => {
+        try {
+          if (session.profile && saveProfile) Object.assign(outcome, await saveSessionProfile(session, dependencies));
+          else if (session.profile) outcome.notSavedReason = "save_profile is false";
+        } finally {
+          await endSession(session, reason);
+        }
+      });
+      return outcome;
     },
     async closeAll() {
       await Promise.all([...sessions.values()].map((session) => endSession(session, "plugin shutdown")));
@@ -231,11 +260,23 @@ async function assertNoChallenge(session) {
   if (outcome?.detected) throw challengeDetected(`Stopped: ${outcome.reason}.`);
 }
 
-async function buildSession(dependencies) {
-  const { settings, hostGuard, browserHost, startProxy, robotsChecker, rateLimiter } = dependencies;
+/**
+ * Builds a browser session: egress proxy, navigation gate, one browser context with the page hardening and routes, one
+ * page. Used for automation sessions (headless, optionally with a saved login) and for login windows (visible, for a
+ * person; no live view, no robots.txt).
+ *
+ * @param dependencies - The session manager's dependencies (object)
+ * @param options - `{profile, mode}`: `profile` from loadProfile or null; `mode` `"automation"` (default) or `"login"` (object, optional)
+ * @returns The session record (Promise<object>)
+ */
+export async function buildSession(dependencies, { profile = null, mode = "automation" } = {}) {
+  const { settings, hostGuard, browserHost, startProxy, rateLimiter } = dependencies;
+  const isLogin = mode === "login";
+  const allowlist = profile ? restrictAllowlist(settings.allowlist, profile.allowedDomains) : settings.allowlist;
+  const robotsChecker = profile || isLogin ? null : dependencies.robotsChecker;
   const proxy = await startProxy({ hostGuard, maxResponseBytes: settings.maxDownloadBytes, pluginName: "browser-automation" });
   try {
-    const policy = createNavigationPolicy({ allowlist: settings.allowlist, robotsChecker, rateLimiter });
+    const policy = createNavigationPolicy({ allowlist, robotsChecker, rateLimiter });
     const guard = createRequestGuard({
       hostGuard,
       robotsChecker: policy,
@@ -245,20 +286,30 @@ async function buildSession(dependencies) {
       pluginName: "browser-automation",
       keepPageOnRefusal: true,
     });
-    const context = await browserHost.newContext(buildContextOptions({ proxy, userAgent: await dependencies.resolveUserAgent() }));
-    const session = createSessionRecord({ context, proxy, policy, guard, allowlist: settings.allowlist });
+    const contextOptions = buildContextOptions({ proxy, userAgent: await dependencies.resolveUserAgent(), storageState: profile?.storageState });
+    const handle = isLogin ? await browserHost.newHeadedContext(contextOptions) : null;
+    // A saved state Chromium cannot load is reported without Playwright's text, which could quote what is in it.
+    const context = handle ? handle.context : await browserHost.newContext(contextOptions).catch((contextError) => {
+      if (!profile || contextError instanceof PluginError) throw contextError;
+      throw runStepFailure("restore the saved login", "the saved state could not be loaded; run `login` again");
+    });
+    const session = createSessionRecord({ context, proxy, policy, guard, allowlist, profile });
+    session.closeContext = handle ? () => handle.close() : () => closeWithTimeout(context, "context");
     try {
-      await context.addInitScript(hardenScopeInPage, buildHardeningArgument({ allowedWebSocketHosts: websocketHostPatterns(settings.allowlist) }));
+      await context.addInitScript(hardenScopeInPage, buildHardeningArgument({ allowedWebSocketHosts: websocketHostPatterns(allowlist) }));
       await context.route("**/*", guard.handleRoute);
       await context.route("**/*", createNavigationRoute(policy));
-      if (settings.strictSubresources) await context.route("**/*", createSubresourceRoute(settings.allowlist, session));
+      if (settings.strictSubresources) await context.route("**/*", createSubresourceRoute(allowlist, session));
       session.page = await context.newPage();
       guard.watchPage(session.page);
-      wirePage(session);
-      session.liveView = await startLiveView(session.page, { directory: settings.liveViewDirectory, frameName: buildFrameName(null), logPrefix: "[browser-automation]" });
+      if (isLogin) wireLoginWindow(session);
+      else {
+        wirePage(session);
+        session.liveView = await startLiveView(session.page, { directory: settings.liveViewDirectory, frameName: buildFrameName(null), logPrefix: "[browser-automation]" });
+      }
       return session;
     } catch (setupError) {
-      await closeWithTimeout(context, "context");
+      await session.closeContext();
       throw setupError;
     }
   } catch (buildError) {
@@ -267,8 +318,74 @@ async function buildSession(dependencies) {
   }
 }
 
-function createSessionRecord({ context, proxy, policy, guard, allowlist }) {
+/**
+ * Loads and locks the saved login a session will use.
+ *
+ * @param dependencies - `{settings, profileStore}` (object)
+ * @param name - Profile name from the arguments (string)
+ * @param target - The page `open` goes to, from parseNavigableUrl (object)
+ * @returns `{name, allowedDomains, loginUrl, storageState, release, expired}` (Promise<object>)
+ * @throws PluginError - `setup_required` (no key), `not_found` (no such profile), `permission_denied` (host outside the profile's domains),
+ *   `browser_error` (profile in use, or the file cannot be decrypted)
+ */
+async function loadProfile({ settings, profileStore }, name, target) {
+  assertProfileName(name);
+  const key = parseSessionKey(settings.sessionKey);
+  const release = await profileStore.lock(name);
+  try {
+    const stored = await profileStore.read(name, key);
+    if (!stored) throw notFound(`Profile "${name}" does not exist yet: run the \`login\` operation for it first`);
+    if (!isHostAllowed(stored.allowedDomains, target.hostname)) {
+      const bound = [...stored.allowedDomains.exact, ...stored.allowedDomains.wildcardSuffixes.map((suffix) => `*.${suffix}`)].join(", ");
+      throw permissionDenied(`Profile "${name}" was saved for ${bound || "no domain"}, and ${target.hostname} is not one of them. A saved login is never used on another site; run \`login\` for this one.`);
+    }
+    return { name, allowedDomains: stored.allowedDomains, loginUrl: stored.loginUrl, storageState: stored.storageState, release, expired: false };
+  } catch (loadError) {
+    await release().catch(() => {});
+    throw loadError;
+  }
+}
+
+/** Writes a session's cookies back to its profile, unless the login looks lost (then the older state is kept). */
+async function saveSessionProfile(session, { settings, profileStore }) {
+  const { profile } = session;
+  if (profile.expired) return { saved: false, notSavedReason: "the saved login had expired, so nothing was written" };
+  const form = await evaluateInIsolatedWorld(session.page, detectPasswordFormInPage, undefined, { timeoutMs: 4000 }).catch(() => null);
+  if (form?.visible) return { saved: false, notSavedReason: "the page shows a login form, so the earlier saved login was kept" };
+  const key = parseSessionKey(settings.sessionKey);
+  let storageState;
+  try {
+    storageState = await session.context.storageState();
+  } catch (stateError) {
+    throw runStepFailure("read the session's cookies", stateError);
+  }
+  await profileStore.write(profile.name, key, { allowedDomains: profile.allowedDomains, loginUrl: profile.loginUrl, storageState });
+  return { saved: true, notSavedReason: null };
+}
+
+function runStepFailure(stepName, cause) {
+  return new PluginError(`Browser step \`${stepName}\` failed: ${String(cause?.message ?? cause).split("\n")[0]}`, { kind: "browser_error" });
+}
+
+// A saved login that the site no longer accepts shows up as a redirect to the login page recorded at login, or as a
+// visible password field. This is a heuristic: it cannot see every site's logged-out state.
+async function assertStillLoggedIn(session, target) {
+  const { profile } = session;
+  const finalUrl = new URL(session.page.url());
+  const wantedPath = new URL(target.href).pathname;
+  const login = profile.loginUrl;
+  const sentToLogin = login !== null && finalUrl.host === login.host && finalUrl.pathname === login.path && !(new URL(target.href).host === login.host && wantedPath === login.path);
+  const form = sentToLogin ? null : await evaluateInIsolatedWorld(session.page, detectPasswordFormInPage, undefined, { timeoutMs: 4000 }).catch(() => null);
+  if (sentToLogin || form?.visible) {
+    profile.expired = true;
+    throw sessionExpired(profile.name);
+  }
+}
+
+function createSessionRecord({ context, proxy, policy, guard, allowlist, profile }) {
   return {
+    profile,
+    closeContext: async () => {},
     id: randomBytes(SESSION_ID_BYTES).toString("hex"),
     context,
     proxy,
@@ -309,6 +426,15 @@ function wirePage(session) {
   page.on("response", (response) => {
     if (response.status() !== 429 || !isMainFrameNavigation(response.request())) return;
     session.rateLimitedBy ??= { url: response.url(), retryAfter: response.headers()["retry-after"] ?? null };
+  });
+}
+
+// A login window belongs to a person: dialogs are theirs to answer, nothing is read from the page, and a window the
+// page opens (a popup, "sign in with ..." in a new window) is closed, because the allowlist cannot follow it.
+function wireLoginWindow(session) {
+  const { page, context } = session;
+  context.on("page", (newPage) => {
+    if (newPage !== page) newPage.close().catch(() => {});
   });
 }
 
@@ -356,6 +482,7 @@ async function navigateFirst(session, target, request, operationSignal) {
   const violation = takeSessionViolation(session);
   if (violation) throw await violationToError(violation, async () => {});
   await assertNoChallenge(session);
+  if (session.profile) await assertStillLoggedIn(session, target);
 }
 
 /**
@@ -382,11 +509,12 @@ export function classifyNavigationError(navigationError, url, session) {
  * Browser context options for one session (no downloads, no service workers, nothing persisted). Every connection,
  * loopback included, goes through the session's proxy with its credentials.
  *
- * @param options - `{proxy: {url, credentials}, userAgent}` (object)
+ * @param options - `{proxy: {url, credentials}, userAgent, storageState}`; `storageState` (cookies and localStorage of a saved login) is optional (object)
  * @returns Playwright `newContext` options (object)
  */
-export function buildContextOptions({ proxy, userAgent }) {
+export function buildContextOptions({ proxy, userAgent, storageState }) {
   return {
+    ...(storageState ? { storageState } : {}),
     proxy: { server: proxy.url, bypass: PROXY_BYPASS_RULES, username: proxy.credentials.username, password: proxy.credentials.password },
     acceptDownloads: false,
     serviceWorkers: "block",
@@ -407,7 +535,10 @@ export function buildContextOptions({ proxy, userAgent }) {
  * @returns Exact hosts and `*.suffix` patterns (string[])
  */
 export function websocketHostPatterns(allowlist) {
-  return [...allowlist.exact, ...allowlist.wildcardSuffixes.map((suffix) => `*.${suffix}`)];
+  // A session narrowed to a profile's domains only lets those through; a wildcard is judged on a sample subdomain.
+  const exact = allowlist.exact.filter((host) => isHostAllowed(allowlist, host));
+  const wildcards = allowlist.wildcardSuffixes.filter((suffix) => isHostAllowed(allowlist, `probe.${suffix}`));
+  return [...exact, ...wildcards.map((suffix) => `*.${suffix}`)];
 }
 
 function createSerialQueue() {

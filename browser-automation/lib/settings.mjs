@@ -24,7 +24,12 @@ export const ENV = Object.freeze({
   maxDownloadMb: "BROWSER_AUTOMATION_MAX_DOWNLOAD_MB",
   auditFile: "BROWSER_AUTOMATION_AUDIT_FILE",
   strictSubresources: "BROWSER_AUTOMATION_STRICT_SUBRESOURCES",
+  stateDir: "BROWSER_AUTOMATION_STATE_DIR",
+  sessionKey: "BROWSER_AUTOMATION_SESSION_KEY",
+  toolProfiles: "BROWSER_AUTOMATION_TOOL_PROFILES",
 });
+
+export const PROFILE_NAME_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 export const DEFAULTS = Object.freeze({
   maxActions: 100,
@@ -43,7 +48,8 @@ const FALSE_VALUES = new Set(["0", "false", "no", "off"]);
  * Builds settings from environment variables, applying defaults.
  *
  * @param environment - Environment variables (object)
- * @returns Settings: `allowlist`, `screenshotDirectory`, `respectRobots`, `toolAllowInput`, the limits in milliseconds or counts,
+ * @returns Settings: `stateDirectory`, `sessionKey` (the raw base64 text or null; checked only when a profile is used),
+ *   `toolProfiles` (names an agent tool may open), `allowlist`, `screenshotDirectory`, `respectRobots`, `toolAllowInput`, the limits in milliseconds or counts,
  *   `auditFile` (string | null), `strictSubresources`, `liveViewDirectory` (object)
  * @throws PluginError kind `invalid_input` - When a variable has an invalid value
  */
@@ -64,6 +70,9 @@ export function resolveSettings(environment = {}) {
     maxDownloadBytes: readNumber(environment, ENV.maxDownloadMb, DEFAULTS.maxDownloadMb, { minimum: 1, maximum: 200 }) * 1024 * 1024,
     auditFile: resolveAuditFile(environment[ENV.auditFile], homeDirectory),
     liveViewDirectory: resolveLiveViewDirectory(environment),
+    stateDirectory: resolveDirectory(environment[ENV.stateDir], ENV.stateDir, join(homeDirectory, ".graphrt", "browser-automation", "profiles"), homeDirectory),
+    sessionKey: String(environment[ENV.sessionKey] ?? "").trim() || null,
+    toolProfiles: parseProfileList(environment[ENV.toolProfiles]),
   };
 }
 
@@ -74,6 +83,21 @@ function resolveDirectory(configuredPath, variableName, defaultPath, homeDirecto
   if (trimmedPath.startsWith("~/")) return join(homeDirectory, trimmedPath.slice(2));
   if (!isAbsolute(trimmedPath)) throw invalidInput(`${variableName} must be absolute or start with ~/, got ${JSON.stringify(trimmedPath)}`);
   return resolve(trimmedPath);
+}
+
+/**
+ * Reads the list of profile names an agent tool may open.
+ *
+ * @param rawValue - Comma- or space-separated names, may be empty (string | undefined)
+ * @returns Unique profile names; empty means no profile is open to tools (string[])
+ * @throws PluginError kind `invalid_input` - A name does not match `[a-z0-9-]{1,40}`
+ */
+export function parseProfileList(rawValue) {
+  const names = String(rawValue ?? "").split(/[\s,]+/).filter(Boolean);
+  for (const name of names) {
+    if (!PROFILE_NAME_PATTERN.test(name)) throw invalidInput(`${ENV.toolProfiles}: ${JSON.stringify(name)} is not a profile name (lower-case letters, digits and -, up to 40 characters)`);
+  }
+  return [...new Set(names)];
 }
 
 function resolveAuditFile(configuredPath, homeDirectory) {

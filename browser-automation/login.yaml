@@ -1,0 +1,24 @@
+# Log in to a site ONCE, by hand, and save the login (encrypted) under a profile name. Run it on a computer with a screen:
+#   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=tugas.example.com
+#   export BROWSER_AUTOMATION_SESSION_KEY=$(openssl rand -base64 32)   # keep this key: it unlocks the saved login
+#   graphrt run browser-automation/login.yaml --plugins . --input profile=dashboard-tugas --input url=https://tugas.example.com/masuk
+# A browser window opens. Type your username, password and 2FA yourself; the plugin cannot see them. When you are logged in,
+# CLOSE the window (that is when the login is saved), then continue here. Later runs: `open` with `profile: dashboard-tugas`.
+version: "1"
+name: browser-automation-login
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: profile, type: text-input, required: true, max_length: 40, label: "Profile name" }
+        - { variable: url, type: text-input, required: true, max_length: 500, label: "Login page of the site" }
+    - { id: login, type: browser-automation.login, profile: "{{#start.profile#}}", url: "{{#start.url#}}" }
+    - { id: confirm, type: human-input, title: "Log in", prompt: "Log in in the browser window, then CLOSE the window. Continue when it is closed." }
+    - { id: status, type: browser-automation.session_status, profile: "{{#start.profile#}}" }
+    - { id: answer, type: answer, answer: "Saved login: {{#status.data.exists#}}. Cookies: {{#status.data.cookies#}}. Last login: {{#status.data.last_login.status#}}." }
+  edges:
+    - { source: start, target: login }
+    - { source: login, target: confirm }
+    - { source: confirm, target: status, handle: submit }
+    - { source: status, target: answer }

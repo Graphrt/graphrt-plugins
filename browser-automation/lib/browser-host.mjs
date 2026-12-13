@@ -15,10 +15,10 @@ export const CHROMIUM_ARGS = ["--force-webrtc-ip-handling-policy=disable_non_pro
 /**
  * Creates the browser host.
  *
- * @param options - `{launchBrowser, timers, lingerMs}`; all optional, for tests (object)
- * @returns `{newContext(options), version(), noteSessionCount(count), close(), isOpen()}` (object)
+ * @param options - `{launchBrowser, launchHeadedBrowser, timers, lingerMs}`; all optional, for tests (object)
+ * @returns `{newContext(options), newHeadedContext(options), version(), noteSessionCount(count), close(), isOpen()}` (object)
  */
-export function createBrowserHost({ launchBrowser = launchWithPlaywright, timers = globalThis, lingerMs = BROWSER_LINGER_MS } = {}) {
+export function createBrowserHost({ launchBrowser = launchWithPlaywright, launchHeadedBrowser = launchHeadedWithPlaywright, timers = globalThis, lingerMs = BROWSER_LINGER_MS } = {}) {
   const state = { browser: null, launchPromise: null, lingerTimer: null };
   const ensureBrowser = async () => {
     if (state.browser && state.browser.isConnected?.() !== false) return state.browser;
@@ -35,6 +35,36 @@ export function createBrowserHost({ launchBrowser = launchWithPlaywright, timers
     async newContext(contextOptions) {
       cancelLinger();
       return (await ensureBrowser()).newContext(contextOptions);
+    },
+    /**
+     * Opens a VISIBLE Chromium of its own (never the shared headless one) with one context, for a person to log in.
+     * The browser lives exactly as long as the returned handle: `close()` closes the context and the browser.
+     *
+     * @param contextOptions - Playwright `newContext` options (object)
+     * @returns `{context, close()}` (Promise<object>)
+     * @throws PluginError kind `setup_required` or `browser_error` - Chromium is missing, or there is no display
+     */
+    async newHeadedContext(contextOptions) {
+      let browser;
+      try {
+        console.error("[browser-automation] starting a visible Chromium for a login window");
+        browser = await launchHeadedBrowser();
+      } catch (launchError) {
+        throw classifyLaunchError(launchError, { headed: true });
+      }
+      try {
+        const context = await browser.newContext(contextOptions);
+        return {
+          context,
+          close: async () => {
+            await closeWithTimeout(context, "login context");
+            await closeWithTimeout(browser, "login browser");
+          },
+        };
+      } catch (contextError) {
+        await closeWithTimeout(browser, "login browser");
+        throw contextError;
+      }
     },
     version: async () => (await ensureBrowser()).version(),
     /** Tells the host how many sessions are alive; the browser closes `lingerMs` after the count reaches zero. */
@@ -96,4 +126,10 @@ async function launchWithPlaywright() {
   // Imported lazily so tests and `npm run sync` work without node_modules.
   const { chromium } = await import("playwright");
   return chromium.launch({ headless: true, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+}
+
+async function launchHeadedWithPlaywright() {
+  const { chromium } = await import("playwright");
+  // The same flags as the headless browser, so a login window is as locked down as a session (no WebRTC around the proxy).
+  return chromium.launch({ headless: false, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
 }

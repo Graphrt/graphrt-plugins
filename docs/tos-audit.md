@@ -22,7 +22,7 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
 | wablas | **high** | QR-linked device mode is an unofficial gateway | `whatsapp-api`, `qontak` |
 | linkedin-api | **high** | API Terms forbid using the APIs to automate posting | none (human approval per post) |
 | computer-control | medium | Driving WhatsApp Desktop is the same automated access WhatsApp forbids | `whatsapp-api` |
-| browser-automation | medium | Clicks, typing and (later) logins on any site the owner lists; many sites' terms ban automated access and actions on accounts | the site's own API, `web-browser` for plain reads |
+| browser-automation | medium | Clicks, typing and saved logins on any site the owner lists; many sites' terms ban automated access and actions on accounts | the site's own API, `web-browser` for plain reads |
 | x-api | medium | Automation Rules: consent for automated replies and DMs, no keyword auto-replies | — |
 | tiktok-api | medium | Unaudited apps post SELF_ONLY; per-post consent UX required | — |
 | apollo, hunter | medium | Personal-data enrichment: GDPR and UU PDP 27/2022 | — |
@@ -78,14 +78,19 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
 - **Risk: medium.** The plugin works on whichever sites the owner allowlists, so the clauses that apply are those of the
   target site, not one provider's. Most sites carry a general "no automated means" or "no scraping" clause in their
   terms of service, and some extend it to automated actions on an account (posting, buying, messaging) even after a login.
-  Logging in (a later phase) means accepting the site's terms. In hiQ v. LinkedIn the court found in 2022 that hiQ breached
+  Logging in with a saved profile means accepting the site's terms, and the account is the owner's own. In hiQ v. LinkedIn the court found in 2022 that hiQ breached
   LinkedIn's User Agreement by scraping, and the case settled; this is from secondary reporting and was not re-verified.
   It is not `high` because the plugin does not target a site that forbids automation, and it would become `high` if it ever
   gained anti-detection features, which its README and review rules rule out.
 - **Mitigation in the plugin:**
   - An allowlist of domains is required; with none set every operation is refused. Internal hosts are always refused.
-  - robots.txt is respected by default (`BROWSER_AUTOMATION_RESPECT_ROBOTS`). Every session is an anonymous visit in this
-    version: there are no saved logins, and the plugin never types a password.
+  - robots.txt is respected by default (`BROWSER_AUTOMATION_RESPECT_ROBOTS`) for anonymous sessions; a session that uses the
+    owner's saved login is not a crawler visit, so it is not checked (spec question 2, default taken).
+  - The plugin never types, sees, records or stores a password. The owner logs in once by hand in a visible browser window
+    (`login`, node only); only the cookie jar is kept, encrypted (AES-256-GCM, key in the owner's secret store), bound to the
+    domains allowlisted at that time, locked to one session at a time, and never returned in a result, log or error. An agent
+    can use a saved login only if the owner lists it in `BROWSER_AUTOMATION_TOOL_PROFILES`. When a site stops accepting the
+    login the plugin reports `session_expired` and never tries to log in again by itself.
   - Rate and action caps: actions per session, session length, sessions, navigations per host per minute and a fixed
     minimum gap between writes. A `429` ends the session (`rate_limited`) and names `Retry-After`.
   - No anti-evasion by design: no random delays, no hiding of automation, honest user agent token, no proxy rotation, no
@@ -94,7 +99,7 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
     person before each (tool effects `write` and `send`). No script execution, uploads or downloads.
   - The README opens with a warning, in English and Indonesian, to use it only where the target site's rules allow it.
 - **Missing:** the owner must read each target site's terms before use; nothing in the plugin can judge them. No live site
-  has been tested (status `experimental`). Saved logins, the recorder and a sandbox declaration are later phases of the
+  has been tested (status `experimental`). The recorder and a sandbox declaration are later phases of the
   [spec](specs/browser-automation.md).
 
 ## web-browser

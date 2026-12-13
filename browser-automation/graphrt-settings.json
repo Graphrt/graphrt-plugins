@@ -1,0 +1,38 @@
+{
+  "settings": [
+    {
+      "name": "BROWSER_AUTOMATION_ALLOWED_DOMAINS",
+      "label": "Websites the plugin may act on",
+      "help": "The only sites it will open, click or type on: exact names such as tugas.example.com, or *.example.com for every subdomain. Empty means everything is refused.",
+      "kind": "text",
+      "multiple": true,
+      "required": true
+    },
+    {
+      "name": "BROWSER_AUTOMATION_SESSION_KEY",
+      "label": "Key that locks saved logins",
+      "help": "A random secret that encrypts the logins you save. Make one with `openssl rand -base64 32`. Without it no login can be saved or used. Keep it secret.",
+      "kind": "secret"
+    },
+    {
+      "name": "BROWSER_AUTOMATION_STATE_DIR",
+      "label": "Folder for saved logins",
+      "help": "Where the encrypted login files are kept. Only this computer's owner should be able to read it.",
+      "kind": "folder",
+      "default": "~/.graphrt/browser-automation/profiles"
+    },
+    {
+      "name": "BROWSER_AUTOMATION_TOOL_PROFILES",
+      "label": "Saved logins an agent may use",
+      "help": "Names of saved logins that an AI agent is allowed to open. Workflow steps you write yourself can use any saved login. Empty means no agent can use one.",
+      "kind": "text",
+      "multiple": true
+    },
+    {
+      "name": "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT",
+      "label": "Let an agent click and type",
+      "help": "Type 1 to let an AI agent click, type, press keys and choose options on the allowed sites. Leave empty to keep agents read-only.",
+      "kind": "text"
+    }
+  ]
+}

@@ -74,6 +74,7 @@ export async function runOnSession({ client, args, signal, name, write = false }
     client.log.record({
       op: name,
       session: session?.id ?? String(args.session ?? ""),
+      profile: session?.profile?.name ?? null,
       url: session && !session.ended ? safePageUrl(session) : null,
       target: logDetails.target ?? null,
       result: outcome,

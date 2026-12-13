@@ -53,7 +53,7 @@ export function createActionLog({ auditFile = null, now = () => new Date(), writ
 /**
  * Builds the logged object from an entry, keeping only the known fields.
  *
- * @param entry - `{op, session, url, target, result, durationMs, textLength}` (object)
+ * @param entry - `{op, session, profile, url, target, result, durationMs, textLength}` (object)
  * @param timestamp - Date for `ts` (Date)
  * @returns Plain object ready for JSON.stringify (object)
  */
@@ -63,6 +63,7 @@ export function buildLogRecord(entry, timestamp) {
     ts: timestamp.toISOString(),
     op: String(entry.op ?? ""),
     session: entry.session ? String(entry.session).slice(0, 8) : null,
+    profile: typeof entry.profile === "string" && /^[a-z0-9-]{1,40}$/.test(entry.profile) ? entry.profile : null,
     host,
     path,
     target: entry.target ?? null,
