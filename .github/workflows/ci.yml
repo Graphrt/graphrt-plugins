@@ -44,7 +44,6 @@ jobs:
       code: ${{ steps.code.outputs.code }}
       wasm: ${{ steps.wasm.outputs.wasm }}
       deps: ${{ steps.deps.outputs.deps }}
-      browser: ${{ steps.browser.outputs.browser }}
     steps:
       # Both read the changed files from the GitHub API; no checkout needed.
       # Anything besides Markdown, docs/, license texts and raster images. icon.svg files are not excluded: the
@@ -74,15 +73,6 @@ jobs:
               - 'supabase/**'
               - 'web-search/**'
               - 'wikipedia/**'
-              - 'shared/**'
-              - '.github/workflows/ci.yml'
-      # What the browser-automation job runs against: the plugin, the shared code it is synced from, and this file.
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: browser
-        with:
-          filters: |
-            browser:
-              - 'browser-automation/**'
               - 'shared/**'
               - '.github/workflows/ci.yml'
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -245,66 +235,11 @@ jobs:
         run: |
           if [ -n "$GRAPHRT" ]; then node scripts/check-first-party-scan.mjs --base-dir "$RUNNER_TEMP/base" --graphrt "$GRAPHRT"; else node scripts/check-first-party-scan.mjs --base-dir "$RUNNER_TEMP/base"; fi
 
-  # browser-automation against a REAL Chromium and a local fixture site (no site on the internet, no model call): the end-to-end
-  # suites that `npm test` skips because it has no browser, a real visible window under a virtual screen (Xvfb), and the plugin
-  # under graphrt's plugin sandbox (`--plugin-sandbox enforce`). Chromium is installed inside the plugin folder
-  # (PLAYWRIGHT_BROWSERS_PATH=0), the one place the sandbox can be told it may start programs from. graphrt is an official
-  # release asset checked against the sha256 below before it is unpacked; nothing is built from source.
-  browser-automation:
-    name: browser-automation (real Chromium)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.browser == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: "0"
-      BROWSER_AUTOMATION_E2E: "1"
-      GRAPHRT_VERSION: "0.17.0"
-      GRAPHRT_SHA256: e48797a4657dc28fd3135048929741860842954aa6ad964a8f53495756c30412
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: browser-automation/package-lock.json
-
-      - name: Install the plugin's dependencies
-        working-directory: browser-automation
-        run: npm ci
-
-      # The version is the one in package-lock.json, so the browser always matches the library.
-      - name: Install Chromium inside the plugin folder
-        working-directory: browser-automation
-        run: npx playwright install --with-deps chromium
-
-      - name: Install the pinned graphrt release
-        run: |
-          set -euo pipefail
-          asset="graphrt-x86_64-unknown-linux-musl.tar.gz"
-          mkdir -p "$RUNNER_TEMP/graphrt"
-          curl --fail --silent --show-error --location --max-time 120 -o "$RUNNER_TEMP/graphrt/$asset" "https://github.com/Graphrt/graphrt/releases/download/v${GRAPHRT_VERSION}/${asset}"
-          echo "${GRAPHRT_SHA256}  $RUNNER_TEMP/graphrt/$asset" | sha256sum --check -
-          tar -xzf "$RUNNER_TEMP/graphrt/$asset" -C "$RUNNER_TEMP/graphrt"
-          echo "BROWSER_AUTOMATION_SANDBOX_GRAPHRT=$RUNNER_TEMP/graphrt/graphrt-x86_64-unknown-linux-musl/graphrt" >> "$GITHUB_ENV"
-          # On PATH as well, so the tests that run `graphrt validate` and the real CLI on the recorded workflows are not skipped.
-          echo "$RUNNER_TEMP/graphrt/graphrt-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
-
-      # Which security modules this kernel has (the sandbox test says it is skipped when Landlock is not one of them).
-      - name: Kernel security modules
-        run: cat /sys/kernel/security/lsm; echo
-
-      # One test file at a time, under a virtual screen: the headed tests open real windows.
-      - name: End-to-end tests
-        working-directory: browser-automation
-        run: xvfb-run --auto-servernum node --test --test-concurrency=1 test/*.test.mjs
-
   # The required check. Jobs that a pull request skips never report on their own, so the ruleset requires this job
   # instead of them. scripts/test/ci-workflow.test.mjs keeps `needs` in step with the jobs above.
   ci-ok:
     name: ci-ok
-    needs: [changes, audit, test, wasm, plugin-scan, browser-automation]
+    needs: [changes, audit, test, wasm, plugin-scan]
     # Also when a needed job failed or was skipped, so the check always reports.
     if: ${{ always() }}
     runs-on: ubuntu-latest

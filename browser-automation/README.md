@@ -433,7 +433,7 @@ An operator who wants the **headless** operations (`open`, `snapshot`, `click`, 
 What it allows: reading `/proc` and `/sys` (Chromium needs both), starting programs only from the plugin's `.local-browsers`, writing only the
 folders you granted. Network access stays open (`domains` cannot be declared: the allowlist is yours, not the manifest's), which is why the
 plugin's own egress proxy and allowlist remain the network boundary. `test/sandbox.test.mjs` runs a real workflow through a real graphrt with
-exactly this profile (CI job `browser-automation`).
+exactly this profile.
 
 ## Development
 ```bash
@@ -442,7 +442,7 @@ npm run test:e2e                                    # real Chromium against loca
 xvfb-run -a npm run test:e2e                        # also the tests that open a REAL visible window (they skip without a display)
 BROWSER_AUTOMATION_E2E=1 BROWSER_AUTOMATION_SANDBOX_GRAPHRT=/path/to/graphrt node --test test/sandbox.test.mjs   # under --plugin-sandbox enforce
 ```
-CI runs all of this in one job, `browser-automation (real Chromium)`, under Xvfb, with Chromium installed inside the plugin folder.
+A CI job that runs all of this under Xvfb, with Chromium installed inside the plugin folder, is proposed in a separate pull request (it changes `.github/workflows/ci.yml`, which needs a code owner); until it is merged these suites run only locally.
 The end-to-end tests serve a fake task dashboard from `test/fixtures/site.mjs` on 127.0.0.1 (the allowlisted origin), a
 second origin on 127.0.0.2 (public but **not** allowlisted) and an `::1` server that stands for an internal target; they
 make 127.0.0.x "public" through the `allowedTestHosts` dependency, which exists only for tests and is never read from the
@@ -475,7 +475,7 @@ All notable changes to this plugin. Versions match the `browser-automation-v<ver
 Manifest version 0.1.0-experimental.4, not released yet.
 
 #### Added
-- Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests and a CI job that runs them.
+- Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests (run locally; their CI job is a separate pull request).
 - Phase P3, the click recorder: `record_start`, `record_status` and `record_stop` (node only), `record.yaml`, and `BROWSER_AUTOMATION_RECORDINGS_DIR`. Targets take `has_text` (with `role` or `css`) and `fallbacks` (at most two, used only when the main target matches nothing, reported as `used_fallback`) on `click`, `type`, `press`, `select` and `wait_for`.
 - Phase P2, saved logins: `login` and `logout` (node only) and `session_status`; `open` takes `profile`, `close` takes `save_profile`. Profiles are Playwright `storageState` encrypted with AES-256-GCM under `BROWSER_AUTOMATION_SESSION_KEY`, bound to the domains allowlisted at login, locked per profile, and written atomically. New settings `BROWSER_AUTOMATION_SESSION_KEY`, `BROWSER_AUTOMATION_STATE_DIR` and `BROWSER_AUTOMATION_TOOL_PROFILES`; new error kind `session_expired`; `graphrt-settings.json`.
 - First version (phase P1): `open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`, `screenshot` and `close`, with the domain allowlist, sessions and limits, element targets and refs, the action log and the agent policy.
