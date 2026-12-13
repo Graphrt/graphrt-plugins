@@ -481,6 +481,7 @@ Manifest version 0.1.0-experimental.4, not released yet.
 - First version (phase P1): `open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`, `screenshot` and `close`, with the domain allowlist, sessions and limits, element targets and refs, the action log and the agent policy.
 
 #### Fixed
+- The recorder no longer loses the `wait_for` after a click when the browser reports the page change before the page reports the click (they travel separately; seen once on a slow CI machine), and a page change whose history cannot be read is retried once and otherwise warned about instead of dropped without a trace.
 - A folder the plugin cannot write (screenshots, saved logins, recordings) is now a clear `browser_error` that names the folder and what to check, instead of a raw `plugin_exception`; a recording that cannot be saved to `BROWSER_AUTOMATION_RECORDINGS_DIR` is still returned with a warning.
 - A templated value inside a nested object (`target: { name: "{{#start.x#}}" }`) arrives from graphrt with a `<key>_raw` sibling; those are now ignored instead of refused as unknown keys.
 

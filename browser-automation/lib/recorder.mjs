@@ -37,6 +37,9 @@ const MAX_FINISHED = 5;
 const MAX_WARNINGS = 50;
 // A navigation that follows a recorded action within this time is taken to be its consequence.
 const CAUSE_WINDOW_MS = 4000;
+// The page reports a click and the browser reports the navigation it causes over two paths that do not keep their order: a
+// navigation that arrives first, with no action before it, is still the click's when that click is recorded this soon after.
+const LATE_CAUSE_MS = 300;
 const VERIFY_TIMEOUT_MS = 1500;
 const MAX_VERIFY_ROUNDS = 6;
 const BROWSER_UI_TRANSITIONS = new Set(["typed", "auto_bookmark", "generated", "keyword", "keyword_generated", "start_page"]);
@@ -182,6 +185,8 @@ export function createRecorder(dependencies) {
     recording.events.push(event);
     recording.stepEvents += 1;
     recording.lastActionAt = event.at;
+    if (recording.unexplainedNavigationAt !== null && event.at - recording.unexplainedNavigationAt <= LATE_CAUSE_MS) recording.events.push({ kind: "navigated" });
+    recording.unexplainedNavigationAt = null;
     record(recording, `record_${event.kind}`, { target: event.choice?.kind ?? null, textLength: typeof event.value === "string" ? event.value.length : undefined });
     if (recording.stepEvents >= maxSteps) {
       addWarning(recording, `The recording reached ${maxSteps} steps and was stopped.`);
@@ -194,9 +199,14 @@ export function createRecorder(dependencies) {
   const handleNavigation = async (recording) => {
     drainViolations(recording);
     if (recording.state === "stopped") return;
-    const history = await recording.cdp.send("Page.getNavigationHistory").catch(() => null);
+    let history = await recording.cdp.send("Page.getNavigationHistory").catch(() => null);
+    // A history that cannot be read while the page is changing is asked once more; a navigation is never dropped without a trace.
+    if (!history?.entries?.[history.currentIndex]) {
+      await new Promise((resolve) => timers.setTimeout(resolve, 100));
+      history = await recording.cdp.send("Page.getNavigationHistory").catch(() => null);
+    }
     const entry = history?.entries?.[history.currentIndex];
-    if (!entry) return;
+    if (!entry) return addWarning(recording, "A page change could not be read, so a wait for it may be missing from the workflow.");
     const wasSeen = recording.seenEntries.has(entry.id);
     recording.seenEntries.add(entry.id);
     // While paused the page is followed (so a later back button is still recognised) but nothing becomes a step.
@@ -214,6 +224,8 @@ export function createRecorder(dependencies) {
       record(recording, "record_open", { target: wasSeen ? "back_forward" : "typed" });
     } else if (at - recording.lastActionAt <= CAUSE_WINDOW_MS && at - recording.lastLoginAt > CAUSE_WINDOW_MS) {
       recording.events.push({ kind: "navigated" });
+    } else if (at - recording.lastLoginAt > CAUSE_WINDOW_MS) {
+      recording.unexplainedNavigationAt = at;
     }
     const challenge = await evaluateInIsolatedWorld(recording.session.page, detectChallengeInPage, undefined, { timeoutMs: 3000 }).catch(() => null);
     if (challenge?.detected) addWarning(recording, `${challenge.reason}: a replay stops there with \`challenge_detected\`. Solve it by hand with a saved login, or do not automate this site.`);
@@ -516,6 +528,7 @@ function createRecording({ name, target, profileName }) {
     seenEntries: new Set(),
     expectInitialNavigation: false,
     lastActionAt: 0,
+    unexplainedNavigationAt: null,
     lastLoginAt: -CAUSE_WINDOW_MS * 2,
     limitTimer: null,
     finishPromise: null,
