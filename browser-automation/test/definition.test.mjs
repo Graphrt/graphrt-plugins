@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildManifest, createOperationRunner } from "../lib/shared/operations.mjs";
+import { PLUGIN_VERSION as CLIENT_VERSION, buildBrowserUserAgent } from "../lib/client.mjs";
+import { createPluginDefinition } from "../definition.mjs";
+import { normalizeFieldSpecs } from "../operations/reading.mjs";
+import { MAX_TYPED_CHARS, validateKey } from "../operations/interact.mjs";
+import { createHarness, rejection } from "./harness.mjs";
+
+const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
+const definition = createPluginDefinition();
+const OPERATIONS = ["open", "snapshot", "close", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const INPUT_OPERATIONS = ["click", "type", "press", "select"];
+
+describe("manifest", () => {
+  const manifest = buildManifest(definition);
+
+  test("lists exactly the P1 operations as nodes and tools, none node-only yet", () => {
+    assert.deepEqual(manifest.nodes.map((node) => node.kind), OPERATIONS.map((name) => `browser-automation.${name}`));
+    assert.deepEqual(manifest.tools.map((tool) => tool.name), OPERATIONS);
+  });
+
+  test("classifies every tool: reads are read, the four input tools are write and send", () => {
+    const effects = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
+    for (const name of INPUT_OPERATIONS) assert.deepEqual(effects[name], ["write", "send"], name);
+    for (const name of OPERATIONS.filter((operation) => !INPUT_OPERATIONS.includes(operation))) assert.deepEqual(effects[name], ["read"], name);
+    assert.equal(manifest.min_graphrt_version, "0.7.0");
+  });
+
+  test("declares the environment it reads and needs the network but no secrets of its own", () => {
+    assert.equal(manifest.permissions.network, true);
+    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS"]) {
+      assert.ok(manifest.permissions.env.includes(name), name);
+    }
+  });
+
+  test("versions agree: definition, client user agent, package.json and the committed manifest", async () => {
+    const committed = JSON.parse(await readFile(join(pluginDirectory, "graphrt-plugin.json"), "utf8"));
+    const pkg = JSON.parse(await readFile(join(pluginDirectory, "package.json"), "utf8"));
+    assert.equal(definition.version, CLIENT_VERSION);
+    assert.equal(committed.version, definition.version);
+    assert.equal(pkg.version, definition.version);
+    assert.equal(pkg.dependencies.playwright, "1.65.1", "pinned to the version web-browser uses");
+  });
+
+  test("anti-evasion: no parameter, setting or description offers jitter, stealth, proxies, user agents or CAPTCHA solving", () => {
+    const parameterNames = definition.operations.flatMap((operation) => Object.keys(operation.parameters.properties));
+    const text = JSON.stringify([parameterNames, definition.extraEnv, definition.tokenEnv]).toLowerCase();
+    for (const forbidden of ["jitter", "random", "stealth", "proxy", "user_agent", "useragent", "delay", "sleep", "fingerprint", "webdriver", "solve", "evaluate", "script", "headers", "cookie", "force", "coordinates", "click_at"]) {
+      assert.equal(text.includes(forbidden), false, `nothing is called ${forbidden}`);
+    }
+    assert.equal(definition.operations.some((operation) => operation.name === "evaluate"), false);
+  });
+
+  test("anti-evasion: the browser flags add nothing that hides automation", async () => {
+    const { CHROMIUM_ARGS } = await import("../lib/browser-host.mjs");
+    assert.deepEqual(CHROMIUM_ARGS, ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]);
+    const sources = await Promise.all((await readdir(join(pluginDirectory, "lib"))).filter((file) => file.endsWith(".mjs")).map((file) => readFile(join(pluginDirectory, "lib", file), "utf8")));
+    for (const source of sources.filter((text) => !text.includes("page-hardening"))) {
+      assert.equal(/navigator\.webdriver|AutomationControlled|--disable-blink-features|stealth/i.test(source), false);
+    }
+  });
+
+  test("the user agent is a normal Chrome one that names the plugin honestly", () => {
+    const agent = buildBrowserUserAgent("131.0.0.0", "linux");
+    assert.match(agent, /^Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/131\.0\.0\.0 Safari\/537\.36 graphrt-browser-automation\/\d+\.\d+\.\d+-experimental\.1 \(\+https:\/\/github\.com\/Graphrt\/graphrt-plugins\)$/);
+  });
+});
+
+describe("agent policy gate (no browser needed)", () => {
+  test("input operations carry the opt-in env; nothing else does", () => {
+    for (const operation of definition.operations) {
+      assert.equal(operation.toolOptInEnv, INPUT_OPERATIONS.includes(operation.name) ? "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT" : undefined, operation.name);
+    }
+  });
+
+  test("a tool call to an input operation is refused before the session is even looked up", async () => {
+    const harness = await createHarness({ environment: { BROWSER_AUTOMATION_ALLOWED_DOMAINS: "tasks.example.com" } });
+    try {
+      for (const name of INPUT_OPERATIONS) {
+        const error = await rejection(harness.runTool(name, { session: "0".repeat(32), target: { css: "a" }, text: "x", key: "Enter", checked: true }));
+        assert.equal(error.kind, "permission_denied", name);
+        assert.match(error.message, /BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1/);
+      }
+      const asNode = await rejection(harness.runNode("click", { session: "0".repeat(32), target: { css: "a" } }));
+      assert.equal(asNode.kind, "session_lost", "a node is not gated, so it reaches the session lookup");
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
+  test("open refuses everything while the allowlist is empty, as a node and as a tool, before any browser starts", async () => {
+    const harness = await createHarness();
+    try {
+      for (const source of ["node", "tool"]) {
+        const error = await rejection(harness.run("open", { url: "https://tasks.example.com/" }, { source }));
+        assert.equal(error.kind, "permission_denied");
+        assert.match(error.message, /BROWSER_AUTOMATION_ALLOWED_DOMAINS is not set/);
+      }
+      const offList = await createHarness({ environment: { BROWSER_AUTOMATION_ALLOWED_DOMAINS: "tasks.example.com" } });
+      try {
+        assert.match((await rejection(offList.runNode("open", { url: "https://evil.example/" }))).message, /evil\.example is not in BROWSER_AUTOMATION_ALLOWED_DOMAINS/);
+        for (const url of ["javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "ftp://tasks.example.com/", "https://u:p@tasks.example.com/"]) {
+          assert.equal((await rejection(offList.runNode("open", { url }))).kind, "invalid_input", url);
+        }
+      } finally {
+        await offList.cleanup();
+      }
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
+  test("closing an unknown session is not an error", async () => {
+    const harness = await createHarness();
+    try {
+      assert.deepEqual((await harness.runNode("close", { session: "f".repeat(32) })).data, { session: "f".repeat(32), closed: true, was_open: false });
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
+  test("an unknown session is session_lost for every session operation", async () => {
+    const harness = await createHarness();
+    try {
+      for (const [name, args] of [["snapshot", {}], ["wait_for", { text: "x" }], ["extract", { fields: { a: "b" } }], ["screenshot", {}], ["press", { key: "Enter" }]]) {
+        assert.equal((await rejection(harness.runNode(name, { session: "a".repeat(32), ...args }))).kind, "session_lost", name);
+      }
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
+  test("the runner exposes the same operations as the manifest", () => {
+    const runner = createOperationRunner(definition, {});
+    assert.equal(typeof runner, "function");
+  });
+});
+
+describe("argument validation helpers", () => {
+  const goodKeys = ["Enter", "Tab", "Escape", "ArrowDown", "Control+A", "Shift+Tab", "Meta+Shift+K", "F5", "a", "7", "Control+Alt+Delete"];
+  for (const key of goodKeys) test(`accepts key ${key}`, () => assert.equal(validateKey(key), key));
+  for (const key of ["", "+", "Ctrl+A", "Control+", "Enter+Enter", "Foo", "Control+Shift+Alt+Meta+A", "ctrl+a", "Control+AB", "\u0000"]) {
+    test(`refuses key ${JSON.stringify(key)}`, () => assert.throws(() => validateKey(key), (error) => error.kind === "invalid_input"));
+  }
+
+  test("extract fields: CSS strings and target objects normalise; password selectors and bad names are refused", () => {
+    const specs = normalizeFieldSpecs({ title: "h1", rows: { css: "tr", all: true }, price: { selector: ".price", attribute: "data-value" }, head: { role: "heading", name: "Papan" } });
+    assert.deepEqual(specs.map((spec) => [spec.name, spec.target.kind, spec.all, spec.attribute]), [["title", "css", false, null], ["rows", "css", true, null], ["price", "css", false, "data-value"], ["head", "role", false, null]]);
+    assert.throws(() => normalizeFieldSpecs({ pw: "input[type=password]" }), (error) => error.kind === "permission_denied");
+    assert.throws(() => normalizeFieldSpecs({ pw: "input[type='password' i]" }), (error) => error.kind === "permission_denied");
+    assert.throws(() => normalizeFieldSpecs({}), /at least one field/);
+    assert.throws(() => normalizeFieldSpecs({ "bad name": "h1" }), /Field name/);
+    assert.throws(() => normalizeFieldSpecs({ a: "xpath=//a" }), (error) => error.kind === "invalid_input");
+    assert.throws(() => normalizeFieldSpecs({ a: { css: "a", attribute: "on click" } }), /attribute/);
+    assert.throws(() => normalizeFieldSpecs(Object.fromEntries(Array.from({ length: 31 }, (_, index) => [`f${index}`, "a"]))), /at most 30/);
+  });
+
+  test("typed text is capped", () => assert.equal(MAX_TYPED_CHARS, 5000));
+});

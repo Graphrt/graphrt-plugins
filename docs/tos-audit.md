@@ -22,6 +22,7 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
 | wablas | **high** | QR-linked device mode is an unofficial gateway | `whatsapp-api`, `qontak` |
 | linkedin-api | **high** | API Terms forbid using the APIs to automate posting | none (human approval per post) |
 | computer-control | medium | Driving WhatsApp Desktop is the same automated access WhatsApp forbids | `whatsapp-api` |
+| browser-automation | medium | Clicks, typing and (later) logins on any site the owner lists; many sites' terms ban automated access and actions on accounts | the site's own API, `web-browser` for plain reads |
 | x-api | medium | Automation Rules: consent for automated replies and DMs, no keyword auto-replies | — |
 | tiktok-api | medium | Unaudited apps post SELF_ONLY; per-post consent UX required | — |
 | apollo, hunter | medium | Personal-data enrichment: GDPR and UU PDP 27/2022 | — |
@@ -73,6 +74,29 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
 - **Missing:** no per-day send cap for the WhatsApp recipe. The safer course is to use `whatsapp-api` for anything
   beyond occasional personal sends.
 
+## browser-automation
+- **Risk: medium.** The plugin works on whichever sites the owner allowlists, so the clauses that apply are those of the
+  target site, not one provider's. Most sites carry a general "no automated means" or "no scraping" clause in their
+  terms of service, and some extend it to automated actions on an account (posting, buying, messaging) even after a login.
+  Logging in (a later phase) means accepting the site's terms. In hiQ v. LinkedIn the court found in 2022 that hiQ breached
+  LinkedIn's User Agreement by scraping, and the case settled; this is from secondary reporting and was not re-verified.
+  It is not `high` because the plugin does not target a site that forbids automation, and it would become `high` if it ever
+  gained anti-detection features, which its README and review rules rule out.
+- **Mitigation in the plugin:**
+  - An allowlist of domains is required; with none set every operation is refused. Internal hosts are always refused.
+  - robots.txt is respected by default (`BROWSER_AUTOMATION_RESPECT_ROBOTS`). Every session is an anonymous visit in this
+    version: there are no saved logins, and the plugin never types a password.
+  - Rate and action caps: actions per session, session length, sessions, navigations per host per minute and a fixed
+    minimum gap between writes. A `429` ends the session (`rate_limited`) and names `Retry-After`.
+  - No anti-evasion by design: no random delays, no hiding of automation, honest user agent token, no proxy rotation, no
+    CAPTCHA solving. A CAPTCHA or bot-verification page stops the session (`challenge_detected`).
+  - Agent clicks, typing and key presses are off unless `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1`, and graphrt 1.0 asks a
+    person before each (tool effects `write` and `send`). No script execution, uploads or downloads.
+  - The README opens with a warning, in English and Indonesian, to use it only where the target site's rules allow it.
+- **Missing:** the owner must read each target site's terms before use; nothing in the plugin can judge them. No live site
+  has been tested (status `experimental`). Saved logins, the recorder and a sandbox declaration are later phases of the
+  [spec](specs/browser-automation.md).
+
 ## web-browser
 - **Risk: low.**
 - **Rules:**
@@ -82,7 +106,8 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
     settled. This is from secondary reporting and was not re-verified.
 - **Mitigation in the plugin:** it is read-only (no clicking, typing or logins) and reaches public hosts only. It
   respects robots.txt by default (`WEB_BROWSER_RESPECT_ROBOTS`).
-- **Missing:** no per-host rate limit beyond one page per call.
+- **Missing:** no per-host rate limit beyond one page per call. For clicks, forms and logins see
+  [browser-automation](#browser-automation).
 
 ## youtube-transcript and youtube-api
 - **Risk: low.**

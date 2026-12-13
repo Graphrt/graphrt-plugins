@@ -1,6 +1,6 @@
 # Spec: plugin `browser-automation`
 
-Status dokumen: **draft untuk review owner** · Belum ada kode. Dokumen ini adalah proposal yang diminta
+Status dokumen: **P0 dan P1 sudah diimplementasikan** (P0: #235; P1: lihat [catatan implementasi P1](#catatan-implementasi-p1)); P2 dan seterusnya belum ada kode. Dokumen ini awalnya proposal yang diminta
 [CONTRIBUTING.md](../../CONTRIBUTING.md#open-an-issue-first-for-large-plugins) untuk plugin besar dengan browser dan
 ToS risk; setelah owner setuju, jadikan issue tracking per fase.
 
@@ -677,8 +677,8 @@ merge. Satu PR per fase (CONTRIBUTING: satu PR per plugin; P0 dan P4 di luar plu
 
 | Fase | Isi | Estimasi |
 |------|-----|----------|
-| **P0** Ekstraksi lapisan jaringan | Pindahkan `address-policy`, `egress-proxy`, `request-guard`, `url-policy`, `page-hardening` (+ varian wss), `live-view`, `slot-limiter` ke `shared/optional/`; `web-browser` bump versi, suite lama hijau tanpa perubahan perilaku | 2-3 hari |
-| **P1** Inti plugin | Scaffold plugin + manifest, allowlist, session manager, `open/snapshot/click/type/press/select/wait_for/extract/screenshot/close`, target + ref, batas, log aksi, kebijakan agent, fixture situs, tes unit + E2E dasar, README + peringatan, status, tos-audit | 8-10 hari |
+| **P0** Ekstraksi lapisan jaringan (selesai, #235) | Pindahkan `address-policy`, `egress-proxy`, `request-guard`, `url-policy`, `page-hardening` (+ varian wss), `live-view`, `slot-limiter` ke `shared/optional/`; `web-browser` bump versi, suite lama hijau tanpa perubahan perilaku | 2-3 hari |
+| **P1** Inti plugin (selesai, lihat catatan di bawah) | Scaffold plugin + manifest, allowlist, session manager, `open/snapshot/click/type/press/select/wait_for/extract/screenshot/close`, target + ref, batas, log aksi, kebijakan agent, fixture situs, tes unit + E2E dasar, README + peringatan, status, tos-audit | 8-10 hari |
 | **P2** Profil dan login | Enkripsi state, `login/logout/session_status`, lock, `session_expired`, tes kebocoran, `graphrt-settings.json` | 4-5 hari |
 | **P3** Recorder | Skrip tangkap di isolated world, engine selector + peringkat + verifikasi, penyatuan langkah, parameterisasi sensitif, emitter YAML, `record_*`, `record.yaml`, suite ketahanan A/B | 7-9 hari |
 | **P4** Desktop | Dialog rekam, panel langkah langsung, review/edit, "Coba jalankan" berhighlight (repo `graphrt-builder-desktop`; bergantung pada Q6) | 5-7 hari |
@@ -688,6 +688,27 @@ merge. Satu PR per fase (CONTRIBUTING: satu PR per plugin; P0 dan P4 di luar plu
 paralel setelah kontrak `record_*` beku di P3. Titik berhenti yang berguna: setelah P2 plugin sudah bisa otomasi
 dashboard berlogin lewat workflow tulisan tangan (tanpa recorder), jadi rilis `0.1.0` bisa di sini kalau recorder
 perlu waktu.
+
+### Catatan implementasi P1
+Hal yang berbeda dari, atau menambah, teks di atas:
+
+- Versi manifest `0.1.0-experimental.1`, bukan `0.1.0`: quality gate mewajibkan akhiran pre-release untuk plugin `experimental`.
+- `robots`, `robots-checker` dan `wildcard` ikut dipindah ke `shared/optional/lib/` (P0 hanya memindah lapisan jaringan), karena sesi
+  P1 semuanya tanpa profil sehingga robots.txt berlaku; `web-browser` naik ke 1.0.2 tanpa perubahan perilaku.
+  `request-guard` mendapat opsi `keepPageOnRefusal` (navigasi yang ditolak dijawab 204 kosong supaya halaman tetap di tempat, bukan
+  halaman error Chromium).
+- Navigasi popup tidak dikenali `request-guard` sebagai navigasi main-frame (frame belum ada); `browser-automation` memutuskan semua
+  navigasi level-atas lebih dulu lewat route sendiri. Popup selalu ditutup dan dilaporkan sebagai `permission_denied`; popup ke host
+  yang di-allowlist pun belum didukung.
+- `open`, `snapshot`, `close` dan `screenshot` adalah tool `read`; `click`, `type`, `press`, `select` adalah `write` + `send`.
+  `open` berprofil, `session_status`, `login`, `logout` dan `record_*` menunggu P2/P3.
+- `type` menolak field `input[type=password]` (`permission_denied`) apa pun isi workflow-nya; ini menutup jalan "simpan password di
+  workflow" sampai ada alur login manual di P2.
+- Ref memakai jalur struktural CSS yang dihitung saat `snapshot` ditambah fingerprint; `snapshot` hanya menjangkau DOM terang (bukan
+  shadow root). `fallbacks` pada target belum ada (milik recorder, P3). `extract` menerima CSS dan target role/text/label.
+- Jeda tetap 150 ms setelah tiap aksi tulis memberi waktu pada popup dan navigasi yang dipicu klik untuk terlihat guard; ini konstanta
+  deterministik, bukan jeda acak.
+- Tes E2E (`BROWSER_AUTOMATION_E2E=1`) memakai Chromium nyata dan situs fixture lokal; CI membiarkannya skip seperti `web-browser`.
 
 Risiko estimasi: (a) integrasi host di P4 (Q6) paling tidak pasti; (b) selector engine recorder ketahanannya baru
 terbukti di situs nyata yang beragam, bukan hanya fixture; (c) sandbox dengan `domains` dinamis (Q7).

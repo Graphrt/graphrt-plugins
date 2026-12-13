@@ -56,6 +56,12 @@
     "tos_risk": "low",
     "tos_notes": "Anti-spam law (consent for marketing email) and Brevo's acceptable use policy."
   },
+  "browser-automation": {
+    "status": "experimental",
+    "reason": "Browser automation with clicks and typing on allowlisted sites: only a local fixture site and real Chromium were run; no live site, no paid calls.",
+    "tos_risk": "medium",
+    "tos_notes": "Many sites' terms restrict automated access, scraping and automated actions on accounts; the plugin acts only on domains the owner lists, keeps rate and action caps, respects robots.txt by default, never evades bot detection, never types a password and has no login or cookie storage yet. The owner must check each target site's terms before use."
+  },
   "business-templates": {
     "status": "stable",
     "reason": "Starter prompts only: no operations, no network, no credentials. Prompts and manifest are checked by tests; promoted to stable with the 1.0.0 audit.",
