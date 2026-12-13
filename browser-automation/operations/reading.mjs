@@ -3,8 +3,8 @@
  */
 import { invalidInput, permissionDenied } from "../lib/errors.mjs";
 import { LIMITS, SENSITIVE_PATTERN_SOURCE, readFieldInPage } from "../lib/page-scripts.mjs";
-import { locatorFor, normalizeTarget } from "../lib/target.mjs";
-import { describeSessionPage, FRAME_PROPERTY, performRead, requireSingle, resolveRoot, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
+import { locatorFor, normalizeTarget, withoutHostRawKeys } from "../lib/target.mjs";
+import { describeSessionPage, FALLBACKS_PROPERTY, FRAME_PROPERTY, performRead, requireSingle, resolveRoot, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
 
 const WAIT_STATES = ["visible", "hidden", "attached", "detached", "enabled"];
 const MAX_FIELDS = 30;
@@ -28,6 +28,7 @@ const waitForOperation = {
       text: { type: "string", description: "Text that must appear on the page" },
       url: { type: "string", description: "Glob the page URL must match, e.g. \"*/dashboard*\"" },
       network_idle: { type: "boolean", default: false, description: "Wait until there has been no network activity for 500 ms (bounded by the timeout)" },
+      fallbacks: FALLBACKS_PROPERTY,
       frame: FRAME_PROPERTY,
       timeout_seconds: TIMEOUT_PROPERTY,
     },
@@ -39,8 +40,8 @@ const waitForOperation = {
     if (given.length !== 1) throw invalidInput(`Give exactly one of target, text, url or network_idle (got ${given.length === 0 ? "none" : given.join(" and ")})`);
     const timeoutMs = args.timeout_seconds * 1000;
     return runOnSession({ ...context, name: "wait_for" }, async (session) => {
-      await performRead("Waiting", timeoutMs, () => waitForCondition(session, args, timeoutMs));
-      return describeSessionPage(session);
+      const outcome = await performRead("Waiting", timeoutMs, () => waitForCondition(session, args, timeoutMs));
+      return { ...(await describeSessionPage(session)), ...(outcome?.usedFallback === undefined ? {} : { used_fallback: outcome.usedFallback }) };
     }, { target: given[0] });
   },
 };
@@ -56,9 +57,11 @@ async function waitForCondition(session, args, timeoutMs) {
     return page.waitForURL(args.url, { timeout: timeoutMs, waitUntil: "commit" });
   }
   if (args.network_idle) return page.waitForLoadState("networkidle", { timeout: timeoutMs });
-  if (args.target.ref !== undefined) {
-    const { locator } = await resolveSingleElement(session, { ...args, timeout_seconds: args.timeout_seconds });
-    return waitOnLocator(locator, args.state, timeoutMs);
+  const hasFallbacks = Array.isArray(args.fallbacks) && args.fallbacks.length > 0;
+  if (args.target.ref !== undefined || (hasFallbacks && args.state !== "hidden" && args.state !== "detached")) {
+    const { locator, usedFallback } = await resolveSingleElement(session, { ...args, timeout_seconds: args.timeout_seconds });
+    await waitOnLocator(locator, args.state, timeoutMs);
+    return { usedFallback };
   }
   const target = normalizeTarget(args.target, { label: "target" });
   const root = await resolveRoot(session, args.frame, timeoutMs);
@@ -89,12 +92,12 @@ async function waitOnLocator(locator, state, timeoutMs) {
  * @throws PluginError kind `invalid_input` / `permission_denied` - Malformed fields, or a selector aimed at a password input
  */
 export function normalizeFieldSpecs(fields) {
-  const entries = Object.entries(fields ?? {});
+  const entries = Object.entries(withoutHostRawKeys(fields) ?? {});
   if (entries.length === 0) throw invalidInput("`fields` must name at least one field, e.g. {\"title\": \"h1\"}");
   if (entries.length > MAX_FIELDS) throw invalidInput(`\`fields\` may have at most ${MAX_FIELDS} entries`);
   return entries.map(([name, spec]) => {
     if (!FIELD_NAME_PATTERN.test(name)) throw invalidInput(`Field name ${JSON.stringify(name)} must be letters, digits or _ (at most 64)`);
-    const { attribute, all, selector, ...targetSpec } = typeof spec === "string" ? { selector: spec } : spec ?? {};
+    const { attribute, all, selector, ...targetSpec } = typeof spec === "string" ? { selector: spec } : withoutHostRawKeys(spec) ?? {};
     const target = normalizeTarget(selector === undefined ? targetSpec : { ...targetSpec, css: selector }, { label: `fields.${name}`, allowRef: false });
     if (target.kind === "css" && PASSWORD_SELECTOR.test(target.value)) throw permissionDenied(`\`fields.${name}\` aims at a password input; its value is never read`);
     if (attribute !== undefined && !ATTRIBUTE_NAME_PATTERN.test(String(attribute))) throw invalidInput(`\`fields.${name}.attribute\` is not a valid attribute name`);

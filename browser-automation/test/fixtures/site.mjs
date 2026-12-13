@@ -82,16 +82,20 @@ function readBody(request) {
 
 function boardPage(state, variant) {
   const isB = variant === "b";
+  // `c` loses the label's link to the field (the label points at an id that no longer exists): only fallbacks can still find it.
+  const isC = variant === "c";
+  // `renamed` is a deliberate site change: the same button, called something else.
+  const doneLabel = variant === "renamed" ? "Tuntas" : "Selesai";
   const salt = randomBytes(3).toString("hex");
   const tasks = isB ? [...state.tasks].sort(() => Math.random() - 0.5) : state.tasks;
   const rows = tasks
     .map((task) => `<tr id="${isB ? `r-${salt}-${task.id}` : `task-row-${task.id}`}" class="${isB ? `css-${salt}${task.id}` : "task"}">
       <td>${task.title}</td><td class="status">${task.done ? "Selesai" : "Terbuka"}</td>
-      <td><button ${isB ? `class="btn-${salt}"` : ""} data-id="${task.id}" onclick="markDone(this)">Selesai</button></td></tr>`)
+      <td><button ${isB ? `class="btn-${salt}"` : ""} data-id="${task.id}" onclick="markDone(this)">${doneLabel}</button></td></tr>`)
     .join("");
   return `<!doctype html><html lang="id"><head><title>Papan tugas</title></head><body>
 <h1>Papan tugas</h1>
-<label for="search">Cari tugas</label><input id="${isB ? `in-${salt}` : "search"}" name="q" type="search" placeholder="judul" onkeydown="if(event.key==='Enter'){fetch('/search?q='+encodeURIComponent(this.value));}">
+<label for="${isB ? `in-${salt}` : "search"}">Cari tugas</label><input id="${isB || isC ? `in-${salt}` : "search"}" name="q" type="search" placeholder="judul" onkeydown="if(event.key==='Enter'){fetch('/search?q='+encodeURIComponent(this.value));}">
 <label for="status">Status</label><select id="status"><option value="all">Semua</option><option value="open">Terbuka</option><option value="done">Selesai</option></select>
 <label><input type="checkbox" id="notify"> Kirim notifikasi</label>
 <div id="slot"></div>
@@ -131,6 +135,27 @@ function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
     "POST /tasks/1042/done": (request, response) => markDone(state, response, "1042"),
     "POST /tasks/1043/done": (request, response) => markDone(state, response, "1043"),
     "POST /tasks/1044/done": (request, response) => markDone(state, response, "1044"),
+    // A two-page flow: a click that navigates, then a button on the next page.
+    "/wizard": (request, response) =>
+      send(response, 200, "text/html", `<title>Langkah 1</title><h1>Langkah 1</h1><a href="/wizard2">Lanjut</a>`),
+    "/wizard2": (request, response) =>
+      send(response, 200, "text/html", `<title>Langkah 2</title><h1>Langkah 2</h1><button onclick="document.getElementById('hasil').textContent='Beres'">Konfirmasi</button><p id="hasil"></p>`),
+    // Fields that look like codes next to an ordinary one, and no password field: the form itself is recorded.
+    "/otp": (request, response) =>
+      send(response, 200, "text/html", `<title>Verifikasi</title><h1>Verifikasi</h1><form method="post" action="/form-submit"><label>Kode verifikasi <input name="otp" autocomplete="one-time-code"></label>
+<label>Nomor kartu <input name="card_number"></label><label>Catatan <input name="catatan"></label><button type="submit">Kirim</button></form>`),
+    // Everything a hostile page can try against the recorder: its own events, clicks, and a look for the binding.
+    "/forge": (request, response) =>
+      send(response, 200, "text/html", `<title>Forge</title><button id="real">Asli</button><button id="victim">Korban</button><p id="out"></p><script>
+        document.getElementById("victim").addEventListener("click", () => { document.getElementById("out").textContent += "victim-clicked;"; });
+        const names = Object.getOwnPropertyNames(window).filter((name) => /grt_|__grt|flush/i.test(name));
+        window.__seen = names;
+        document.getElementById("victim").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        document.getElementById("victim").click();
+        document.getElementById("victim").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        setTimeout(() => document.getElementById("victim").click(), 400);
+        window.__forged = window.__grt_rec_anything === undefined && typeof window.__grt_flush === "undefined";
+      </script>`),
     "/dupes": (request, response) => send(response, 200, "text/html", `<title>Dupes</title><button>Hapus</button><button>Hapus</button><button>Simpan</button>`),
     "/changing": (request, response) =>
       send(response, 200, "text/html", `<title>Changing</title><button id="go">Lanjut</button><script>document.getElementById("go").onclick = () => { document.getElementById("go").textContent = "Ubah"; };</script>`),

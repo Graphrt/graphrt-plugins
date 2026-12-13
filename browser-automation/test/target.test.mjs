@@ -14,8 +14,8 @@ describe("validateCssSelector", () => {
 
 describe("normalizeTarget", () => {
   test("accepts each form with exactly one main key", () => {
-    assert.deepEqual(normalizeTarget({ ref: "e12#7f3a91" }), { kind: "ref", value: "e12#7f3a91", name: undefined, exact: false, nth: null, within: null });
-    assert.deepEqual(normalizeTarget({ role: "Button", name: "Simpan" }), { kind: "role", value: "button", name: "Simpan", exact: false, nth: null, within: null });
+    assert.deepEqual(normalizeTarget({ ref: "e12#7f3a91" }), { kind: "ref", value: "e12#7f3a91", name: undefined, exact: false, hasText: null, nth: null, within: null });
+    assert.deepEqual(normalizeTarget({ role: "Button", name: "Simpan" }), { kind: "role", value: "button", name: "Simpan", exact: false, hasText: null, nth: null, within: null });
     assert.equal(normalizeTarget({ text: "Tugas baru", exact: true }).exact, true);
     assert.equal(normalizeTarget({ label: "Cari tugas" }).kind, "label");
     assert.equal(normalizeTarget({ css: "[data-testid=task-row]", nth: "2" }).nth, 2);
@@ -48,6 +48,14 @@ describe("normalizeTarget", () => {
   ];
   for (const [label, raw] of invalid) test(`refuses ${label}`, () => assert.throws(() => normalizeTarget(raw), (error) => error.kind === "invalid_input"));
 
+  test("has_text narrows a role or css target to elements whose text contains it, and goes with nothing else", () => {
+    assert.equal(normalizeTarget({ role: "row", has_text: "Laporan Q4" }).hasText, "Laporan Q4");
+    assert.equal(normalizeTarget({ css: "li", has_text: "x" }).hasText, "x");
+    for (const raw of [{ text: "x", has_text: "y" }, { label: "x", has_text: "y" }, { role: "row", has_text: "" }, { role: "row", has_text: "x".repeat(301) }]) {
+      assert.throws(() => normalizeTarget(raw), (error) => error.kind === "invalid_input", JSON.stringify(raw).slice(0, 40));
+    }
+  });
+
   test("describes a target by kind only, never by its value", () => {
     assert.equal(describeTargetKind(normalizeTarget({ label: "Kode verifikasi 8841" })), "label");
     assert.equal(describeTargetKind(normalizeTarget({ css: "a", within: { text: "SENTINEL" } })), "css+within");
@@ -68,5 +76,10 @@ describe("locatorFor", () => {
     assert.deepEqual(locatorFor(scope, normalizeTarget({ label: "Cari" })), { via: "label", text: "Cari", options: { exact: false } });
     assert.deepEqual(locatorFor(scope, normalizeTarget({ css: "#a" })), { via: "locator", selector: "css=#a" });
     assert.throws(() => locatorFor(scope, normalizeTarget({ ref: "e1#abcdef" })), /no locator/);
+  });
+
+  test("has_text becomes a filter on the role or css locator", () => {
+    const filtered = { ...scope, getByRole: (role, options) => ({ filter: (filter) => ({ via: "role", role, options, filter }) }) };
+    assert.deepEqual(locatorFor(filtered, normalizeTarget({ role: "row", has_text: "Laporan Q4" })), { via: "role", role: "row", options: { exact: false }, filter: { hasText: "Laporan Q4" } });
   });
 });

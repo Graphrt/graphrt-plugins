@@ -7,20 +7,22 @@ import { buildManifest, createOperationRunner } from "../lib/shared/operations.m
 import { PLUGIN_VERSION as CLIENT_VERSION, buildBrowserUserAgent } from "../lib/client.mjs";
 import { createPluginDefinition } from "../definition.mjs";
 import { normalizeFieldSpecs } from "../operations/reading.mjs";
+import { parseStepNumbers } from "../operations/record.mjs";
+import { normalizeFallbacks } from "../operations/common.mjs";
 import { MAX_TYPED_CHARS, validateKey } from "../operations/interact.mjs";
 import { createHarness, rejection } from "./harness.mjs";
 
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
 const definition = createPluginDefinition();
-const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
-const NODE_ONLY_OPERATIONS = ["login", "logout"];
+const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const NODE_ONLY_OPERATIONS = ["login", "logout", "record_start", "record_status", "record_stop"];
 const TOOL_OPERATIONS = OPERATIONS.filter((name) => !NODE_ONLY_OPERATIONS.includes(name));
 const INPUT_OPERATIONS = ["click", "type", "press", "select"];
 
 describe("manifest", () => {
   const manifest = buildManifest(definition);
 
-  test("lists every operation as a node; login and logout are node only, so they are no tools", () => {
+  test("lists every operation as a node; login, logout and the three record operations are node only, so they are no tools", () => {
     assert.deepEqual(manifest.nodes.map((node) => node.kind), OPERATIONS.map((name) => `browser-automation.${name}`));
     assert.deepEqual(manifest.tools.map((tool) => tool.name), TOOL_OPERATIONS);
     for (const name of NODE_ONLY_OPERATIONS) assert.equal(manifest.tools.some((tool) => tool.name === name), false, name);
@@ -36,7 +38,7 @@ describe("manifest", () => {
 
   test("declares the environment it reads and needs the network but no secrets of its own", () => {
     assert.equal(manifest.permissions.network, true);
-    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES"]) {
+    for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES", "BROWSER_AUTOMATION_RECORDINGS_DIR"]) {
       assert.ok(manifest.permissions.env.includes(name), name);
     }
   });
@@ -118,6 +120,24 @@ describe("agent policy gate (no browser needed)", () => {
     }
   });
 
+  test("the recorder is node only: a tool call is refused, and a node reaches the allowlist check first", async () => {
+    const harness = await createHarness({ environment: { BROWSER_AUTOMATION_ALLOWED_DOMAINS: "tasks.example.com" } });
+    try {
+      for (const [name, args] of [["record_start", { name: "x", url: "https://tasks.example.com/" }], ["record_status", { recording: "a".repeat(32) }], ["record_stop", { recording: "a".repeat(32) }]]) {
+        const asTool = await rejection(harness.runTool(name, args));
+        assert.equal(asTool.kind, "invalid_input", name);
+        assert.match(asTool.message, new RegExp(`Unknown operation \`${name}\``), "a node only operation does not exist for tools");
+      }
+      assert.equal((await rejection(harness.runNode("record_stop", { recording: "a".repeat(32) }))).kind, "not_found");
+      assert.equal((await rejection(harness.runNode("record_status", { recording: "a".repeat(32) }))).kind, "not_found");
+      assert.equal((await rejection(harness.runNode("record_start", { name: "x", url: "https://evil.example/" }))).kind, "permission_denied");
+      assert.equal((await rejection(harness.runNode("record_start", { name: "", url: "https://tasks.example.com/" }))).kind, "invalid_input");
+      assert.equal((await rejection(harness.runNode("record_start", { name: "x", url: "https://tasks.example.com/", profile: "demo" }))).kind, "setup_required", "a saved login needs the key before any window opens");
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
   test("closing an unknown session is not an error", async () => {
     const harness = await createHarness();
     try {
@@ -161,6 +181,21 @@ describe("argument validation helpers", () => {
     assert.throws(() => normalizeFieldSpecs({ a: "xpath=//a" }), (error) => error.kind === "invalid_input");
     assert.throws(() => normalizeFieldSpecs({ a: { css: "a", attribute: "on click" } }), /attribute/);
     assert.throws(() => normalizeFieldSpecs(Object.fromEntries(Array.from({ length: 31 }, (_, index) => [`f${index}`, "a"]))), /at most 30/);
+  });
+
+  test("sensitive_steps accepts a list, a JSON list or a comma list of step numbers, and nothing else", () => {
+    assert.deepEqual([...parseStepNumbers([2, 5])], [2, 5]);
+    assert.deepEqual([...parseStepNumbers("[3, 4]")], [3, 4]);
+    assert.deepEqual([...parseStepNumbers("3,4 7")], [3, 4, 7]);
+    assert.deepEqual([...parseStepNumbers(undefined)], []);
+    assert.deepEqual([...parseStepNumbers(6)], [6]);
+    for (const bad of [["a"], [0], [1.5], { a: 1 }, Array.from({ length: 101 }, (_, index) => index + 1), "x y"]) assert.throws(() => parseStepNumbers(bad), (error) => error.kind === "invalid_input", JSON.stringify(bad).slice(0, 30));
+  });
+
+  test("fallbacks: at most two targets, none of them a ref", () => {
+    assert.deepEqual(normalizeFallbacks(undefined), []);
+    assert.equal(normalizeFallbacks([{ css: "a" }, { role: "button", name: "x" }]).length, 2);
+    for (const bad of [[{ css: "a" }, { css: "b" }, { css: "c" }], [{ ref: "e1#abcdef" }], "a", [{ css: "xpath=//a" }], [{}]]) assert.throws(() => normalizeFallbacks(bad), (error) => error.kind === "invalid_input", JSON.stringify(bad).slice(0, 30));
   });
 
   test("typed text is capped", () => assert.equal(MAX_TYPED_CHARS, 5000));

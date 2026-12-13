@@ -1,6 +1,6 @@
 # Spec: plugin `browser-automation`
 
-Status dokumen: **P0, P1 dan P2 sudah diimplementasikan** (P0: #235; P1: lihat [catatan implementasi P1](#catatan-implementasi-p1); P2: lihat [catatan implementasi P2](#catatan-implementasi-p2)); P3 dan seterusnya belum ada kode. Dokumen ini awalnya proposal yang diminta
+Status dokumen: **P0, P1, P2 dan P3 sudah diimplementasikan** (P0: #235; P1: lihat [catatan implementasi P1](#catatan-implementasi-p1); P2: lihat [catatan implementasi P2](#catatan-implementasi-p2); P3: lihat [catatan implementasi P3](#catatan-implementasi-p3)); P4 dan seterusnya belum ada kode. Dokumen ini awalnya proposal yang diminta
 [CONTRIBUTING.md](../../CONTRIBUTING.md#open-an-issue-first-for-large-plugins) untuk plugin besar dengan browser dan
 ToS risk; setelah owner setuju, jadikan issue tracking per fase.
 
@@ -376,39 +376,26 @@ Dashboard tugas fiktif, sudah login lewat profil `dashboard-tugas`. Format mengi
 
 ```yaml
 # Direkam oleh browser-automation.record_stop pada 2026-12-13.
-# Edit bebas. Jalankan: graphrt run tandai-selesai.yaml --plugins . --input judul_tugas="Laporan Q4"
-# Prasyarat: BROWSER_AUTOMATION_ALLOWED_DOMAINS=tugas.example.com, profil "dashboard-tugas" sudah login.
+# Edit bebas. Jalankan: graphrt run tandai-tugas-selesai.yaml --plugins . (ganti isian dengan --input <nama>=<nilai>)
+# Prasyarat: BROWSER_AUTOMATION_ALLOWED_DOMAINS=tugas.example.com; profil "dashboard-tugas" sudah login (browser-automation.login).
 version: "1"
 name: tandai-tugas-selesai
 graph:
   nodes:
     - id: start
       type: start
-      inputs:
-        - { name: judul_tugas, label: "Judul tugas", type: text, default: "Laporan Q4" }
+      variables:
+        - { variable: cari_tugas, type: text-input, required: false, label: "Cari tugas", default: "Laporan Q4" }
     - { id: open, type: browser-automation.open, url: "https://tugas.example.com/board", profile: dashboard-tugas }
-    - { id: s1, type: browser-automation.wait_for, session: "{{#open.data.session#}}",
-        target: { role: heading, name: "Papan tugas" }, state: visible }
-    - { id: s2, type: browser-automation.type, session: "{{#open.data.session#}}",
-        target: { label: "Cari tugas" }, text: "{{#start.judul_tugas#}}", submit: true }
-    - { id: s3, type: browser-automation.click, session: "{{#open.data.session#}}",
-        within: { role: row, text: "{{#start.judul_tugas#}}" },
-        target: { role: button, name: "Selesai" },
-        fallbacks: [ { css: "[data-testid=task-done]" } ] }
-    - { id: s4, type: browser-automation.wait_for, session: "{{#open.data.session#}}",
-        within: { role: row, text: "{{#start.judul_tugas#}}" },
-        target: { text: "Selesai", exact: true }, state: visible }
-    - { id: shot, type: browser-automation.screenshot, session: "{{#open.data.session#}}" }
+    - { id: s2, type: browser-automation.type, session: "{{#open.data.session#}}", target: { role: searchbox, name: "Cari tugas", exact: true }, fallbacks: [ { label: "Cari tugas", exact: true } ], text: "{{#start.cari_tugas#}}", submit: true }
+    - { id: s3, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: button, name: "Selesai", exact: true, within: { role: row, has_text: "{{#start.cari_tugas#}}" } } }
     - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}", save_profile: true }
-    - { id: answer, type: answer, answer: "Tugas ditandai selesai. Bukti: {{#shot.data.path#}}" }
+    - { id: answer, type: answer, answer: "Rekaman tandai-tugas-selesai selesai dijalankan." }
   edges:
     - { source: start, target: open }
-    - { source: open, target: s1 }
-    - { source: s1, target: s2 }
+    - { source: open, target: s2 }
     - { source: s2, target: s3 }
-    - { source: s3, target: s4 }
-    - { source: s4, target: shot }
-    - { source: shot, target: close }
+    - { source: s3, target: close }
     - { source: close, target: answer }
 ```
 
@@ -418,8 +405,10 @@ Catatan format:
   `graphrt validate` dan builder di Desktop membacanya seperti workflow lain, dan bisa dijadikan skill/agent.
 - Langkah tidak punya `on_error` bawaan: kegagalan menghentikan run. Pengaturan retry untuk op tulis tidak
   dihasilkan recorder (lihat 3.6).
-- Nama field persis (`inputs`, `default`) mengikuti skema `start` di graphrt; **harus diverifikasi terhadap
-  `graphrt validate` di P3** sebelum format ini dibekukan ([Q9](#10-pertanyaan-terbuka-untuk-owner)).
+- Bentuk `start` di atas sudah dicocokkan dengan skema graphrt asli dan lolos `graphrt validate` ([Q9](#10-pertanyaan-terbuka-untuk-owner),
+  lihat [catatan P3](#catatan-implementasi-p3)): input ditulis sebagai `variables` dengan `variable`, `type` (`text-input`, atau `secret`
+  untuk nilai sensitif), `label`, `required` dan `default`. Contoh ini adalah keluaran recorder yang sebenarnya (golden file
+  `browser-automation/test/golden/e2e-board.yaml`), diperpendek.
 
 ### 5.6 Alur UI di Desktop
 
@@ -680,7 +669,7 @@ merge. Satu PR per fase (CONTRIBUTING: satu PR per plugin; P0 dan P4 di luar plu
 | **P0** Ekstraksi lapisan jaringan (selesai, #235) | Pindahkan `address-policy`, `egress-proxy`, `request-guard`, `url-policy`, `page-hardening` (+ varian wss), `live-view`, `slot-limiter` ke `shared/optional/`; `web-browser` bump versi, suite lama hijau tanpa perubahan perilaku | 2-3 hari |
 | **P1** Inti plugin (selesai, lihat catatan di bawah) | Scaffold plugin + manifest, allowlist, session manager, `open/snapshot/click/type/press/select/wait_for/extract/screenshot/close`, target + ref, batas, log aksi, kebijakan agent, fixture situs, tes unit + E2E dasar, README + peringatan, status, tos-audit | 8-10 hari |
 | **P2** Profil dan login (selesai, lihat catatan di bawah) | Enkripsi state, `login/logout/session_status`, lock, `session_expired`, tes kebocoran, `graphrt-settings.json` | 4-5 hari |
-| **P3** Recorder | Skrip tangkap di isolated world, engine selector + peringkat + verifikasi, penyatuan langkah, parameterisasi sensitif, emitter YAML, `record_*`, `record.yaml`, suite ketahanan A/B | 7-9 hari |
+| **P3** Recorder (selesai, lihat catatan di bawah) | Skrip tangkap di isolated world, engine selector + peringkat + verifikasi, penyatuan langkah, parameterisasi sensitif, emitter YAML, `record_*`, `record.yaml`, suite ketahanan A/B | 7-9 hari |
 | **P4** Desktop | Dialog rekam, panel langkah langsung, review/edit, "Coba jalankan" berhighlight (repo `graphrt-builder-desktop`; bergantung pada Q6) | 5-7 hari |
 | **P5** Pengerasan dan rilis | Suite hostile page, review keamanan (silent-failure, test coverage), deklarasi sandbox, cek live manual, rilis `0.1.0` experimental | 4-5 hari |
 
@@ -722,6 +711,21 @@ Hal yang berbeda dari, atau menambah, teks di atas. Pertanyaan terbuka di bagian
 - **`session_status`** hanya membaca file (tanpa browser, tanpa menghubungi situs): `looks_logged_in` = ada cookie yang belum kedaluwarsa; hanya `open` yang tahu apakah situs masih menerimanya. **Lebih ketat dari spec:** sebagai tool, `session_status` juga hanya untuk profil di `BROWSER_AUTOMATION_TOOL_PROFILES` (hasilnya menyebut situs tempat user login). `open` ditandai tool effect `read` **dan** `write`.
 - `session_expired`: terdeteksi saat `open` (redirect ke path login yang tercatat, atau field password terlihat); sesi diakhiri, file tidak ditimpa, lock dilepas. `close` hanya menulis cookie kembali bila halaman tidak menampilkan form login dan login belum kedaluwarsa; sesi yang berakhir sendiri (idle, batas) tidak menyimpan apa pun. `save_profile: false` mematikan penyimpanan.
 - Tes: fixture situs dengan login palsu (`/login`, `/account`, `/rotate`, `/logout`, kedaluwarsa sisi server), E2E Chromium nyata (`test/e2e-profiles.test.mjs`) termasuk tes sentinel yang mencari password, nilai cookie, localStorage dan kunci di hasil, error, log, file audit, nama file, dan isi file profil. Jendela login di CI memakai Chromium headless sebagai pengganti (tidak ada layar); jendela headed sungguhan belum dicoba di CI. Deklarasi sandbox tetap P5 (Q7).
+
+### Catatan implementasi P3
+Hal yang berbeda dari, atau menambah, teks di atas. Pertanyaan terbuka bagian 10 belum dijawab owner; P3 memakai usulan default spec dan asumsi berikut:
+
+- Versi manifest `0.1.0-experimental.3`. Env baru: `BROWSER_AUTOMATION_RECORDINGS_DIR` (folder mode 700, file mode 600, nama baru tiap rekaman). Op baru, semuanya **node only**: `record_start` (`name`, `url`, `profile?`), `record_status` (`recording`), `record_stop` (`recording`, `sensitive_steps?`). Tidak ada error kind baru. `record.yaml` adalah workflow bawaan: `start` → `record_start` → `human-input` → `record_stop` → `answer`.
+- **Q9 terjawab:** skema `start` graphrt memakai `variables: [{variable, type, label, required, default, max_length}]` (bukan `inputs`), dan tipe `secret` ada untuk nilai rahasia. Contoh 5.5 sudah diperbarui; golden file lolos `graphrt validate` (diuji otomatis bila CLI ada).
+- **Temuan di sisi host:** untuk string ber-template di dalam objek bersarang graphrt mengirim nilai yang sudah dirender **dan** saudara `<kunci>_raw` berisi teks template (`{ has_text: "Laporan Q4", has_text_raw: "{{#start.q#}}" }`). Validator target P1 menolak kunci tak dikenal, jadi target ber-template (termasuk `within.has_text` yang dihasilkan recorder) akan ditolak. Diperbaiki: kunci `<kunci>_raw` diabaikan di `target`, `fallbacks`, `frame` dan `extract.fields` (tes memakai graphrt asli).
+- **Target:** kunci baru `has_text` (hanya bersama `role` atau `css`; `locator.filter({hasText})`, tidak peka huruf besar) karena baris tabel dan kartu tidak punya nama aksesibel sendiri dan `role` + `text` sebagai dua kunci utama ditolak aturan 3.3. Contoh 3.3 dengan `within` sejajar `target` tidak berlaku: `within` ada **di dalam** `target`. `fallbacks` (maks. 2) sekarang ada di `click`, `type`, `press`, `select` dan `wait_for`: dipakai hanya bila target utama cocok **nol** elemen (satu detik per fallback setelah target utama menunggu habis), tidak pernah untuk target ambigu, dan hasilnya membawa `used_fallback` (1 atau 2).
+- **Tangkap:** satu skrip di isolated world (CDP `Page.addScriptToEvaluateOnNewDocument` dengan `worldName`; binding `Runtime.addBinding` dengan `executionContextName`, jadi hanya dunia itu yang bisa memanggilnya). Hanya event `isTrusted`; halaman hostile (event palsu, `.click()` sendiri, mencari binding) diuji. Pesan diterima hanya dari konteks isolated recorder dengan nonce yang benar, lalu dibatasi ukuran dan bentuknya. Hanya frame utama: aksi di dalam iframe tidak direkam (peringatan).
+- **Selector (5.4):** semua kandidat dihitung di halaman saat event terjadi (jumlah elemen yang cocok, dengan cara yang sama seperti locator plugin), peringkat: test id, role+name (`exact: true`), label, placeholder/`name`, id stabil, teks pendek eksak (teks berangka/tanggal diturunkan), CSS atribut, CSS struktural (ditandai `# rapuh: periksa manual` dan masuk `warnings`). Konteks baris/kartu berulang memakai `within: { role: row|listitem|article, has_text }` dengan potongan teks yang unik di antara saudara; bila teks itu sama persis dengan nilai yang diketik, ia ikut menjadi template input. Kandidat terpilih diperiksa sekali lagi dengan locator Playwright selama halaman masih yang dipakai user (hanya "lebih dari satu" yang menggugurkan, karena "nol" berarti klik sedang memuat halaman berikutnya). **Belum:** perbandingan id pada dua kali muat di tab tersembunyi (di spec "bila memungkinkan").
+- **Nilai (5.3 dan Q8, usulan default):** field sensitif tidak dibaca nilainya sama sekali, bahkan panjangnya tidak dilaporkan (lebih ketat dari spec, yang membolehkan panjang). Form dengan field password yang terlihat tidak direkam sama sekali (klik, ketikan, Enter di dalamnya), diganti komentar `# login: pakai profil "<nama>"` dan satu peringatan. `record_status` menampilkan nilai non-sensitif sebagai panjang + 3 karakter pertama; nilai non-sensitif menjadi `default` input `start`. Tombol "Sensitif" langsung di panel belum ada op-nya: `record_stop` menerima `sensitive_steps` (nomor langkah seperti di `record_status`) sebagai gantinya, dan nilai itu dibuang. Teks ketikan yang berisi sintaks template tidak dijadikan default (jadi `secret`). Query string dan fragment dibuang dari semua URL rekaman (bisa memuat token), dengan peringatan.
+- **Langkah (5.2):** klik yang hanya memfokuskan field, mencentang kotak, atau membuka drop-down bukan langkah (ketikan dan event `change` yang membawa maknanya); klik identik berurutan dalam 600 ms jadi satu; pilihan terakhir di field yang sama menang; field yang diketik lalu dikosongkan tidak direkam (peringatan). Navigasi akibat aksi dalam 4 detik tidak jadi langkah dan menambah `wait_for` sebelum langkah berikutnya yang punya target; navigasi buatan user (alamat diketik, back, forward; dikenali dari `transitionType` riwayat navigasi Chromium) menjadi `close` + `open` baru karena tidak ada op navigasi, dan langkah sesudahnya memakai sesi baru (`open_2`). Tidak ada `jeda`/`lanjut` (status hanya `recording` atau `stopped`): tombolnya milik Desktop. Dialog ditutup otomatis seperti di sesi; popup ditutup dan dicatat; rekaman tidak menyimpan cookie kembali ke profil.
+- **Pengaman:** satu rekaman pada satu waktu; 30 menit atau 500 langkah, lalu rekaman berhenti dan `record_stop` tetap mengembalikan hasilnya; menutup jendela juga mengakhiri rekaman; rate limit 429 mengakhirinya; CAPTCHA tidak diselesaikan tapi dicatat sebagai peringatan. Log aksi: `record_start`, `record_stop` dan satu baris `record_<jenis>` per langkah dengan jenis target dan, untuk ketikan, hanya `text_length`.
+- **Tes:** unit (peringkat selector, mesin langkah, emitter YAML dengan golden file dan serangan injeksi nama, `has_text`, `fallbacks`, kunci `_raw`); E2E Chromium nyata (`test/e2e-recorder.test.mjs`): rekam alur dashboard dengan input mouse/keyboard asli, cocok golden `test/golden/e2e-board.yaml` dan `graphrt validate`, replay pada varian A dan B (id acak, class berubah, baris diacak) menghasilkan hasil sama, replay pada tombol yang diganti nama gagal `not_found` tanpa mengklik elemen lain, halaman hostile tidak masuk rekaman, tes sentinel (OTP, kartu, nilai yang ditandai, password dan user login) di YAML, log, file audit, hasil, nama file, batas langkah/waktu, jendela ditutup. Replay memakai pelari mini di dalam proses (graphrt CLI tidak bisa menjangkau fixture loopback karena bukan host publik). Jendela rekam di CI memakai Chromium headless sebagai pengganti; satu jalan headed sungguhan dijalankan di bawah Xvfb di mesin pengembang.
+- **Q6, yang harus disediakan graphrt Desktop (belum dikerjakan, repo `graphrt-builder-desktop` tidak disentuh):** (1) memanggil op node-only plugin (`record_start`, `record_status`, `record_stop`) dari tombol UI, atau menjalankan `record.yaml` sambil memanggil `record_status` dari luar; rekaman hidup di memori **proses plugin yang sama**, jadi proses itu harus tetap hidup di antara panggilan; (2) memberi `BROWSER_AUTOMATION_ALLOWED_DOMAINS` per rekaman (dialog: host URL dikonfirmasi user) tanpa mengubah setelan global, atau memakai setelan yang sudah ada; (3) polling `record_status` kira-kira tiap detik: `steps[]` (`n`, `op`, `description`), `inputs[]`, `warnings[]`, `state`; (4) panel review: hasil akhir ada di `record_stop.data.workflow` (teks YAML) dan `inputs`/`warnings`; menandai field sensitif sesudahnya dikirim sebagai `sensitive_steps` pada `record_stop` (menandai saat merekam butuh op baru, mis. `record_mark_sensitive`, yang sengaja belum dibuat); (5) tombol Jeda/Lanjut dan "Coba jalankan" berhighlight butuh op atau opsi baru di plugin (`record_pause`, `highlight`), tidak ada di P3; (6) layar headed: mesin yang menjalankan plugin harus punya layar. Plugin tidak menulis `recorder.<id>.json` ke `GRAPHRT_LIVE_VIEW_DIR`: polling `record_status` sudah cukup bila (1) bisa.
 
 Risiko estimasi: (a) integrasi host di P4 (Q6) paling tidak pasti; (b) selector engine recorder ketahanannya baru
 terbukti di situs nyata yang beragam, bukan hanya fixture; (c) sandbox dengan `domains` dinamis (Q7).

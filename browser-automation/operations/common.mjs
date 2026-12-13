@@ -6,12 +6,14 @@ import { evaluateInIsolatedWorld } from "../lib/page-reader.mjs";
 import { SENSITIVE_PATTERN_SOURCE, LIMITS, snapshotInPage } from "../lib/page-scripts.mjs";
 import { ambiguousTarget, elementNotFound, invalidInput, permissionDenied, staleRef, timeoutError, uncertainWrite } from "../lib/errors.mjs";
 import { isHostAllowed } from "../lib/allowlist.mjs";
-import { describeTargetKind, locatorFor, normalizeTarget, validateCssSelector } from "../lib/target.mjs";
+import { describeTargetKind, locatorFor, normalizeTarget, validateCssSelector, withoutHostRawKeys } from "../lib/target.mjs";
 import { hostnameOf } from "../lib/url-policy.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 
 export const MAX_CANDIDATES_SHOWN = 5;
 const POLL_INTERVAL_MS = 100;
+const MAX_FALLBACKS = 2;
+const FALLBACK_WAIT_SECONDS = 1;
 
 export const SESSION_PROPERTY = {
   type: "string",
@@ -30,6 +32,14 @@ export const TARGET_PROPERTY = {
   type: "object",
   description:
     "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)",
+};
+
+export const FALLBACKS_PROPERTY = {
+  type: "array",
+  maxItems: 2,
+  items: { type: "object" },
+  description:
+    "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder",
 };
 
 export const FRAME_PROPERTY = {
@@ -111,10 +121,43 @@ export async function describeSessionPage(session) {
  *
  * @param session - Session record (object)
  * @param args - Operation arguments with `target`, optional `frame` and `timeout_seconds` (object)
- * @returns `{locator, targetKind}` where `locator` points at one element (Promise<object>)
+ * @returns `{locator, targetKind, usedFallback?}` where `locator` points at one element; `usedFallback` (1 or 2) says a fallback target matched instead of `target` (Promise<object>)
  */
 export async function resolveSingleElement(session, args) {
-  const target = normalizeTarget(args.target, { label: "target" });
+  const fallbacks = normalizeFallbacks(args.fallbacks);
+  try {
+    return await resolveOneTarget(session, args, args.target);
+  } catch (failure) {
+    const targetIsRef = typeof args.target === "object" && args.target !== null && args.target.ref !== undefined;
+    // Only "no element at all" falls back: an ambiguous or stale target is a problem to see, not to patch over.
+    if (!(failure instanceof PluginError) || failure.kind !== "not_found" || fallbacks.length === 0 || targetIsRef) throw failure;
+    for (const [index, fallback] of fallbacks.entries()) {
+      try {
+        return { ...(await resolveOneTarget(session, { ...args, timeout_seconds: FALLBACK_WAIT_SECONDS }, fallback)), usedFallback: index + 1 };
+      } catch (fallbackFailure) {
+        if (!(fallbackFailure instanceof PluginError) || !["not_found", "ambiguous_target"].includes(fallbackFailure.kind)) throw fallbackFailure;
+      }
+    }
+    throw failure;
+  }
+}
+
+/**
+ * Validates the `fallbacks` argument: absent, or a list of at most two targets (none of them a `ref`).
+ *
+ * @param fallbacks - The argument (unknown)
+ * @returns The targets (object[])
+ * @throws PluginError kind `invalid_input` - Not a short list of valid targets
+ */
+export function normalizeFallbacks(fallbacks) {
+  if (fallbacks === undefined || fallbacks === null || fallbacks === "") return [];
+  if (!Array.isArray(fallbacks) || fallbacks.length > MAX_FALLBACKS) throw invalidInput(`\`fallbacks\` must be a list of at most ${MAX_FALLBACKS} targets`);
+  fallbacks.forEach((fallback, index) => normalizeTarget(fallback, { label: `fallbacks[${index}]`, allowRef: false }));
+  return fallbacks;
+}
+
+async function resolveOneTarget(session, args, rawTarget) {
+  const target = normalizeTarget(rawTarget, { label: "target" });
   const timeoutMs = (args.timeout_seconds ?? 15) * 1000;
   if (target.kind === "ref") {
     if (args.frame) throw invalidInput("`frame` cannot be combined with a `ref`; refs belong to the main frame");
@@ -134,8 +177,9 @@ export async function resolveSingleElement(session, args) {
  * @param timeoutMs - Wait for the iframe element (number)
  * @returns Playwright Page or Frame (Promise<object>)
  */
-export async function resolveRoot(session, frame, timeoutMs) {
-  if (frame === undefined) return session.page;
+export async function resolveRoot(session, rawFrame, timeoutMs) {
+  if (rawFrame === undefined) return session.page;
+  const frame = withoutHostRawKeys(rawFrame);
   if (typeof frame !== "object" || frame === null || Array.isArray(frame) || Object.keys(frame).some((key) => key !== "css")) {
     throw invalidInput("`frame` must be {\"css\": \"iframe#app\"}");
   }

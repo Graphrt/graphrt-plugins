@@ -58,9 +58,9 @@
   },
   "browser-automation": {
     "status": "experimental",
-    "reason": "Browser automation with clicks, typing and saved logins on allowlisted sites: only a local fixture site with a fake login and real Chromium were run; no live site, no paid calls.",
+    "reason": "Browser automation with clicks, typing, saved logins and a click recorder on allowlisted sites: only a local fixture site with a fake login and real Chromium were run; no live site, no paid calls.",
     "tos_risk": "medium",
-    "tos_notes": "Many sites' terms restrict automated access, scraping and automated actions on accounts; the plugin acts only on domains the owner lists, keeps rate and action caps, respects robots.txt for anonymous sessions, never evades bot detection and never types or stores a password (a person logs in by hand once; the cookies are stored encrypted with an owner-supplied key and bound to the domains allowlisted at login). The owner must check each target site's terms before use."
+    "tos_notes": "Many sites' terms restrict automated access, scraping and automated actions on accounts; the plugin acts only on domains the owner lists, keeps rate and action caps, respects robots.txt for anonymous sessions, never evades bot detection and never types or stores a password (a person logs in by hand once; the cookies are stored encrypted with an owner-supplied key and bound to the domains allowlisted at login) and its recorder never reads password, code or card fields and leaves login forms out. The owner must check each target site's terms before use."
   },
   "business-templates": {
     "status": "stable",

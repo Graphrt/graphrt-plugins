@@ -4,7 +4,7 @@
  * waits for it to be visible, enabled and stable, and is never retried after an uncertain outcome.
  */
 import { invalidInput } from "../lib/errors.mjs";
-import { describeSessionPage, FRAME_PROPERTY, performWrite, refuseFileInput, refusePasswordField, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
+import { describeSessionPage, FALLBACKS_PROPERTY, FRAME_PROPERTY, performWrite, refuseFileInput, refusePasswordField, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
 
 export const MAX_TYPED_CHARS = 5000;
 const NAMED_KEYS = new Set([
@@ -13,7 +13,7 @@ const NAMED_KEYS = new Set([
 ]);
 const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
 
-const ELEMENT_PROPERTIES = { session: SESSION_PROPERTY, target: TARGET_PROPERTY, frame: FRAME_PROPERTY, timeout_seconds: TIMEOUT_PROPERTY };
+const ELEMENT_PROPERTIES = { session: SESSION_PROPERTY, target: TARGET_PROPERTY, fallbacks: FALLBACKS_PROPERTY, frame: FRAME_PROPERTY, timeout_seconds: TIMEOUT_PROPERTY };
 
 /**
  * Validates a key or combination such as `Enter` or `Control+A`.
@@ -99,6 +99,7 @@ const pressOperation = {
       session: SESSION_PROPERTY,
       key: { type: "string", description: "Key or combination, e.g. Enter or Control+A" },
       target: { ...TARGET_PROPERTY, description: `${TARGET_PROPERTY.description}. Omit to send the key to the page` },
+      fallbacks: FALLBACKS_PROPERTY,
       frame: FRAME_PROPERTY,
       timeout_seconds: TIMEOUT_PROPERTY,
     },
@@ -112,8 +113,9 @@ const pressOperation = {
         const timeoutMs = context.args.timeout_seconds * 1000;
         if (context.args.target === undefined) await performWrite("Pressing the key", timeoutMs, () => session.page.keyboard.press(key));
         else {
-          const { locator } = await resolveSingleElement(session, context.args);
+          const { locator, usedFallback } = await resolveSingleElement(session, context.args);
           await performWrite("Pressing the key on the element", timeoutMs, () => locator.press(key, { timeout: timeoutMs }));
+          return { ...(await describeSessionPage(session)), key, ...fallbackNote(usedFallback) };
         }
         return { ...(await describeSessionPage(session)), key };
       },
@@ -154,13 +156,18 @@ function runElementAction(context, name, act, logDetails = {}) {
   return runOnSession(
     { ...context, name, write: true },
     async (session) => {
-      const { locator, targetKind: resolvedKind } = await resolveSingleElement(session, context.args);
+      const { locator, targetKind: resolvedKind, usedFallback } = await resolveSingleElement(session, context.args);
       targetKind = resolvedKind;
       await act({ locator, timeoutMs });
-      return describeSessionPage(session);
+      return { ...(await describeSessionPage(session)), ...fallbackNote(usedFallback) };
     },
     { ...logDetails, get target() { return targetKind; } },
   );
+}
+
+// Reported in the result when a fallback target matched instead of the main one, so a changed site is noticed.
+function fallbackNote(usedFallback) {
+  return usedFallback === undefined ? {} : { used_fallback: usedFallback };
 }
 
 export const interactOperations = [clickOperation, typeOperation, pressOperation, selectOperation];

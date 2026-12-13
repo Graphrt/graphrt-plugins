@@ -29,6 +29,12 @@
       "multiple": true
     },
     {
+      "name": "BROWSER_AUTOMATION_RECORDINGS_DIR",
+      "label": "Folder for recorded workflows",
+      "help": "Where a workflow recorded from your clicks is also saved. Leave empty to only get it back as text.",
+      "kind": "folder"
+    },
+    {
       "name": "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT",
       "label": "Let an agent click and type",
       "help": "Type 1 to let an AI agent click, type, press keys and choose options on the allowed sites. Leave empty to keep agents read-only.",
