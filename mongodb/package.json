@@ -9,6 +9,6 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "mongodb": "7.9.1"
+    "mongodb": "7.10.0"
   }
 }

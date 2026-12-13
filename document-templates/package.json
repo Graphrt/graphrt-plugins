@@ -16,7 +16,7 @@
     "docxtemplater": "3.71.1",
     "fontkit": "3.0.0",
     "pdf-lib": "1.17.1",
-    "pdfmake": "0.3.15",
+    "pdfmake": "0.3.16",
     "pizzip": "3.3.0"
   },
   "devDependencies": {
