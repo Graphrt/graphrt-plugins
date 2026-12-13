@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import * as nodeFileSystem from "node:fs/promises";
 import { join } from "node:path";
 import { readStoredAllowlist } from "./allowlist.mjs";
-import { browserError, invalidInput } from "./errors.mjs";
+import { browserError, folderWriteFailure, invalidInput } from "./errors.mjs";
 import { decryptProfile, encryptProfile, ProfileDecryptionError } from "./profile-crypto.mjs";
 import { acquireProfileLock } from "./profile-lock.mjs";
 import { PROFILE_NAME_PATTERN } from "./settings.mjs";
@@ -91,14 +91,18 @@ export function createProfileStore({ directory, fileSystem = nodeFileSystem, now
       };
       const blob = encryptProfile(key, name, payload);
       if (blob.length > MAX_PROFILE_BYTES) throw browserError("save login", `the state is larger than ${MAX_PROFILE_BYTES / 1024 / 1024} MB, so it was not saved`);
-      await ensureDirectory();
+      try {
+        await ensureDirectory();
+      } catch (folderError) {
+        throw folderWriteFailure("save a login", directory, folderError, "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR");
+      }
       const temporary = `${target}.${randomBytes(6).toString("hex")}.tmp`;
       try {
         await fileSystem.writeFile(temporary, blob, { mode: 0o600, flag: "wx" });
         await fileSystem.rename(temporary, target);
       } catch (writeError) {
         await fileSystem.rm(temporary, { force: true }).catch(() => {});
-        throw browserError("save login", writeError.code ?? "the file cannot be written");
+        throw folderWriteFailure("save a login", directory, writeError, "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR");
       }
       return { savedAt };
     },

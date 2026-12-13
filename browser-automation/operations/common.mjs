@@ -11,6 +11,8 @@ import { hostnameOf } from "../lib/url-policy.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 
 export const MAX_CANDIDATES_SHOWN = 5;
+// How long the frame of a highlighted element stays before the action: a fixed time for a person to see it, not a disguise.
+export const HIGHLIGHT_MS = 400;
 const POLL_INTERVAL_MS = 100;
 const MAX_FALLBACKS = 2;
 const FALLBACK_WAIT_SECONDS = 1;
@@ -90,6 +92,8 @@ export async function runOnSession({ client, args, signal, name, write = false }
       result: outcome,
       durationMs: Date.now() - startedAt,
       textLength: logDetails.textLength,
+      highlight: session?.highlight === true,
+      headed: session?.headed === true,
     });
   }
 }
@@ -139,6 +143,32 @@ export async function resolveSingleElement(session, args) {
       }
     }
     throw failure;
+  }
+}
+
+/**
+ * Frames the element an action is about to act on, when the session was opened with `highlight`, and removes the frame
+ * again once `act` is over. The frame is drawn by Playwright over the page; failing to draw it never fails the action.
+ *
+ * @param session - Session record (object)
+ * @param locator - Locator of the one element (object)
+ * @param act - `async () => value` (function)
+ * @returns What `act` returns (Promise)
+ */
+export async function withHighlight(session, locator, act) {
+  if (!session.highlight) return act();
+  let shown = false;
+  try {
+    await locator.highlight();
+    shown = true;
+    await new Promise((resolve) => setTimeout(resolve, HIGHLIGHT_MS));
+  } catch {
+    // The element can vanish between the lookup and the frame; the action reports what is really wrong.
+  }
+  try {
+    return await act();
+  } finally {
+    if (shown) await session.page.hideHighlight().catch(() => {});
   }
 }
 

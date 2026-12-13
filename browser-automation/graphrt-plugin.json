@@ -1,6 +1,6 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.3",
+  "version": "0.1.0-experimental.4",
   "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -29,7 +29,13 @@
       "BROWSER_AUTOMATION_STATE_DIR",
       "BROWSER_AUTOMATION_SESSION_KEY",
       "BROWSER_AUTOMATION_TOOL_PROFILES",
-      "BROWSER_AUTOMATION_RECORDINGS_DIR"
+      "BROWSER_AUTOMATION_RECORDINGS_DIR",
+      "DISPLAY",
+      "WAYLAND_DISPLAY",
+      "XAUTHORITY",
+      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR",
+      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR",
+      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR"
     ]
   },
   "limits": {
@@ -62,6 +68,16 @@
             ],
             "default": "load",
             "description": "When the first page counts as loaded: `load` (default), `domcontentloaded` or `networkidle` (no requests for 500 ms)"
+          },
+          "headed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Open the session in a VISIBLE browser window instead of a hidden one, so a person can watch it (a test run of a workflow). Needs a screen on the machine that runs the plugin. Workflow nodes only: an agent tool cannot open a window. The window is limited exactly like a hidden session"
+          },
+          "highlight": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mark the element each click, type, press and select is about to act on with a coloured frame for a moment (a fixed 400 ms), so a person watching a headed session sees what is done. Workflow nodes only. Logged as `highlight` in the action log. Playwright draws the frame as an overlay element on the page, so a page script could notice that it is there: meant for a test run you watch, not for unattended runs"
           },
           "timeout_seconds": {
             "type": "integer",
@@ -339,7 +355,75 @@
     {
       "kind": "browser-automation.record_status",
       "title": "Recording status",
-      "description": "Show a recording as it goes: its state (`recording` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
+      "description": "Show a recording as it goes: its state (`recording`, `paused` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "recording": {
+            "type": "string",
+            "description": "Recording id from `record_start` (use `{{#<record_start step>.data.recording#}}` in a workflow)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "recording"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.record_pause",
+      "title": "Pause recording",
+      "description": "Stop recording what happens in the window until `record_resume`: nothing done while paused becomes a step, a warning or a value the plugin looks at. The field being typed in is taken as it stands first, so click away from it before pausing if you want to type the rest later. If the page is a different one when you resume, the workflow opens that page itself at that point. The 30 minute limit keeps counting while paused. Pausing a recording that is already paused changes nothing.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "recording": {
+            "type": "string",
+            "description": "Recording id from `record_start` (use `{{#<record_start step>.data.recording#}}` in a workflow)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "recording"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.record_resume",
+      "title": "Resume recording",
+      "description": "Start recording again after `record_pause`. Resuming a recording that is not paused changes nothing.",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -881,6 +965,16 @@
             ],
             "default": "load",
             "description": "When the first page counts as loaded: `load` (default), `domcontentloaded` or `networkidle` (no requests for 500 ms)"
+          },
+          "headed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Open the session in a VISIBLE browser window instead of a hidden one, so a person can watch it (a test run of a workflow). Needs a screen on the machine that runs the plugin. Workflow nodes only: an agent tool cannot open a window. The window is limited exactly like a hidden session"
+          },
+          "highlight": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mark the element each click, type, press and select is about to act on with a coloured frame for a moment (a fixed 400 ms), so a person watching a headed session sees what is done. Workflow nodes only. Logged as `highlight` in the action log. Playwright draws the frame as an overlay element on the page, so a page script could notice that it is there: meant for a test run you watch, not for unattended runs"
           },
           "timeout_seconds": {
             "type": "integer",

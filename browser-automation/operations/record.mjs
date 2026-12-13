@@ -1,5 +1,5 @@
 /**
- * record_start, record_status, record_stop: the click recorder. All three are node only: a person starts a
+ * record_start, record_status, record_pause, record_resume, record_stop: the click recorder. All are node only: a person starts a
  * recording on purpose (a visible window opens), and an agent can never watch a person's browser.
  *
  * Nothing here returns a typed sensitive value (the recorder never reads one): the results hold step descriptions,
@@ -42,9 +42,28 @@ const recordStatusOperation = {
   nodeOnly: true,
   title: "Recording status",
   description:
-    "Show a recording as it goes: its state (`recording` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
+    "Show a recording as it goes: its state (`recording`, `paused` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
   parameters: { type: "object", properties: { recording: RECORDING_PROPERTY }, required: ["recording"] },
   run: async ({ client, args }) => ({ data: await client.recorder.status(args.recording) }),
+};
+
+const recordPauseOperation = {
+  name: "record_pause",
+  nodeOnly: true,
+  title: "Pause recording",
+  description:
+    "Stop recording what happens in the window until `record_resume`: nothing done while paused becomes a step, a warning or a value the plugin looks at. The field being typed in is taken as it stands first, so click away from it before pausing if you want to type the rest later. If the page is a different one when you resume, the workflow opens that page itself at that point. The 30 minute limit keeps counting while paused. Pausing a recording that is already paused changes nothing.",
+  parameters: { type: "object", properties: { recording: RECORDING_PROPERTY }, required: ["recording"] },
+  run: async ({ client, args }) => ({ data: await client.recorder.pause(args.recording) }),
+};
+
+const recordResumeOperation = {
+  name: "record_resume",
+  nodeOnly: true,
+  title: "Resume recording",
+  description: "Start recording again after `record_pause`. Resuming a recording that is not paused changes nothing.",
+  parameters: { type: "object", properties: { recording: RECORDING_PROPERTY }, required: ["recording"] },
+  run: async ({ client, args }) => ({ data: await client.recorder.resume(args.recording) }),
 };
 
 const recordStopOperation = {
@@ -88,4 +107,4 @@ export function parseStepNumbers(value) {
   return new Set(numbers);
 }
 
-export const recordOperations = [recordStartOperation, recordStatusOperation, recordStopOperation];
+export const recordOperations = [recordStartOperation, recordStatusOperation, recordPauseOperation, recordResumeOperation, recordStopOperation];

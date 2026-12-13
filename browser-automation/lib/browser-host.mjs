@@ -4,6 +4,9 @@
  *
  * Chromium runs with the same flags as web-browser and nothing more: no flag hides that it is automated.
  */
+import { existsSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { classifyLaunchError } from "./errors.mjs";
 
 const CLOSE_TIMEOUT_MS = 10000;
@@ -122,13 +125,36 @@ export async function closeWithTimeout(closable, label) {
   if (outcome !== "closed") console.error(`[browser-automation] ${label} close did not finish cleanly: ${outcome?.message ?? outcome}`);
 }
 
+/**
+ * Makes Playwright look for Chromium inside the plugin's own folder when it is installed there
+ * (`PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium`), unless the person chose a place with
+ * PLAYWRIGHT_BROWSERS_PATH. That is the install the plugin sandbox can be given (a sandbox can only be told the
+ * programs it may start by a path that is the same on every machine). Without a local install nothing changes.
+ *
+ * @param environment - `process.env`, changed in place (object)
+ * @returns True when the folder's browsers will be used (boolean)
+ */
+export function preferBrowsersInsidePlugin(environment = process.env) {
+  if (environment.PLAYWRIGHT_BROWSERS_PATH !== undefined) return false;
+  try {
+    const folder = join(dirname(createRequire(import.meta.url).resolve("playwright-core/package.json")), ".local-browsers");
+    if (!existsSync(folder) || !readdirSync(folder).some((name) => name.startsWith("chromium"))) return false;
+    environment.PLAYWRIGHT_BROWSERS_PATH = "0";
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function launchWithPlaywright() {
   // Imported lazily so tests and `npm run sync` work without node_modules.
+  preferBrowsersInsidePlugin();
   const { chromium } = await import("playwright");
   return chromium.launch({ headless: true, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
 }
 
 async function launchHeadedWithPlaywright() {
+  preferBrowsersInsidePlugin();
   const { chromium } = await import("playwright");
   // The same flags as the headless browser, so a login window is as locked down as a session (no WebRTC around the proxy).
   return chromium.launch({ headless: false, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });

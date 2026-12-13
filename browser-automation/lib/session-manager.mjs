@@ -82,7 +82,7 @@ export function createSessionManager(dependencies) {
         await dependencies.hostGuard.assertPublicHost(target.hostname, { signal: operationSignal });
         // robots.txt is a crawler rule: it applies to anonymous sessions, not to a person's own logged-in session.
         if (dependencies.robotsChecker && !profile) await dependencies.robotsChecker.assertAllowed(target.href, { signal: operationSignal });
-        session = await buildSession(dependencies, { profile });
+        session = await buildSession(dependencies, { profile, headed: request.headed === true, highlight: request.highlight === true });
       } catch (setupError) {
         await profile?.release().catch(() => {});
         throw setupError;
@@ -266,14 +266,14 @@ async function assertNoChallenge(session) {
  * person; no live view, no robots.txt).
  *
  * @param dependencies - The session manager's dependencies (object)
- * @param options - `{profile, mode}`: `profile` from loadProfile or null; `mode` `"automation"` (default), `"login"` or `"record"` (a visible recording window) (object, optional)
+ * @param options - `{profile, mode, headed, highlight}`: `profile` from loadProfile or null; `mode` `"automation"` (default), `"login"` or `"record"` (a visible recording window); `headed` makes an automation session visible (a test run a person watches); `highlight` marks the element of each write action (object, optional)
  * @returns The session record (Promise<object>)
  */
-export async function buildSession(dependencies, { profile = null, mode = "automation" } = {}) {
+export async function buildSession(dependencies, { profile = null, mode = "automation", headed = false, highlight = false } = {}) {
   const { settings, hostGuard, browserHost, startProxy, rateLimiter } = dependencies;
   const isLogin = mode === "login";
   // A recording window is visible like a login window, but the plugin watches it (and only it) through the recorder.
-  const isHeaded = isLogin || mode === "record";
+  const isHeaded = isLogin || mode === "record" || headed;
   const allowlist = profile ? restrictAllowlist(settings.allowlist, profile.allowedDomains) : settings.allowlist;
   const robotsChecker = profile || isLogin ? null : dependencies.robotsChecker;
   const proxy = await startProxy({ hostGuard, maxResponseBytes: settings.maxDownloadBytes, pluginName: "browser-automation" });
@@ -308,7 +308,10 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
       else if (mode === "record") wirePage(session);
       else {
         wirePage(session);
-        session.liveView = await startLiveView(session.page, { directory: settings.liveViewDirectory, frameName: buildFrameName(null), logPrefix: "[browser-automation]" });
+        session.highlight = highlight;
+        session.headed = headed;
+        // A visible window needs no live view: the person looks at the window.
+        if (!headed) session.liveView = await startLiveView(session.page, { directory: settings.liveViewDirectory, frameName: buildFrameName(null), logPrefix: "[browser-automation]" });
       }
       return session;
     } catch (setupError) {
@@ -397,6 +400,8 @@ function createSessionRecord({ context, proxy, policy, guard, allowlist, profile
     allowlist,
     page: null,
     liveView: null,
+    highlight: false,
+    headed: false,
     refs: new Map(),
     actionCount: 0,
     lastWriteAt: 0,
