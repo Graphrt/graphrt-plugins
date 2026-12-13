@@ -1,7 +1,7 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.2",
-  "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
+  "version": "0.1.0-experimental.3",
+  "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -28,7 +28,8 @@
       "BROWSER_AUTOMATION_STRICT_SUBRESOURCES",
       "BROWSER_AUTOMATION_STATE_DIR",
       "BROWSER_AUTOMATION_SESSION_KEY",
-      "BROWSER_AUTOMATION_TOOL_PROFILES"
+      "BROWSER_AUTOMATION_TOOL_PROFILES",
+      "BROWSER_AUTOMATION_RECORDINGS_DIR"
     ]
   },
   "limits": {
@@ -293,6 +294,124 @@
       ]
     },
     {
+      "kind": "browser-automation.record_start",
+      "title": "Start recording clicks",
+      "description": "Open a VISIBLE browser window on a page of an allowlisted site and record what you do in it: clicks, typing, key presses, choices and check boxes become the steps of a workflow, which `record_stop` returns as YAML. Returns at once with a `recording` id; the recording goes on until `record_stop`, the window is closed, 30 minutes pass or 500 steps are recorded. Password fields, the form of a login and fields that look like codes or card numbers are never read: the recorder only notes that something was typed. Log in first with `login` and pass `profile` to start logged in. The recorder watches only this window, takes no screenshots and writes no cookies. Needs a screen. Use it only on sites whose rules allow automation.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the workflow to make (1 to 60 characters; it becomes the workflow's `name` in lower-case letters, digits and -)"
+          },
+          "url": {
+            "type": "string",
+            "description": "The page to start on: an http:// or https:// URL on an allowlisted public host"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Name of a saved login (made with `login`) to start logged in; the recording is then limited to the domains it was saved for. Leave out to record without a login"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.record_status",
+      "title": "Recording status",
+      "description": "Show a recording as it goes: its state (`recording` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "recording": {
+            "type": "string",
+            "description": "Recording id from `record_start` (use `{{#<record_start step>.data.recording#}}` in a workflow)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "recording"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.record_stop",
+      "title": "Stop recording and get the workflow",
+      "description": "End the recording, close its window and return the workflow as YAML text in `workflow`, with `inputs` (what a run can be given), `warnings` (things to check by hand) and, when BROWSER_AUTOMATION_RECORDINGS_DIR is set, the `file` it was also saved to. Typed values that are not sensitive become inputs of the `start` node with the recorded text as default; a login form is left out. `sensitive_steps` lists step numbers (as `record_status` shows them) of typing steps to treat as sensitive after all: their value is dropped and the run asks for it. Ends a recording the window closing or a limit already ended, too; a recording can be collected once.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "recording": {
+            "type": "string",
+            "description": "Recording id from `record_start` (use `{{#<record_start step>.data.recording#}}` in a workflow)"
+          },
+          "sensitive_steps": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Numbers of typing steps whose value must not be kept (e.g. [3])"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "recording"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
       "kind": "browser-automation.click",
       "title": "Click element",
       "description": "Click one element of the page. The target must match exactly one element (zero is `not_found`, several is `ambiguous_target`; narrow with `within`/`nth`). Waits until it is visible, enabled and stable. A click can submit forms, send messages or delete data: as an agent tool it needs BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1. Never retried after an uncertain outcome.",
@@ -307,6 +426,14 @@
           "target": {
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -357,6 +484,14 @@
           "target": {
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -432,6 +567,14 @@
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). Omit to send the key to the page"
           },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
           "frame": {
             "type": "object",
             "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
@@ -481,6 +624,14 @@
           "target": {
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -564,6 +715,14 @@
             "type": "boolean",
             "default": false,
             "description": "Wait until there has been no network activity for 500 ms (bounded by the timeout)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -823,6 +982,14 @@
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
           },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
           "frame": {
             "type": "object",
             "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
@@ -858,6 +1025,14 @@
           "target": {
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -919,6 +1094,14 @@
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). Omit to send the key to the page"
           },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
           "frame": {
             "type": "object",
             "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
@@ -954,6 +1137,14 @@
           "target": {
             "type": "object",
             "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",
@@ -1023,6 +1214,14 @@
             "type": "boolean",
             "default": false,
             "description": "Wait until there has been no network activity for 500 ms (bounded by the timeout)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
           },
           "frame": {
             "type": "object",

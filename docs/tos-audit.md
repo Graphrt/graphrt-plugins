@@ -95,12 +95,16 @@ Where a source could not be fetched directly (JavaScript-only portals, geo-block
     minimum gap between writes. A `429` ends the session (`rate_limited`) and names `Retry-After`.
   - No anti-evasion by design: no random delays, no hiding of automation, honest user agent token, no proxy rotation, no
     CAPTCHA solving. A CAPTCHA or bot-verification page stops the session (`challenge_detected`).
+  - The recorder (`record_start`, `record_status`, `record_stop`, node only) watches only its own visible window, on the same
+    allowlist and guards. It never reads the value of a password, code or card field, leaves any login form out of the
+    workflow it writes, drops query strings from recorded URLs and never writes cookies back to a saved login; a typed
+    value that is not sensitive is kept only as an input default, and a person can mark it sensitive afterwards.
   - Agent clicks, typing and key presses are off unless `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1`, and graphrt 1.0 asks a
     person before each (tool effects `write` and `send`). No script execution, uploads or downloads.
   - The README opens with a warning, in English and Indonesian, to use it only where the target site's rules allow it.
 - **Missing:** the owner must read each target site's terms before use; nothing in the plugin can judge them. No live site
-  has been tested (status `experimental`). The recorder and a sandbox declaration are later phases of the
-  [spec](specs/browser-automation.md).
+  has been tested (status `experimental`). A recorded workflow is only as permitted as the site it was recorded on. The
+  graphrt Desktop screens for the recorder and a sandbox declaration are later phases of the [spec](specs/browser-automation.md).
 
 ## web-browser
 - **Risk: low.**

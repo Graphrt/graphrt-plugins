@@ -3,7 +3,8 @@
  *
  * There is no API token: `resolveAccessToken` returns "local" and `createClient` returns the cached client
  * (session manager, browser host, host guard, robots.txt checker, action log). Security model: see README.md.
- * Every operation is a workflow node and an agent tool except `login` and `logout` (node only); clicks, typing, key presses and
+ * Every operation is a workflow node and an agent tool except `login`, `logout` and the recorder's `record_start`, `record_status`
+ * and `record_stop` (node only); clicks, typing, key presses and
  * selections additionally need BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1 when an agent calls them, and an agent may only open
  * the saved logins listed in BROWSER_AUTOMATION_TOOL_PROFILES.
  */
@@ -14,9 +15,10 @@ import { ENV } from "./lib/settings.mjs";
 import { interactOperations } from "./operations/interact.mjs";
 import { profileOperations } from "./operations/profile.mjs";
 import { readingOperations } from "./operations/reading.mjs";
+import { recordOperations } from "./operations/record.mjs";
 import { sessionOperations } from "./operations/session.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.2";
+export const PLUGIN_VERSION = "0.1.0-experimental.3";
 const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select"]);
 
 // Every tool is classified. A click, a typed value or a key press can submit a form, send a message or delete data
@@ -37,7 +39,7 @@ const TOOL_EFFECTS = {
 export function createPluginDefinition(dependencies = {}) {
   const { createClient, closeAllClients } = createClientFactory(dependencies);
   const operationTracker = createOperationTracker();
-  const operations = [...sessionOperations, ...profileOperations, ...interactOperations, ...readingOperations].map(gateInputOperation).map((operation) => ({
+  const operations = [...sessionOperations, ...profileOperations, ...recordOperations, ...interactOperations, ...readingOperations].map(gateInputOperation).map((operation) => ({
     ...operation,
     run: (runContext) => operationTracker.track(() => operation.run(runContext)),
   }));
@@ -45,12 +47,12 @@ export function createPluginDefinition(dependencies = {}) {
     name: "browser-automation",
     version: PLUGIN_VERSION,
     description:
-      "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
+      "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
     tokenEnv: ENV.allowedDomains,
     extraEnv: [
       ENV.screenshotDir, ENV.respectRobots, ENV.toolAllowInput, ENV.maxActions, ENV.maxSessionMinutes, ENV.sessionIdleSeconds,
       ENV.maxSessions, ENV.maxNavigationsPerMinute, ENV.minActionIntervalMs, ENV.maxDownloadMb, ENV.auditFile, ENV.strictSubresources,
-      ENV.stateDir, ENV.sessionKey, ENV.toolProfiles,
+      ENV.stateDir, ENV.sessionKey, ENV.toolProfiles, ENV.recordingsDir,
     ],
     // timeout_seconds (max 60) + 25 s for browser start and reading stays under the 90 s tool deadline.
     limits: { timeout_ms: 100000, max_concurrency: 4 },

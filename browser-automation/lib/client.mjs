@@ -8,6 +8,7 @@ import { createActionLog } from "./action-log.mjs";
 import { createBrowserHost } from "./browser-host.mjs";
 import { createLoginManager } from "./login-manager.mjs";
 import { createProfileStore } from "./profile-store.mjs";
+import { createRecorder } from "./recorder.mjs";
 import { startEgressProxy } from "./egress-proxy.mjs";
 import { permissionDenied } from "./errors.mjs";
 import { createNavigationRateLimiter } from "./navigation-policy.mjs";
@@ -16,7 +17,7 @@ import { writeScreenshotFile } from "./screenshots.mjs";
 import { createSessionManager } from "./session-manager.mjs";
 import { ENV, resolveSettings } from "./settings.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.2";
+export const PLUGIN_VERSION = "0.1.0-experimental.3";
 export const PROJECT_URL = "https://github.com/Graphrt/graphrt-plugins";
 export const PRODUCT_TOKEN = "graphrt-browser-automation";
 const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "Windows NT 10.0; Win64; x64" };
@@ -33,6 +34,8 @@ const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "W
  * @param dependencies.startProxy - Replaces startEgressProxy (function)
  * @param dependencies.timers - `{setTimeout, clearTimeout}` for session timers (object)
  * @param dependencies.writeLine - Replaces stderr for the action log (function)
+ * @param dependencies.now - `() => Date` for the date written into a recorded workflow (function)
+ * @param dependencies.recorderLimits - `{maxSteps, maxMinutes}` smaller limits for tests (object)
  * @returns `{createClient({environment}), closeAllClients()}` (object)
  */
 export function createClientFactory(dependencies = {}) {
@@ -48,6 +51,7 @@ export function createClientFactory(dependencies = {}) {
     async closeAllClients() {
       await Promise.all([...clientsBySettings.values()].map(async (client) => {
         await client.logins.closeAll();
+        await client.recorder.closeAll();
         await client.sessions.closeAll();
         await client.browserHost.close();
         await client.log.flush();
@@ -80,13 +84,17 @@ function buildClient(settings, dependencies) {
     rateLimiter: createNavigationRateLimiter({ maxPerMinute: settings.maxNavigationsPerMinute }),
     resolveUserAgent: async () => buildBrowserUserAgent(await browserHost.version(), process.platform),
     timers: dependencies.timers,
+    now: dependencies.now,
+    recorderLimits: dependencies.recorderLimits,
   };
   const sessions = createSessionManager(sessionDependencies);
   const logins = createLoginManager({ ...sessionDependencies, log });
+  const recorder = createRecorder({ ...sessionDependencies, log });
   return {
     settings,
     sessions,
     logins,
+    recorder,
     profileStore,
     browserHost,
     hostGuard,

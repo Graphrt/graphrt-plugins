@@ -1,16 +1,21 @@
 {
   "name": "graphrt-plugin-browser-automation",
-  "version": "0.1.0-experimental.2",
+  "version": "0.1.0-experimental.3",
   "private": true,
   "description": "graphrt plugin: act on allowlisted websites in a real Chromium (open, snapshot, click, type, press, select, wait, extract, screenshot)",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "test:e2e": "BROWSER_AUTOMATION_E2E=1 node --test test/e2e.test.mjs test/e2e-profiles.test.mjs",
+    "test:e2e": "BROWSER_AUTOMATION_E2E=1 node --test test/e2e.test.mjs test/e2e-profiles.test.mjs test/e2e-recorder.test.mjs",
     "install-browser": "playwright install chromium"
   },
   "dependencies": {
     "playwright": "1.65.1"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
   }
 }

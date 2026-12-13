@@ -37,7 +37,7 @@ export function createBrowserHost({ launchBrowser = launchWithPlaywright, launch
       return (await ensureBrowser()).newContext(contextOptions);
     },
     /**
-     * Opens a VISIBLE Chromium of its own (never the shared headless one) with one context, for a person to log in.
+     * Opens a VISIBLE Chromium of its own (never the shared headless one) with one context, for a person to log in or to record.
      * The browser lives exactly as long as the returned handle: `close()` closes the context and the browser.
      *
      * @param contextOptions - Playwright `newContext` options (object)
@@ -47,7 +47,7 @@ export function createBrowserHost({ launchBrowser = launchWithPlaywright, launch
     async newHeadedContext(contextOptions) {
       let browser;
       try {
-        console.error("[browser-automation] starting a visible Chromium for a login window");
+        console.error("[browser-automation] starting a visible Chromium window (login or recording)");
         browser = await launchHeadedBrowser();
       } catch (launchError) {
         throw classifyLaunchError(launchError, { headed: true });

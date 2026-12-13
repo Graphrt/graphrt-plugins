@@ -3,6 +3,15 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { DEFAULTS, ENV, resolveSettings } from "../lib/settings.mjs";
 
+describe("recordings folder", () => {
+  test("is read from BROWSER_AUTOMATION_RECORDINGS_DIR: absolute or under ~", () => {
+    assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "/var/rec" }).recordingsDirectory, "/var/rec");
+    assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "~/rec" }).recordingsDirectory, join("/home/test", "rec"));
+    assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "  " }).recordingsDirectory, null);
+    assert.throws(() => resolveSettings({ [ENV.recordingsDir]: "relative/dir" }), (error) => error.kind === "invalid_input");
+  });
+});
+
 describe("resolveSettings", () => {
   test("defaults follow the spec: closed allowlist, robots respected, fixed limits, tools need an opt-in", () => {
     const settings = resolveSettings({ HOME: "/home/test" });
@@ -18,6 +27,7 @@ describe("resolveSettings", () => {
     assert.equal(settings.minActionIntervalMs, 500);
     assert.equal(settings.maxDownloadBytes, 30 * 1024 * 1024);
     assert.equal(settings.auditFile, null);
+    assert.equal(settings.recordingsDirectory, null, "a recording is only saved to disk when a folder is named");
     assert.equal(settings.screenshotDirectory, join("/home/test", ".graphrt", "browser-automation", "screenshots"));
     assert.equal(DEFAULTS.maxActions, 100);
   });

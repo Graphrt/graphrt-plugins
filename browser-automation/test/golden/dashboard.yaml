@@ -1,0 +1,35 @@
+# Direkam oleh browser-automation.record_stop pada 2026-12-13.
+# Edit bebas. Jalankan: graphrt run tandai-tugas-selesai.yaml --plugins . (ganti isian dengan --input <nama>=<nilai>)
+# Prasyarat: BROWSER_AUTOMATION_ALLOWED_DOMAINS=tugas.example.com; profil "dashboard-tugas" sudah login (browser-automation.login).
+# Isian rahasia tanpa nilai bawaan, berikan saat run: kode_verifikasi.
+version: "1"
+name: tandai-tugas-selesai
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: cari_tugas, type: text-input, required: false, label: "Cari tugas", default: "Laporan Q4" }
+        - { variable: kode_verifikasi, type: secret, required: true, label: "Kode verifikasi" }
+    - { id: open, type: browser-automation.open, url: "https://tugas.example.com/board", profile: dashboard-tugas }
+    - { id: s2, type: browser-automation.type, session: "{{#open.data.session#}}", target: { label: "Cari tugas", exact: true }, text: "{{#start.cari_tugas#}}", submit: true }
+    - { id: s3, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: button, name: "Selesai", exact: true, within: { role: row, has_text: "{{#start.cari_tugas#}}" } }, fallbacks: [ { css: "[data-testid=\"task-done\"]" } ] }
+    - { id: s4, type: browser-automation.wait_for, session: "{{#open.data.session#}}", target: { label: "Status", exact: true }, state: visible }
+    - { id: s5, type: browser-automation.select, session: "{{#open.data.session#}}", target: { label: "Status", exact: true }, option: "Selesai" }
+    - { id: s6, type: browser-automation.select, session: "{{#open.data.session#}}", target: { label: "Kirim notifikasi", exact: true }, checked: true }
+    - { id: s7, type: browser-automation.type, session: "{{#open.data.session#}}", target: { label: "Kode verifikasi", exact: true }, text: "{{#start.kode_verifikasi#}}", sensitive: true }
+    # rapuh: periksa manual
+    - { id: s8, type: browser-automation.click, session: "{{#open.data.session#}}", target: { css: "main > div:nth-of-type(2) > button" } }
+    - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}", save_profile: true }
+    - { id: answer, type: answer, answer: "Rekaman tandai-tugas-selesai selesai dijalankan." }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: s2 }
+    - { source: s2, target: s3 }
+    - { source: s3, target: s4 }
+    - { source: s4, target: s5 }
+    - { source: s5, target: s6 }
+    - { source: s6, target: s7 }
+    - { source: s7, target: s8 }
+    - { source: s8, target: close }
+    - { source: close, target: answer }

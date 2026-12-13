@@ -13,7 +13,7 @@ export const MAX_TEXT_LENGTH = 300;
 export const MAX_NTH = 1000;
 
 const MAIN_KEYS = ["ref", "role", "text", "label", "css"];
-const ALLOWED_KEYS = new Set([...MAIN_KEYS, "name", "exact", "nth", "within"]);
+const ALLOWED_KEYS = new Set([...MAIN_KEYS, "name", "exact", "has_text", "nth", "within"]);
 const ARIA_ROLES = new Set([
   "alert", "alertdialog", "application", "article", "banner", "blockquote", "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox",
   "complementary", "contentinfo", "definition", "deletion", "dialog", "directory", "document", "emphasis", "feed", "figure", "form", "generic", "grid",
@@ -47,6 +47,19 @@ export function validateCssSelector(selector, label) {
 }
 
 /**
+ * Removes the `<key>_raw` entries graphrt adds next to a templated value inside a nested object: for
+ * `{name: "{{#start.x#}}"}` the plugin receives `{name: "<the value>", name_raw: "{{#start.x#}}"}`. They are the host's own
+ * bookkeeping, not part of a target, so they must not trip the unknown-key check.
+ *
+ * @param raw - An object from the operation arguments (object)
+ * @returns The object without `<key>_raw` entries whose `<key>` is present (object)
+ */
+export function withoutHostRawKeys(raw) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => !(key.endsWith("_raw") && key.slice(0, -4) in raw)));
+}
+
+/**
  * Validates and normalises one target object.
  *
  * @param raw - The `target`/`within` value from the operation arguments (object)
@@ -56,26 +69,29 @@ export function validateCssSelector(selector, label) {
  *
  * @example
  * normalizeTarget({ role: "button", name: "Save" }, { label: "target" });
- * // { kind: "role", value: "button", name: "Save", exact: false, nth: null, within: null }
+ * // { kind: "role", value: "button", name: "Save", exact: false, hasText: null, nth: null, within: null }
  */
-export function normalizeTarget(raw, { label = "target", allowRef = true, allowWithin = true } = {}) {
+export function normalizeTarget(rawTarget, { label = "target", allowRef = true, allowWithin = true } = {}) {
+  const raw = withoutHostRawKeys(rawTarget);
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw invalidInput(`\`${label}\` must be an object such as {"role": "button", "name": "Save"} or {"ref": "e3#a1b2c3"}`);
   }
   for (const key of Object.keys(raw)) {
-    if (!ALLOWED_KEYS.has(key)) throw invalidInput(`\`${label}.${key}\` is not a known key; use ${MAIN_KEYS.join(", ")}, name, exact, nth or within`);
+    if (!ALLOWED_KEYS.has(key)) throw invalidInput(`\`${label}.${key}\` is not a known key; use ${MAIN_KEYS.join(", ")}, name, exact, has_text, nth or within`);
   }
   const mainKeys = MAIN_KEYS.filter((key) => raw[key] !== undefined && raw[key] !== null && raw[key] !== "");
   if (mainKeys.length !== 1) throw invalidInput(`\`${label}\` needs exactly one of ${MAIN_KEYS.join(", ")} (got ${mainKeys.length === 0 ? "none" : mainKeys.join(" and ")})`);
   const [kind] = mainKeys;
   if (kind === "ref" && !allowRef) throw invalidInput(`\`${label}\` cannot be a \`ref\`; use role, text, label or css`);
   if (raw.name !== undefined && kind !== "role") throw invalidInput(`\`${label}.name\` only goes with \`role\``);
+  if (raw.has_text !== undefined && kind !== "role" && kind !== "css") throw invalidInput(`\`${label}.has_text\` only goes with \`role\` or \`css\``);
   if (raw.within !== undefined && !allowWithin) throw invalidInput(`\`${label}.within\` is not allowed here`);
   const normalized = {
     kind,
     value: normalizeValue(kind, raw[kind], label),
     name: raw.name === undefined ? undefined : normalizeText(raw.name, `${label}.name`),
     exact: normalizeBoolean(raw.exact, `${label}.exact`),
+    hasText: raw.has_text === undefined ? null : normalizeText(raw.has_text, `${label}.has_text`),
     nth: normalizeNth(raw.nth, label),
     within: raw.within === undefined ? null : normalizeTarget(raw.within, { label: `${label}.within`, allowRef: false, allowWithin: false }),
   };
@@ -125,6 +141,12 @@ function normalizeNth(value, label) {
  * @returns Locator that may match zero, one or several elements (object)
  */
 export function locatorFor(scope, target) {
+  const locator = baseLocatorFor(scope, target);
+  // `has_text` keeps the elements whose text contains the string (case-insensitive): "the row that says Laporan Q4".
+  return target.hasText === null || target.hasText === undefined ? locator : locator.filter({ hasText: target.hasText });
+}
+
+function baseLocatorFor(scope, target) {
   switch (target.kind) {
     case "role":
       return scope.getByRole(target.value, { ...(target.name === undefined ? {} : { name: target.name }), exact: target.exact });

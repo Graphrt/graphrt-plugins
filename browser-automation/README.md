@@ -1,6 +1,6 @@
 # browser-automation
 
-**Status:** experimental · **ToS risk:** medium. Browser automation with clicks, typing and saved logins on allowlisted sites: only a local fixture site with a fake login and real Chromium were run; no live site, no paid calls. See [plugin status](../README.md#plugin-status).
+**Status:** experimental · **ToS risk:** medium. Browser automation with clicks, typing, saved logins and a click recorder on allowlisted sites: only a local fixture site with a fake login and real Chromium were run; no live site, no paid calls. See [plugin status](../README.md#plugin-status).
 
 > **Warning:** This plugin clicks, types and submits forms on websites for you. Many sites forbid automated access or
 > automated actions on accounts in their terms of service, and an account can be blocked for it. **Use it only on sites
@@ -20,10 +20,11 @@ A [graphrt](https://github.com/Graphrt/graphrt) plugin that **acts on websites y
 appear, pull out values and take screenshots. It is built for dashboards and forms that need a few clicks, not for
 crawling.
 
-This is phase P2 of the [browser-automation spec](../docs/specs/browser-automation.md): the core operations of P1
-(allowlist, sessions, stable element targets, limits, agent policy) plus **saved logins**: you log in once, by hand, in a
-visible browser, and later runs open the site already logged in. **Not in this version:** the click recorder and a sandbox
-declaration; see [Limitations](#limitations). A session without `profile` still starts logged out.
+This is phase P3 of the [browser-automation spec](../docs/specs/browser-automation.md): the core operations of P1
+(allowlist, sessions, stable element targets, limits, agent policy), **saved logins** (P2: you log in once, by hand, in a
+visible browser, and later runs open the site already logged in) and the **click recorder** (P3: do a task once in a visible
+window and get it back as a workflow you can edit and run). **Not in this version:** the graphrt Desktop screens for the
+recorder and a sandbox declaration; see [Limitations](#limitations). A session without `profile` still starts logged out.
 
 Which plugin to use:
 - Reading a public page (text, links, one screenshot): use [`web-browser`](../web-browser/README.md). It is read-only
@@ -48,6 +49,8 @@ Which plugin to use:
 - **`logout`** *(node only)*: deletes a profile's encrypted file.
 - **`session_status`:** whether a profile exists, when it was saved, for which domains, and whether its cookies still
   look usable. Starts no browser and contacts no site.
+- **`record_start`, `record_status`, `record_stop`** *(node only)*: record what you do in a visible window and get a
+  workflow. See [Recording clicks](#recording-clicks).
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
 
@@ -65,7 +68,10 @@ and, optionally, `nth` (0-based) and `within` (another target, inside `target`, 
 
 ```yaml
 target: { role: button, name: "Selesai", within: { role: row, name: "TASK-1042" } }
+target: { role: button, name: "Selesai", exact: true, within: { role: row, has_text: "Laporan Q4" } }
 ```
+`has_text` (with `role` or `css` only) keeps the elements whose text contains the string, ignoring case: "the row that
+says Laporan Q4". The recorder writes it for rows and cards, which have no accessible name of their own.
 - **Exactly one element.** Zero matches (after waiting up to `timeout_seconds`) is `not_found`; several without `nth`
   is `ambiguous_target` with a short candidate list. The plugin never clicks "the first one".
 - **Visible, enabled and stable** (Playwright's auto-wait). There is no `force`, no dispatching events and no clicking
@@ -73,6 +79,9 @@ target: { role: button, name: "Selesai", within: { role: row, name: "TASK-1042" 
 - **Only CSS, role, text, label and ref.** `xpath=`, `text=`, `>>` chaining, `internal:` and `:has-text()`-style
   extensions are refused, so a string from an agent cannot reach other selector engines.
 - **Frames:** `frame: { css: "iframe#app" }` works inside an iframe whose host is also on the allowlist.
+- **`fallbacks`:** `click`, `type`, `press`, `select` and `wait_for` take `fallbacks: [target, ...]` (at most two). They are
+  tried, in order, **only when `target` matches no element at all**, never when it is ambiguous, and the result says
+  `used_fallback: 1` (or 2) so a changed site shows up instead of being quietly patched. The recorder writes them.
 
 ### Refs
 `snapshot` returns refs shaped `e<n>#<fingerprint>`. The fingerprint hashes the element's tag, role, accessible name,
@@ -131,6 +140,69 @@ How a profile is kept safe:
   nothing); `session_status` shows `last_login.status`.
 - Use an account made for automation with the fewest rights the site allows, and read the site's terms first.
 
+## Recording clicks
+Do a task once in a visible browser window and get it back as a workflow in YAML that you can edit and run (spec section 5).
+Not to be confused with `graphrt run --record`, which records model and tool *calls* for cheap, repeatable tests.
+
+```yaml
+- { id: record, type: browser-automation.record_start, name: "Tandai tugas selesai", url: "https://tugas.example.com/board", profile: dashboard-tugas }
+- { id: wait, type: human-input, prompt: "Do the task in the window, then continue here." }
+- { id: stop, type: browser-automation.record_stop, recording: "{{#record.data.recording#}}" }
+```
+[`record.yaml`](record.yaml) is this workflow, ready to run. `record_start` opens a **visible** Chromium (it needs a screen) on
+an allowlisted page and returns at once with a `recording` id. The recording ends on `record_stop`, when you close the
+window, after 30 minutes, or after 500 steps. `record_status` shows the steps so far; `record_stop` returns `workflow` (the
+YAML text), `inputs`, `warnings` and, when `BROWSER_AUTOMATION_RECORDINGS_DIR` is set, the `file` it was also saved to
+(folder mode 700, file mode 600, a new name each time). Pass `profile` to start logged in; the window then keeps to that
+login's domains, and the recording never writes cookies back to it.
+
+**What is recorded:** only what a person does (events with `isTrusted`), seen by one script in an *isolated world* of the
+page. The page cannot read it, cannot call it and cannot invent events: a click the page makes by itself is not a step. Not
+recorded at all: mouse movement, scrolling, hovering, the clipboard, network traffic, cookies, headers and screenshots.
+
+| You do | Step |
+|--------|------|
+| Click | `click` (a click that only focuses a field, ticks a box or opens a drop-down is not a step) |
+| Type in a field | one `type` per field with the **final** value; typing then Enter is `type` with `submit: true` |
+| Enter, Tab, Escape, or a key with Ctrl, Alt or Meta | `press` (ordinary characters are not) |
+| Choose an option or tick a box | `select` (the last choice in the same field wins) |
+| Type an address, go back or forward | `close` the session, then a new `open` (a warning says so for back and forward) |
+| A click that loads another page | no step; the next step with a target is preceded by `wait_for` on that same element |
+
+**Sensitive values are never kept.** For a password, a one-time code, a card number, anything with `autocomplete` such as
+`one-time-code` or `cc-*`, and fields whose name, id, label or placeholder match patterns like `pass`, `otp`, `token`,
+`cvv`, `card`, `nik`, `ktp`, `npwp` or `kode verifikasi`, the recorder **does not read the field's value at all**; it only
+notes that something was typed. Such a step is `type` with `sensitive: true` and `text: "{{#start.kode_verifikasi#}}"`, and
+`start` gets an input of type `secret` with no default. A **login form** (any form with a visible password field) is not
+recorded at all: a comment (`# login: pakai profil "..."`) marks the place, a warning tells you to log in once with `login`
+and start from that profile. An ordinary typed value becomes an input of the `start` node with what you typed as its
+**default**, so it can be changed per run. If you decide afterwards that a field was sensitive, pass its step number to
+`record_stop` as `sensitive_steps: [3]`: its value is dropped and the input has no default. Typed values live only in the
+plugin's memory until `record_stop`; `record_status` shows an ordinary value as its length and first three characters
+(`10 characters: "Lap…"`) and never a sensitive one; logs hold only the length. Query strings and fragments are left out of recorded
+URLs (they can hold tokens; a warning says so).
+
+**Stable targets.** For each action the recorder collects candidate targets from the element, counts how many elements of the
+page each one matches, and picks the best one that matches **exactly one**: a test id (`data-testid`, `data-test`, `data-qa`,
+`data-cy`), then role and accessible name, label, placeholder or `name`, a stable id (not one that looks generated, such as
+`:r1:`, `ember123`, `css-1x2y3z` or a UUID), short exact text (text with numbers or dates ranks lower), an attribute selector,
+and only last a structural CSS path, marked `# rapuh: periksa manual` and in `warnings`. Inside a repeated row or card it
+scopes the target with `within: { role: row, has_text: "..." }` instead of an index; row text that equals something you typed
+follows that input, and row text that looks like data that changes is a warning. The chosen candidate is checked once more with
+the plugin's own locators while the page is still the one you acted on. Up to two other candidates are saved as `fallbacks`.
+
+```yaml
+- { id: s2, type: browser-automation.type, session: "{{#open.data.session#}}", target: { role: searchbox, name: "Cari tugas", exact: true }, fallbacks: [ { label: "Cari tugas", exact: true } ], text: "{{#start.cari_tugas#}}", submit: true }
+- { id: s3, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: button, name: "Selesai", exact: true, within: { role: row, has_text: "{{#start.cari_tugas#}}" } } }
+```
+The result is an ordinary workflow (`graphrt validate` accepts it): `start` with `variables`, the `browser-automation.*` nodes, a
+final `close` and an `answer`. A step that fails stops the run; the recorder adds no retry (see Usage). Nothing is replayed by the
+plugin itself.
+
+**Limits of the recording window:** one window (popups are closed and noted), dialogs are dismissed, actions inside iframes are
+not recorded (a warning says so), file uploads, sliders and multiple-choice lists are skipped with a warning, an emptied field is
+not recorded, there is no pause. One recording exists at a time. Use it only on sites whose rules allow automation.
+
 ## Security model
 Defaults are closed. Several independent layers apply:
 
@@ -178,7 +250,7 @@ the plugin polite; it is never randomised.
 - Node.js >= 20
 - graphrt 0.7.0 or newer (the manifest uses tool effects)
 - About 150 MB of disk for Chromium
-- For `login`: a desktop session (a screen) on the machine the plugin runs on
+- For `login` and `record_start`: a desktop session (a screen) on the machine the plugin runs on
 
 ## Installation
 ```bash
@@ -214,7 +286,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
   `select` nodes.
 - **After a failure, start again from `open`.** A session that ended (closed, idle, over a limit, rate limited) answers
   `session_lost`; the plugin never recovers one silently.
-- **Agent tools:** every operation except `login` and `logout` is a tool (`browser-automation/open` and so on). Agents need
+- **Agent tools:** every operation except `login`, `logout` and the three `record_*` operations is a tool (`browser-automation/open` and so on). Agents need
   `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1` for `click`, `type`, `press` and `select` (see [Agent policy](#credentials-scopes-pricing-and-agent-policy)).
 
 ## Configuration
@@ -223,6 +295,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
 | `BROWSER_AUTOMATION_ALLOWED_DOMAINS` | **yes** | *(empty: everything refused)* | Comma-separated exact hosts or `*.example.com` (subdomains only). `*` and `*.com` are refused |
 | `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT` | no | off | `1` lets an agent call `click`, `type`, `press` and `select`; nodes are unaffected |
 | `BROWSER_AUTOMATION_SESSION_KEY` | for saved logins | *(unset)* | **Secret.** 32 random bytes as base64 (`openssl rand -base64 32`); encrypts the profile files. Keep it in the secret store, not in a workflow |
+| `BROWSER_AUTOMATION_RECORDINGS_DIR` | no | *(unset: a recording is only returned)* | Folder where `record_stop` also saves the workflow (created with mode 700; files 600, never overwritten) |
 | `BROWSER_AUTOMATION_STATE_DIR` | no | `~/.graphrt/browser-automation/profiles` | Folder with the encrypted profile files (created with mode 700; files 600) |
 | `BROWSER_AUTOMATION_TOOL_PROFILES` | no | *(none)* | Comma-separated profile names an **agent** may use (`open` with `profile`, `session_status`); nodes may use any profile |
 | `BROWSER_AUTOMATION_RESPECT_ROBOTS` | no | `1` | `0` ignores robots.txt (only for sites you own) |
@@ -253,7 +326,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
 | `open` without `profile` | free | free (tool effect `read`) |
 | `open` **with** `profile` | free | only profiles listed in `BROWSER_AUTOMATION_TOOL_PROFILES` (none by default); tool effects `read` and `write`, since it carries your identity |
 | `session_status` | free | only for profiles listed in `BROWSER_AUTOMATION_TOOL_PROFILES` (stricter than a plain read: it names the sites you are logged in to) |
-| `login`, `logout` | free | **node only**: never offered to an agent |
+| `login`, `logout`, `record_start`, `record_status`, `record_stop` | free | **node only**: never offered to an agent (an agent cannot open a window on your screen or watch what you do in it) |
 | `click`, `type`, `press`, `select` | free | needs `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1`, and counts as `write` **and** `send`: graphrt 1.0 asks a person before the agent runs them unless the workflow lists them in `auto_approve` |
 | `evaluate`, uploads, downloads, headers and cookies | do not exist | do not exist |
 
@@ -266,11 +339,11 @@ given pages and domains where that is acceptable. This is stricter than what `np
 | `session_expired` | The site no longer accepts the saved login (not retryable: run `login` again) |
 | `invalid_input` | A bad profile name, bad URL or scheme, credentials in the URL, a file download, a bad target, key, field spec or env value |
 | `permission_denied` | Host not on the allowlist (or none configured), internal host, robots.txt disallow, a refused redirect or popup, an agent tool without the opt-in, a file input or password field |
-| `not_found` | The target matched no element within `timeout_seconds`, the host does not resolve, or the profile does not exist yet |
+| `not_found` | The target (and its fallbacks) matched no element within `timeout_seconds`, the host does not resolve, the profile does not exist yet, or the recording is unknown or was already collected |
 | `ambiguous_target` | The target matched several elements and no `nth` was given |
 | `stale_ref` | The element behind a `ref` is gone or changed (nothing was done) |
 | `session_lost` | The session is unknown or ended (closed, idle, time limit, limit, 429); start again from `open` |
-| `limit_reached` | Too many actions, sessions or navigations, or a login window is already open; the message names the setting |
+| `limit_reached` | Too many actions, sessions or navigations, or a login window or recording is already open; the message names the setting |
 | `challenge_detected` | A CAPTCHA or bot-verification page; the plugin never solves or avoids these |
 | `rate_limited` | The site answered 429; the session is closed |
 | `timeout` | A wait or action did not finish (a failed write says the outcome is unknown and is never retried) |
@@ -285,12 +358,18 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
 - **Saved logins are cookies and localStorage only.** Sites that keep the session in IndexedDB or a service worker do not
   work yet. The plugin never types a password and cannot sign in again by itself; "still logged in" is a heuristic.
 - **`login` needs a screen.** On a headless server it fails with `browser_error`; log in on a desktop of that machine.
-  A "sign in with ..." popup is closed, so the sign-in page must be on an allowlisted host. The click recorder is phase P3.
+  A "sign in with ..." popup is closed, so the sign-in page must be on an allowlisted host. The recorder window needs a screen too.
 - **Popups are closed.** A link that opens a new window (`target="_blank"`) does not work; the action reports
   `permission_denied` and the session keeps its one window.
 - **Shadow DOM:** `role`, `text` and `label` targets reach open shadow roots, but `css` targets and `snapshot` refs do not
   go through them.
-- **No `fallbacks` on targets, no `frame` for refs, no drag and drop, hover or scrolling by coordinates.**
+- **No `frame` for refs, no drag and drop, hover or scrolling by coordinates.**
+- **The recorder** is a first version: iframes, uploads, sliders, multiple-choice lists and clearing a field are not recorded; a
+  login form is left out on purpose; selector stability is only proven on a local fixture site, not on live sites; ids are not
+  compared across two page loads; a **two-step login** (user name on one screen, password on the next) is not recognised on the first screen,
+  so the user name there is recorded as an ordinary input (check `inputs` and use `sensitive_steps`, or log in with `login` first
+  and start the recording from the page after it); there is no pause or resume and no live "mark as sensitive" button (use `sensitive_steps` on
+  `record_stop`); the graphrt Desktop screens for it (live step panel, review and edit) are not part of this plugin.
 - Dialogs (`alert`, `confirm`, `prompt`) are dismissed and `beforeunload` is accepted.
 - `extract` and `snapshot` read the main frame (`extract` can take `frame`); content of cross-origin iframes is not part
   of a snapshot.
@@ -308,10 +387,17 @@ second origin on 127.0.0.2 (public but **not** allowlisted) and an `::1` server 
 make 127.0.0.x "public" through the `allowedTestHosts` dependency, which exists only for tests and is never read from the
 environment. The saved-login tests (`test/e2e-profiles.test.mjs`) use a fake login page on that site; a script plays the
 person in the login window (headless Chromium stands in for the visible one) and then every output is searched for the fake
-password, cookie and localStorage values. They run no paid calls and touch no real site.
+password, cookie and localStorage values. The recorder tests (`test/e2e-recorder.test.mjs`) do the same with real mouse and
+keyboard input in the recording window: they compare the recorded workflow with a golden file (`UPDATE_GOLDEN=1` rewrites it),
+replay it on two variants of the page (ids, classes and row order change, labels do not) and on a renamed button (the replay must
+fail with `not_found`), let a hostile page forge events, and search every output for typed code, card and password sentinels.
+`test/recorder-*.test.mjs` test the selector ranking, the step engine and the YAML writer without a browser; the YAML tests run
+`graphrt validate` when the CLI is installed. They run no paid calls and touch no real site.
 - `lib/allowlist.mjs`, `lib/target.mjs` and `lib/navigation-policy.mjs` hold the pure rules.
 - `lib/profile-crypto.mjs`, `lib/profile-store.mjs` and `lib/profile-lock.mjs` are the encrypted profile files and their
   locks; `lib/login-manager.mjs` is the login window.
+- `lib/recorder.mjs` is the recording window and its events; `lib/recorder-page-script.mjs` is the in-page script,
+  `lib/recorder-selectors.mjs` ranks targets, `lib/recorder-steps.mjs` turns events into steps and `lib/recorder-yaml.mjs` writes the workflow.
 - `lib/session-manager.mjs` owns sessions, limits and the network layers; `lib/page-scripts.mjs` holds the fixed in-page
   functions (run in an isolated world by `lib/page-reader.mjs`).
 - `lib/address-policy.mjs`, `lib/egress-proxy.mjs`, `lib/request-guard.mjs`, `lib/url-policy.mjs`, `lib/page-hardening.mjs`,
@@ -322,11 +408,15 @@ password, cookie and localStorage values. They run no paid calls and touch no re
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.2, not released yet.
+Manifest version 0.1.0-experimental.3, not released yet.
 
 #### Added
+- Phase P3, the click recorder: `record_start`, `record_status` and `record_stop` (node only), `record.yaml`, and `BROWSER_AUTOMATION_RECORDINGS_DIR`. Targets take `has_text` (with `role` or `css`) and `fallbacks` (at most two, used only when the main target matches nothing, reported as `used_fallback`) on `click`, `type`, `press`, `select` and `wait_for`.
 - Phase P2, saved logins: `login` and `logout` (node only) and `session_status`; `open` takes `profile`, `close` takes `save_profile`. Profiles are Playwright `storageState` encrypted with AES-256-GCM under `BROWSER_AUTOMATION_SESSION_KEY`, bound to the domains allowlisted at login, locked per profile, and written atomically. New settings `BROWSER_AUTOMATION_SESSION_KEY`, `BROWSER_AUTOMATION_STATE_DIR` and `BROWSER_AUTOMATION_TOOL_PROFILES`; new error kind `session_expired`; `graphrt-settings.json`.
 - First version (phase P1): `open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`, `screenshot` and `close`, with the domain allowlist, sessions and limits, element targets and refs, the action log and the agent policy.
+
+#### Fixed
+- A templated value inside a nested object (`target: { name: "{{#start.x#}}" }`) arrives from graphrt with a `<key>_raw` sibling; those are now ignored instead of refused as unknown keys.
 
 ## License
 Apache-2.0

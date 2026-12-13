@@ -27,6 +27,7 @@ export const ENV = Object.freeze({
   stateDir: "BROWSER_AUTOMATION_STATE_DIR",
   sessionKey: "BROWSER_AUTOMATION_SESSION_KEY",
   toolProfiles: "BROWSER_AUTOMATION_TOOL_PROFILES",
+  recordingsDir: "BROWSER_AUTOMATION_RECORDINGS_DIR",
 });
 
 export const PROFILE_NAME_PATTERN = /^[a-z0-9-]{1,40}$/;
@@ -50,7 +51,7 @@ const FALSE_VALUES = new Set(["0", "false", "no", "off"]);
  * @param environment - Environment variables (object)
  * @returns Settings: `stateDirectory`, `sessionKey` (the raw base64 text or null; checked only when a profile is used),
  *   `toolProfiles` (names an agent tool may open), `allowlist`, `screenshotDirectory`, `respectRobots`, `toolAllowInput`, the limits in milliseconds or counts,
- *   `auditFile` (string | null), `strictSubresources`, `liveViewDirectory` (object)
+ *   `auditFile` (string | null), `strictSubresources`, `liveViewDirectory`, `recordingsDirectory` (where `record_stop` also saves the workflow; null when unset) (object)
  * @throws PluginError kind `invalid_input` - When a variable has an invalid value
  */
 export function resolveSettings(environment = {}) {
@@ -73,6 +74,7 @@ export function resolveSettings(environment = {}) {
     stateDirectory: resolveDirectory(environment[ENV.stateDir], ENV.stateDir, join(homeDirectory, ".graphrt", "browser-automation", "profiles"), homeDirectory),
     sessionKey: String(environment[ENV.sessionKey] ?? "").trim() || null,
     toolProfiles: parseProfileList(environment[ENV.toolProfiles]),
+    recordingsDirectory: environment[ENV.recordingsDir]?.trim() ? resolveDirectory(environment[ENV.recordingsDir], ENV.recordingsDir, null, homeDirectory) : null,
   };
 }
 

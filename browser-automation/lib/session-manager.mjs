@@ -211,7 +211,7 @@ async function translateFailure(session, taskError, end) {
 }
 
 // What the guards recorded since the last check, most serious first.
-function takeSessionViolation(session) {
+export function takeSessionViolation(session) {
   const rateLimit = session.rateLimitedBy;
   if (rateLimit) {
     session.rateLimitedBy = null;
@@ -266,12 +266,14 @@ async function assertNoChallenge(session) {
  * person; no live view, no robots.txt).
  *
  * @param dependencies - The session manager's dependencies (object)
- * @param options - `{profile, mode}`: `profile` from loadProfile or null; `mode` `"automation"` (default) or `"login"` (object, optional)
+ * @param options - `{profile, mode}`: `profile` from loadProfile or null; `mode` `"automation"` (default), `"login"` or `"record"` (a visible recording window) (object, optional)
  * @returns The session record (Promise<object>)
  */
 export async function buildSession(dependencies, { profile = null, mode = "automation" } = {}) {
   const { settings, hostGuard, browserHost, startProxy, rateLimiter } = dependencies;
   const isLogin = mode === "login";
+  // A recording window is visible like a login window, but the plugin watches it (and only it) through the recorder.
+  const isHeaded = isLogin || mode === "record";
   const allowlist = profile ? restrictAllowlist(settings.allowlist, profile.allowedDomains) : settings.allowlist;
   const robotsChecker = profile || isLogin ? null : dependencies.robotsChecker;
   const proxy = await startProxy({ hostGuard, maxResponseBytes: settings.maxDownloadBytes, pluginName: "browser-automation" });
@@ -287,7 +289,7 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
       keepPageOnRefusal: true,
     });
     const contextOptions = buildContextOptions({ proxy, userAgent: await dependencies.resolveUserAgent(), storageState: profile?.storageState });
-    const handle = isLogin ? await browserHost.newHeadedContext(contextOptions) : null;
+    const handle = isHeaded ? await browserHost.newHeadedContext(contextOptions) : null;
     // A saved state Chromium cannot load is reported without Playwright's text, which could quote what is in it.
     const context = handle ? handle.context : await browserHost.newContext(contextOptions).catch((contextError) => {
       if (!profile || contextError instanceof PluginError) throw contextError;
@@ -303,6 +305,7 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
       session.page = await context.newPage();
       guard.watchPage(session.page);
       if (isLogin) wireLoginWindow(session);
+      else if (mode === "record") wirePage(session);
       else {
         wirePage(session);
         session.liveView = await startLiveView(session.page, { directory: settings.liveViewDirectory, frameName: buildFrameName(null), logPrefix: "[browser-automation]" });
@@ -328,7 +331,7 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
  * @throws PluginError - `setup_required` (no key), `not_found` (no such profile), `permission_denied` (host outside the profile's domains),
  *   `browser_error` (profile in use, or the file cannot be decrypted)
  */
-async function loadProfile({ settings, profileStore }, name, target) {
+export async function loadProfile({ settings, profileStore }, name, target) {
   assertProfileName(name);
   const key = parseSessionKey(settings.sessionKey);
   const release = await profileStore.lock(name);
