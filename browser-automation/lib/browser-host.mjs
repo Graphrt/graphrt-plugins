@@ -1,0 +1,99 @@
+/**
+ * One headless Chromium per plugin process, launched lazily and closed shortly after the last session ends.
+ * Every session gets its own browser context (nothing is shared between sessions or kept afterwards).
+ *
+ * Chromium runs with the same flags as web-browser and nothing more: no flag hides that it is automated.
+ */
+import { classifyLaunchError } from "./errors.mjs";
+
+const CLOSE_TIMEOUT_MS = 10000;
+const LAUNCH_TIMEOUT_MS = 30000;
+export const BROWSER_LINGER_MS = 15000;
+// Browser-wide lock on WebRTC UDP, which would otherwise go around the proxy to any address.
+export const CHROMIUM_ARGS = ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"];
+
+/**
+ * Creates the browser host.
+ *
+ * @param options - `{launchBrowser, timers, lingerMs}`; all optional, for tests (object)
+ * @returns `{newContext(options), version(), noteSessionCount(count), close(), isOpen()}` (object)
+ */
+export function createBrowserHost({ launchBrowser = launchWithPlaywright, timers = globalThis, lingerMs = BROWSER_LINGER_MS } = {}) {
+  const state = { browser: null, launchPromise: null, lingerTimer: null };
+  const ensureBrowser = async () => {
+    if (state.browser && state.browser.isConnected?.() !== false) return state.browser;
+    state.launchPromise ??= startBrowser(launchBrowser, state).finally(() => {
+      state.launchPromise = null;
+    });
+    return state.launchPromise;
+  };
+  const cancelLinger = () => {
+    if (state.lingerTimer) timers.clearTimeout(state.lingerTimer);
+    state.lingerTimer = null;
+  };
+  return {
+    async newContext(contextOptions) {
+      cancelLinger();
+      return (await ensureBrowser()).newContext(contextOptions);
+    },
+    version: async () => (await ensureBrowser()).version(),
+    /** Tells the host how many sessions are alive; the browser closes `lingerMs` after the count reaches zero. */
+    noteSessionCount(count) {
+      cancelLinger();
+      if (count > 0 || !state.browser) return;
+      state.lingerTimer = timers.setTimeout(() => closeBrowser(state, "no sessions"), lingerMs);
+      state.lingerTimer?.unref?.();
+    },
+    async close() {
+      cancelLinger();
+      await closeBrowser(state, "plugin shutdown");
+    },
+    isOpen: () => state.browser !== null,
+  };
+}
+
+async function startBrowser(launchBrowser, state) {
+  let browser;
+  try {
+    console.error("[browser-automation] starting headless Chromium");
+    browser = await launchBrowser();
+  } catch (launchError) {
+    throw classifyLaunchError(launchError);
+  }
+  state.browser = browser;
+  browser.on?.("disconnected", () => {
+    if (state.browser === browser) state.browser = null;
+  });
+  return browser;
+}
+
+async function closeBrowser(state, reason) {
+  const openBrowser = state.browser;
+  if (!openBrowser) return;
+  state.browser = null;
+  console.error(`[browser-automation] closing browser (${reason})`);
+  await closeWithTimeout(openBrowser, "browser");
+}
+
+/**
+ * Closes a Playwright object, giving up after 10 seconds.
+ *
+ * @param closable - Object with `close()` (object)
+ * @param label - For the stderr message (string)
+ * @returns Nothing
+ */
+export async function closeWithTimeout(closable, label) {
+  let timeoutHandle;
+  const timeout = new Promise((resolve) => {
+    timeoutHandle = setTimeout(() => resolve("timeout"), CLOSE_TIMEOUT_MS);
+  });
+  const outcome = await Promise.race([closable.close().then(() => "closed", (closeError) => closeError), timeout]);
+  clearTimeout(timeoutHandle);
+  if (outcome !== "closed") console.error(`[browser-automation] ${label} close did not finish cleanly: ${outcome?.message ?? outcome}`);
+}
+
+async function launchWithPlaywright() {
+  // Imported lazily so tests and `npm run sync` work without node_modules.
+  const { chromium } = await import("playwright");
+  return chromium.launch({ headless: true, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+}

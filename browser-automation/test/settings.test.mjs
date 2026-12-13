@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { DEFAULTS, ENV, resolveSettings } from "../lib/settings.mjs";
+
+describe("resolveSettings", () => {
+  test("defaults follow the spec: closed allowlist, robots respected, fixed limits, tools need an opt-in", () => {
+    const settings = resolveSettings({ HOME: "/home/test" });
+    assert.deepEqual(settings.allowlist, { exact: [], wildcardSuffixes: [] });
+    assert.equal(settings.respectRobots, true);
+    assert.equal(settings.toolAllowInput, false);
+    assert.equal(settings.strictSubresources, false);
+    assert.equal(settings.maxActions, 100);
+    assert.equal(settings.maxSessionMs, 10 * 60000);
+    assert.equal(settings.sessionIdleMs, 120000);
+    assert.equal(settings.maxSessions, 2);
+    assert.equal(settings.maxNavigationsPerMinute, 20);
+    assert.equal(settings.minActionIntervalMs, 500);
+    assert.equal(settings.maxDownloadBytes, 30 * 1024 * 1024);
+    assert.equal(settings.auditFile, null);
+    assert.equal(settings.screenshotDirectory, join("/home/test", ".graphrt", "browser-automation", "screenshots"));
+    assert.equal(DEFAULTS.maxActions, 100);
+  });
+
+  test("reads every documented variable", () => {
+    const settings = resolveSettings({
+      [ENV.allowedDomains]: "a.example.com",
+      [ENV.screenshotDir]: "/var/shots",
+      [ENV.respectRobots]: "0",
+      [ENV.toolAllowInput]: "1",
+      [ENV.maxActions]: "7",
+      [ENV.maxSessionMinutes]: "2",
+      [ENV.sessionIdleSeconds]: "30",
+      [ENV.maxSessions]: "4",
+      [ENV.maxNavigationsPerMinute]: "5",
+      [ENV.minActionIntervalMs]: "250",
+      [ENV.maxDownloadMb]: "3",
+      [ENV.auditFile]: "~/audit.jsonl",
+      [ENV.strictSubresources]: "yes",
+      HOME: "/home/test",
+    });
+    assert.deepEqual(settings.allowlist.exact, ["a.example.com"]);
+    assert.equal(settings.screenshotDirectory, "/var/shots");
+    assert.equal(settings.respectRobots, false);
+    assert.equal(settings.toolAllowInput, true);
+    assert.equal(settings.maxActions, 7);
+    assert.equal(settings.maxSessionMs, 120000);
+    assert.equal(settings.sessionIdleMs, 30000);
+    assert.equal(settings.maxSessions, 4);
+    assert.equal(settings.maxNavigationsPerMinute, 5);
+    assert.equal(settings.minActionIntervalMs, 250);
+    assert.equal(settings.maxDownloadBytes, 3 * 1024 * 1024);
+    assert.equal(settings.auditFile, "/home/test/audit.jsonl");
+    assert.equal(settings.strictSubresources, true);
+  });
+
+  test("the input opt-in is exactly 1: true, yes and 2 do not open it", () => {
+    for (const value of ["true", "yes", "2", " ", "0"]) assert.equal(resolveSettings({ [ENV.toolAllowInput]: value }).toolAllowInput, false, value);
+  });
+
+  const invalid = [
+    [ENV.maxActions, "0"], [ENV.maxActions, "501"], [ENV.maxActions, "1.5"], [ENV.maxActions, "many"],
+    [ENV.maxSessions, "5"], [ENV.maxSessionMinutes, "31"], [ENV.minActionIntervalMs, "50"], [ENV.minActionIntervalMs, "9000"],
+    [ENV.respectRobots, "maybe"], [ENV.screenshotDir, "relative/dir"], [ENV.auditFile, "audit.jsonl"], [ENV.allowedDomains, "*"],
+  ];
+  for (const [name, value] of invalid) {
+    test(`${name}=${JSON.stringify(value)} is refused with invalid_input`, () => assert.throws(() => resolveSettings({ [name]: value }), (error) => error.kind === "invalid_input" && error.message.includes(name)));
+  }
+
+  test("there is no setting for private hosts, timing noise, proxies or the user agent", () => {
+    const names = Object.values(ENV).join(" ").toLowerCase();
+    for (const forbidden of ["private", "internal", "jitter", "random", "stealth", "proxy", "user_agent", "useragent", "delay", "captcha", "evade", "headless"]) {
+      assert.equal(names.includes(forbidden), false, `no setting mentions ${forbidden}`);
+    }
+  });
+});

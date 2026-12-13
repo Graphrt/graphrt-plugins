@@ -18,6 +18,7 @@ import { isPathAllowed, parseRobotsTxt, selectRules } from "./robots.mjs";
 import { shortenUrl } from "./url-policy.mjs";
 
 export const ROBOTS_PRODUCT_TOKEN = "graphrt-web-browser";
+const DEFAULT_OPT_OUT_HINT = "Set WEB_BROWSER_RESPECT_ROBOTS=0 to ignore robots.txt.";
 export const MAX_ROBOTS_BYTES = 512 * 1024;
 const MAX_ROBOTS_REDIRECTS = 5;
 const ROBOTS_TIMEOUT_MS = 8000;
@@ -35,15 +36,17 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * @param options.userAgent - User-Agent header for robots.txt requests (string)
  * @param options.fetchRobotsFile - `async (robotsUrl, {signal}) => {status, text?, reason?}`; defaults to a pinned Node request (function, optional)
  * @param options.now - Clock for the cache (() => number, optional)
+ * @param options.productToken - robots.txt product token to match; defaults to the web-browser one (string, optional)
+ * @param options.optOutHint - Sentence appended to the refusal telling the owner how to ignore robots.txt (string, optional)
  * @returns `{isAllowed(url, {signal}), assertAllowed(url, {signal})}` (object)
  */
-export function createRobotsChecker({ hostGuard, userAgent, fetchRobotsFile, now = Date.now }) {
+export function createRobotsChecker({ hostGuard, userAgent, fetchRobotsFile, now = Date.now, productToken = ROBOTS_PRODUCT_TOKEN, optOutHint = DEFAULT_OPT_OUT_HINT }) {
   const fetchFile = fetchRobotsFile ?? ((robotsUrl, options) => fetchRobotsFileWithNode(robotsUrl, { ...options, hostGuard, userAgent }));
   const policyCache = new Map();
   const loadPolicy = async (origin, signal) => {
     const cachedPolicy = policyCache.get(origin);
     if (cachedPolicy && cachedPolicy.expiresAt > now()) return cachedPolicy;
-    const fetchedPolicy = buildPolicy(await fetchFile(`${origin}/robots.txt`, { signal }), now());
+    const fetchedPolicy = buildPolicy(await fetchFile(`${origin}/robots.txt`, { signal }), now(), productToken);
     policyCache.delete(origin);
     policyCache.set(origin, fetchedPolicy);
     if (policyCache.size > MAX_CACHED_ORIGINS) policyCache.delete(policyCache.keys().next().value);
@@ -61,15 +64,15 @@ export function createRobotsChecker({ hostGuard, userAgent, fetchRobotsFile, now
     async assertAllowed(url, options) {
       if (await isAllowed(url, options)) return;
       throw permissionDenied(
-        `robots.txt of ${new URL(url).origin} disallows ${shortenUrl(url)} for ${ROBOTS_PRODUCT_TOKEN} (or for *). Set WEB_BROWSER_RESPECT_ROBOTS=0 to ignore robots.txt.`,
+        `robots.txt of ${new URL(url).origin} disallows ${shortenUrl(url)} for ${productToken} (or for *). ${optOutHint}`,
       );
     },
   };
 }
 
-function buildPolicy(fetchOutcome, currentTime) {
+function buildPolicy(fetchOutcome, currentTime, productToken) {
   if (fetchOutcome.status === "ok") {
-    return { rules: selectRules(parseRobotsTxt(fetchOutcome.text), ROBOTS_PRODUCT_TOKEN), disallowAll: false, expiresAt: currentTime + RULES_CACHE_TTL_MS };
+    return { rules: selectRules(parseRobotsTxt(fetchOutcome.text), productToken), disallowAll: false, expiresAt: currentTime + RULES_CACHE_TTL_MS };
   }
   if (fetchOutcome.status === "server_error") return { rules: [], disallowAll: true, expiresAt: currentTime + SERVER_ERROR_CACHE_TTL_MS };
   if (fetchOutcome.status === "unavailable") return { rules: [], disallowAll: false, expiresAt: currentTime + RULES_CACHE_TTL_MS };

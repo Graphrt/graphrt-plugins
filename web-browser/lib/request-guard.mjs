@@ -32,12 +32,14 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * @param options.maxRequests - Requests allowed per page load (number)
  * @param options.navigationTimeoutMs - Timeout for each hop fetched by the guard (number)
  * @param options.pluginName - Plugin name for the stderr log prefix (string, default "web-browser")
+ * @param options.keepPageOnRefusal - Answer a refused main-frame navigation with an empty 204, so the page that asked
+ *   stays where it is, instead of aborting it (which makes Chromium show an error page). Default false (boolean)
  * @returns `{handleRoute(route), watchPage(page), report()}` (object)
  */
-export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTypes = [], maxRequests, navigationTimeoutMs = 30000, pluginName = "web-browser" }) {
+export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTypes = [], maxRequests, navigationTimeoutMs = 30000, pluginName = "web-browser", keepPageOnRefusal = false }) {
   const skippedTypes = new Set(skippedResourceTypes);
   const state = { requestCount: 0, blocked: [], navigationViolation: null, navigationUrls: [] };
-  const checks = { hostGuard, robotsChecker, state, navigationTimeoutMs, pluginName };
+  const checks = { hostGuard, robotsChecker, state, navigationTimeoutMs, pluginName, keepPageOnRefusal };
   const handleRoute = async (route) => {
     const request = route.request();
     const url = request.url();
@@ -50,7 +52,7 @@ export function createRequestGuard({ hostGuard, robotsChecker, skippedResourceTy
       return hostVerdict.allowed ? settleRoute(() => route.continue()) : blockRoute(route, state, url, hostVerdict.reason);
     }
     const verdict = await checkNavigationTarget(checks, url);
-    if (!verdict.allowed) return blockNavigation(route, state, url, verdict);
+    if (!verdict.allowed) return blockNavigation(route, state, url, verdict, keepPageOnRefusal);
     return request.method() === "GET" ? followRedirectsSafely(route, checks) : settleRoute(() => route.continue());
   };
   return {
@@ -74,7 +76,7 @@ async function followRedirectsSafely(route, checks) {
     }
     hopUrl = resolveLocation(location, hopUrl);
     const verdict = hopUrl ? await checkNavigationTarget(checks, hopUrl) : { allowed: false, kind: "host", reason: "redirect to a non-http(s) URL" };
-    if (!verdict.allowed) return blockNavigation(route, checks.state, hopUrl ?? location, verdict);
+    if (!verdict.allowed) return blockNavigation(route, checks.state, hopUrl ?? location, verdict, checks.keepPageOnRefusal);
   }
   return blockRoute(route, checks.state, hopUrl, `more than ${MAX_NAVIGATION_REDIRECTS} redirects`);
 }
@@ -147,9 +149,11 @@ async function checkHost(hostGuard, url) {
   }
 }
 
-function blockNavigation(route, state, url, verdict) {
+function blockNavigation(route, state, url, verdict, keepPage = false) {
   state.navigationViolation ??= { url, reason: verdict.reason, kind: verdict.kind };
-  return blockRoute(route, state, url, verdict.reason);
+  if (!keepPage) return blockRoute(route, state, url, verdict.reason);
+  if (state.blocked.length < MAX_RECORDED_BLOCKS) state.blocked.push({ target: shortenUrl(url), reason: verdict.reason });
+  return settleRoute(() => route.fulfill({ status: 204 }));
 }
 
 function blockRoute(route, state, url, reason) {

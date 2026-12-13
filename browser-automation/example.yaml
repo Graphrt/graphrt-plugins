@@ -1,0 +1,18 @@
+# Open a page, read it as structured text and close the session (read-only: nothing is clicked or typed).
+#   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=example.com
+#   graphrt run browser-automation/example.yaml --plugins .
+# Needs Chromium: `npm install && npx playwright install chromium` in browser-automation/.
+version: "1"
+name: browser-automation-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: open, type: browser-automation.open, url: "https://example.com" }
+    - { id: look, type: browser-automation.snapshot, session: "{{#open.data.session#}}", max_elements: 20 }
+    - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}" }
+    - { id: answer, type: answer, answer: "{{#look.data.title#}} ({{#open.data.status#}}), {{#look.data.total_elements#}} interactive elements" }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: look }
+    - { source: look, target: close }
+    - { source: close, target: answer }

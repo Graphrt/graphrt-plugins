@@ -100,6 +100,7 @@ operation.
 | [airtable-api](airtable-api/) | beta | none | Airtable: list bases and schemas, list/find/get records (safely escaped formulas), create, update and upsert records (deletes are node only) | 10 |
 | [google-calendar](google-calendar/) | beta | none | Google Calendar: events with Meet links, free/busy and DST-aware free-slot search, idempotent booking; agent tools limited to allowed calendars (OAuth or service account) | 10 |
 | [web-browser](web-browser/) | stable | low | Read public web pages in a headless browser: readable text or markdown, links, CSS-selector extraction and screenshots; public hosts only (no loopback, private or metadata addresses), robots.txt respected, no clicking or typing | 4 |
+| [browser-automation](browser-automation/) | experimental | medium | Act on websites the owner allowlists in a real Chromium: open, structured page snapshot with stable refs, click, type, press, select, wait, extract and screenshot; public hosts only, robots.txt respected, rate and action caps, no JavaScript, uploads, downloads, saved logins or bot-detection evasion; agent clicks and typing need an opt-in | 10 |
 | [postgres](postgres/) | stable | none | PostgreSQL: parameterised queries in database-enforced read-only transactions with timeouts and row/byte caps, writes and DDL (nodes, or agents with an opt-in), tables, columns and plans | 5 |
 | [mysql](mysql/) | stable | none | MySQL and MariaDB: parameterised queries with a server-enforced read-only session and transaction (DDL refused too), timeouts and row/byte caps, writes and DDL (nodes, or agents with an opt-in), tables, columns and plans | 5 |
 | [sqlite](sqlite/) | stable | none | SQLite files in allowed directories (built-in node:sqlite, Node.js 22.13+): parameterised queries on read-only connections, a killable worker per call for timeouts, writes and DDL (nodes, or agents with an opt-in), tables, columns and plans | 5 |
@@ -254,7 +255,7 @@ operation.
 | [upwork](upwork/) | beta | low | MCP server preset (no code): Upwork's official MCP server with OAuth sign-in in the desktop app, for freelancers (jobs, proposals) and clients (job posts, applicants); only find/get/list/search tools run without asking, plus a builder guide and templates | MCP |
 | [business-templates](business-templates/) | stable | none | Starter prompts in Indonesian for business people (no code, no credentials): monthly report, ad campaign recap, data quality check, customer feedback summary, release notes and posts, weekly content calendar; appear on the New agent screen | 0 |
 
-Plugins that drive a browser (google-maps-scraper, web-browser, whatsapp-web) need Chromium for Playwright, and
+Plugins that drive a browser (browser-automation, google-maps-scraper, web-browser, whatsapp-web) need Chromium for Playwright, and
 some local tools need a system binary (for example ffmpeg or tesseract); each plugin's README says what it needs.
 
 ## Skills

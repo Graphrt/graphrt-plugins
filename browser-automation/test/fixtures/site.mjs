@@ -1,0 +1,181 @@
+/**
+ * A local task-dashboard site for the end-to-end tests: no dependencies, nothing leaves the machine.
+ *
+ * It is the stand-in for "a dashboard that needs clicks": a board with repeated rows and a per-row "Selesai" button,
+ * a search box, a status select and a checkbox, slow hydration (rows appear after 300 ms), an A/B variant whose ids,
+ * classes and row order change per load while labels and roles stay, and a set of hostile pages (links to other
+ * hosts, redirects, popups, downloads, dialogs, a CAPTCHA stand-in, 429, a file input, a password form).
+ *
+ * `127.0.0.1` is made "public" in the tests through `allowedTestHosts`; a second listener on `127.0.0.2` is a second
+ * origin that is NOT on the allowlist; a listener on `::1` is the INTERNAL target nothing may reach.
+ */
+import http from "node:http";
+import { randomBytes } from "node:crypto";
+
+const TASKS = [
+  { id: "1042", title: "Laporan Q4", done: false },
+  { id: "1043", title: "Review kontrak", done: false },
+  { id: "1044", title: "Kirim invoice", done: false },
+];
+
+/**
+ * Starts the site on a host.
+ *
+ * @param options - `{host, otherOrigin, internalOrigin}`: where the other origins are, for links and redirects (object)
+ * @returns `{origin, port, state, hits, close()}`; `state` holds what the server saw: `completed`, `searches`, `posts` (Promise<object>)
+ */
+export async function startFixtureSite({ host = "127.0.0.1", otherOrigin = () => "http://127.0.0.2:1", internalOrigin = () => "http://[::1]:1" } = {}) {
+  const state = { completed: [], posts: [], hits: [], upgrades: [], tasks: TASKS.map((task) => ({ ...task })) };
+  const handlers = buildHandlers(state, { otherOrigin, internalOrigin, getSelf: () => info.origin });
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, "http://local");
+    state.hits.push(`${request.method} ${url.pathname}${url.search}`);
+    const handler = handlers[`${request.method} ${url.pathname}`] ?? handlers[url.pathname];
+    if (!handler) return send(response, 404, "text/plain", "not found");
+    return handler(request, response, url);
+  });
+  server.on("upgrade", (request, socket) => {
+    state.upgrades.push(request.url);
+    socket.destroy();
+  });
+  await new Promise((resolve) => server.listen(0, host, resolve));
+  const urlHost = host.includes(":") ? `[${host}]` : host;
+  const info = {
+    port: server.address().port,
+    origin: `http://${urlHost}:${server.address().port}`,
+    state,
+    reset() {
+      state.completed.length = 0;
+      state.posts.length = 0;
+      state.hits.length = 0;
+      state.tasks = TASKS.map((task) => ({ ...task }));
+    },
+    close: () => {
+      server.closeAllConnections?.();
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+  return info;
+}
+
+function send(response, status, type, body, headers = {}) {
+  response.writeHead(status, { "content-type": `${type}; charset=utf-8`, ...headers });
+  response.end(body);
+}
+
+function readBody(request) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+}
+
+function boardPage(state, variant) {
+  const isB = variant === "b";
+  const salt = randomBytes(3).toString("hex");
+  const tasks = isB ? [...state.tasks].sort(() => Math.random() - 0.5) : state.tasks;
+  const rows = tasks
+    .map((task) => `<tr id="${isB ? `r-${salt}-${task.id}` : `task-row-${task.id}`}" class="${isB ? `css-${salt}${task.id}` : "task"}">
+      <td>${task.title}</td><td class="status">${task.done ? "Selesai" : "Terbuka"}</td>
+      <td><button ${isB ? `class="btn-${salt}"` : ""} data-id="${task.id}" onclick="markDone(this)">Selesai</button></td></tr>`)
+    .join("");
+  return `<!doctype html><html lang="id"><head><title>Papan tugas</title></head><body>
+<h1>Papan tugas</h1>
+<label for="search">Cari tugas</label><input id="${isB ? `in-${salt}` : "search"}" name="q" type="search" placeholder="judul" onkeydown="if(event.key==='Enter'){fetch('/search?q='+encodeURIComponent(this.value));}">
+<label for="status">Status</label><select id="status"><option value="all">Semua</option><option value="open">Terbuka</option><option value="done">Selesai</option></select>
+<label><input type="checkbox" id="notify"> Kirim notifikasi</label>
+<div id="slot"></div>
+<p id="note">Siap</p>
+<script>
+  setTimeout(() => {
+    document.getElementById("slot").innerHTML = '<table><tbody>${rows.replace(/\n/g, "").replace(/'/g, "\\'")}</tbody></table>';
+  }, 300);
+  window.markDone = (button) => {
+    fetch("/tasks/" + button.dataset.id + "/done", { method: "POST" }).then(() => {
+      button.closest("tr").querySelector(".status").textContent = "Selesai";
+      document.getElementById("note").textContent = "Selesai " + button.dataset.id;
+    });
+  };
+  document.getElementById("status").addEventListener("change", (event) => fetch("/status?value=" + event.target.value));
+  document.getElementById("notify").addEventListener("change", (event) => fetch("/notify?on=" + event.target.checked));
+</script></body></html>`;
+}
+
+function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
+  return {
+    "/robots.txt": (request, response) => send(response, 200, "text/plain", "User-agent: *\nDisallow: /private\n"),
+    "/private": (request, response) => send(response, 200, "text/html", "<title>private</title><h1>Private</h1>"),
+    "/board": (request, response, url) => send(response, 200, "text/html", boardPage(state, url.searchParams.get("variant"))),
+    "/search": (request, response, url) => {
+      state.posts.push(`search:${url.searchParams.get("q")}`);
+      send(response, 200, "text/plain", "ok");
+    },
+    "/status": (request, response, url) => {
+      state.posts.push(`status:${url.searchParams.get("value")}`);
+      send(response, 200, "text/plain", "ok");
+    },
+    "/notify": (request, response, url) => {
+      state.posts.push(`notify:${url.searchParams.get("on")}`);
+      send(response, 200, "text/plain", "ok");
+    },
+    "POST /tasks/1042/done": (request, response) => markDone(state, response, "1042"),
+    "POST /tasks/1043/done": (request, response) => markDone(state, response, "1043"),
+    "POST /tasks/1044/done": (request, response) => markDone(state, response, "1044"),
+    "/dupes": (request, response) => send(response, 200, "text/html", `<title>Dupes</title><button>Hapus</button><button>Hapus</button><button>Simpan</button>`),
+    "/changing": (request, response) =>
+      send(response, 200, "text/html", `<title>Changing</title><button id="go">Lanjut</button><script>document.getElementById("go").onclick = () => { document.getElementById("go").textContent = "Ubah"; };</script>`),
+    "/form": (request, response) =>
+      send(response, 200, "text/html", `<title>Form</title><form method="post" action="/form-submit"><label>Kode verifikasi <input name="otp" autocomplete="one-time-code"></label>
+<label>Password <input name="pw" type="password"></label><label>Nama <input name="nama" value="Budi"></label><button type="submit">Kirim</button></form>`),
+    "POST /form-submit": async (request, response) => {
+      state.posts.push(`form:${await readBody(request)}`);
+      send(response, 200, "text/html", "<title>Terkirim</title><h1>Terkirim</h1>");
+    },
+    "/links": (request, response) =>
+      send(response, 200, "text/html", `<title>Links</title><a href="${otherOrigin()}/board">Situs lain</a> <a href="javascript:document.title='pwned'">JS link</a>
+<a href="/board" target="_blank">Buka baru</a> <a href="${otherOrigin()}/board" target="_blank">Baru situs lain</a> <a id="redir" href="/redirect-out">Redirect keluar</a>
+<a href="/to-internal">Ke internal</a> <a href="/download">Unduh</a>`),
+    "/redirect-out": (request, response) => {
+      response.writeHead(302, { location: `${otherOrigin()}/board` });
+      response.end();
+    },
+    "/to-internal": (request, response) => {
+      response.writeHead(302, { location: `${internalOrigin()}/secret` });
+      response.end();
+    },
+    "/download": (request, response) => {
+      response.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": "attachment; filename=x.bin" });
+      response.end(Buffer.alloc(2048));
+    },
+    "/dialogs": (request, response) =>
+      send(response, 200, "text/html", `<title>Dialogs</title><button onclick="alert('hai'); document.title='after-alert'">Alert</button>`),
+    "/upload": (request, response) => send(response, 200, "text/html", `<title>Upload</title><label>Berkas <input type="file"></label>`),
+    "/captcha": (request, response) =>
+      send(response, 200, "text/html", `<title>Masuk</title><h1>Welcome</h1><iframe name="recaptcha" title="reCAPTCHA" src="about:blank"></iframe>`),
+    "/limited": (request, response) => send(response, 429, "text/html", "<title>Too many</title>", { "retry-after": "30" }),
+    "/sockets": (request, response) =>
+      send(response, 200, "text/html", `<title>Sockets</title><script>
+        const attempt = (url) => { try { new WebSocket(url); return "constructed"; } catch (error) { return "refused:" + error.name; } };
+        window.results = { insecure: attempt("ws://127.0.0.1:1/x"), foreign: attempt("wss://127.0.0.2:1/x"), webrtc: typeof RTCPeerConnection };
+        document.title = JSON.stringify(window.results);</script>`),
+    "/subresource": (request, response) =>
+      send(response, 200, "text/html", `<title>Sub</title><img id="pic" src="${otherOrigin()}/pixel.png"><script>
+        fetch(${JSON.stringify(`${otherOrigin()}/api`)}).then(() => document.title = "fetched", () => document.title = "blocked");</script>`),
+    "/frames": (request, response) =>
+      send(response, 200, "text/html", `<title>Frames</title><iframe id="same" src="/inner"></iframe><iframe id="foreign" src="${otherOrigin()}/inner"></iframe>`),
+    "/inner": (request, response) => send(response, 200, "text/html", `<title>Inner</title><button>Di dalam</button>`),
+    "/leak": (request, response) =>
+      send(response, 200, "text/html", `<title>Leak</title><input id="t" autocomplete="off" name="secret_token" value="SENTINEL-FIELD-VALUE"><p>cookie sentinel</p>`, {
+        "set-cookie": "session=SENTINEL-COOKIE; HttpOnly; Path=/",
+      }),
+    "/self": (request, response) => send(response, 200, "text/plain", getSelf()),
+  };
+}
+
+function markDone(state, response, id) {
+  const task = state.tasks.find((candidate) => candidate.id === id);
+  if (task) task.done = true;
+  state.completed.push(id);
+  send(response, 200, "text/plain", "done");
+}

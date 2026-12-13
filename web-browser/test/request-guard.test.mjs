@@ -192,3 +192,21 @@ test("a route that was already handled (page closed) does not throw", async () =
   };
   await guard.handleRoute(route);
 });
+
+test("keepPageOnRefusal answers a refused navigation (and a refused redirect hop) with an empty 204 instead of aborting", async () => {
+  const robotsChecker = { isAllowed: async (url) => new URL(url).pathname !== "/private" };
+  const guard = createRequestGuard({
+    hostGuard: createHostGuard({ resolveHostAddresses: createFakeResolver() }),
+    robotsChecker,
+    maxRequests: 100,
+    keepPageOnRefusal: true,
+  });
+  const direct = createFakeRoute(createFakeRequest("https://example.com/private", { navigation: true }));
+  await guard.handleRoute(direct);
+  assert.deepEqual(direct.actions, [["fulfill", { status: 204 }]]);
+  const hopped = createFakeRoute(createFakeRequest("https://example.com/start", { navigation: true }), { "https://example.com/start": { status: 302, location: "https://example.com/private" } });
+  await guard.handleRoute(hopped);
+  assert.deepEqual(hopped.actions, [["fulfill", { status: 204 }]]);
+  assert.equal(guard.report().blocked.length, 2);
+  assert.equal(guard.report().navigationViolation.kind, "robots");
+});

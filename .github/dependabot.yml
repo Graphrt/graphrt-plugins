@@ -18,6 +18,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - /
+      - /browser-automation
       - /document-templates
       - /email
       - /excel-csv
