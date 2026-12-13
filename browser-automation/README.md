@@ -282,6 +282,14 @@ Pausing a paused recording, or resuming one that is not paused, changes nothing.
   (without them a window cannot find the screen); the graphrt process itself must have them, i.e. be started from the desktop session.
 
 ## Installation
+**From the catalog** (graphrt Desktop or `graphrt plugin install browser-automation`): the plugin is experimental, so it is offered in the
+marketplace **beta channel** only (switch it on in Desktop's plugin page, or pass `--channel beta`). The catalog entry says `needs_browser`,
+so Desktop downloads Chromium for the bundled Playwright after it installs the plugin (`node node_modules/playwright/cli.js install chromium`
+inside the plugin folder, into Playwright's default cache under `HOME`; about 150 MB, needs network access once). If that download fails the
+first operation fails with `setup_required` and the command to run by hand. Before you use it, read the terms of every site you allowlist:
+the catalog marks this plugin **ToS risk: medium** (see the warning at the top of this file and [docs/tos-audit.md](../docs/tos-audit.md)).
+
+**From a source checkout:**
 ```bash
 cd browser-automation
 npm install
@@ -472,7 +480,7 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.4, not released yet.
+Manifest version 0.1.0-experimental.5, not released yet.
 
 #### Added
 - Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests (run locally; their CI job is a separate pull request).

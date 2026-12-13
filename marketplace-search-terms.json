@@ -184,6 +184,23 @@
     "tambahkan pelanggan baru ke daftar Brevo"
    ]
   },
+  "browser-automation": {
+   "id": [
+    "otomasi browser",
+    "klik dan isi form di situs",
+    "login tersimpan",
+    "rekam klik jadi workflow"
+   ],
+   "en": [
+    "browser automation",
+    "click and type on a website",
+    "saved login",
+    "record clicks as a workflow"
+   ],
+   "examples": [
+    "buka dashboard situs yang saya izinkan lalu ambil angka laporan"
+   ]
+  },
   "business-templates": {
    "id": [
     "template laporan",

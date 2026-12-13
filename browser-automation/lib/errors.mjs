@@ -97,7 +97,7 @@ export function cancelled() {
  */
 export function setupRequired() {
   return new PluginError(
-    "Playwright or its Chromium is not installed. Run `npm install && npx playwright install chromium` in the browser-automation plugin directory.",
+    "Playwright or its Chromium is not installed. Installing the plugin from the graphrt catalog downloads Chromium for you (about 150 MB), so that download probably failed or was skipped: run `npx playwright install chromium` in the browser-automation plugin directory (from a source checkout run `npm install` first), then try again.",
     { kind: "setup_required" },
   );
 }
