@@ -14,6 +14,7 @@ import { invalidInput } from "./errors.mjs";
 import { isGa4CollectPath, parseGa4Collect } from "./ga4-parser.mjs";
 import { describeUrl, stripQuery } from "./network-masking.mjs";
 import { withoutHostRawKeys } from "./target.mjs";
+import { matchesWildcard } from "./wildcard.mjs";
 
 export const MAX_BUFFERED_ENTRIES = 500;
 export const MAX_CAPTURE_HOSTS = 10;
@@ -21,6 +22,11 @@ const MAX_REASON_CHARS = 200;
 const MAX_REFUSED_HOSTS = 100;
 const GUARD_REFUSAL = "refused by the plugin (request cap, public-host rule or robots.txt)";
 const MAX_EVENTS_PER_READ = 500;
+export const MAX_WAIT_COUNT = 100;
+const MAX_PATH_PATTERN_CHARS = 200;
+const MAX_EVENT_NAME_CHARS = 100;
+const REQUEST_CONDITION_KEYS = ["host", "path", "event_name", "count", "cursor", "outcome"];
+const OUTCOMES = ["completed", "failed", "blocked"];
 
 /**
  * Validates the `capture_network` argument of `open`.
@@ -56,6 +62,38 @@ export function parseHostFilter(rawHost, capture) {
   const covered = filter.exact.every((host) => isHostAllowed(capture.allowlist, host)) && filter.wildcardSuffixes.every((suffix) => capture.allowlist.wildcardSuffixes.some((own) => suffix === own || suffix.endsWith(`.${own}`)));
   if (!covered) throw invalidInput(`\`host\` ${JSON.stringify(hosts[0])} is outside the hosts this session records (${capture.hosts.join(", ")}); \`open\` decides what is recorded`);
   return filter;
+}
+
+/**
+ * Validates the `request` condition of `wait_for`: which captured requests to wait for, and how many.
+ *
+ * @param raw - `{host?, path?, event_name?, count?, cursor?, outcome?}`; an empty object waits for any one request (unknown)
+ * @param capture - From parseCaptureNetwork (object)
+ * @returns `{hostFilter, pathMatches, eventName, count, cursor, outcome}` (object)
+ * @throws PluginError kind `invalid_input` - Not an object, an unknown key, or a value out of range (`host` must lie inside the hosts `open` records)
+ */
+export function parseRequestCondition(raw, capture) {
+  const options = withoutHostRawKeys(raw);
+  if (typeof options !== "object" || options === null || Array.isArray(options)) throw invalidInput("`request` must be an object such as {\"path\": \"/g/collect*\", \"event_name\": \"page_view\", \"count\": 1}");
+  for (const key of Object.keys(options)) if (!REQUEST_CONDITION_KEYS.includes(key)) throw invalidInput(`\`request.${key}\` is not a known key; the keys are ${REQUEST_CONDITION_KEYS.join(", ")}`);
+  const count = options.count === undefined || options.count === "" ? 1 : Number(options.count);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_WAIT_COUNT) throw invalidInput(`\`request.count\` must be a whole number from 1 to ${MAX_WAIT_COUNT}`);
+  const cursor = options.cursor === undefined || options.cursor === "" ? "0" : String(options.cursor);
+  if (!/^\d{1,12}$/.test(cursor)) throw invalidInput("`request.cursor` must be the `cursor` of an earlier `network_log` or `wait_for` result (digits)");
+  const path = options.path === undefined || options.path === "" ? null : String(options.path);
+  if (path !== null && path.length > MAX_PATH_PATTERN_CHARS) throw invalidInput(`\`request.path\` must be at most ${MAX_PATH_PATTERN_CHARS} characters`);
+  const eventName = options.event_name === undefined || options.event_name === "" ? null : String(options.event_name);
+  if (eventName !== null && eventName.length > MAX_EVENT_NAME_CHARS) throw invalidInput(`\`request.event_name\` must be at most ${MAX_EVENT_NAME_CHARS} characters`);
+  const outcome = options.outcome === undefined || options.outcome === "" ? null : String(options.outcome);
+  if (outcome !== null && !OUTCOMES.includes(outcome)) throw invalidInput(`\`request.outcome\` must be one of ${OUTCOMES.join(", ")}`);
+  return {
+    hostFilter: parseHostFilter(options.host, capture),
+    pathMatches: path === null ? null : (value) => matchesWildcard(path, value, { remainingSteps: 100000, exhausted: false }),
+    eventName,
+    count,
+    cursor: Number(cursor),
+    outcome,
+  };
 }
 
 function normalizeHostList(value, label) {
@@ -153,19 +191,35 @@ export function createNetworkRecorder({ capture, maxEntries = MAX_BUFFERED_ENTRI
     },
     inFlight: () => inFlight.size,
     /**
+     * Counts what finished after `after` and matches: requests, or only the Google Analytics 4 events called `eventName`
+     * (one request can carry several). Never keeps or returns an entry; `wait_for` polls it and moves `after` to `last`.
+     *
+     * @param query - `{after, hostFilter, pathMatches, eventName, outcome}` (object)
+     * @returns `{count, last}`: matches found, and the position now (object)
+     */
+    scan({ after = 0, hostFilter = null, pathMatches = null, eventName = null, outcome = null }) {
+      let count = 0;
+      for (const entry of buffer) {
+        if (entry.seq <= after || !matchesFilters(entry, { hostFilter, pathMatches }) || (outcome !== null && entry.outcome !== outcome)) continue;
+        count += eventName === null ? 1 : (entry.ga4?.events ?? []).filter((event) => event.name === eventName).length;
+      }
+      return { count, last: lastSeq };
+    },
+    /**
      * Reads the buffer, oldest first.
      *
      * @param query - `{cursor, since, hostFilter, pathMatches, max}` (object)
-     * @returns `{entries, events, events_truncated, matched, truncated, lost, nextCursor, cursor}`; `lost` counts entries that left the buffer after `cursor` (object)
+     * @returns `{entries, events, event_counts, events_truncated, matched, truncated, lost, nextCursor, cursor}`; `lost` counts entries that left the buffer after `cursor` (object)
      */
     read({ cursor = 0, since = null, hostFilter = null, pathMatches = null, max }) {
       const oldest = buffer.length > 0 ? buffer[0].seq : lastSeq + 1;
       const lost = Math.max(0, oldest - 1 - cursor);
-      const matching = buffer.filter((entry) => entry.seq > cursor && (since === null || entry.started >= since) && (hostFilter === null || isHostAllowed(hostFilter, entry.host)) && (pathMatches === null || pathMatches(entry.path)));
+      const matching = buffer.filter((entry) => entry.seq > cursor && (since === null || entry.started >= since) && matchesFilters(entry, { hostFilter, pathMatches }));
       const shown = matching.slice(0, max);
       const truncated = matching.length > shown.length;
       const events = flattenEvents(shown);
       return {
+        event_counts: countEventNames(events),
         entries: shown.map(publicEntry),
         events: events.slice(0, MAX_EVENTS_PER_READ),
         events_truncated: events.length > MAX_EVENTS_PER_READ,
@@ -177,6 +231,17 @@ export function createNetworkRecorder({ capture, maxEntries = MAX_BUFFERED_ENTRI
       };
     },
   };
+}
+
+function matchesFilters(entry, { hostFilter, pathMatches }) {
+  return (hostFilter === null || isHostAllowed(hostFilter, entry.host)) && (pathMatches === null || pathMatches(entry.path));
+}
+
+// How many times each event name occurs, so a doubled `page_view` shows up (the name list repeats nothing).
+function countEventNames(events) {
+  const counts = new Map();
+  for (const event of events) counts.set(event.name, (counts.get(event.name) ?? 0) + 1);
+  return Object.fromEntries(counts);
 }
 
 function publicEntry(entry) {

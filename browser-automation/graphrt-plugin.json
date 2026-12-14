@@ -1,6 +1,6 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.7",
+  "version": "0.1.0-experimental.8",
   "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Check which analytics events a page really sent (a read-only, masked request summary). Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -780,7 +780,7 @@
     {
       "kind": "browser-automation.wait_for",
       "title": "Wait for condition",
-      "description": "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"*/dashboard*\"), or `network_idle`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
+      "description": "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"**/dashboard*\": in a URL glob `*` stops at `/` and `**` does not), `network_idle` (it returns at once after a client-side route change, because nothing was loaded), or a captured `request`: `{host?, path?, event_name?, count?, cursor?, outcome?}` waits until `count` (default 1) requests that finished after `cursor` (from `network_log` or an earlier `wait_for`; default: from the start) match, or `count` Google Analytics 4 events called `event_name` (e.g. \"page_view\"); it needs `open` with `capture_network`, `path` is a glob where `*` matches any run (e.g. \"/g/collect*\"), and it returns `request_matches` and a new `cursor`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
       "category": "integration",
       "config_schema": {
         "type": "object",
@@ -811,12 +811,44 @@
           },
           "url": {
             "type": "string",
-            "description": "Glob the page URL must match, e.g. \"*/dashboard*\""
+            "description": "Glob the whole page URL must match, e.g. \"**/dashboard*\" (`*` stops at `/`, `**` does not)"
           },
           "network_idle": {
             "type": "boolean",
             "default": false,
             "description": "Wait until there has been no network activity for 500 ms (bounded by the timeout)"
+          },
+          "request": {
+            "type": "object",
+            "description": "Wait for requests the session recorded (`open` with `capture_network`): {host, path, event_name, count, cursor, outcome}. `host` is an exact name or *.example.com inside the recorded hosts; `path` a glob where * matches any run (e.g. \"/g/collect*\"); `event_name` counts only Google Analytics 4 events of that name; `count` is how many to wait for (1 to 100, default 1); `cursor` skips what finished before it (take it from `network_log`); `outcome` is completed, failed or blocked (default: any)",
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "event_name": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 1
+              },
+              "cursor": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "failed",
+                  "blocked"
+                ]
+              }
+            }
           },
           "fallbacks": {
             "type": "array",
@@ -1351,7 +1383,7 @@
     },
     {
       "name": "wait_for",
-      "description": "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"*/dashboard*\"), or `network_idle`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
+      "description": "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"**/dashboard*\": in a URL glob `*` stops at `/` and `**` does not), `network_idle` (it returns at once after a client-side route change, because nothing was loaded), or a captured `request`: `{host?, path?, event_name?, count?, cursor?, outcome?}` waits until `count` (default 1) requests that finished after `cursor` (from `network_log` or an earlier `wait_for`; default: from the start) match, or `count` Google Analytics 4 events called `event_name` (e.g. \"page_view\"); it needs `open` with `capture_network`, `path` is a glob where `*` matches any run (e.g. \"/g/collect*\"), and it returns `request_matches` and a new `cursor`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1381,12 +1413,44 @@
           },
           "url": {
             "type": "string",
-            "description": "Glob the page URL must match, e.g. \"*/dashboard*\""
+            "description": "Glob the whole page URL must match, e.g. \"**/dashboard*\" (`*` stops at `/`, `**` does not)"
           },
           "network_idle": {
             "type": "boolean",
             "default": false,
             "description": "Wait until there has been no network activity for 500 ms (bounded by the timeout)"
+          },
+          "request": {
+            "type": "object",
+            "description": "Wait for requests the session recorded (`open` with `capture_network`): {host, path, event_name, count, cursor, outcome}. `host` is an exact name or *.example.com inside the recorded hosts; `path` a glob where * matches any run (e.g. \"/g/collect*\"); `event_name` counts only Google Analytics 4 events of that name; `count` is how many to wait for (1 to 100, default 1); `cursor` skips what finished before it (take it from `network_log`); `outcome` is completed, failed or blocked (default: any)",
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "event_name": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 1
+              },
+              "cursor": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "failed",
+                  "blocked"
+                ]
+              }
+            }
           },
           "fallbacks": {
             "type": "array",

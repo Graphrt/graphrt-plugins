@@ -135,11 +135,32 @@ function shopPage(analyticsOrigin) {
 </script></body></html>`;
 }
 
+// A single-page app that reports to the stand-in analytics endpoint: one page_view on load; a click on "Tentang" changes the
+// route on the client (history.pushState, nothing is loaded, so network_idle returns at once) and the tag sends the new
+// page_view TWICE, 700 ms later, in two separate requests (the doubled event a QA run has to see).
+function spaAnalyticsPage(analyticsOrigin) {
+  return `<!doctype html><html lang="id"><head><title>SPA analytics</title></head><body>
+<h1>Beranda</h1>
+<a href="/spa-analytics/tentang" id="tentang">Tentang</a>
+<script>
+  const GA = ${JSON.stringify(analyticsOrigin)} + "/g/collect";
+  const send = (name) => navigator.sendBeacon(GA + "?v=2&tid=G-SPA123&dl=" + encodeURIComponent(location.href) + "&en=" + name + "&ep.page_title=" + document.title, "");
+  send("page_view");
+  document.getElementById("tentang").addEventListener("click", (event) => {
+    event.preventDefault();
+    history.pushState({}, "", "/spa-analytics/tentang");
+    document.querySelector("h1").textContent = "Tentang";
+    setTimeout(() => { send("page_view"); send("page_view"); }, 700);
+  });
+</script></body></html>`;
+}
+
 function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
   return {
     // A shop page that reports to a Google Analytics look-alike on the OTHER origin: a page_view when it loads (a beacon) and a
     // purchase batch (two events, one per line) when the button is pressed. Nothing here talks to Google.
     "/shop": (request, response) => send(response, 200, "text/html", shopPage(otherOrigin())),
+    "/spa-analytics": (request, response) => send(response, 200, "text/html", spaAnalyticsPage(otherOrigin())),
     "/g/collect": async (request, response, url) => {
       state.collects.push({ method: request.method, search: url.search, body: await readBody(request) });
       response.writeHead(204, { "access-control-allow-origin": "*" });

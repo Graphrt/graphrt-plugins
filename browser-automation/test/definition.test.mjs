@@ -36,6 +36,15 @@ describe("manifest", () => {
     assert.equal(manifest.min_graphrt_version, "0.7.0");
   });
 
+  test("wait_for documents a URL glob that can match (`**/`: in a URL glob `*` stops at `/`) and offers `request`", () => {
+    const waitFor = manifest.nodes.find((node) => node.kind === "browser-automation.wait_for");
+    const descriptions = [waitFor.description, JSON.stringify(waitFor)].join("\n");
+    assert.ok(descriptions.includes("**/dashboard*"));
+    assert.equal(descriptions.includes('"*/dashboard'), false, "a glob starting with a single * never matches a full URL");
+    assert.equal(descriptions.includes('\\"*/dashboard'), false);
+    assert.match(descriptions, /request/);
+  });
+
   test("declares the environment it reads and needs the network but no secrets of its own", () => {
     assert.equal(manifest.permissions.network, true);
     for (const name of ["BROWSER_AUTOMATION_ALLOWED_DOMAINS", "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT", "BROWSER_AUTOMATION_MAX_ACTIONS", "BROWSER_AUTOMATION_SCREENSHOT_DIR", "BROWSER_AUTOMATION_RESPECT_ROBOTS", "BROWSER_AUTOMATION_STATE_DIR", "BROWSER_AUTOMATION_SESSION_KEY", "BROWSER_AUTOMATION_TOOL_PROFILES", "BROWSER_AUTOMATION_RECORDINGS_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"]) {

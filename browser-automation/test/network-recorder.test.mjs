@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, test } from "node:test";
-import { MAX_CAPTURE_HOSTS, createNetworkRecorder, parseCaptureNetwork, parseHostFilter } from "../lib/network-recorder.mjs";
+import { MAX_CAPTURE_HOSTS, MAX_WAIT_COUNT, createNetworkRecorder, parseCaptureNetwork, parseHostFilter, parseRequestCondition } from "../lib/network-recorder.mjs";
 import { matchesWildcard } from "../lib/wildcard.mjs";
 
 const GA_HOSTS = ["*.google-analytics.com", "*.googletagmanager.com", "metrics.shop.example"];
@@ -176,5 +176,103 @@ describe("network recorder", () => {
     const { recorder, context } = setup({ maxEntries: 3 });
     for (let index = 0; index < 10; index += 1) context.emit("request", fakeRequest(`https://www.googletagmanager.com/p${index}`));
     assert.equal(recorder.inFlight(), 3);
+  });
+});
+
+describe("event_counts", () => {
+  test("counts every event by name, so a doubled page_view shows while event_names still lists it once", () => {
+    const { recorder, complete } = setup();
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=page_view"));
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=page_view"));
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1", { method: "POST", postData: "en=scroll\nen=page_view" }));
+    complete(fakeRequest("https://www.google-analytics.com/other"));
+    const read = recorder.read({ max: 10 });
+    assert.deepEqual(read.event_counts, { page_view: 3, scroll: 1 });
+    assert.deepEqual(read.events.map((event) => event.name), ["page_view", "page_view", "scroll", "page_view"]);
+  });
+
+  test("follows the cursor and the filters, is empty without events, and is safe with an event named __proto__", () => {
+    const { recorder, complete } = setup();
+    assert.deepEqual(recorder.read({ max: 10 }).event_counts, {});
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=page_view"));
+    const { cursor } = recorder.read({ max: 10 });
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=__proto__"));
+    const after = recorder.read({ cursor: Number(cursor), max: 10 });
+    assert.equal(Object.keys(after.event_counts).length, 1);
+    assert.equal(Object.getOwnPropertyDescriptor(after.event_counts, "__proto__").value, 1);
+    assert.equal(Object.getPrototypeOf(after.event_counts), Object.prototype);
+  });
+
+  test("counts all events of the read, not only the first 500 that are returned", () => {
+    const { recorder, complete } = setup({ maxEntries: 600 });
+    for (let index = 0; index < 520; index += 1) complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=page_view"));
+    const read = recorder.read({ max: 600 });
+    assert.equal(read.events.length, 500);
+    assert.equal(read.events_truncated, true);
+    assert.equal(read.event_counts.page_view, 520);
+  });
+});
+
+describe("request condition of wait_for", () => {
+  const capture = parseCaptureNetwork({ hosts: GA_HOSTS });
+
+  test("defaults: any request, count 1, from the start of the buffer", () => {
+    const condition = parseRequestCondition({}, capture);
+    assert.deepEqual({ ...condition, hostFilter: null, pathMatches: null }, { hostFilter: null, pathMatches: null, eventName: null, count: 1, cursor: 0, outcome: null });
+  });
+
+  test("takes strings from workflow templates and drops the *_raw keys a template leaves behind", () => {
+    const condition = parseRequestCondition({ count: "2", cursor: "17", event_name: "page_view", path: "/g/collect*", host: "*.google-analytics.com", outcome: "completed", count_raw: "{{x}}" }, capture);
+    assert.equal(condition.count, 2);
+    assert.equal(condition.cursor, 17);
+    assert.equal(condition.eventName, "page_view");
+    assert.equal(condition.pathMatches("/g/collect"), true);
+    assert.equal(condition.pathMatches("/x/g/collect"), false);
+    assert.ok(condition.hostFilter);
+  });
+
+  test("refuses what is malformed, unknown, out of range, or outside the recorded hosts", () => {
+    const bad = ["yes", [], null, { nope: 1 }, { count: 0 }, { count: MAX_WAIT_COUNT + 1 }, { count: 1.5 }, { count: "x" }, { cursor: "-1" }, { cursor: "abc" }, { outcome: "ok" }, { path: "a".repeat(201) }, { event_name: "a".repeat(101) }, { host: "evil.example" }, { host: "*.example" }];
+    for (const value of bad) assert.throws(() => parseRequestCondition(value, capture), (error) => error.kind === "invalid_input", JSON.stringify(value));
+  });
+});
+
+describe("recorder scan (what wait_for counts)", () => {
+  const capture = parseCaptureNetwork({ hosts: GA_HOSTS });
+  const collect = (name) => `https://www.google-analytics.com/g/collect?v=2&tid=G-1&en=${name}`;
+
+  test("counts requests after a position, filters by host, path and outcome, and hands back the new position", () => {
+    const { recorder, context, complete } = setup();
+    complete(fakeRequest(collect("page_view")));
+    complete(fakeRequest("https://www.googletagmanager.com/gtag/js?id=G-1"));
+    const failed = { ...fakeRequest(collect("scroll")), failure: () => ({ errorText: "net::ERR_ABORTED" }) };
+    context.emit("request", failed);
+    context.emit("requestfailed", failed);
+    assert.deepEqual(recorder.scan({}), { count: 3, last: 3 });
+    assert.deepEqual(recorder.scan({ after: 1 }), { count: 2, last: 3 });
+    assert.equal(recorder.scan({ pathMatches: parseRequestCondition({ path: "/g/collect*" }, capture).pathMatches }).count, 2);
+    assert.equal(recorder.scan({ hostFilter: parseRequestCondition({ host: "www.googletagmanager.com" }, capture).hostFilter }).count, 1);
+    assert.equal(recorder.scan({ outcome: "failed" }).count, 1);
+    assert.equal(recorder.scan({ outcome: "blocked" }).count, 0);
+    assert.deepEqual(recorder.scan({ after: 3 }), { count: 0, last: 3 });
+  });
+
+  test("with an event name it counts events, not requests: a batch of two page_view counts twice, other events and plain requests not at all", () => {
+    const { recorder, complete } = setup();
+    complete(fakeRequest("https://www.google-analytics.com/g/collect?v=2&tid=G-1", { method: "POST", postData: "en=page_view\nen=page_view\nen=scroll" }));
+    complete(fakeRequest(collect("scroll")));
+    complete(fakeRequest("https://www.googletagmanager.com/gtag/js?id=G-1"));
+    assert.equal(recorder.scan({ eventName: "page_view" }).count, 2);
+    assert.equal(recorder.scan({ eventName: "scroll" }).count, 2);
+    assert.equal(recorder.scan({ eventName: "purchase" }).count, 0);
+  });
+
+  test("a request still running is not counted until it finishes", () => {
+    const { recorder, context } = setup();
+    const slow = fakeRequest(collect("page_view"));
+    context.emit("request", slow);
+    assert.equal(recorder.scan({}).count, 0);
+    context.emit("requestfinished", slow);
+    assert.equal(recorder.scan({}).count, 1);
   });
 });

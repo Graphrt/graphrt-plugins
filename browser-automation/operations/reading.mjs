@@ -1,7 +1,8 @@
 /**
  * wait_for, extract, screenshot: operations that look at the page without changing it.
  */
-import { invalidInput, permissionDenied } from "../lib/errors.mjs";
+import { invalidInput, permissionDenied, timeoutError } from "../lib/errors.mjs";
+import { MAX_WAIT_COUNT, parseRequestCondition } from "../lib/network-recorder.mjs";
 import { LIMITS, SENSITIVE_PATTERN_SOURCE, readFieldInPage } from "../lib/page-scripts.mjs";
 import { locatorFor, normalizeTarget, withoutHostRawKeys } from "../lib/target.mjs";
 import { describeSessionPage, FALLBACKS_PROPERTY, FRAME_PROPERTY, performRead, requireSingle, resolveRoot, resolveSingleElement, runOnSession, SESSION_PROPERTY, TARGET_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
@@ -18,7 +19,7 @@ const waitForOperation = {
   name: "wait_for",
   title: "Wait for condition",
   description:
-    "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"*/dashboard*\"), or `network_idle`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
+    "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"**/dashboard*\": in a URL glob `*` stops at `/` and `**` does not), `network_idle` (it returns at once after a client-side route change, because nothing was loaded), or a captured `request`: `{host?, path?, event_name?, count?, cursor?, outcome?}` waits until `count` (default 1) requests that finished after `cursor` (from `network_log` or an earlier `wait_for`; default: from the start) match, or `count` Google Analytics 4 events called `event_name` (e.g. \"page_view\"); it needs `open` with `capture_network`, `path` is a glob where `*` matches any run (e.g. \"/g/collect*\"), and it returns `request_matches` and a new `cursor`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
   parameters: {
     type: "object",
     properties: {
@@ -26,8 +27,20 @@ const waitForOperation = {
       target: TARGET_PROPERTY,
       state: { type: "string", enum: WAIT_STATES, default: "visible", description: "State to wait for when `target` is given" },
       text: { type: "string", description: "Text that must appear on the page" },
-      url: { type: "string", description: "Glob the page URL must match, e.g. \"*/dashboard*\"" },
+      url: { type: "string", description: "Glob the whole page URL must match, e.g. \"**/dashboard*\" (`*` stops at `/`, `**` does not)" },
       network_idle: { type: "boolean", default: false, description: "Wait until there has been no network activity for 500 ms (bounded by the timeout)" },
+      request: {
+        type: "object",
+        description: `Wait for requests the session recorded (\`open\` with \`capture_network\`): {host, path, event_name, count, cursor, outcome}. \`host\` is an exact name or *.example.com inside the recorded hosts; \`path\` a glob where * matches any run (e.g. "/g/collect*"); \`event_name\` counts only Google Analytics 4 events of that name; \`count\` is how many to wait for (1 to ${MAX_WAIT_COUNT}, default 1); \`cursor\` skips what finished before it (take it from \`network_log\`); \`outcome\` is completed, failed or blocked (default: any)`,
+        properties: {
+          host: { type: "string" },
+          path: { type: "string" },
+          event_name: { type: "string" },
+          count: { type: "integer", minimum: 1, maximum: MAX_WAIT_COUNT, default: 1 },
+          cursor: { type: "string" },
+          outcome: { type: "string", enum: ["completed", "failed", "blocked"] },
+        },
+      },
       fallbacks: FALLBACKS_PROPERTY,
       frame: FRAME_PROPERTY,
       timeout_seconds: TIMEOUT_PROPERTY,
@@ -36,12 +49,12 @@ const waitForOperation = {
   },
   run: (context) => {
     const { args } = context;
-    const given = [args.target !== undefined && "target", args.text !== undefined && "text", args.url !== undefined && "url", args.network_idle === true && "network_idle"].filter(Boolean);
-    if (given.length !== 1) throw invalidInput(`Give exactly one of target, text, url or network_idle (got ${given.length === 0 ? "none" : given.join(" and ")})`);
+    const given = [args.target !== undefined && "target", args.text !== undefined && "text", args.url !== undefined && "url", args.network_idle === true && "network_idle", args.request !== undefined && "request"].filter(Boolean);
+    if (given.length !== 1) throw invalidInput(`Give exactly one of target, text, url, network_idle or request (got ${given.length === 0 ? "none" : given.join(" and ")})`);
     const timeoutMs = args.timeout_seconds * 1000;
     return runOnSession({ ...context, name: "wait_for" }, async (session) => {
       const outcome = await performRead("Waiting", timeoutMs, () => waitForCondition(session, args, timeoutMs));
-      return { ...(await describeSessionPage(session)), ...(outcome?.usedFallback === undefined ? {} : { used_fallback: outcome.usedFallback }) };
+      return { ...(await describeSessionPage(session)), ...(outcome?.usedFallback === undefined ? {} : { used_fallback: outcome.usedFallback }), ...(outcome?.requestMatches === undefined ? {} : { request_matches: outcome.requestMatches, cursor: outcome.cursor }) };
     }, { target: given[0] });
   },
 };
@@ -57,6 +70,7 @@ async function waitForCondition(session, args, timeoutMs) {
     return page.waitForURL(args.url, { timeout: timeoutMs, waitUntil: "commit" });
   }
   if (args.network_idle) return page.waitForLoadState("networkidle", { timeout: timeoutMs });
+  if (args.request !== undefined) return waitForRequest(session, args.request, timeoutMs);
   const hasFallbacks = Array.isArray(args.fallbacks) && args.fallbacks.length > 0;
   if (args.target.ref !== undefined || (hasFallbacks && args.state !== "hidden" && args.state !== "detached")) {
     const { locator, usedFallback } = await resolveSingleElement(session, { ...args, timeout_seconds: args.timeout_seconds });
@@ -68,6 +82,24 @@ async function waitForCondition(session, args, timeoutMs) {
   const scope = target.within ? await requireSingle(locatorFor(root, target.within), null, timeoutMs, "`target.within`") : root;
   const locator = locatorFor(scope, target);
   return waitOnLocator(target.nth === null ? locator : locator.nth(target.nth), args.state, timeoutMs);
+}
+
+// Polls the session's network recorder (finished requests only, like `network_log`), counting from a moving position so a
+// request that leaves the buffer while we wait is still counted once.
+async function waitForRequest(session, rawCondition, timeoutMs) {
+  if (!session.network) throw invalidInput("This session records no network. Open it with `capture_network`, e.g. {\"hosts\": [\"*.google-analytics.com\"]}: `wait_for` with `request` needs it");
+  const condition = parseRequestCondition(rawCondition, { hosts: session.network.hosts, allowlist: session.network.allowlist });
+  const deadline = Date.now() + timeoutMs;
+  let after = condition.cursor;
+  let matched = 0;
+  for (;;) {
+    const found = session.network.scan({ ...condition, after });
+    matched += found.count;
+    after = found.last;
+    if (matched >= condition.count) return { requestMatches: matched, cursor: String(after) };
+    if (Date.now() >= deadline) throw timeoutError(`Waiting did not finish within ${Math.round(timeoutMs / 1000)} s: ${matched} of ${condition.count} matching ${condition.eventName === null ? "request(s)" : `\`${condition.eventName}\` event(s)`} seen`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
 }
 
 async function waitOnLocator(locator, state, timeoutMs) {
