@@ -23,7 +23,8 @@
       "EXCEL_CSV_MAX_CELLS",
       "EXCEL_CSV_MAX_RESULT_BYTES",
       "EXCEL_CSV_MAX_MEMORY_MB",
-      "EXCEL_CSV_TIMEOUT_MS"
+      "EXCEL_CSV_TIMEOUT_MS",
+      "EXCEL_CSV_MAX_PARALLEL_PARSES"
     ]
   },
   "limits": {

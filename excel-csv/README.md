@@ -48,6 +48,7 @@ graphrt plugin install ./excel-csv
 | `EXCEL_CSV_MAX_RESULT_BYTES` | 50 MiB | Most (estimated) bytes of cell values read in one call |
 | `EXCEL_CSV_MAX_MEMORY_MB` | `1024` | Memory budget of the parsing worker: heap cap and resident-memory (RSS) watchdog. A workflow node may set `max_memory_mb` on `read` for one large workbook |
 | `EXCEL_CSV_TIMEOUT_MS` | `60000` | Per parse (1000 to 100000); the worker is killed when it passes |
+| `EXCEL_CSV_MAX_PARALLEL_PARSES` | `1` | Parses that run at once (1 to 8); the others wait their turn. A workbook needs about 90 times its file size in memory (a 3 MB workbook, 280 MB), so a workflow that reads several sheets in parallel must not add them up on a shared machine |
 
 The plugin is local only: it asks graphrt for no network access and no secrets, and nodes have no `access_token`.
 
@@ -159,6 +160,9 @@ set, and older releases refuse the manifest field.
 All notable changes to this plugin. Versions match the `excel-csv-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
 ### [1.0.1] - Unreleased
+
+#### Fixed
+- Parses run one at a time (`EXCEL_CSV_MAX_PARALLEL_PARSES`, default 1), the others wait. Three `read` steps of one workflow on a 3 MB workbook took 3 x 280 MB at once and, on a shared Studio, went past what the host allows its user, which stopped the whole Studio and failed the run.
 
 #### Security
 - `unzipper` is pinned to 0.12.5 (npm override on exceljs's dependency): 0.12.3 and older have a Zip Slip advisory (GHSA-2756-j7rr-9464, high). The plugin only reads workbooks in memory and never extracts archives to disk, so it was not reachable, but the dependency is now clean for `npm audit`.
