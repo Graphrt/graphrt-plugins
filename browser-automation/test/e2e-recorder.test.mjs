@@ -483,6 +483,48 @@ describe("browser-automation recorder (real Chromium)", { skip }, () => {
       assert.equal(data.warnings.some((warning) => warning.includes("back or forward")), false);
     });
 
+    test("record_stop with wait_seconds waits for the person to close the window, then returns the workflow at once", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await clickLike(page.getByLabel("Kirim notifikasi"));
+      const startedAt = Date.now();
+      const stopping = local.runNode("record_stop", { recording, wait_seconds: 30 });
+      await sleep(700);
+      await page.close();
+      const { data } = await stopping;
+      assert.ok(Date.now() - startedAt < 15000, "it did not wait out the 30 seconds");
+      assert.match(data.stop_reason, /window was closed/);
+      assert.equal(data.step_count, 2, "the open and the choice");
+      assert.ok(parse(data.workflow).graph.nodes.some((node) => node.type === "browser-automation.select"));
+    });
+
+    test("record_stop with wait_seconds ends a window that stays open when the time is up", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      await clickLike(page.getByLabel("Kirim notifikasi"));
+      const startedAt = Date.now();
+      const { data } = await local.runNode("record_stop", { recording, wait_seconds: 1 });
+      assert.ok(Date.now() - startedAt >= 900, "it waited for the window");
+      assert.equal(data.stop_reason, "stopped by record_stop");
+      assert.equal(data.step_count, 2);
+    });
+
+    test("record_status with wait_seconds returns as soon as the recording has ended, and does not end it by itself", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local);
+      await page.getByText("Review kontrak").waitFor();
+      const open = await local.runNode("record_status", { recording, wait_seconds: 1 });
+      assert.equal(open.data.state, "recording", "the wait is not a stop");
+      const waiting = local.runNode("record_status", { recording, wait_seconds: 30 });
+      await sleep(500);
+      await page.close();
+      assert.equal((await waiting).data.state, "stopped");
+      const { data } = await local.runNode("record_stop", { recording });
+      assert.match(data.stop_reason, /window was closed/);
+    });
+
     test("closing the window ends the recording; record_stop still returns what was recorded, once", async () => {
       const local = await plugin();
       const { recording, page } = await startRecording(local);

@@ -73,8 +73,28 @@ export function createRecorder(dependencies) {
       await closeRecordingWindow(recording);
       finished.set(recording.id, recording);
       if (finished.size > MAX_FINISHED) finished.delete(finished.keys().next().value);
+      // Only now can a waiting `status` or `stop` find the recording and collect it.
+      recording.markEnded();
     })();
     return recording.finishPromise;
+  };
+
+  // Waits until the recording ends by itself (window closed, a limit) or `waitMs` has passed; it never ends the recording.
+  const waitForEnd = async (recording, waitMs, signal) => {
+    if (waitMs <= 0 || recording.state === "stopped") return;
+    let timer;
+    let onAbort;
+    const timedOut = new Promise((resolve) => {
+      timer = timers.setTimeout(resolve, waitMs);
+      onAbort = resolve;
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      await Promise.race([recording.ended, timedOut]);
+    } finally {
+      timers.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    }
   };
 
   const record = (recording, operation, details = {}) =>
@@ -369,10 +389,12 @@ export function createRecorder(dependencies) {
      * The steps recorded so far. Values of sensitive fields are never known; others show their length and first three characters.
      *
      * @param id - Recording id (string)
+     * @param options - `{waitMs, signal}`: wait up to `waitMs` for the recording to end by itself before answering (object, optional)
      * @returns `{recording, state, steps, ...}` (Promise<object>)
      */
-    async status(id) {
+    async status(id, { waitMs = 0, signal } = {}) {
       const recording = find(id);
+      await waitForEnd(recording, waitMs, signal);
       await recording.queue;
       if (recording.state !== "stopped") drainViolations(recording);
       const built = buildResult(recording);
@@ -440,13 +462,14 @@ export function createRecorder(dependencies) {
      * Ends the recording and returns the workflow.
      *
      * @param id - Recording id (string)
-     * @param options - `{sensitiveSteps}`: step numbers (as `status` shows them) of typing steps to treat as sensitive (Set<number>)
+     * @param options - `{sensitiveSteps, waitMs, signal}`: step numbers (as `status` shows them) of typing steps to treat as sensitive (Set<number>); how long to wait for the person to close the window before ending the recording here (number)
      * @returns `{recording, workflow, ...}` (Promise<object>)
      * @throws PluginError kind `not_found` - Unknown recording, or its workflow was already collected
      */
-    async stop(id, { sensitiveSteps = new Set() } = {}) {
+    async stop(id, { sensitiveSteps = new Set(), waitMs = 0, signal } = {}) {
       const startedAt = Date.now();
       const recording = find(id);
+      await waitForEnd(recording, waitMs, signal);
       if (recording.state !== "stopped") {
         // A paused recording is not flushed: what was typed since the pause is not part of it.
         if (recording.state === "recording") await flushPending(recording);
@@ -507,8 +530,14 @@ export function createRecorder(dependencies) {
 
 function createRecording({ name, target, profileName }) {
   const id = randomBytes(16).toString("hex");
+  let markEnded;
+  const ended = new Promise((resolve) => {
+    markEnded = resolve;
+  });
   return {
     id,
+    ended,
+    markEnded,
     name,
     startUrl: target.href,
     profileName,

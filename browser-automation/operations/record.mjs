@@ -10,6 +10,15 @@ import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 
 const RECORDING_PROPERTY = { type: "string", description: "Recording id from `record_start` (use `{{#<record_start step>.data.recording#}}` in a workflow)" };
 const MAX_STEP_NUMBERS = 100;
+// Under the plugin's 100 s call limit. A run that pauses for a person (human-input) ends the plugin process and the window with it,
+// so a workflow lets the person finish while one of these steps waits.
+const WAIT_PROPERTY = {
+  type: "integer",
+  minimum: 0,
+  maximum: 85,
+  default: 0,
+  description: "How long this step waits (0 to 85 seconds) for the person to finish and close the window before it goes on. With 0 it does not wait",
+};
 
 const recordStartOperation = {
   name: "record_start",
@@ -42,9 +51,9 @@ const recordStatusOperation = {
   nodeOnly: true,
   title: "Recording status",
   description:
-    "Show a recording as it goes: its state (`recording`, `paused` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording.",
-  parameters: { type: "object", properties: { recording: RECORDING_PROPERTY }, required: ["recording"] },
-  run: async ({ client, args }) => ({ data: await client.recorder.status(args.recording) }),
+    "Show a recording as it goes: its state (`recording`, `paused` or `stopped`), the steps so far (typed values appear only as their length and first three characters, and never for sensitive fields), the workflow inputs found and any warnings. Safe to call again and again; it does not stop the recording. With `wait_seconds` it waits up to that long for the window to be closed (or a limit to end the recording) before it answers, so a workflow can chain several of these while a person works.",
+  parameters: { type: "object", properties: { recording: RECORDING_PROPERTY, wait_seconds: WAIT_PROPERTY }, required: ["recording"] },
+  run: async ({ client, args, signal }) => ({ data: await client.recorder.status(args.recording, { waitMs: (args.wait_seconds ?? 0) * 1000, signal }) }),
 };
 
 const recordPauseOperation = {
@@ -71,16 +80,17 @@ const recordStopOperation = {
   nodeOnly: true,
   title: "Stop recording and get the workflow",
   description:
-    "End the recording, close its window and return the workflow as YAML text in `workflow`, with `inputs` (what a run can be given), `warnings` (things to check by hand) and, when BROWSER_AUTOMATION_RECORDINGS_DIR is set, the `file` it was also saved to. Typed values that are not sensitive become inputs of the `start` node with the recorded text as default; a login form is left out. `sensitive_steps` lists step numbers (as `record_status` shows them) of typing steps to treat as sensitive after all: their value is dropped and the run asks for it. Ends a recording the window closing or a limit already ended, too; a recording can be collected once.",
+    "End the recording, close its window and return the workflow as YAML text in `workflow`, with `inputs` (what a run can be given), `warnings` (things to check by hand) and, when BROWSER_AUTOMATION_RECORDINGS_DIR is set, the `file` it was also saved to. Typed values that are not sensitive become inputs of the `start` node with the recorded text as default; a login form is left out. `sensitive_steps` lists step numbers (as `record_status` shows them) of typing steps to treat as sensitive after all: their value is dropped and the run asks for it. Ends a recording the window closing or a limit already ended, too; a recording can be collected once. With `wait_seconds` it first waits up to that long for the person to close the window, then ends the recording itself: `graphrt run` stops the whole run (and the window) at a `human-input` step, so put no such step between `record_start` and this one.",
   parameters: {
     type: "object",
     properties: {
       recording: RECORDING_PROPERTY,
       sensitive_steps: { type: "array", items: { type: "integer" }, description: "Numbers of typing steps whose value must not be kept (e.g. [3])" },
+      wait_seconds: WAIT_PROPERTY,
     },
     required: ["recording"],
   },
-  run: async ({ client, args }) => ({ data: await client.recorder.stop(args.recording, { sensitiveSteps: parseStepNumbers(args.sensitive_steps) }) }),
+  run: async ({ client, args, signal }) => ({ data: await client.recorder.stop(args.recording, { sensitiveSteps: parseStepNumbers(args.sensitive_steps), waitMs: (args.wait_seconds ?? 0) * 1000, signal }) }),
 };
 
 /**

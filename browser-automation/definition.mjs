@@ -19,7 +19,7 @@ import { readingOperations } from "./operations/reading.mjs";
 import { recordOperations } from "./operations/record.mjs";
 import { sessionOperations } from "./operations/session.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.6";
+export const PLUGIN_VERSION = "0.1.0-experimental.7";
 const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select"]);
 
 // Every tool is classified. A click, a typed value or a key press can submit a form, send a message or delete data
