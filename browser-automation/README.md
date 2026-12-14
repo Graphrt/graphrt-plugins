@@ -40,8 +40,9 @@ Which plugin to use:
   accessible name and state. Values of password, one-time-code, card and similar fields come back as `[disembunyikan]`.
 - **`click`, `type`, `press`, `select`:** act on exactly one element. `type` fills a field (optionally presses Enter);
   `select` chooses an option or sets a checkbox.
-- **`wait_for`:** exactly one condition: an element reaching a state, text appearing, the URL matching a glob, or
-  network idle. There is no free-form sleep.
+- **`wait_for`:** exactly one condition: an element reaching a state, text appearing, the URL matching a glob (`**/dashboard*`: in a URL
+  glob `*` stops at `/`, `**` does not), network idle, or a recorded `request` (see [Checking analytics events](#checking-analytics-events)).
+  There is no free-form sleep.
 - **`extract`:** named values by CSS selector (or role, text, label), first match or all matches, optionally an attribute.
 - **`screenshot`:** a PNG of the viewport or of one element, saved with a generated name.
 - **`network_log`:** a read-only summary of the requests the session made to the hosts `open` was told to record
@@ -175,6 +176,8 @@ The plugin deliberately opens no general network traffic and has no `evaluate`. 
 - { id: settled, type: browser-automation.wait_for, session: "{{#open.data.session#}}", network_idle: true }
 - { id: log, type: browser-automation.network_log, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", path: "*/g/collect*" }
 ```
+`path` of `network_log` and of `wait_for.request` is a glob on the request path where `*` matches any run of characters, `/` included
+(`/g/collect*`, `*/collect`). The `url` of `wait_for` is a different, Playwright glob on the whole page URL, where `*` stops at `/`: write `**/dashboard*`, not `*/dashboard*`.
 [`analytics-qa.yaml`](analytics-qa.yaml) is this flow, ready to run, ending in a check whether any event was sent.
 
 **Recording is off unless `open` asks.** `capture_network: {hosts: [...]}` lists the hosts to record (exact names or `*.example.com`,
@@ -190,10 +193,25 @@ with secrets masked, resource type, `outcome` (`completed`, `failed` or `blocked
 **`network_log` parameters:** `session`; `host` (one exact host or `*.example.com`, which must lie inside the hosts given to `open`,
 otherwise `invalid_input`); `path` (glob, `*` matches any run); `cursor` (the `cursor` or `next_cursor` of an earlier call: only what finished after it);
 `since` (ISO 8601 time: only requests started at or after it); `max_entries` (1 to 500, default 50, oldest first).
-It returns `data.entries`, `data.events`, `data.event_names`, `data.cursor` (the position right now: take it before a click, pass it after),
+It returns `data.entries`, `data.events`, `data.event_names`, `data.event_counts` (how many events of each name, e.g. `{"page_view": 2}`; `event_names` lists each name once), `data.cursor` (the position right now: take it before a click, pass it after),
 `data.count`, `data.matched`, `data.truncated`, `data.in_flight` (requests still running; they appear once they finish),
 `data.lost` (entries that left the 500-entry buffer after your `cursor`) and `next_cursor` (set only when `truncated`: pass it to continue).
 Entries are in the order the requests *finished*, which keeps a cursor stable.
+
+**Waiting for a request.** `network_idle` returns at once after a client-side route change (a single-page app loads nothing), so it cannot
+tell when the tag has sent its event. `wait_for` with `request` waits for the recording itself, the same buffer and cursor as `network_log`:
+```yaml
+- { id: before, type: browser-automation.network_log, session: "{{#open.data.session#}}", max_entries: 1 }
+- { id: click, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: link, name: "About" } }
+- { id: sent, type: browser-automation.wait_for, session: "{{#open.data.session#}}", timeout_seconds: 15, request: { path: "/g/collect*", event_name: page_view, cursor: "{{#before.data.cursor#}}" } }
+- { id: log, type: browser-automation.network_log, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", path: "*/g/collect*" }
+```
+`request` keys: `host` (inside the recorded hosts, like the `network_log` filter), `path` (glob), `event_name` (counts only GA4 events of that name; one
+request can carry several), `count` (1 to 100, default 1), `cursor` (only requests that finished after it; default `0`, the whole buffer, so
+a request from before your click also counts: pass the cursor) and `outcome` (`completed`, `failed` or `blocked`; default any). It counts requests
+that **finished**, and succeeds when `count` were seen; it fails with `timeout` (saying how many were seen), and with `invalid_input` when the session was opened without
+`capture_network`. It returns `request_matches` and `cursor`. It waits for the first match, not for silence: to check that an event was
+**not** sent twice, wait for the first one, then read `network_log` after a moment you choose (`event_counts` shows `{"page_view": 2}`).
 
 **Google Analytics 4.** A `/g/collect` request (also on a first-party or server-side tagging host; GET and POST batches, one event per
 line) is parsed into `data.events`: `name` (`en`), `measurement_id` (`tid`), `params` (`ep.*` text, `epn.*` numbers), `user_properties`
@@ -347,8 +365,16 @@ Pausing a paused recording, or resuming one that is not paused, changes nothing.
   (without them a window cannot find the screen); the graphrt process itself must have them, i.e. be started from the desktop session.
 
 ## Installation
-**From the catalog** (graphrt Desktop or `graphrt plugin install browser-automation`): the plugin is experimental, so it is offered in the
-marketplace **beta channel** only (switch it on in Desktop's plugin page, or pass `--channel beta`). The catalog entry says `needs_browser`,
+**From the catalog** (graphrt Desktop or the command line): the plugin is experimental, so its version is a pre-release and the marketplace
+offers it in the **beta channel** only, on purpose (`index.json` and a plain `graphrt plugin search` list stable plugins, and the plain
+`graphrt plugin install browser-automation` says "has no stable version in the marketplace"). Ask for the beta channel:
+```bash
+graphrt plugin search --channel beta browser          # lists browser-automation (graphrt 0.16 or newer has --channel)
+graphrt plugin install browser-automation --channel beta --yes
+graphrt plugin install browser-automation@0.1.0-experimental.8 --yes   # an exact version also works on older graphrt, without --channel
+```
+(`--yes` because an experimental plugin with a ToS risk is not installed without it; run it from a folder that has no `browser-automation`
+directory, or graphrt takes that directory as the source.) In Desktop, switch the beta channel on in the plugin page. The catalog entry says `needs_browser`,
 so Desktop downloads Chromium for the bundled Playwright after it installs the plugin (`node node_modules/playwright/cli.js install chromium`
 inside the plugin folder, into Playwright's default cache under `HOME`; about 150 MB, needs network access once). If that download fails the
 first operation fails with `setup_required` and the command to run by hand. Before you use it, read the terms of every site you allowlist:
@@ -475,8 +501,11 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   and start the recording from the page after it); there is no live "mark as sensitive" button (use `sensitive_steps` on
   `record_stop`); the graphrt Desktop screens for it (live step panel, review and edit) are not part of this plugin.
 - **No sandbox declaration in the manifest, on purpose.** graphrt's plugin sandbox blocks the connection to the screen, so a
-  manifest that declared one would stop `login`, the recorder and `headed` sessions from opening a window for everybody on Linux.
-  Headless operations can be confined by an operator who wants that: see
+  manifest that declared one would stop `login`, the recorder and `headed` sessions from opening a window for everybody on Linux
+  (measured again with graphrt 0.16.0 under Xvfb: with the declaration of `sandbox-profile.json` the window fails with `browser_error`,
+  also when `/tmp` is added to the folders it may read and write; without a declaration the same workflow opens the window). The manifest
+  has no way to say "this operation needs the screen", so the gap is in graphrt's sandbox declaration, not here (a switch such as
+  `permissions.display`, or a profile per operation, would close it). Headless operations can be confined by an operator who wants that: see
   [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox). `--plugin-sandbox enforce` refuses the plugin as shipped.
 - **Linux only for the sandbox**, and a graphrt process does not pass `DISPLAY` on to plugins (see Prerequisites).
 - Dialogs (`alert`, `confirm`, `prompt`) are dismissed and `beforeunload` is accepted.
@@ -488,7 +517,7 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
 
 ## Running under graphrt's plugin sandbox
 graphrt 0.13 and newer can confine a process plugin (Landlock and seccomp, Linux): `--plugin-sandbox enforce` runs only plugins that
-declare what they use. **This plugin does not declare anything in the shipped manifest**, so `enforce` refuses it (and `warn`, the
+declare what they use. **This plugin does not declare anything in the shipped manifest** (the headed mode is why: see Limitations), so `enforce` refuses it (and `warn`, the
 default, runs it with every access of your user, as before). The reason is measured, not assumed: with a declaration, a window
 cannot reach the X11 socket, so `login`, `record_*` and `headed` would break for everybody who just runs the plugin on Linux.
 
@@ -547,12 +576,15 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.7, not released yet.
+Manifest version 0.1.0-experimental.8, not released yet.
 
 #### Fixed
+- The `wait_for` documentation gave the URL glob `*/dashboard*`, which never matches a full URL: in a URL glob `*` stops at `/`. The example is now `**/dashboard*`, and the README says how the URL glob differs from the `path` glob of `network_log`.
 - `record.yaml` failed under `graphrt run`: its `human-input` step stopped the run and killed the plugin and the recording window. `record_stop` and `record_status` now take `wait_seconds` (0 to 85) and wait for the person to close the window; `record.yaml` has no `human-input` step any more.
 
 #### Added
+- `wait_for` with `request: {host, path, event_name, count, cursor, outcome}`: waits until the requests the session recorded (`capture_network`) match, or until `count` Google Analytics 4 events called `event_name` were sent, counted from a `cursor`. It works after a client-side route change, where `network_idle` returns at once. Returns `request_matches` and a new `cursor`.
+- `network_log` returns `event_counts` (`{"page_view": 2}`) next to `event_names`, so a doubled event is visible; `event_names` is unchanged.
 - `network_log` (read only; a workflow node and an agent tool, no `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT`) and `open` with `capture_network`: a bounded (500) per-session summary of the requests to hosts the caller lists, with Google Analytics 4 `/g/collect` calls (GET and POST batches) parsed into events, secrets masked, identifiers dropped, blocked requests listed with their reason, and `analytics-qa.yaml`. Recording is off unless `open` asks; no `evaluate`, no bodies, headers or cookies.
 - Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests (run locally; their CI job is a separate pull request).
 - Phase P3, the click recorder: `record_start`, `record_status` and `record_stop` (node only), `record.yaml`, and `BROWSER_AUTOMATION_RECORDINGS_DIR`. Targets take `has_text` (with `role` or `css`) and `fallbacks` (at most two, used only when the main target matches nothing, reported as `used_fallback`) on `click`, `type`, `press`, `select` and `wait_for`.

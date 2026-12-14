@@ -145,4 +145,69 @@ describe("network_log (real Chromium, local analytics endpoint)", { skip }, () =
     assert.equal(rest.data.entries.every((entry) => entry.seq > Number(first.next_cursor)), true);
     assert.equal(rest.next_cursor, null);
   });
+
+  describe("wait_for a request, and event_counts (a single-page app that sends its page_view twice)", () => {
+    const openSpa = async (extra = {}) => {
+      const opened = await harness.run("open", { url: `${site.origin}/spa-analytics`, capture_network: { hosts: [analyticsHost()] }, ...extra });
+      return opened.data.session;
+    };
+
+    test("network_idle returns at once after a client-side route change; wait_for `request` waits for the event, from a cursor", async () => {
+      harness = await createHarness({ environment });
+      const session = await openSpa();
+      const first = await harness.runNode("wait_for", { session, request: { path: "/g/collect*", event_name: "page_view" }, timeout_seconds: 10 });
+      assert.equal(first.data.request_matches, 1);
+      const before = (await harness.runNode("network_log", { session })).data;
+      assert.equal(before.cursor, first.data.cursor, "the cursor of wait_for is the position of the log");
+      assert.deepEqual(before.event_counts, { page_view: 1 });
+
+      await harness.runNode("click", { session, target: { role: "link", name: "Tentang" } });
+      await harness.runNode("wait_for", { session, url: "**/tentang" });
+      await harness.runNode("wait_for", { session, network_idle: true });
+      assert.equal(analytics.state.collects.length, 1, "network_idle came back before the tag sent anything: this is the gap");
+
+      const sent = await harness.runNode("wait_for", { session, request: { host: analyticsHost(), path: "/g/collect*", event_name: "page_view", count: 2, cursor: before.cursor }, timeout_seconds: 10 });
+      assert.equal(sent.data.request_matches, 2);
+      assert.equal(analytics.state.collects.length, 3);
+
+      const after = (await harness.runNode("network_log", { session, cursor: before.cursor, path: "/g/collect*" })).data;
+      assert.deepEqual(after.event_names, ["page_view"], "event_names lists a name once");
+      assert.deepEqual(after.event_counts, { page_view: 2 }, "event_counts shows it was sent twice");
+      assert.equal(after.entries.length, 2);
+    });
+
+    test("without a cursor an earlier request counts; with the cursor of now it does not, and the wait times out saying what it saw", async () => {
+      harness = await createHarness({ environment });
+      const session = await openSpa();
+      await harness.runNode("wait_for", { session, request: { event_name: "page_view" }, timeout_seconds: 10 });
+      const { data } = await harness.runNode("network_log", { session });
+      const started = Date.now();
+      const error = await rejection(harness.runNode("wait_for", { session, request: { event_name: "page_view", cursor: data.cursor }, timeout_seconds: 1 }));
+      assert.equal(error.kind, "timeout");
+      assert.match(error.message, /0 of 1 matching `page_view` event\(s\) seen/);
+      assert.ok(Date.now() - started >= 900, "it waited for the timeout");
+    });
+
+    test("an agent tool may wait for a request too (read only)", async () => {
+      harness = await createHarness({ environment });
+      const session = (await harness.run("open", { url: `${site.origin}/spa-analytics`, capture_network: { hosts: [analyticsHost()] } }, { source: "tool" })).data.session;
+      const { data } = await harness.runTool("wait_for", { session, request: { event_name: "page_view" }, timeout_seconds: 10 });
+      assert.equal(data.request_matches, 1);
+    });
+
+    test("it needs `capture_network`, stays inside the recorded hosts, and is one condition among the others", async () => {
+      harness = await createHarness({ environment });
+      const plain = (await harness.runNode("open", { url: `${site.origin}/spa-analytics` })).data.session;
+      const unrecorded = await rejection(harness.runNode("wait_for", { session: plain, request: {}, timeout_seconds: 1 }));
+      assert.equal(unrecorded.kind, "invalid_input");
+      assert.match(unrecorded.message, /capture_network/);
+
+      const session = await openSpa();
+      const outside = await rejection(harness.runNode("wait_for", { session, request: { host: "127.0.0.1" }, timeout_seconds: 1 }));
+      assert.equal(outside.kind, "invalid_input");
+      const two = await rejection(harness.runNode("wait_for", { session, request: {}, network_idle: true }));
+      assert.equal(two.kind, "invalid_input");
+      assert.match(two.message, /exactly one/i);
+    });
+  });
 });

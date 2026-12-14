@@ -189,7 +189,8 @@ Aturan resolusi (semua fail-closed):
 ### 3.5 `wait_for`
 
 Tepat satu kondisi: `target` + `state` (`visible`, `hidden`, `attached`, `detached`, `enabled`), `text`
-(muncul di halaman), `url` (glob, mis. `*/dashboard*`), atau `network_idle` (dibatasi waktu, bukan "sampai selesai").
+(muncul di halaman), `url` (glob Playwright, mis. `**/dashboard*`: `*` berhenti di `/`), `network_idle` (dibatasi waktu, bukan "sampai selesai"),
+atau `request` (menunggu request yang direkam `capture_network`, opsional event GA4 tertentu dan `count`).
 Tidak ada `sleep` bebas; jeda tetap kecil hanya lewat kondisi di atas. `timeout_seconds` 1-60 (default 15).
 
 ### 3.6 Hasil dan error
