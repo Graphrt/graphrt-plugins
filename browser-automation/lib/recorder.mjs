@@ -208,6 +208,9 @@ export function createRecorder(dependencies) {
     const entry = history?.entries?.[history.currentIndex];
     if (!entry) return addWarning(recording, "A page change could not be read, so a wait for it may be missing from the workflow.");
     const wasSeen = recording.seenEntries.has(entry.id);
+    // The same history entry again is the page changing its own address (replaceState, a scroll-spy hash), not a back or forward.
+    const sameEntry = recording.currentEntryId === entry.id;
+    recording.currentEntryId = entry.id;
     recording.seenEntries.add(entry.id);
     // While paused the page is followed (so a later back button is still recognised) but nothing becomes a step.
     if (recording.state === "paused") return;
@@ -216,7 +219,7 @@ export function createRecorder(dependencies) {
       return;
     }
     const at = Date.now();
-    if (entry.transitionType === "reload") return;
+    if (entry.transitionType === "reload" || sameEntry) return;
     if (wasSeen || BROWSER_UI_TRANSITIONS.has(entry.transitionType)) {
       recording.events.push({ kind: "open", url: entry.url, reason: wasSeen ? "back_forward" : "typed" });
       recording.stepEvents += 1;
@@ -526,6 +529,7 @@ function createRecording({ name, target, profileName }) {
     mainContextId: null,
     navigationCounter: 0,
     seenEntries: new Set(),
+    currentEntryId: null,
     expectInitialNavigation: false,
     lastActionAt: 0,
     unexplainedNavigationAt: null,

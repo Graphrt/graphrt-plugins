@@ -470,6 +470,19 @@ describe("browser-automation recorder (real Chromium)", { skip }, () => {
       await replay(replayer, data.workflow);
     });
 
+    test("a page that rewrites its own address (replaceState) is not recorded as a back or forward navigation", async () => {
+      const local = await plugin();
+      const { recording, page } = await startRecording(local, "/spa");
+      await sleep(800);
+      await clickLike(page.getByRole("link", { name: "Lanjut" }));
+      await page.waitForURL("**/wizard");
+      await sleep(300);
+      const { data } = await local.runNode("record_stop", { recording });
+      const nodes = parse(data.workflow).graph.nodes.filter((node) => node.type?.startsWith("browser-automation."));
+      assert.deepEqual(nodes.map((node) => node.type.replace("browser-automation.", "")), ["open", "click", "close"], "no extra open or close from the page's own address changes");
+      assert.equal(data.warnings.some((warning) => warning.includes("back or forward")), false);
+    });
+
     test("closing the window ends the recording; record_stop still returns what was recorded, once", async () => {
       const local = await plugin();
       const { recording, page } = await startRecording(local);
