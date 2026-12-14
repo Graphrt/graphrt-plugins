@@ -159,10 +159,12 @@ set, and older releases refuse the manifest field.
 ## Changelog
 All notable changes to this plugin. Versions match the `excel-csv-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
-### [1.0.1] - Unreleased
+### [1.0.2] - Unreleased
 
 #### Fixed
 - Parses run one at a time (`EXCEL_CSV_MAX_PARALLEL_PARSES`, default 1), the others wait. Three `read` steps of one workflow on a 3 MB workbook took 3 x 280 MB at once and, on a shared Studio, went past what the host allows its user, which stopped the whole Studio and failed the run.
+
+### [1.0.1] - 2026-12-07
 
 #### Security
 - `unzipper` is pinned to 0.12.5 (npm override on exceljs's dependency): 0.12.3 and older have a Zip Slip advisory (GHSA-2756-j7rr-9464, high). The plugin only reads workbooks in memory and never extracts archives to disk, so it was not reachable, but the dependency is now clean for `npm audit`.
