@@ -4,8 +4,9 @@
  * There is deliberately no setting that allows internal hosts, no setting that randomises timing, and none that
  * changes the User-Agent: the public-host policy can only be relaxed by injecting `allowedTestHosts` in tests.
  */
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { ALLOWED_DOMAINS_ENV, parseAllowedDomains } from "./allowlist.mjs";
 import { invalidInput } from "./errors.mjs";
 import { resolveLiveViewDirectory } from "./live-view.mjs";
@@ -93,10 +94,13 @@ export function resolveSettings(rawEnvironment = {}) {
     toolProfiles: parseProfileList(environment[ENV.toolProfiles]),
     recordingsDirectory: environment[ENV.recordingsDir]?.trim() ? resolveDirectory(environment[ENV.recordingsDir], ENV.recordingsDir, null, homeDirectory) : null,
   };
+  // The folders graphrt lets the plugin write are the values of the grant variables, which can differ from the plugin's own folder variables.
+  const granted = Object.fromEntries(Object.values(FOLDER_GRANTS).map((grant) => [`the grant ${grant}`, String(environment[grant] ?? "").trim() || null]));
   checkBrowsersDirectory(environment[BROWSERS_DIR_GRANT], homeDirectory, {
     "the screenshot folder": settings.screenshotDirectory,
     "the state folder": settings.stateDirectory,
     "the recordings folder": settings.recordingsDirectory,
+    ...granted,
   });
   return settings;
 }
@@ -108,7 +112,7 @@ export function resolveSettings(rawEnvironment = {}) {
  *
  * @param browsersDirectory - Value of the browsers folder grant (string | undefined)
  * @param homeDirectory - The user's home (string)
- * @param writableDirectories - Label to folder the plugin may write, null when unset (object)
+ * @param writableDirectories - Label to folder the plugin may write (the folders, and the sandbox grants of them), null when unset (object)
  * @throws PluginError kind `invalid_input` - When the folder overlaps one of them, or is or holds the home folder
  */
 export function checkBrowsersDirectory(browsersDirectory, homeDirectory, writableDirectories) {
@@ -116,12 +120,29 @@ export function checkBrowsersDirectory(browsersDirectory, homeDirectory, writabl
   if (configured === "") return;
   if (!isAbsolute(configured)) throw invalidInput(`${BROWSERS_DIR_GRANT} must be an absolute path, got ${JSON.stringify(configured)}`);
   const browsers = resolve(configured);
-  if (isInside(homeDirectory, browsers)) {
+  // A symbolic link must not hide an overlap: every folder is compared as written and as it really is on disk.
+  if (isInside(realPath(homeDirectory), realPath(browsers)) || isInside(homeDirectory, browsers)) {
     throw invalidInput(`${BROWSERS_DIR_GRANT} must not be, or hold, your home folder (${homeDirectory}): graphrt would let the plugin start programs from it. Use the folder of the Playwright browsers, e.g. ~/.cache/ms-playwright.`);
   }
   for (const [label, directory] of Object.entries(writableDirectories)) {
-    if (directory && (isInside(browsers, directory) || isInside(directory, browsers))) {
+    if (directory && [[browsers, directory], [realPath(browsers), realPath(directory)]].some(([left, right]) => isInside(left, right) || isInside(right, left))) {
       throw invalidInput(`${BROWSERS_DIR_GRANT} (${browsers}) overlaps ${label} (${directory}): the plugin could write a program there and have it started. Keep the browsers folder apart from every folder the plugin writes.`);
+    }
+  }
+}
+
+// The path with its symbolic links resolved, as far as it exists (the rest, not created yet, is kept as written).
+function realPath(path) {
+  let existing = resolve(path);
+  const rest = [];
+  for (;;) {
+    try {
+      return join(realpathSync(existing), ...rest.reverse());
+    } catch {
+      const parent = dirname(existing);
+      if (parent === existing) return resolve(path);
+      rest.push(basename(existing));
+      existing = parent;
     }
   }
 }

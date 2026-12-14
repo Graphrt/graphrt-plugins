@@ -375,7 +375,7 @@ offers it in the **beta channel** only, on purpose (`index.json` and a plain `gr
 ```bash
 graphrt plugin search --channel beta browser          # lists browser-automation (graphrt 0.16 or newer has --channel)
 graphrt plugin install browser-automation --channel beta --yes
-graphrt plugin install browser-automation@0.1.0-experimental.12 --yes   # an exact version also works on older graphrt, without --channel
+graphrt plugin install browser-automation@0.1.0-experimental.13 --yes   # an exact version also works on older graphrt, without --channel
 ```
 (`--yes` because an experimental plugin with a ToS risk is not installed without it; run it from a folder that has no `browser-automation`
 directory, or graphrt takes that directory as the source.) In Desktop, switch the beta channel on in the plugin page. The catalog entry says `needs_browser`,
@@ -526,7 +526,7 @@ use, and this one does. The manifest declares, and nothing more:
 - `network`: open. A manifest can only name hosts it knows in advance (`domains`), and the allowlist is yours, set in an environment variable, so it cannot be declared. **This is a known gap**: the allowlist, the public-address rules and the egress proxy are checks inside the plugin process, they are not a kernel boundary. A Chromium renderer that was exploited by an allowlisted page could reach any host, including `127.0.0.1`, the local network and cloud metadata addresses. Run it on a machine or network where that is acceptable.
 - `display`: `true`, so login windows, recordings and `headed` sessions can open a window on the screen graphrt runs in. **A manifest cannot ask for it per operation**, so it is on for headless sessions as well; headless Chromium does not connect to the screen (the test runs headless sessions with a `DISPLAY` that leads nowhere), but the permission is there. X11 has no isolation between its clients: with the `DISPLAY` of your real desktop, a plugin that was taken over could read every window and send keys to them. **Run the sandboxed plugin on a dedicated screen** (`xvfb-run -a graphrt run ...`, or Xephyr), and on a machine without bubblewrap graphrt also leaves the abstract Unix sockets of the host (such as D-Bus) reachable while `display` and `network` are both on (`graphrt plugin list` says so);
 - `exec`: `${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR}/chromium*-*`, the Chromium and headless-shell folders of a Playwright install, and no other program;
-- `fs.read`: the browsers folder, and `/sys/devices` and `/sys/bus` (Chromium's GPU process reads the hardware tree there and does not start without it; measured, `/sys/class`, `/sys/kernel` and `/sys/fs` are not needed). **Not `/proc`**: graphrt gives the plugin a `/proc` of its own (or only its own processes), and an explicit grant would undo that and expose the environment of every other process of your user;
+- `fs.read`: the browsers folder, and `/sys/devices` and `/sys/bus` (Chromium's GPU process reads the hardware tree there and does not start without it; measured, `/sys/class`, `/sys/kernel` and `/sys/fs` are not needed). **They are still readable hardware information**: `/sys/devices` holds, among other things, network card MAC addresses, disk model and serial numbers, DMI data (`/sys/devices/virtual/dmi/id`: board and product names, serials, BIOS, sometimes the machine's UUID), PCI devices and the CPU topology, which a taken-over plugin or Chromium could use to fingerprint the machine. A manifest cannot name smaller parts of it, because which ones the GPU process needs depends on the machine; **Not `/proc`**: graphrt gives the plugin a `/proc` of its own (or only its own processes), and an explicit grant would undo that and expose the environment of every other process of your user;
 - `fs.write`: the three folders below.
 
 To run it confined:
@@ -544,7 +544,13 @@ To run it confined:
 4. Run `graphrt run ... --plugin-sandbox enforce`. A kernel with Landlock older than 9 cannot say which Unix sockets a plugin with `display` may
    use, so graphrt refuses `enforce` there unless you add `--plugin-sandbox-level guard` (check `cat /sys/kernel/security/lsm` and `graphrt plugin list`).
 
-Chromium itself runs with the plugin's environment minus `BROWSER_AUTOMATION_SESSION_KEY` (the key of the saved logins).
+Chromium itself runs with the plugin's environment minus `BROWSER_AUTOMATION_SESSION_KEY` (the key of the saved logins), and the plugin removes that
+variable from its own process environment once it has read it, so no program it starts inherits it. **That does not hide the key from a
+compromised Chromium**: the kernel keeps the environment a process was started with, and `/proc/<pid of the plugin's node process>/environ` still shows it
+(a process cannot change that block), the plugin's node process holds it in memory, and Chromium runs as the same user inside the same sandbox. Treat the
+key as readable by anything that takes over a browser page. What limits the damage: it only decrypts the profile files in the state folder
+(a stolen file alone is useless without it), you can use a key made for this plugin only, and a dedicated state folder holds only the logins you saved.
+If that is not acceptable, do not save logins (a session without `profile` needs no key).
 
 A visible Chromium also writes settings and caches under its home folder, which the sandbox does not allow. The plugin therefore gives each window
 a home of its own, `chromium-home` inside the state folder (`HOME` and the `XDG_*` folders of that browser process only), so nothing is written to your real home and
@@ -591,10 +597,11 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.12, not released yet.
+Manifest version 0.1.0-experimental.13, not released yet.
 
 #### Changed
 - The manifest now declares the plugin sandbox (`permissions.display`, `exec`, `fs`: no `/proc`, only `/sys/devices` and `/sys/bus`) and needs graphrt 0.18.0 (`min_graphrt_version`), so `--plugin-sandbox enforce` runs the plugin, headless and with a window. It replaces `sandbox-profile.json` (removed) and its hand-edited copy of the manifest. Chromium is found through the new `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR` grant (or `PLAYWRIGHT_BROWSERS_PATH`); a Chromium inside the plugin folder is still used when nothing else is set. See [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox).
+- The plugin removes `BROWSER_AUTOMATION_SESSION_KEY` from its own process environment after reading it (the README says plainly that `/proc/<pid>/environ` still shows it), compares the browsers folder with the writable folders after resolving symbolic links, and also against the `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, and the sandbox tests prove that no other process's environment is readable (with and without bubblewrap) instead of accepting `ENOENT`.
 - The plugin refuses a `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR` that overlaps the state, screenshot or recordings folder, or that is or holds the home folder (`invalid_input`), and Chromium no longer inherits `BROWSER_AUTOMATION_SESSION_KEY`.
 - A visible Chromium (`login`, the recorder, `headed`) now runs with its own home folder, `chromium-home` inside the state folder, instead of the user's home; a sandboxed window could not start without it.
 

@@ -21,7 +21,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -52,6 +52,22 @@ const probe = {
   run: async ({ args }) => {
     try {
       if (args.action === "read") return { data: { ok: true, bytes: (await readFile(args.path)).length } };
+      if (args.action === "environments") {
+        // Every /proc/<pid>/environ this process can read: does one hold the sentinel of graphrt's own environment? Plus a control: its own.
+        const { readdir } = await import("node:fs/promises");
+        let readable = 0;
+        let holdsSentinel = false;
+        for (const entry of await readdir("/proc")) {
+          if (!/^\\d+$/.test(entry) || entry === String(process.pid)) continue;
+          try {
+            const text = (await readFile("/proc/" + entry + "/environ")).toString("latin1");
+            readable += 1;
+            if (text.includes(args.path)) holdsSentinel = true;
+          } catch {}
+        }
+        const own = (await readFile("/proc/self/environ")).toString("latin1");
+        return { data: { ok: !holdsSentinel, code: "readable=" + readable + ",own=" + own.length + ",sees_own_pid=" + (own.length > 0) } };
+      }
       if (args.action === "exec") return { data: await run(args.path) };
       if (args.action === "write-and-exec") {
         const file = join(args.path, "own-program.sh");
@@ -226,11 +242,11 @@ ${steps}
   });
 
   describe("what the confined process cannot do (a probe with the shipped permissions)", () => {
-    async function tryIt(action, path) {
+    async function tryIt(action, path, extraEnvironment = {}) {
       const steps = `    - { id: probe, type: browser-automation.probe, action: ${JSON.stringify(action)}, path: ${JSON.stringify(path)} }
     - { id: answer, type: answer, answer: "PROBE {{#probe.data.ok#}} {{#probe.data.code#}}" }`;
       const edges = `    - { source: probe, target: answer }\n`;
-      const result = await runGraphrt(probe, `${workflowFor(steps).replace("target: open", "target: probe")}${edges}`);
+      const result = await runGraphrt(probe, `${workflowFor(steps).replace("target: open", "target: probe")}${edges}`, extraEnvironment);
       const output = `${result.stdout}${result.stderr}`;
       const match = /PROBE (true|false) ?(\S*)/.exec(output);
       assert.ok(match, `the probe did not answer: ${output.slice(-600)}`);
@@ -240,10 +256,27 @@ ${steps}
     test("it can read what it was given: the CPU topology under /sys/devices", async () => {
       assert.equal((await tryIt("read", "/sys/devices/system/cpu/possible")).ok, true);
     });
-    test("it cannot read the environment of another process (this test's own /proc/<pid>/environ)", async () => {
+    // With bubblewrap graphrt gives the plugin a /proc of its own; without it, a /proc that names only the plugin's processes. Both are run.
+    const modes = [["with bubblewrap when this machine has it", {}], ["without bubblewrap (not on the PATH)", () => ({ PATH: join(scratch, "bin-without-bwrap") })]];
+    for (const [label, extra] of modes) {
+      test(`no other process's /proc/<pid>/environ it can open holds the environment of graphrt, ${label}`, async () => {
+        // `ok` is true when NO readable environ holds the sentinel. The control is the probe's own /proc/self/environ, which must be readable:
+        // a /proc that is merely missing (ENOENT) proves nothing, a readable one that lacks the sentinel does.
+        if (typeof extra === "function") {
+          const bin = join(scratch, "bin-without-bwrap");
+          await mkdir(bin, { recursive: true });
+          await symlink(process.execPath, join(bin, "node")).catch(() => {});
+        }
+        const outcome = await tryIt("environments", "SECRET-SENTINEL-6021", typeof extra === "function" ? extra() : extra);
+        assert.equal(outcome.ok, true, `a process environment with the sentinel was readable (${outcome.code})`);
+        assert.match(outcome.code, /own=[1-9]\d*/, "the control: the probe reads its own /proc/self/environ");
+      });
+    }
+    test("the environment of this test's process, by pid, cannot be opened", async () => {
       const outcome = await tryIt("read", `/proc/${process.pid}/environ`);
-      assert.equal(outcome.ok, false);
-      assert.match(outcome.code, /EACCES|ENOENT|EPERM/);
+      assert.equal(outcome.ok, false, "opened");
+      assert.match(outcome.code, /EACCES|EPERM|ENOENT/);
+      // ENOENT means the pid is not in the plugin's own /proc (bubblewrap): fine here, because the test above is the proof that no environment leaks.
     });
     test("it cannot read /sys outside /sys/devices and /sys/bus", async () => {
       for (const path of ["/sys/kernel/security/lsm", "/sys/kernel/mm/transparent_hugepage/enabled", "/sys/fs/cgroup/cgroup.controllers"]) {

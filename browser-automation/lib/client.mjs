@@ -18,7 +18,7 @@ import { writeScreenshotFile } from "./screenshots.mjs";
 import { createSessionManager } from "./session-manager.mjs";
 import { ENV, resolveSettings } from "./settings.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.12";
+export const PLUGIN_VERSION = "0.1.0-experimental.13";
 export const PROJECT_URL = "https://github.com/Graphrt/graphrt-plugins";
 export const PRODUCT_TOKEN = "graphrt-browser-automation";
 const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "Windows NT 10.0; Win64; x64" };
@@ -41,9 +41,14 @@ const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "W
  */
 export function createClientFactory(dependencies = {}) {
   const clientsBySettings = new Map();
+  let sessionKey = null;
   return {
     createClient({ environment }) {
-      const settings = resolveSettings(environment);
+      // The key of the saved logins is kept here and removed from the process environment, so a program this process starts never inherits it.
+      // (The kernel still shows the environment the process was started with in /proc/<pid>/environ: see the README.)
+      if (environment[ENV.sessionKey]) sessionKey = environment[ENV.sessionKey];
+      if (environment === process.env) delete process.env[ENV.sessionKey];
+      const settings = resolveSettings(sessionKey && !environment[ENV.sessionKey] ? { ...environment, [ENV.sessionKey]: sessionKey } : environment);
       const settingsKey = JSON.stringify(settings);
       if (!clientsBySettings.has(settingsKey)) clientsBySettings.set(settingsKey, buildClient(settings, dependencies));
       return clientsBySettings.get(settingsKey);
