@@ -10,6 +10,7 @@ import { createFileAccess, fileAccessVariableNames, readFileAccessSettings } fro
 import { readInteger } from "./environment-readers.mjs";
 import { assertZipWithinLimits } from "./zip-inspection.mjs";
 import { createIsolatedTaskRunner } from "./isolated-task.mjs";
+import { createParseGate } from "./parse-gate.mjs";
 import { directoriesOrProjectFolder } from "./project-folder.mjs";
 import { invalidInput } from "./errors.mjs";
 
@@ -17,19 +18,21 @@ export const ENVIRONMENT_PREFIX = "EXCEL_CSV";
 export const FILE_VARIABLES = fileAccessVariableNames(ENVIRONMENT_PREFIX);
 export const LIMIT_VARIABLES = [
   "EXCEL_CSV_MAX_ROWS", "EXCEL_CSV_MAX_UNZIPPED_BYTES", "EXCEL_CSV_MAX_COLUMNS", "EXCEL_CSV_MAX_CELLS",
-  "EXCEL_CSV_MAX_RESULT_BYTES", "EXCEL_CSV_MAX_MEMORY_MB", "EXCEL_CSV_TIMEOUT_MS",
+  "EXCEL_CSV_MAX_RESULT_BYTES", "EXCEL_CSV_MAX_MEMORY_MB", "EXCEL_CSV_TIMEOUT_MS", "EXCEL_CSV_MAX_PARALLEL_PARSES",
 ];
 export const TABLE_EXTENSIONS = ["csv", "tsv", "txt", "xlsx"];
 export const CALL_TIMEOUT_MS = 120000;
 const MEBIBYTE = 1024 ** 2;
 const MAX_ZIP_ENTRIES = 10000;
 const WORKER_PATH = fileURLToPath(new URL("./table-worker.mjs", import.meta.url));
+// One for the whole plugin process: every call builds its own client, but they share the machine.
+const parseGate = createParseGate();
 
 /**
  * Builds settings from environment variables.
  *
  * @param environment - Environment variables (object)
- * @returns `{files, maxRows, maxUnzippedBytes, budget: {maxColumns, maxCells, maxBytes}, maxMemoryMb, timeoutMs}` (object)
+ * @returns `{files, maxRows, maxUnzippedBytes, budget: {maxColumns, maxCells, maxBytes}, maxMemoryMb, timeoutMs, maxParallelParses}` (object)
  * @throws PluginError kind `invalid_input` - When a variable has an invalid value
  */
 export function readTableSettings(environment = {}) {
@@ -44,6 +47,7 @@ export function readTableSettings(environment = {}) {
     },
     maxMemoryMb: readInteger(environment, "EXCEL_CSV_MAX_MEMORY_MB", 1024, { minimum: 128, maximum: 16384 }),
     timeoutMs: readInteger(environment, "EXCEL_CSV_TIMEOUT_MS", 60000, { minimum: 1000, maximum: CALL_TIMEOUT_MS - 20000 }),
+    maxParallelParses: readInteger(environment, "EXCEL_CSV_MAX_PARALLEL_PARSES", 1, { minimum: 1, maximum: 8 }),
   };
 }
 
@@ -62,7 +66,8 @@ export function createTableClient(environment, dependencies = {}) {
   settings.files.inputDirectories = directoriesOrProjectFolder(settings.files.inputDirectories, dependencies.workflowDir ?? null);
   const fileAccess = createFileAccess(settings.files, dependencies.fileAccessDependencies);
   const launchTask = dependencies.runTask ?? createIsolatedTaskRunner({ workerPath: WORKER_PATH, displayName: "Table parsing", memoryVariable: "EXCEL_CSV_MAX_MEMORY_MB" });
-  const runTask = (task, payload, signal, maxMemoryMb = settings.maxMemoryMb) => launchTask(task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb });
+  const runTask = (task, payload, signal, maxMemoryMb = settings.maxMemoryMb) =>
+    parseGate.run(settings.maxParallelParses, () => launchTask(task, payload, { signal, timeoutMs: settings.timeoutMs, maxMemoryMb }), { signal, displayName: "Table parsing" });
   const context = { settings, fileAccess, runTask };
   return { settings, fileAccess, readTable: (request) => readTable(context, request), listSheets: (rawPath, signal) => listSheets(context, rawPath, signal) };
 }
