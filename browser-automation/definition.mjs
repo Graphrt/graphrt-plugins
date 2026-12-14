@@ -13,18 +13,19 @@ import { createClientFactory } from "./lib/client.mjs";
 import { createOperationTracker } from "./lib/operation-tracker.mjs";
 import { ENV, FOLDER_GRANTS } from "./lib/settings.mjs";
 import { interactOperations } from "./operations/interact.mjs";
+import { networkOperations } from "./operations/network.mjs";
 import { profileOperations } from "./operations/profile.mjs";
 import { readingOperations } from "./operations/reading.mjs";
 import { recordOperations } from "./operations/record.mjs";
 import { sessionOperations } from "./operations/session.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.5";
+export const PLUGIN_VERSION = "0.1.0-experimental.6";
 const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select"]);
 
 // Every tool is classified. A click, a typed value or a key press can submit a form, send a message or delete data
 // on the site, so those four count as `send` as well as `write`: graphrt 1.0 asks a person before an agent runs them.
 const TOOL_EFFECTS = {
-  read: ["open", "snapshot", "wait_for", "extract", "screenshot", "close", "session_status"],
+  read: ["open", "snapshot", "wait_for", "extract", "screenshot", "network_log", "close", "session_status"],
   // `open` with a profile carries the owner's identity into the page, so the tool counts as a write too.
   write: ["open", "click", "type", "press", "select"],
   send: ["click", "type", "press", "select"],
@@ -39,7 +40,7 @@ const TOOL_EFFECTS = {
 export function createPluginDefinition(dependencies = {}) {
   const { createClient, closeAllClients } = createClientFactory(dependencies);
   const operationTracker = createOperationTracker();
-  const operations = [...sessionOperations, ...profileOperations, ...recordOperations, ...interactOperations, ...readingOperations].map(gateInputOperation).map((operation) => ({
+  const operations = [...sessionOperations, ...profileOperations, ...recordOperations, ...interactOperations, ...readingOperations, ...networkOperations].map(gateInputOperation).map((operation) => ({
     ...operation,
     run: (runContext) => operationTracker.track(() => operation.run(runContext)),
   }));
@@ -47,7 +48,7 @@ export function createPluginDefinition(dependencies = {}) {
     name: "browser-automation",
     version: PLUGIN_VERSION,
     description:
-      "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
+      "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Check which analytics events a page really sent (a read-only, masked request summary). Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
     tokenEnv: ENV.allowedDomains,
     extraEnv: [
       ENV.screenshotDir, ENV.respectRobots, ENV.toolAllowInput, ENV.maxActions, ENV.maxSessionMinutes, ENV.sessionIdleSeconds,

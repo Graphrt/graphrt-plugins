@@ -23,6 +23,7 @@ import { evaluateInIsolatedWorld } from "./page-reader.mjs";
 import { detectChallengeInPage, detectPasswordFormInPage } from "./page-scripts.mjs";
 import { parseSessionKey } from "./profile-crypto.mjs";
 import { assertProfileName } from "./profile-store.mjs";
+import { createNetworkRecorder } from "./network-recorder.mjs";
 import { createRequestGuard, isMainFrameNavigation } from "./request-guard.mjs";
 import { hostnameOf, isHttpUrl, parseNavigableUrl, shortenUrl } from "./url-policy.mjs";
 
@@ -82,7 +83,7 @@ export function createSessionManager(dependencies) {
         await dependencies.hostGuard.assertPublicHost(target.hostname, { signal: operationSignal });
         // robots.txt is a crawler rule: it applies to anonymous sessions, not to a person's own logged-in session.
         if (dependencies.robotsChecker && !profile) await dependencies.robotsChecker.assertAllowed(target.href, { signal: operationSignal });
-        session = await buildSession(dependencies, { profile, headed: request.headed === true, highlight: request.highlight === true });
+        session = await buildSession(dependencies, { profile, headed: request.headed === true, highlight: request.highlight === true, captureNetwork: request.captureNetwork ?? null });
       } catch (setupError) {
         await profile?.release().catch(() => {});
         throw setupError;
@@ -266,10 +267,10 @@ async function assertNoChallenge(session) {
  * person; no live view, no robots.txt).
  *
  * @param dependencies - The session manager's dependencies (object)
- * @param options - `{profile, mode, headed, highlight}`: `profile` from loadProfile or null; `mode` `"automation"` (default), `"login"` or `"record"` (a visible recording window); `headed` makes an automation session visible (a test run a person watches); `highlight` marks the element of each write action (object, optional)
+ * @param options - `{profile, mode, headed, highlight, captureNetwork}`: `profile` from loadProfile or null; `mode` `"automation"` (default), `"login"` or `"record"` (a visible recording window); `headed` makes an automation session visible (a test run a person watches); `highlight` marks the element of each write action; `captureNetwork` (from parseCaptureNetwork) starts a request summary for those hosts, read by `network_log` (object, optional)
  * @returns The session record (Promise<object>)
  */
-export async function buildSession(dependencies, { profile = null, mode = "automation", headed = false, highlight = false } = {}) {
+export async function buildSession(dependencies, { profile = null, mode = "automation", headed = false, highlight = false, captureNetwork = null } = {}) {
   const { settings, hostGuard, browserHost, startProxy, rateLimiter } = dependencies;
   const isLogin = mode === "login";
   // A recording window is visible like a login window, but the plugin watches it (and only it) through the recorder.
@@ -279,8 +280,9 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
   const proxy = await startProxy({ hostGuard, maxResponseBytes: settings.maxDownloadBytes, pluginName: "browser-automation" });
   try {
     const policy = createNavigationPolicy({ allowlist, robotsChecker, rateLimiter });
+    const network = captureNetwork && !isLogin ? createNetworkRecorder({ capture: captureNetwork }) : null;
     const guard = createRequestGuard({
-      hostGuard,
+      hostGuard: network ? withRefusalNotes(hostGuard, network) : hostGuard,
       robotsChecker: policy,
       skippedResourceTypes: [],
       maxRequests: MAX_REQUESTS_PER_PAGE,
@@ -295,13 +297,14 @@ export async function buildSession(dependencies, { profile = null, mode = "autom
       if (!profile || contextError instanceof PluginError) throw contextError;
       throw runStepFailure("restore the saved login", "the saved state could not be loaded; run `login` again");
     });
-    const session = createSessionRecord({ context, proxy, policy, guard, allowlist, profile });
+    const session = createSessionRecord({ context, proxy, policy, guard, allowlist, profile, network });
     session.closeContext = handle ? () => handle.close() : () => closeWithTimeout(context, "context");
     try {
       await context.addInitScript(hardenScopeInPage, buildHardeningArgument({ allowedWebSocketHosts: websocketHostPatterns(allowlist) }));
+      network?.attach(context);
       await context.route("**/*", guard.handleRoute);
-      await context.route("**/*", createNavigationRoute(policy));
-      if (settings.strictSubresources) await context.route("**/*", createSubresourceRoute(allowlist, session));
+      await context.route("**/*", createNavigationRoute(policy, network));
+      if (settings.strictSubresources) await context.route("**/*", createSubresourceRoute(allowlist, network));
       session.page = await context.newPage();
       guard.watchPage(session.page);
       if (isLogin) wireLoginWindow(session);
@@ -388,8 +391,25 @@ async function assertStillLoggedIn(session, target) {
   }
 }
 
-function createSessionRecord({ context, proxy, policy, guard, allowlist, profile }) {
+// The shared request guard refuses a host through `assertPublicHost`; the network log learns the reason from here, so a
+// request it aborts shows up as `blocked` with the guard's own words.
+function withRefusalNotes(hostGuard, network) {
   return {
+    ...hostGuard,
+    assertPublicHost: async (hostname, options) => {
+      try {
+        return await hostGuard.assertPublicHost(hostname, options);
+      } catch (refusal) {
+        network.noteRefusal(hostname, refusal?.message ?? String(refusal));
+        throw refusal;
+      }
+    },
+  };
+}
+
+function createSessionRecord({ context, proxy, policy, guard, allowlist, profile, network = null }) {
+  return {
+    network,
     profile,
     closeContext: async () => {},
     id: randomBytes(SESSION_ID_BYTES).toString("hex"),
@@ -450,7 +470,7 @@ function wireLoginWindow(session) {
 // `request.frame()`, which is not available for the first request of a popup: that request would be treated as
 // a sub-resource and slip past the allowlist. Here every top-level navigation, popups included, is decided first,
 // and a refused one is answered with an empty 204 so the page that asked stays where it is.
-function createNavigationRoute(policy) {
+function createNavigationRoute(policy, network) {
   return async (route) => {
     const request = route.request();
     if (!request.isNavigationRequest() || !isHttpUrl(request.url())) return route.fallback().catch(() => {});
@@ -462,15 +482,17 @@ function createNavigationRoute(policy) {
     }
     if (isSubframe) return route.fallback().catch(() => {});
     if (await policy.isAllowed(request.url())) return route.fallback().catch(() => {});
+    network?.noteBlocked(request, { url: request.url(), reason: "navigation refused: host not allowed, disallowed by robots.txt, or over the navigation rate limit" });
     return route.fulfill({ status: 204 }).catch(() => {});
   };
 }
 
-function createSubresourceRoute(allowlist, session) {
+function createSubresourceRoute(allowlist, network) {
   return async (route) => {
     const request = route.request();
     const requestHost = hostnameOf(request.url());
     if (!requestHost || isMainFrameNavigation(request) || isHostAllowed(allowlist, requestHost)) return route.fallback().catch(() => {});
+    network?.noteBlocked(request, { url: request.url(), reason: `host ${requestHost} is not in BROWSER_AUTOMATION_ALLOWED_DOMAINS (BROWSER_AUTOMATION_STRICT_SUBRESOURCES=1 limits sub-requests to the allowlist)` });
     return route.abort("blockedbyclient").catch(() => {});
   };
 }
