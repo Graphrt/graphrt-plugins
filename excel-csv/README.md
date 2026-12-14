@@ -48,7 +48,7 @@ graphrt plugin install ./excel-csv
 | `EXCEL_CSV_MAX_RESULT_BYTES` | 50 MiB | Most (estimated) bytes of cell values read in one call |
 | `EXCEL_CSV_MAX_MEMORY_MB` | `1024` | Memory budget of the parsing worker: heap cap and resident-memory (RSS) watchdog. A workflow node may set `max_memory_mb` on `read` for one large workbook |
 | `EXCEL_CSV_TIMEOUT_MS` | `60000` | Per parse (1000 to 100000); the worker is killed when it passes |
-| `EXCEL_CSV_MAX_PARALLEL_PARSES` | `1` | Parses that run at once (1 to 8); the others wait their turn. A workbook needs about 90 times its file size in memory (a 3 MB workbook, 280 MB), so a workflow that reads several sheets in parallel must not add them up on a shared machine |
+| `EXCEL_CSV_MAX_PARALLEL_PARSES` | `1` | Parses that run at once (1 to 8); the others wait their turn. A workbook needs about 90 times its file size in memory, so a workflow that reads several sheets in parallel must not add them up on a shared machine. Not in the manifest's `permissions.env` on purpose (a new setting makes graphrt hold the automatic update for approval), so graphrt does not pass it on: it applies when the plugin runs with its own environment, and graphrt always uses 1 |
 
 The plugin is local only: it asks graphrt for no network access and no secrets, and nodes have no `access_token`.
 
