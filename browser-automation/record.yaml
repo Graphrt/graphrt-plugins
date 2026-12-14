@@ -2,7 +2,8 @@
 #   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=tugas.example.com
 #   export BROWSER_AUTOMATION_RECORDINGS_DIR=~/graphrt-recordings   # optional: the workflow is also saved there
 #   graphrt run browser-automation/record.yaml --plugins . --input name="Tandai tugas selesai" --input url=https://tugas.example.com/board
-# A browser window opens on that page. Do the task once, the way you would by hand, then continue here. Passwords, codes and
+# A browser window opens on that page. Do the task once, the way you would by hand, then CLOSE THE WINDOW: the workflow is made when you close it (you have 85 seconds; after that the recording is ended for you).
+# There is no human-input step on purpose: `graphrt run` stops the whole run, and the plugin with its window, at a human-input step. Passwords, codes and
 # card numbers are never read, and a login form is left out of the workflow: log in once with browser-automation/login.yaml and give
 # the saved login as `profile` to start logged in. Use it only on sites whose rules allow automation.
 version: "1"
@@ -16,11 +17,9 @@ graph:
         - { variable: url, type: text-input, required: true, max_length: 500, label: "Page to start on" }
         - { variable: profile, type: text-input, required: false, max_length: 40, label: "Saved login to start with (leave empty for none)" }
     - { id: record, type: browser-automation.record_start, name: "{{#start.name#}}", url: "{{#start.url#}}", profile: "{{#start.profile#}}" }
-    - { id: confirm, type: human-input, title: "Recording", prompt: "Do the task in the browser window now. Continue here when you are done: the window is closed and the workflow is made." }
-    - { id: stop, type: browser-automation.record_stop, recording: "{{#record.data.recording#}}" }
+    - { id: stop, type: browser-automation.record_stop, recording: "{{#record.data.recording#}}", wait_seconds: 85 }
     - { id: answer, type: answer, answer: "Recorded {{#stop.data.step_count#}} steps. Check these first: {{#stop.data.warnings#}}\n\n{{#stop.data.workflow#}}" }
   edges:
     - { source: start, target: record }
-    - { source: record, target: confirm }
-    - { source: confirm, target: stop, handle: submit }
+    - { source: record, target: stop }
     - { source: stop, target: answer }

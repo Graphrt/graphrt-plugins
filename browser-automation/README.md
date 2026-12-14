@@ -225,10 +225,13 @@ Not to be confused with `graphrt run --record`, which records model and tool *ca
 
 ```yaml
 - { id: record, type: browser-automation.record_start, name: "Tandai tugas selesai", url: "https://tugas.example.com/board", profile: dashboard-tugas }
-- { id: wait, type: human-input, prompt: "Do the task in the window, then continue here." }
-- { id: stop, type: browser-automation.record_stop, recording: "{{#record.data.recording#}}" }
+- { id: stop, type: browser-automation.record_stop, recording: "{{#record.data.recording#}}", wait_seconds: 85 }
 ```
-[`record.yaml`](record.yaml) is this workflow, ready to run. `record_start` opens a **visible** Chromium (it needs a screen) on
+[`record.yaml`](record.yaml) is this workflow, ready to run: do the task in the window, then **close the window**; `record_stop` waits for that
+(up to `wait_seconds`, at most 85) and returns the workflow at once. If the time runs out first, it ends the recording itself. **Do not put a
+`human-input` step between `record_start` and `record_stop`**: `graphrt run` stops the whole run at such a step, and the plugin process, its
+window and the recording go with it (`record_stop` would then say `not_found`). For a task longer than 85 seconds chain
+`record_status` steps with `wait_seconds` (each waits up to 85 seconds for the window to close and never ends the recording) before `record_stop`. `record_start` opens a **visible** Chromium (it needs a screen) on
 an allowlisted page and returns at once with a `recording` id. The recording ends on `record_stop`, when you close the
 window, after 30 minutes, or after 500 steps. `record_status` shows the steps so far (`state` is `recording`, `paused` or
 `stopped`); `record_pause` and `record_resume` leave things out on purpose (see below); `record_stop` returns `workflow` (the
@@ -544,7 +547,10 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.6, not released yet.
+Manifest version 0.1.0-experimental.7, not released yet.
+
+#### Fixed
+- `record.yaml` failed under `graphrt run`: its `human-input` step stopped the run and killed the plugin and the recording window. `record_stop` and `record_status` now take `wait_seconds` (0 to 85) and wait for the person to close the window; `record.yaml` has no `human-input` step any more.
 
 #### Added
 - `network_log` (read only; a workflow node and an agent tool, no `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT`) and `open` with `capture_network`: a bounded (500) per-session summary of the requests to hosts the caller lists, with Google Analytics 4 `/g/collect` calls (GET and POST batches) parsed into events, secrets masked, identifiers dropped, blocked requests listed with their reason, and `analytics-qa.yaml`. Recording is off unless `open` asks; no `evaluate`, no bodies, headers or cookies.
