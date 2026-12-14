@@ -156,6 +156,9 @@ function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
         setTimeout(() => document.getElementById("victim").click(), 400);
         window.__forged = window.__grt_rec_anything === undefined && typeof window.__grt_flush === "undefined";
       </script>`),
+    // A page that rewrites its own address after it loads (what a client-side router or a scroll-spy does).
+    "/spa": (request, response) =>
+      send(response, 200, "text/html", `<title>SPA</title><a href="/wizard">Lanjut</a><script>history.replaceState(null, "", "/spa?tab=1"); setTimeout(() => history.replaceState(null, "", "/spa?tab=2#bagian"), 300);</script>`),
     "/dupes": (request, response) => send(response, 200, "text/html", `<title>Dupes</title><button>Hapus</button><button>Hapus</button><button>Simpan</button>`),
     "/changing": (request, response) =>
       send(response, 200, "text/html", `<title>Changing</title><button id="go">Lanjut</button><script>document.getElementById("go").onclick = () => { document.getElementById("go").textContent = "Ubah"; };</script>`),
