@@ -31,7 +31,7 @@ const TASKS = [
  * @returns `{origin, port, state, hits, close()}`; `state` holds what the server saw: `completed`, `searches`, `posts` (Promise<object>)
  */
 export async function startFixtureSite({ host = "127.0.0.1", otherOrigin = () => "http://127.0.0.2:1", internalOrigin = () => "http://[::1]:1" } = {}) {
-  const state = { completed: [], posts: [], hits: [], upgrades: [], sessions: new Map(), tasks: TASKS.map((task) => ({ ...task })) };
+  const state = { completed: [], posts: [], hits: [], collects: [], upgrades: [], sessions: new Map(), tasks: TASKS.map((task) => ({ ...task })) };
   const handlers = buildHandlers(state, { otherOrigin, internalOrigin, getSelf: () => info.origin });
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, "http://local");
@@ -54,6 +54,7 @@ export async function startFixtureSite({ host = "127.0.0.1", otherOrigin = () =>
       state.completed.length = 0;
       state.posts.length = 0;
       state.hits.length = 0;
+      state.collects.length = 0;
       state.sessions.clear();
       state.tasks = TASKS.map((task) => ({ ...task }));
     },
@@ -115,8 +116,36 @@ function boardPage(state, variant) {
 </script></body></html>`;
 }
 
+function shopPage(analyticsOrigin) {
+  return `<!doctype html><html lang="id"><head><title>Toko</title></head><body>
+<h1>Toko</h1>
+<button id="beli" onclick="beli()">Beli</button>
+<script>
+  const GA = ${JSON.stringify(analyticsOrigin)} + "/g/collect";
+  const common = "v=2&tid=G-TEST123&gtm=45je5&_p=1766&cid=1111.2222&ul=id&sr=1280x720&uip=203.0.113.9&sid=5551&sct=1&seg=1&dt=Toko&dl=" + encodeURIComponent(location.origin + "/shop?email=budi@example.com#bagian");
+  navigator.sendBeacon(GA + "?" + common + "&en=page_view&_et=10&ep.page_title=Toko", "");
+  window.beli = () => {
+    fetch(GA + "?" + common, {
+      method: "POST",
+      mode: "no-cors",
+      body: "en=purchase&_et=120&ep.currency=IDR&epn.value=150000&ep.transaction_id=T-1001&ep.coupon_code=DISKON50&ep.contact=budi@example.com&up.plan=pro&pr1=id123~nmKemeja\\nen=scroll&epn.percent_scrolled=90",
+    });
+    fetch("/api/ping?page=2&token=SECRET-TOKEN-1&email=a@b.co&sort=asc");
+  };
+</script></body></html>`;
+}
+
 function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
   return {
+    // A shop page that reports to a Google Analytics look-alike on the OTHER origin: a page_view when it loads (a beacon) and a
+    // purchase batch (two events, one per line) when the button is pressed. Nothing here talks to Google.
+    "/shop": (request, response) => send(response, 200, "text/html", shopPage(otherOrigin())),
+    "/g/collect": async (request, response, url) => {
+      state.collects.push({ method: request.method, search: url.search, body: await readBody(request) });
+      response.writeHead(204, { "access-control-allow-origin": "*" });
+      response.end();
+    },
+    "/api/ping": (request, response) => send(response, 200, "application/json", "{\"ok\":true}"),
     "/robots.txt": (request, response) => send(response, 200, "text/plain", "User-agent: *\nDisallow: /private\n"),
     "/private": (request, response) => send(response, 200, "text/html", "<title>private</title><h1>Private</h1>"),
     "/board": (request, response, url) => send(response, 200, "text/html", boardPage(state, url.searchParams.get("variant"))),

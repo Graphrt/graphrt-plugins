@@ -1,6 +1,7 @@
 # Open a page, read it as structured text and close the session (read-only: nothing is clicked or typed).
 #   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=example.com
 #   graphrt run browser-automation/example.yaml --plugins .
+# To check that Google Analytics events are sent after a click, see analytics-qa.yaml.
 # Needs Chromium: `npm install && npx playwright install chromium` in browser-automation/.
 version: "1"
 name: browser-automation-demo

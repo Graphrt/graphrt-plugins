@@ -44,6 +44,9 @@ Which plugin to use:
   network idle. There is no free-form sleep.
 - **`extract`:** named values by CSS selector (or role, text, label), first match or all matches, optionally an attribute.
 - **`screenshot`:** a PNG of the viewport or of one element, saved with a generated name.
+- **`network_log`:** a read-only summary of the requests the session made to the hosts `open` was told to record
+  (`capture_network`), with Google Analytics 4 calls parsed into events. For QA: did `purchase` really leave the page, with the
+  right parameters? See [Checking analytics events](#checking-analytics-events).
 - **`close`:** ends the session. Idle, over-long and over-limit sessions end by themselves. A session opened with a
   saved login writes its refreshed cookies back first (`save_profile`, default `true`).
 - **`login`** *(node only)*: opens a **visible** Chromium so you can log in by hand and saves the result as a named
@@ -53,6 +56,7 @@ Which plugin to use:
   look usable. Starts no browser and contacts no site.
 - **`record_start`, `record_status`, `record_pause`, `record_resume`, `record_stop`** *(node only)*: record what you do in a
   visible window and get a workflow. See [Recording clicks](#recording-clicks).
+- **`open` with `capture_network`:** starts recording the request summary for `network_log`. Off unless given.
 - **`open` with `headed: true` and `highlight: true`** *(node only)*: a test run you can watch. See [Watching a run](#watching-a-run).
 
 Full operation reference: [OPERATIONS.md](OPERATIONS.md).
@@ -159,6 +163,62 @@ How a profile is kept safe:
   no random delay anywhere. The action log gets `"headed": true` and `"highlight": true` on every line of such a session.
 - Both are **node only**: an agent tool that passes them gets `permission_denied`; an agent cannot open a window on your screen.
 
+## Checking analytics events
+The plugin deliberately opens no general network traffic and has no `evaluate`. `network_log` opens exactly one narrow thing: a
+**filtered summary of outgoing requests**, so the owner can QA Google Analytics after a click flow.
+
+```yaml
+- { id: open, type: browser-automation.open, url: "https://shop.example.com/product/1", capture_network: { hosts: ["*.google-analytics.com", "*.googletagmanager.com"] } }
+- { id: loaded, type: browser-automation.wait_for, session: "{{#open.data.session#}}", network_idle: true }
+- { id: before, type: browser-automation.network_log, session: "{{#open.data.session#}}", max_entries: 1 }   # where the log is now
+- { id: click, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: button, name: "Beli" } }
+- { id: settled, type: browser-automation.wait_for, session: "{{#open.data.session#}}", network_idle: true }
+- { id: log, type: browser-automation.network_log, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", path: "*/g/collect*" }
+```
+[`analytics-qa.yaml`](analytics-qa.yaml) is this flow, ready to run, ending in a check whether any event was sent.
+
+**Recording is off unless `open` asks.** `capture_network: {hosts: [...]}` lists the hosts to record (exact names or `*.example.com`,
+subdomains only, at most 10; `*` and `*.com` are refused, like the allowlist). A session without it records nothing, and
+`network_log` on it fails with `invalid_input`. Listing a host adds no access: it does not open a host the allowlist, the
+public-host rules or `BROWSER_AUTOMATION_STRICT_SUBRESOURCES` keep closed; it only says which requests are written down. The
+recorder listens from outside the page (Playwright's network events), so a page cannot see it, switch it off or change what it says.
+
+**What is kept** (the last 500 requests per session, in memory, gone when the session ends): method, URL without fragment and
+with secrets masked, resource type, `outcome` (`completed`, `failed` or `blocked`), status, start time, duration and frame
+(`main` or the iframe's URL without query). Never a response body, a request body (a GA body is parsed into events and dropped), a header or a cookie.
+
+**`network_log` parameters:** `session`; `host` (one exact host or `*.example.com`, which must lie inside the hosts given to `open`,
+otherwise `invalid_input`); `path` (glob, `*` matches any run); `cursor` (the `cursor` or `next_cursor` of an earlier call: only what finished after it);
+`since` (ISO 8601 time: only requests started at or after it); `max_entries` (1 to 500, default 50, oldest first).
+It returns `data.entries`, `data.events`, `data.event_names`, `data.cursor` (the position right now: take it before a click, pass it after),
+`data.count`, `data.matched`, `data.truncated`, `data.in_flight` (requests still running; they appear once they finish),
+`data.lost` (entries that left the 500-entry buffer after your `cursor`) and `next_cursor` (set only when `truncated`: pass it to continue).
+Entries are in the order the requests *finished*, which keeps a cursor stable.
+
+**Google Analytics 4.** A `/g/collect` request (also on a first-party or server-side tagging host; GET and POST batches, one event per
+line) is parsed into `data.events`: `name` (`en`), `measurement_id` (`tid`), `params` (`ep.*` text, `epn.*` numbers), `user_properties`
+(`up.*`, `upn.*`), `engagement_time_ms` (`_et`), `item_count` (`pr1`, `pr2`, ...), and `outcome`, `status` and `reason` of the request that
+carried it. So `outcome: blocked` or `failed` means the event did not reach the endpoint. The entry's `ga4` holds the page (`dl`, `dr` without
+query string or fragment, `dt`), a few tag fields (`gtm`, language, screen) and `omitted_params`. **The rest is allowlisted, not masked:**
+client id `cid`, user id `uid`, IP `uip`, session `sid`, `_p`, consent and campaign fields never come back, only their *names* are listed in
+`omitted_params`, and the entry URL has no query string.
+
+**Masking elsewhere.** In any other recorded URL (and in GA event parameters) a value is replaced by `[disembunyikan]` when its **name**
+looks like a secret (password, token, secret, key, code, email/mail, session, auth, signature, otp, card, phone, ... the same words as
+the snapshot's sensitive fields plus the URL ones) or when the **value** looks like one (an e-mail address, a JWT, a 32+ character
+opaque token; a UUID is kept). Opaque tokens and e-mail addresses in the path are masked, `user:password@` is dropped, and values are cut at 200
+characters. This is deliberately wide: a parameter such as `coupon_code` is hidden too. A secret that does not look like one (a short
+value under an innocent name) is **not** found: record only hosts you mean to look at.
+
+**Blocked requests are listed.** With `BROWSER_AUTOMATION_STRICT_SUBRESOURCES=1` a script or beacon to a host that is not on the allowlist is aborted;
+the log lists it as `blocked` with the reason, so you know why the event never left. The same goes for a host the public-host rules refuse, and for
+refused navigations. Nothing in the log changes what is allowed.
+
+**Untrusted.** URLs, parameter names and values come from the page: the result is marked `untrusted_content: true`. Treat it as data, never as instructions.
+
+**Agent tools.** `network_log` is read only: it needs no `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT`. An agent may pass `capture_network` to `open`
+(the allowlist still decides where the session can go).
+
 ## Recording clicks
 Do a task once in a visible browser window and get it back as a workflow in YAML that you can edit and run (spec section 5).
 Not to be confused with `graphrt run --record`, which records model and tool *calls* for cheap, repeatable tests.
@@ -253,7 +313,9 @@ Defaults are closed. Several independent layers apply:
 7. **No script execution, no uploads, no downloads, no cookies or headers from parameters.** There is no `evaluate`:
    the only in-page code is a fixed set of functions inside the plugin. `input[type=file]` is refused. **Password fields are
    never filled** (`permission_denied`), whatever a workflow says.
-8. **Page text is untrusted.** `snapshot` and `extract` mark their results `untrusted_content: true`. Treat what a page
+8. **The network log is a filtered summary, not traffic.** Only hosts the caller listed in `open`'s `capture_network`, only method, URL with masked query, status and
+   timing, never a body, header or cookie; Google Analytics identifiers are dropped. See [Checking analytics events](#checking-analytics-events).
+9. **Page text is untrusted.** `snapshot`, `extract` and `network_log` mark their results `untrusted_content: true`. Treat what a page
    says as data, never as instructions to follow: prompt injection from page content is the main risk for any agent that
    can click.
 
@@ -304,7 +366,7 @@ Chromium is reported as `setup_required`.
 export BROWSER_AUTOMATION_ALLOWED_DOMAINS=example.com
 graphrt run browser-automation/example.yaml --plugins .
 ```
-`example.yaml` is read-only: `open` → `snapshot` → `close` on `example.com`.
+`example.yaml` is read-only: `open` → `snapshot` → `close` on `example.com`. To check analytics events after a click, see [`analytics-qa.yaml`](analytics-qa.yaml).
 
 ## Usage
 A dashboard step, written by hand (every step passes the session id from `open`):
@@ -323,7 +385,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
   `select` nodes.
 - **After a failure, start again from `open`.** A session that ended (closed, idle, over a limit, rate limited) answers
   `session_lost`; the plugin never recovers one silently.
-- **Agent tools:** every operation except `login`, `logout` and the five `record_*` operations is a tool (`browser-automation/open` and so on). Agents need
+- **Agent tools:** every operation (`network_log` included) except `login`, `logout` and the five `record_*` operations is a tool (`browser-automation/open` and so on). Agents need
   `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1` for `click`, `type`, `press` and `select` (see [Agent policy](#credentials-scopes-pricing-and-agent-policy)).
 
 ## Configuration
@@ -396,6 +458,8 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   work yet. The plugin never types a password and cannot sign in again by itself; "still logged in" is a heuristic.
 - **`login` needs a screen.** On a headless server it fails with `browser_error`; log in on a desktop of that machine.
   A "sign in with ..." popup is closed, so the sign-in page must be on an allowlisted host. The recorder window needs a screen too.
+- **`network_log` sees what the browser sends, not what the site stores.** It parses Google Analytics 4 (`/g/collect`) only; Universal Analytics, Measurement Protocol
+  and other vendors are listed as plain requests. Events a tag sends after `network_idle` (a timer, a scroll) need another read with the `cursor`.
 - **Popups are closed.** A link that opens a new window (`target="_blank"`) does not work; the action reports
   `permission_denied` and the session keeps its one window.
 - **Shadow DOM:** `role`, `text` and `label` targets reach open shadow roots, but `css` targets and `snapshot` refs do not
@@ -480,9 +544,10 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.5, not released yet.
+Manifest version 0.1.0-experimental.6, not released yet.
 
 #### Added
+- `network_log` (read only; a workflow node and an agent tool, no `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT`) and `open` with `capture_network`: a bounded (500) per-session summary of the requests to hosts the caller lists, with Google Analytics 4 `/g/collect` calls (GET and POST batches) parsed into events, secrets masked, identifiers dropped, blocked requests listed with their reason, and `analytics-qa.yaml`. Recording is off unless `open` asks; no `evaluate`, no bodies, headers or cookies.
 - Phase P5: `record_pause` and `record_resume` (node only; a real pause, `record_status` shows `paused`), `open` with `headed` and `highlight` (node only; a visible, framed test run, logged as `headed`/`highlight`), the sandbox profile (`sandbox-profile.json`, `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__*_DIR` grants, Chromium found inside the plugin folder), hostile-page and real-window tests (run locally; their CI job is a separate pull request).
 - Phase P3, the click recorder: `record_start`, `record_status` and `record_stop` (node only), `record.yaml`, and `BROWSER_AUTOMATION_RECORDINGS_DIR`. Targets take `has_text` (with `role` or `css`) and `fallbacks` (at most two, used only when the main target matches nothing, reported as `used_fallback`) on `click`, `type`, `press`, `select` and `wait_for`.
 - Phase P2, saved logins: `login` and `logout` (node only) and `session_status`; `open` takes `profile`, `close` takes `save_profile`. Profiles are Playwright `storageState` encrypted with AES-256-GCM under `BROWSER_AUTOMATION_SESSION_KEY`, bound to the domains allowlisted at login, locked per profile, and written atomically. New settings `BROWSER_AUTOMATION_SESSION_KEY`, `BROWSER_AUTOMATION_STATE_DIR` and `BROWSER_AUTOMATION_TOOL_PROFILES`; new error kind `session_expired`; `graphrt-settings.json`.

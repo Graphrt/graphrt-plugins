@@ -5,6 +5,7 @@ import { evaluateInIsolatedWorld } from "../lib/page-reader.mjs";
 import { LIMITS, SENSITIVE_PATTERN_SOURCE, snapshotInPage } from "../lib/page-scripts.mjs";
 import { assertProfileName } from "../lib/profile-store.mjs";
 import { permissionDenied } from "../lib/errors.mjs";
+import { MAX_BUFFERED_ENTRIES, MAX_CAPTURE_HOSTS, parseCaptureNetwork } from "../lib/network-recorder.mjs";
 import { PluginError } from "../lib/shared/graphrt-plugin.mjs";
 import { describeSessionPage, publicUrl, runOnSession, SESSION_PROPERTY, TIMEOUT_PROPERTY } from "./common.mjs";
 
@@ -41,6 +42,11 @@ const openOperation = {
         description:
           "Mark the element each click, type, press and select is about to act on with a coloured frame for a moment (a fixed 400 ms), so a person watching a headed session sees what is done. Workflow nodes only. Logged as `highlight` in the action log. Playwright draws the frame as an overlay element on the page, so a page script could notice that it is there: meant for a test run you watch, not for unattended runs",
       },
+      capture_network: {
+        type: "object",
+        description:
+          `Record a summary of the requests this session makes to the listed hosts, for \`network_log\`: {"hosts": ["*.google-analytics.com", "*.googletagmanager.com"]} (exact hosts or *.example.com, at most ${MAX_CAPTURE_HOSTS}). Off unless given. Only method, URL (secrets in the query masked), resource type, status, timing and frame of the last ${MAX_BUFFERED_ENTRIES} requests are kept: never a response body, a header or a cookie. Requests the plugin itself refuses to those hosts are listed too, with the reason. It adds no access: it does not open any host the allowlist and the public-host rules keep closed`,
+      },
       timeout_seconds: OPEN_TIMEOUT_PROPERTY,
     },
     required: ["url"],
@@ -52,6 +58,7 @@ const openOperation = {
     const headed = asFlag(args.headed);
     const highlight = asFlag(args.highlight);
     try {
+      const captureNetwork = parseCaptureNetwork(args.capture_network);
       if (source === "tool" && (headed || highlight)) {
         throw permissionDenied("`headed` and `highlight` are for workflow nodes: an agent tool cannot open a window on a person's screen");
       }
@@ -59,10 +66,10 @@ const openOperation = {
         assertProfileName(profile);
         if (source === "tool") client.requireToolProfile(profile);
       }
-      const session = await client.sessions.open({ url: args.url, profile, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal, headed, highlight });
+      const session = await client.sessions.open({ url: args.url, profile, waitUntil: args.wait_until, timeoutMs: args.timeout_seconds * 1000, signal, headed, highlight, captureNetwork });
       const description = await describeSessionPage(session);
       client.log.record({ op: "open", session: session.id, profile, url: session.page.url(), result: outcome, durationMs: Date.now() - startedAt, headed, highlight });
-      return { data: { ...description, status: session.openStatus, ...(profile ? { profile } : {}), ...(headed ? { headed: true } : {}), ...(highlight ? { highlight: true } : {}), untrusted_content: true } };
+      return { data: { ...description, status: session.openStatus, ...(profile ? { profile } : {}), ...(headed ? { headed: true } : {}), ...(highlight ? { highlight: true } : {}), ...(captureNetwork ? { capture_network: { hosts: captureNetwork.hosts } } : {}), untrusted_content: true } };
     } catch (failure) {
       outcome = failure instanceof PluginError ? failure.kind : "browser_error";
       client.log.record({ op: "open", session: null, profile, url: args.url, result: outcome, durationMs: Date.now() - startedAt, headed, highlight });

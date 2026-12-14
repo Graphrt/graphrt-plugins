@@ -1,0 +1,49 @@
+# QA of Google Analytics 4: did the events really leave the page, with the right parameters, after a click flow?
+#   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=shop.example.com
+#   graphrt run browser-automation/analytics-qa.yaml --plugins . --input url=https://shop.example.com/product/1 --input button="Beli"
+# `open` records a summary of the requests to the hosts in `capture_network` (nothing is recorded without it): method, URL with
+# secrets masked, status, and the Google Analytics events found in each /g/collect call (name, measurement ID, event
+# parameters, user properties). Client, user, session and IP identifiers, headers, cookies and response bodies are never returned.
+# A request the plugin itself refused (e.g. BROWSER_AUTOMATION_STRICT_SUBRESOURCES=1 against an analytics host that is not
+# on your list) shows up as `blocked` with the reason. Read only except for the click, which is a workflow node (no ALLOW_INPUT).
+version: "1"
+name: browser-automation-analytics-qa
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: url, type: text-input, required: true, max_length: 500, label: "Page to test" }
+        - { variable: button, type: text-input, required: true, max_length: 100, label: "Name of the button to click" }
+    - id: open
+      type: browser-automation.open
+      url: "{{#start.url#}}"
+      capture_network: { hosts: ["*.google-analytics.com", "*.googletagmanager.com", "*.analytics.google.com"] }
+    - { id: loaded, type: browser-automation.wait_for, session: "{{#open.data.session#}}", network_idle: true }
+    # The position in the log before the click: the next read returns only what the click caused.
+    - { id: before, type: browser-automation.network_log, session: "{{#open.data.session#}}", max_entries: 1 }
+    - { id: click, type: browser-automation.click, session: "{{#open.data.session#}}", target: { role: button, name: "{{#start.button#}}" } }
+    - { id: settled, type: browser-automation.wait_for, session: "{{#open.data.session#}}", network_idle: true }
+    - { id: log, type: browser-automation.network_log, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", path: "*/g/collect*", max_entries: 100 }
+    - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}" }
+    - id: sent
+      type: if-else
+      title: Did the click send any event?
+      cases:
+        - case_id: sent
+          logical_operator: and
+          conditions:
+            - { variable_selector: [log, data, events], comparison_operator: not empty }
+    - { id: ok, type: answer, answer: "Events after the click: {{#log.data.event_names#}}\n\n{{#log.data.events#}}" }
+    - { id: none, type: answer, answer: "No Google Analytics event after the click. Requests seen: {{#log.data.entries#}}" }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: loaded }
+    - { source: loaded, target: before }
+    - { source: before, target: click }
+    - { source: click, target: settled }
+    - { source: settled, target: log }
+    - { source: log, target: close }
+    - { source: close, target: sent }
+    - { source: sent, target: ok, handle: sent }
+    - { source: sent, target: none, handle: "false" }

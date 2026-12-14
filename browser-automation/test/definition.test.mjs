@@ -14,7 +14,7 @@ import { createHarness, rejection } from "./harness.mjs";
 
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
 const definition = createPluginDefinition();
-const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_pause", "record_resume", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot"];
+const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_pause", "record_resume", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot", "network_log"];
 const NODE_ONLY_OPERATIONS = ["login", "logout", "record_start", "record_status", "record_pause", "record_resume", "record_stop"];
 const TOOL_OPERATIONS = OPERATIONS.filter((name) => !NODE_ONLY_OPERATIONS.includes(name));
 const INPUT_OPERATIONS = ["click", "type", "press", "select"];
@@ -138,6 +138,24 @@ describe("agent policy gate (no browser needed)", () => {
     }
   });
 
+  test("network_log is a read only tool and node; recording is off unless `open` asks, and a bad capture_network is refused before any browser starts", async () => {
+    assert.equal(definition.operations.some((operation) => operation.name === "network_log" && operation.toolOptInEnv !== undefined), false, "no ALLOW_INPUT needed");
+    const harness = await createHarness({ environment: { BROWSER_AUTOMATION_ALLOWED_DOMAINS: "tasks.example.com" } });
+    try {
+      for (const source of ["node", "tool"]) {
+        assert.equal((await rejection(harness.run("network_log", { session: "a".repeat(32) }, { source }))).kind, "session_lost", source);
+        for (const bad of [{ hosts: [] }, { hosts: ["*"] }, { hosts: ["*.com"] }, { hosts: ["https://a.example/x"] }, { extra: 1 }, "yes"]) {
+          assert.equal((await rejection(harness.run("open", { url: "https://tasks.example.com/", capture_network: bad }, { source }))).kind, "invalid_input", JSON.stringify(bad));
+        }
+      }
+      for (const bad of [{ cursor: "abc" }, { cursor: "-1" }, { since: "yesterday" }, { path: "x".repeat(201) }]) {
+        assert.equal((await rejection(harness.runNode("network_log", { session: "a".repeat(32), ...bad }))).kind, "invalid_input", JSON.stringify(bad));
+      }
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
   test("closing an unknown session is not an error", async () => {
     const harness = await createHarness();
     try {
@@ -150,7 +168,7 @@ describe("agent policy gate (no browser needed)", () => {
   test("an unknown session is session_lost for every session operation", async () => {
     const harness = await createHarness();
     try {
-      for (const [name, args] of [["snapshot", {}], ["wait_for", { text: "x" }], ["extract", { fields: { a: "b" } }], ["screenshot", {}], ["press", { key: "Enter" }]]) {
+      for (const [name, args] of [["snapshot", {}], ["wait_for", { text: "x" }], ["extract", { fields: { a: "b" } }], ["screenshot", {}], ["press", { key: "Enter" }], ["network_log", {}]]) {
         assert.equal((await rejection(harness.runNode(name, { session: "a".repeat(32), ...args }))).kind, "session_lost", name);
       }
     } finally {
