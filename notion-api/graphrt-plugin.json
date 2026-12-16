@@ -1,7 +1,7 @@
 {
   "name": "notion-api",
-  "version": "1.0.0-beta.1",
-  "description": "Notion via the official API: search, pages and properties, database (data source) queries, page content and comments",
+  "version": "1.1.0-beta.1",
+  "description": "Notion via the official API: search, pages and properties, database (data source) queries, page content, file uploads and comments",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
   "runtime": "process",
@@ -16,11 +16,19 @@
       "NOTION_TOKEN",
       "NOTION_TOOL_ALLOW_PEOPLE",
       "NOTION_TOOL_ALLOW_COMMENT",
+      "NOTION_API_UPLOAD_DIR",
+      "GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR",
       "NOTION_API_TOOL_TOKEN_SOURCE"
     ],
     "domains": [
       "api.notion.com"
     ],
+    "fs": {
+      "read": [
+        "${GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR}"
+      ],
+      "write": []
+    },
     "exec": false
   },
   "limits": {
@@ -605,6 +613,114 @@
       ]
     },
     {
+      "kind": "notion-api.upload_file",
+      "title": "Upload file",
+      "description": "Upload a file to Notion (an https URL, or an absolute path inside $NOTION_API_UPLOAD_DIR; at most 20 MiB) and return its file_upload_id. Nothing is visible until attach_file. Never retried after an unknown outcome.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "An https URL, or an absolute path inside $NOTION_API_UPLOAD_DIR"
+          },
+          "filename": {
+            "type": "string",
+            "description": "File name shown in Notion (default: the source file's name)"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME type, e.g. image/png (default: from the file extension)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "notion-api.attach_file",
+      "title": "Attach file",
+      "description": "Attach an uploaded file (file_upload_id from upload_file) to a page: as a file/image/pdf/audio/video block at the end of the page or block, or as an item of a Files property (property_name; existing files are kept unless replace is true). Never retried after an unknown outcome.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "file_upload_id": {
+            "type": "string",
+            "description": "`data.file_upload_id` from upload_file"
+          },
+          "page_id": {
+            "type": "string",
+            "description": "Page id or URL (for a block attachment, a block id works too)"
+          },
+          "property_name": {
+            "type": "string",
+            "description": "Name of a Files property to add the file to; without it the file becomes a block"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the file in the Files property (default: the upload's file name)"
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "Files property only: replace the existing files instead of adding to them"
+          },
+          "block_type": {
+            "type": "string",
+            "enum": [
+              "file",
+              "image",
+              "pdf",
+              "audio",
+              "video"
+            ],
+            "description": "Block attachment only: block kind (default file; use image for screenshots)"
+          },
+          "caption": {
+            "type": "string",
+            "description": "Block attachment only: caption text"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "file_upload_id",
+          "page_id"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
       "kind": "notion-api.api_request",
       "title": "Notion API request",
       "description": "Call any Notion API endpoint that has no dedicated operation, e.g. path \"/users/me\". Only the API's own host is allowed.",
@@ -1038,6 +1154,84 @@
       },
       "effects": [
         "send"
+      ]
+    },
+    {
+      "name": "upload_file",
+      "description": "Upload a file to Notion (an https URL, or an absolute path inside $NOTION_API_UPLOAD_DIR; at most 20 MiB) and return its file_upload_id. Nothing is visible until attach_file. Never retried after an unknown outcome.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "An https URL, or an absolute path inside $NOTION_API_UPLOAD_DIR"
+          },
+          "filename": {
+            "type": "string",
+            "description": "File name shown in Notion (default: the source file's name)"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME type, e.g. image/png (default: from the file extension)"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "effects": [
+        "write"
+      ]
+    },
+    {
+      "name": "attach_file",
+      "description": "Attach an uploaded file (file_upload_id from upload_file) to a page: as a file/image/pdf/audio/video block at the end of the page or block, or as an item of a Files property (property_name; existing files are kept unless replace is true). Never retried after an unknown outcome.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file_upload_id": {
+            "type": "string",
+            "description": "`data.file_upload_id` from upload_file"
+          },
+          "page_id": {
+            "type": "string",
+            "description": "Page id or URL (for a block attachment, a block id works too)"
+          },
+          "property_name": {
+            "type": "string",
+            "description": "Name of a Files property to add the file to; without it the file becomes a block"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the file in the Files property (default: the upload's file name)"
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "Files property only: replace the existing files instead of adding to them"
+          },
+          "block_type": {
+            "type": "string",
+            "enum": [
+              "file",
+              "image",
+              "pdf",
+              "audio",
+              "video"
+            ],
+            "description": "Block attachment only: block kind (default file; use image for screenshots)"
+          },
+          "caption": {
+            "type": "string",
+            "description": "Block attachment only: caption text"
+          }
+        },
+        "required": [
+          "file_upload_id",
+          "page_id"
+        ]
+      },
+      "effects": [
+        "write"
       ]
     },
     {
