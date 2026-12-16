@@ -61,3 +61,22 @@ test("update_page_properties writes a status-typed Testing Result too", async ()
   const { calls } = await runWithResponses("update_page_properties", { page_id: PAGE_ID, values: { "Testing Result": "Fail" } }, [{ body: page }, { body: {} }]);
   assert.deepEqual(calls[1].json, { properties: { "Testing Result": { status: { name: "Fail" } } } });
 });
+
+test("update_page_properties: the `_raw` keys graphrt adds inside `values` are not sent to Notion as properties", async () => {
+  const { runWithResponses, PAGE_ID } = await import("./helpers.mjs");
+  const page = { object: "page", id: PAGE_ID, properties: { "Testing Result": { id: "a", type: "select" }, "Test Note": { id: "b", type: "rich_text" } } };
+  const { calls } = await runWithResponses(
+    "update_page_properties",
+    { page_id: PAGE_ID, values: { "Testing Result": "Pass", "Testing Result_raw": "{{#put.verdict#}}", "Test Note": "ok", "Test Note_raw": "{{#put.note#}}" } },
+    [{ body: page }, { body: page }],
+    "node",
+  );
+  const patch = calls.find((call) => call.method === "PATCH");
+  assert.deepEqual(Object.keys(JSON.parse(patch.body).properties), ["Testing Result", "Test Note"]);
+});
+
+test("query_database: an empty cursor is no start_cursor (a workflow loop starts with an empty one)", async () => {
+  const { runWithResponses, DATA_SOURCE_ID } = await import("./helpers.mjs");
+  const { calls } = await runWithResponses("query_database", { data_source_id: DATA_SOURCE_ID, cursor: "", limit: 5 }, [{ body: { results: [], has_more: false, next_cursor: null } }], "node");
+  assert.deepEqual(JSON.parse(calls[0].body), { page_size: 5 });
+});

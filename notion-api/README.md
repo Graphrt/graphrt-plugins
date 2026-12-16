@@ -206,6 +206,11 @@ tool_context:
 ## Changelog
 All notable changes to this plugin. Versions match the `notion-api-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [1.1.0-beta.2] - Unreleased
+
+#### Fixed
+- `create_page` and `update_page_properties` no longer send `<name>_raw` as a property. graphrt adds a `<key>_raw` key next to every string that holds a template, also inside a map such as `values`, so a workflow node with `values: {Result: "{{#x.v#}}"}` made Notion refuse an unknown property `Result_raw`. The key is dropped when its sibling without the suffix exists and its value is a template; a real property whose name ends in `_raw` is kept.
+
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed

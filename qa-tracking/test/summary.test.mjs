@@ -51,13 +51,16 @@ describe("item_out and a person's answer", () => {
     assert.equal(map({ action: "whatever", note: "", item }).verdict, "Pending");
     const out = map({ action: "pass", note: "dicek manual", item });
     assert.match(out.note, /Diputuskan manusia \(Pass\).*model tidak bisa memutuskan.*Catatan: dicek manual/);
-    assert.deepEqual(out.values, { "Testing Result": "Pass", "Test Note": `${out.note}\nScreenshot (lokal): /s.png` });
+    assert.equal(out.note.includes("/s.png"), false, "the screenshot goes to Notion as an image, not as a path in the note");
   });
 
-  test("the values written to Notion are only the two result columns", () => {
-    const { values } = codeNode("put")({ verdict: "Failed", note: "n", screenshot: "/s.png" });
-    assert.deepEqual(Object.keys(values), ["Testing Result", "Test Note"]);
-    assert.equal(codeNode("put")({ verdict: "Pass", note: "n", screenshot: "" }).values["Test Note"], "n");
+  test("a screenshot that could not be uploaded is carried to the summary, whichever step failed", () => {
+    const item = { job_id: "j", page_id: "p", platform: "web", component: "c", event: "e", trigger: "t" };
+    const res = { verdict: "Pass", model_calls: 1, model_tokens: 5, note: "n", screenshot: "/s.png" };
+    const out = (upload_error, attach_error) => codeNode("item_out")({ job: item, res, write_error: null, mark_error: null, upload_error, attach_error }).result.screenshot_error;
+    assert.equal(out(null, null), "");
+    assert.equal(out("EACCES", null), "EACCES");
+    assert.equal(out(null, "bad id"), "bad id");
   });
 });
 
@@ -75,6 +78,12 @@ describe("Slack summary", () => {
     assert.match(out.text, /• Failed - add_to_cart \(Tombol\): kirim ganda/);
     assert.match(out.text, /• Not implemented - wishlist/);
     assert.equal(out.text.includes("jalankan lagi"), false);
+  });
+
+  test("a screenshot that failed to upload is listed, with the reason cut short", () => {
+    const out = summary({ written: [result({ screenshot_error: `EACCES ${"x".repeat(400)}` })], decided: [], counts, truncated: false });
+    assert.match(out.text, /• Screenshot purchase gagal diunggah ke Notion: EACCES x+/);
+    assert.ok(out.text.length < 700);
   });
 
   test("a Notion write that failed is called out; more than one page of rows says to run again", () => {

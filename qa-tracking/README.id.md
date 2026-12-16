@@ -27,14 +27,17 @@ Ini bagian **web**. Workflow mobile menambah entri platformnya sendiri nanti (li
 ## Menjalankan
 
 Butuh graphrt 0.13 atau lebih baru (diuji dengan 0.18.0), dan plugin ini terpasang atau ada di `--plugins`: `notion-api`, `slack`, `state-store`, `browser-automation`
-(versi `0.1.0-experimental.11` atau lebih baru: ada `goto`, `scroll`, `drag`). Chromium untuk browser-automation: lihat README-nya.
+(`browser-automation` `0.1.0-experimental.11` atau lebih baru, yang menambah `goto`, `scroll`, `drag`; `notion-api` `1.1.0-beta.2` atau lebih baru, yang mengunggah file dan membuang kunci `_raw` graphrt dari `values`). Chromium untuk browser-automation: lihat README-nya.
 
 ```sh
 export NOTION_TOKEN=ntn_...                 # integration dibagikan ke database
 export SLACK_BOT_TOKEN=xoxb-...             # chat:write di channel
 export OPENAI_API_KEY=sk-...                # model kecil; lihat "Biaya"
 export BROWSER_AUTOMATION_ALLOWED_DOMAINS=shop.example.com
+mkdir -p shots                              # harus sudah ada sebelum run: izin sandbox untuk membacanya dibuat saat notion-api mulai
 export BROWSER_AUTOMATION_SCREENSHOT_DIR=$PWD/shots
+export NOTION_API_UPLOAD_DIR=$PWD/shots     # folder yang sama: notion-api mengunggah screenshot dari sini
+export GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR=$PWD/shots   # hanya perlu bila graphrt menjalankan plugin di sandbox
 export STATE_STORE_DIR=$PWD/state
 graphrt run qa-tracking/ga4-web.yaml --plugins . \
   --input database_id=<id atau URL database Notion> \
@@ -47,6 +50,7 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . \
 | `database_id` | Database Notion (atau URL-nya) berisi tracking plan. Harus punya satu data source. |
 | `base_url` | Situs yang diuji. Browser hanya pergi ke path di situs ini: model tidak pernah memilih alamat. |
 | `slack_channel` | Tujuan ringkasan. |
+| `page_size` | *(opsional)* Jumlah baris per halaman Notion, 1 sampai 100 (default 100). Workflow membaca halaman demi halaman; nilai kecil hanya berguna di test. |
 | `analytics_host` | *(opsional)* Host collect GA4 yang direkam, default `*.google-analytics.com`. Isi domainmu sendiri bila memakai server-side tagging. |
 | `profile` | *(opsional)* Login tersimpan (`browser-automation.login`, dibuat sekali secara manual) untuk situs yang butuh login. |
 
@@ -64,7 +68,7 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . --input ... --resume snapshot.j
 
 | Tahap | Node | Yang terjadi |
 |-------|------|--------------|
-| **M1** Trigger, sync Notion | `query` (`notion-api.query_database`) | Baris dengan `Status` Done dan `Testing Result` kosong atau Failed, maksimal 100. |
+| **M1** Trigger, sync Notion | `paging` (`loop`), `query` (`notion-api.query_database`) | Baris dengan `Status` Done dan `Testing Result` kosong atau Failed. Loop meminta halaman berikutnya dengan cursor dari Notion sampai habis (paling banyak 20 halaman, 2000 baris pada 100 per halaman). |
 | M1 Normalize, lint, filter, planner | `plan` (code) | Membaca semua kolom jadi teks biasa, **me-lint snippet web** (kurung atau kutip tidak berpasangan, placeholder, tidak ada pemanggilan analytics, nama event beda dengan kolom `Event`): snippet rusak jadi job Ambiguous yang tidak memakai model dan tidak membuka browser. Membuang Hold dan baris belum Done sekali lagi (planner tidak percaya begitu saja pada filter), membuat **satu job per baris per platform**. |
 | M1 Lewati yang sudah lulus | `seen` (`state-store.filter_unseen`), `pick` | ID job = id halaman, platform, dan hash snippet, event, params, notes, trigger. Job yang pernah Pass dengan isi sama tidak diuji lagi, walau Notion masih menampilkan hasil kosong (tulis yang gagal). Ubah snippet, job diuji lagi. |
 | **M2** Context Builder | `ctx` (`parameter-extractor`), `spec` (code) | Satu panggilan model kecil membaca baris dan mengisi **Expected Spec**: event, trigger, elemen, path halaman, berapa kali, event mana yang harus lebih dulu, dan aturan tiap parameter. Spec lalu diperiksa kode (trigger tak dikenal, elemen kosong, path yang bukan path situs, aturan tak dikenal jadi `unclear`). |
@@ -72,8 +76,8 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . --input ... --resume snapshot.j
 | **M3** Web | `open`, `wait_for`, `network_log`, aksi, `wait_for`, `network_log`, `screenshot`, `close` | `open` merekam host GA4 dan situsnya sendiri (`capture_network`), dengan `profile` tersimpan bila diberikan. Posisi log diambil sebelum aksi, jadi yang terbaca hanya akibat trigger (untuk `onLoad` dibaca dari awal). Aksinya `click`, `scroll` atau `drag`. Timeout menunggu event bukan verdict: log tetap dibaca. |
 | **M4** Comparator | `compare` (code) | Aturan di kode: `equals`, `present`, `null`, `array`, `index`, `regex`; berapa kali event terkirim (kirim ganda); urutan terhadap event lain. Hanya aturan yang tak bisa diputuskan kode yang ke model (`judge`). |
 | M4 Verdict | `pick_verdict` | Satu dari lima [verdict](#verdict). |
-| **M5** Penulis Notion | `put`, `write`, `mark_pass` | `Testing Result` dan `Test Note` (yang terlihat, yang salah, file screenshot). Pass diingat di state store **setelah** Notion menerimanya. |
-| M5 Ambiguous | `humans` (`human-input`) | Setelah semuanya, satu pertanyaan per baris Ambiguous; jawabannya ditulis ke Notion. |
+| **M5** Penulis Notion | `write`, `upload`, `attach`, `mark_pass` | `Testing Result` dan `Test Note` (yang terlihat, yang salah, parameter yang terkirim), lalu screenshot: `notion-api.upload_file` dan `attach_file` menambahkannya ke halaman sebagai gambar. Job yang tidak sampai ke halaman tidak punya screenshot. Unggahan yang gagal tidak mengubah verdict; ringkasan mencantumkannya. Pass diingat di state store **setelah** Notion menerima tulisannya. Menguji baris lagi menambah screenshot lain di akhir halamannya. |
+| M5 Ambiguous | `humans` (`human-input`) | Setelah semuanya, satu pertanyaan per baris Ambiguous; jawaban dan screenshot-nya ditulis ke Notion. |
 | M5 Slack | `summary`, `slack` | Jumlah per verdict, apa yang dilewati dan kenapa, jumlah panggilan model dan token, dan daftar singkat baris Failed dan Not implemented. |
 
 Browser ditutup **sebelum** perbandingan dan sebelum pertanyaan apa pun, karena jeda mengakhiri proses plugin (dan semua sesi yang terbuka).
@@ -162,21 +166,16 @@ BROWSER_AUTOMATION_E2E=1 QA_TRACKING_GRAPHRT=... QA_TRACKING_LIVE_URL=https://si
 ```
 
 - **Unit dan struktur** (`plan`, `spec`, `compare`, `summary`, `structure`): logika tiap node code, dijalankan pada objek biasa yang diambil dari file workflow; janji file itu (dua node model, model kecil, Notion hanya ditulis untuk verdict yang sudah diputuskan, browser ditutup sebelum jeda, tanpa rahasia).
-- **End to end** (`e2e.test.mjs`): graphrt sungguhan dan Chromium sungguhan melawan Notion (yang mengevaluasi filter), Slack, model kompatibel OpenAI, toko, dan endpoint collect GA4 tiruan, semuanya di mesin itu. 17 baris, satu run penuh dengan tiga jeda; run kedua saat Notion "lupa" tulisannya (state store melewati yang sudah lulus); run tanpa apa pun untuk diuji.
+- **End to end** (`e2e.test.mjs`): graphrt sungguhan dan Chromium sungguhan melawan Notion (yang mengevaluasi filter, membagi hasil per halaman, dan menerima unggahan file), Slack, model kompatibel OpenAI, toko, dan endpoint collect GA4 tiruan, semuanya di mesin itu. 17 baris dibaca tiga halaman, satu run penuh dengan tiga jeda dan sepuluh screenshot terunggah; run kedua saat Notion "lupa" tulisannya (state store melewati yang sudah lulus); run tanpa apa pun untuk diuji; unggahan yang gagal; database lebih besar dari 20 halaman.
 - **Live** (`live.test.mjs`): plugin sungguhan dan situs milikmu, dengan Notion, Slack, dan model tetap tiruan (tanpa biaya). Dijalankan 2026-12-16 ke `https://catalystlabs.id` (di-allowlist untuk run itu): `page_view` GA4 sungguhan terbaca, baris itu Pass, satu panggilan model tiruan.
 
 Layanan tiruan menggantikan yang asli lewat file entri dua baris di **salinan** tiap plugin (`test/harness.mjs`), seperti test sandbox browser-automation; file workflow dan kode plugin adalah yang asli.
 
 ## Celah yang diketahui
 
-Ini temuan dari pekerjaan ini. Tiap butir menyebut di mana seharusnya diperbaiki.
-
-1. **Screenshot belum diunggah ke Notion.** `Test Note` memuat path file lokal. Mengunggah file ke halaman Notion butuh `notion-api.upload_file` dan `attach_file`,
-   yang sedang ditambahkan perubahan lain ([#253](https://github.com/Graphrt/graphrt-plugins/pull/253)); setelah merge, ganti baris path di `put` dan `h_map` dengan dua node itu. Tidak diakali dengan `http-request`: screenshot adalah file lokal dan `http-request` tidak bisa mengirimnya.
-2. **Graphrt menambah kunci `<key>_raw` di dalam setiap map yang berisi template** (`render.rs`, "plugins.md": "the original template is kept in a sibling key `<key>_raw`"). Opsi plugin berupa map bebas, seperti `values` pada
-   `notion-api.update_page_properties`, lalu menerima `Testing Result_raw` dan Notion menolaknya. Workflow membuat map di satu node dan mengirimnya sebagai satu placeholder. Perbaikan seharusnya di graphrt (jangan tambah sibling di dalam map yang dideklarasikan plugin sebagai bebas) atau di `notion-api`.
-3. **Satu halaman 100 baris per run.** Baris yang sudah punya hasil tidak lagi cocok dengan filter, jadi menjalankan lagi mengambil baris berikutnya; ringkasan memberi tahu bila masih ada.
-4. **Elemen dicari dari teks, label, atau nama aksesibilitas**: workflow tidak mengubah jawaban model menjadi selector CSS. Swipe adalah drag 300 px ke kiri.
-5. **Field GA4 tingkat halaman** (`page_location`, `page_title` dari parameter URL `dl` dan `dt`) tidak ada di `params` sebuah event, jadi aturan tidak bisa memeriksanya; pakai parameter gaya `ep.page_title`.
-6. **Tidak ada job CI yang menjalankan test end-to-end**: butuh graphrt 0.13 atau lebih baru dan Chromium. Semua yang lain di sini jalan di CI (`npm test`).
-7. Tipe kolom Notion diasumsikan (`Status` bertipe status, `Testing Result` bertipe select); namanya diubah di `plan` dan di filter `query`.
+1. **Baris di luar 20 halaman** (2000 pada 100 per halaman) ditinggal untuk run berikutnya: baris yang sudah punya hasil tidak lagi cocok dengan filter, jadi menjalankan lagi mengambil baris berikutnya. Ringkasan memberi tahu bila ini terjadi.
+2. **Elemen dicari dari teks, label, atau nama aksesibilitas**: workflow tidak mengubah jawaban model menjadi selector CSS. Swipe adalah drag 300 px ke kiri.
+3. **Field GA4 tingkat halaman** (`page_location`, `page_title` dari parameter URL `dl` dan `dt`) tidak ada di `params` sebuah event, jadi aturan tidak bisa memeriksanya; pakai parameter gaya `ep.page_title`.
+4. Tipe kolom Notion diasumsikan (`Status` bertipe status, `Testing Result` bertipe select); namanya diubah di `plan` dan di filter `query`.
+5. **Folder screenshot harus sudah ada sebelum run** dan disebut oleh `NOTION_API_UPLOAD_DIR` (dan, di sandbox plugin graphrt, `GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR`): izin membacanya dibuat saat notion-api mulai, sebelum browser-automation membuat apa pun. Tanpa itu unggahan gagal dengan `EACCES`, verdict tetap ditulis, dan ringkasan mencantumkan screenshot-nya.
+6. **graphrt menambah kunci `<key>_raw` di dalam setiap map yang berisi template** (graphrt `render.rs`, `docs/plugins.md`). `notion-api` 1.1.0-beta.2 membuangnya dari `values` dan `properties`; plugin lain dengan opsi map bebas butuh hal yang sama, atau perubahan di graphrt (jangan tambah sibling di dalam map yang dideklarasikan plugin sebagai bebas).

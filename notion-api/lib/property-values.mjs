@@ -41,6 +41,29 @@ const VALUE_BUILDERS = {
  * @example
  * buildPropertyValues({ Price: 10 }, { Price: "number" }); // { Price: { number: 10 } }
  */
+/**
+ * Removes the `<key>_raw` keys graphrt adds inside a map of a node's config (graphrt docs/plugins.md: a string with a template
+ * keeps the template in a sibling `<key>_raw`, at every depth). In `values` or `properties` they would be read as property names
+ * ("Testing Result_raw"). A key goes only when it ends in `_raw`, the sibling without the suffix exists and its own value is a
+ * string holding a `{{#...#}}` template, so a real property whose name ends in `_raw` stays.
+ *
+ * @param value - The `values` or `properties` map, or a part of it (any JSON value)
+ * @returns A copy without the template siblings (any JSON value)
+ *
+ * @example
+ * withoutTemplateSiblings({ Result: "Pass", Result_raw: "{{#a.v#}}" }); // { Result: "Pass" }
+ */
+export function withoutTemplateSiblings(value) {
+  if (Array.isArray(value)) return value.map(withoutTemplateSiblings);
+  if (value === null || typeof value !== "object") return value;
+  const kept = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const isSibling = key.length > 4 && key.endsWith("_raw") && Object.hasOwn(value, key.slice(0, -4)) && typeof entry === "string" && entry.includes("{{#");
+    if (!isSibling) kept[key] = withoutTemplateSiblings(entry);
+  }
+  return kept;
+}
+
 export function buildPropertyValues(plainValues, propertyTypes) {
   return Object.fromEntries(
     Object.entries(plainValues).map(([propertyName, plainValue]) => [propertyName, buildOneValue(propertyName, plainValue, propertyTypes)]),

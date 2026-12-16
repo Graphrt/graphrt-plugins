@@ -27,14 +27,17 @@ This is the **web** half. A mobile workflow adds its own platform entry later (s
 ## Run it
 
 You need graphrt 0.13 or newer (tested with 0.18.0), and these plugins installed or on `--plugins`: `notion-api`, `slack`, `state-store`, `browser-automation`
-(version `0.1.0-experimental.11` or newer: it adds `goto`, `scroll` and `drag`). Chromium for browser-automation: see its README.
+(`browser-automation` `0.1.0-experimental.11` or newer, which adds `goto`, `scroll` and `drag`; `notion-api` `1.1.0-beta.2` or newer, which uploads files and drops graphrt's `_raw` keys from `values`). Chromium for browser-automation: see its README.
 
 ```sh
 export NOTION_TOKEN=ntn_...                 # the integration is shared with the database
 export SLACK_BOT_TOKEN=xoxb-...             # chat:write in the channel
 export OPENAI_API_KEY=sk-...                # a small model; see "Cost"
 export BROWSER_AUTOMATION_ALLOWED_DOMAINS=shop.example.com
+mkdir -p shots                              # it must exist before the run: the sandbox grant for reading it is made when notion-api starts
 export BROWSER_AUTOMATION_SCREENSHOT_DIR=$PWD/shots
+export NOTION_API_UPLOAD_DIR=$PWD/shots     # the same folder: notion-api uploads the screenshots from it
+export GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR=$PWD/shots   # only needed when graphrt runs plugins in its sandbox
 export STATE_STORE_DIR=$PWD/state
 graphrt run qa-tracking/ga4-web.yaml --plugins . \
   --input database_id=<notion database id or URL> \
@@ -47,6 +50,7 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . \
 | `database_id` | The Notion database (or its URL) that holds the tracking plan. It must have one data source. |
 | `base_url` | The site under test. The browser only goes to a path of this site: the model never chooses the address. |
 | `slack_channel` | Where the summary goes. |
+| `page_size` | *(optional)* Rows per Notion page, 1 to 100 (default 100). The workflow reads page after page; a small value is only useful in tests. |
 | `analytics_host` | *(optional)* The GA4 collect host to record, default `*.google-analytics.com`. Set your own domain when you use server-side tagging. |
 | `profile` | *(optional)* A saved login (`browser-automation.login`, made once by hand) for sites behind a login. |
 
@@ -64,7 +68,7 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . --input ... --resume snapshot.j
 
 | Stage | Nodes | What happens |
 |-------|-------|--------------|
-| **M1** Trigger, Notion sync | `query` (`notion-api.query_database`) | Rows with `Status` Done and `Testing Result` empty or Failed, up to 100. |
+| **M1** Trigger, Notion sync | `paging` (`loop`), `query` (`notion-api.query_database`) | Rows with `Status` Done and `Testing Result` empty or Failed. A loop asks for the next page with the cursor Notion gave until there is none (at most 20 pages, 2000 rows at 100 a page). |
 | M1 Normalize, lint, filter, plan | `plan` (code) | Reads every column as plain text, **lints the web snippet** (unbalanced brackets or quotes, placeholders, no analytics call, an event name that disagrees with the `Event` column): a broken snippet becomes an Ambiguous job that costs no model call and no browser. Skips Hold and not-Done rows again (the plan does not trust the filter), makes **one job per row and platform**. |
 | M1 Skip what passed | `seen` (`state-store.filter_unseen`), `pick` | A job id is the page id, the platform and a hash of snippet, event, params, notes and trigger. A job that passed before, with the same content, is not tested again even when Notion still shows an empty result (a write that failed). Change the snippet and it is tested again. |
 | **M2** Context Builder | `ctx` (`parameter-extractor`), `spec` (code) | One call to a small model reads the row and fills the **Expected Spec**: event, trigger, element, page path, how many times, which event must come before, and the rule of each parameter. The spec is then checked by code (unknown trigger, no element, a path that is not a path on the site, an unknown rule becomes `unclear`). |
@@ -72,8 +76,8 @@ graphrt run qa-tracking/ga4-web.yaml --plugins . --input ... --resume snapshot.j
 | **M3** Web | `open`, `wait_for`, `network_log`, action, `wait_for`, `network_log`, `screenshot`, `close` | `open` records the GA4 hosts and the site itself (`capture_network`), with the saved `profile` when you give one. The log position is taken before the action, so only what the trigger caused is read (for `onLoad` it is read from the start). The action is `click`, `scroll` or `drag`. A timeout waiting for the event is not a verdict: the log is read anyway. |
 | **M4** Comparator | `compare` (code) | Rules in code: `equals`, `present`, `null`, `array`, `index`, `regex`; how many times the event was sent (double fire); order against another event. Only a rule that code cannot decide goes to the model (`judge`). |
 | M4 Verdict | `pick_verdict` | One of the five [verdicts](#verdicts). |
-| **M5** Notion writer | `put`, `write`, `mark_pass` | `Testing Result` and `Test Note` (what was seen, what was wrong, the screenshot file). A Pass is remembered in the state store **after** Notion accepted it. |
-| M5 Ambiguous | `humans` (`human-input`) | After all the rest, one question per Ambiguous row; the answer is written to Notion. |
+| **M5** Notion writer | `write`, `upload`, `attach`, `mark_pass` | `Testing Result` and `Test Note` (what was seen, what was wrong, the parameters that were sent), then the screenshot: `notion-api.upload_file` and `attach_file` add it to the page as an image. A job that never reached the page has none. A failed upload never changes the verdict; the summary lists it. A Pass is remembered in the state store **after** Notion accepted the write. Testing a row again adds another screenshot at the end of its page. |
+| M5 Ambiguous | `humans` (`human-input`) | After all the rest, one question per Ambiguous row; the answer and the screenshot are written to Notion. |
 | M5 Slack | `summary`, `slack` | Counts by verdict, what was skipped and why, the number of model calls and tokens, and a short list of the Failed and Not implemented rows. |
 
 The browser is closed **before** the comparison and before any question, because a pause ends the plugin process (and with it any open session).
@@ -162,21 +166,16 @@ BROWSER_AUTOMATION_E2E=1 QA_TRACKING_GRAPHRT=... QA_TRACKING_LIVE_URL=https://yo
 ```
 
 - **Unit and structure** (`plan`, `spec`, `compare`, `summary`, `structure`): the logic of every code node, run on plain objects taken from the workflow file; the file's promises (two model nodes, small model, Notion written only for a decided verdict, the browser closed before a pause, no secrets).
-- **End to end** (`e2e.test.mjs`): a real graphrt and a real Chromium against a pretend Notion (it evaluates the filter), Slack, OpenAI-compatible model, shop and GA4 collect endpoint, all on the machine. 17 rows, a full run with three pauses; a second run when Notion "forgets" the writes (the state store skips what passed); a run with nothing to test.
+- **End to end** (`e2e.test.mjs`): a real graphrt and a real Chromium against a pretend Notion (it evaluates the filter, pages the results and takes file uploads), Slack, OpenAI-compatible model, shop and GA4 collect endpoint, all on the machine. 17 rows read three pages at a time, a full run with three pauses and ten uploaded screenshots; a second run when Notion "forgets" the writes (the state store skips what passed); a run with nothing to test; an upload that fails; a database bigger than 20 pages.
 - **Live** (`live.test.mjs`): the real plugin and a real site you own, with Notion, Slack and the model still pretend (no cost). Run on 2026-12-16 against `https://catalystlabs.id` (allowlisted for the run): the real GA4 `page_view` was read, the row was Pass, one pretend model call.
 
 The pretend services replace the real ones by a two-line entry file in a **copy** of each plugin (`test/harness.mjs`), the way the sandbox test of browser-automation does; the workflow file and the plugin code are the real ones.
 
 ## Known gaps
 
-These are things this work found. Each says where it belongs.
-
-1. **Screenshots are not uploaded to Notion yet.** `Test Note` carries the local file path. Uploading a file to a Notion page needs `notion-api.upload_file` and `attach_file`,
-   which another change is adding ([#253](https://github.com/Graphrt/graphrt-plugins/pull/253)); when it is merged, replace the path line in `put` and `h_map` with those two nodes. Not worked around with `http-request`: the screenshot is a local file and `http-request` cannot send one.
-2. **Graphrt adds a `<key>_raw` key inside every map that holds a template** (`render.rs`, "plugins.md": "the original template is kept in a sibling key `<key>_raw`"). A plugin option that is a free-form map, such as the `values` of
-   `notion-api.update_page_properties`, then receives `Testing Result_raw` and Notion refuses it. The workflow builds the map in a node and passes it as one placeholder. A fix belongs in graphrt (do not add the sibling inside a map the plugin declares as free-form) or in `notion-api`.
-3. **One page of 100 rows per run.** Rows that got a result no longer match the filter, so running again takes the next rows; the summary says when there are more.
-4. **Elements are located by text, label or accessible name**: the workflow does not turn a model's answer into a CSS selector. A swipe is a drag of 300 px to the left.
-5. **Page-level GA4 fields** (`page_location`, `page_title` taken from the URL parameters `dl` and `dt`) are not in an event's `params`, so a rule cannot check them; use `ep.page_title`-style parameters.
-6. **No CI job runs the end-to-end test**: it needs graphrt 0.13 or newer and Chromium. Everything else here runs in CI (`npm test`).
-7. The Notion column types are assumed (`Status` is a status, `Testing Result` a select); the names are changed in `plan` and in the `query` filter.
+1. **Rows beyond 20 pages** (2000 at 100 a page) are left for the next run: rows that got a result no longer match the filter, so running again takes the next ones. The summary says when this happens.
+2. **Elements are located by text, label or accessible name**: the workflow does not turn a model's answer into a CSS selector. A swipe is a drag of 300 px to the left.
+3. **Page-level GA4 fields** (`page_location`, `page_title` taken from the URL parameters `dl` and `dt`) are not in an event's `params`, so a rule cannot check them; use `ep.page_title`-style parameters.
+4. The Notion column types are assumed (`Status` is a status, `Testing Result` a select); the names are changed in `plan` and in the `query` filter.
+5. **The screenshot folder must exist before the run** and be named by `NOTION_API_UPLOAD_DIR` (and, in graphrt's plugin sandbox, `GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR`): the grant to read it is made when notion-api starts, before browser-automation has created anything. Without it the upload fails with `EACCES`, the verdict is still written, and the summary lists the screenshot.
+6. **graphrt adds a `<key>_raw` key inside every map that holds a template** (graphrt `render.rs`, `docs/plugins.md`). `notion-api` 1.1.0-beta.2 drops them from `values` and `properties`; another plugin with a free-form map option needs the same, or a change in graphrt (not adding the sibling inside a map the plugin declares free-form).

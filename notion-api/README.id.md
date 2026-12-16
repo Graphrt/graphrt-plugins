@@ -2,6 +2,9 @@
 
 Ringkasan penambahan di versi `1.1.0-beta.1`. Dokumentasi lengkap (bahasa Inggris) ada di [README.md](README.md).
 
+## Perbaikan di `1.1.0-beta.2`
+`create_page` dan `update_page_properties` tidak lagi mengirim `<nama>_raw` sebagai property. graphrt menambah kunci `<key>_raw` di samping setiap string yang berisi template, juga di dalam map seperti `values`, jadi node workflow dengan `values: {Result: "{{#x.v#}}"}` ditolak Notion karena property `Result_raw` tidak dikenal. Kunci itu dibuang bila saudaranya tanpa akhiran ada dan nilainya sebuah template; property asli yang namanya berakhiran `_raw` tetap dipakai.
+
 ## Upload file (screenshot) ke Notion
 Dua operasi baru memakai file upload API resmi Notion:
 
