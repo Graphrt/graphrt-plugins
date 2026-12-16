@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { DEFAULTS, ENV, resolveSettings } from "../lib/settings.mjs";
@@ -116,6 +118,28 @@ describe("the browsers folder granted to graphrt's plugin sandbox", () => {
     }
     // The default folders count too, when none is granted.
     assert.throws(() => resolveSettings({ HOME: "/home/someone", [grant]: "/home/someone/.graphrt/browser-automation/profiles/chromium-1" }), /overlaps the state folder/);
+  });
+
+  test("a symbolic link cannot hide an overlap, and the grants of the sandbox count as well as the plugin's own variables", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "ba-links-"));
+    try {
+      const state = join(scratch, "state");
+      const home = join(scratch, "home");
+      mkdirSync(state);
+      mkdirSync(home);
+      symlinkSync(state, join(scratch, "browsers-link"));
+      symlinkSync(home, join(scratch, "to-home"));
+      const writable = { HOME: home, BROWSER_AUTOMATION_STATE_DIR: state, BROWSER_AUTOMATION_SCREENSHOT_DIR: join(scratch, "shots") };
+      assert.throws(() => resolveSettings({ ...writable, [grant]: join(scratch, "browsers-link") }), /overlaps/, "a link to the state folder");
+      assert.throws(() => resolveSettings({ ...writable, [grant]: join(scratch, "browsers-link", "chromium-1") }), /overlaps/, "a path through that link");
+      assert.throws(() => resolveSettings({ ...writable, [grant]: join(scratch, "to-home") }), /home folder/, "a link to the home folder");
+      // The plugin writes where its own variable says, graphrt grants what the grant variable says: both are compared.
+      const granted = { ...writable, GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR: join(scratch, "other-state") };
+      assert.throws(() => resolveSettings({ ...granted, [grant]: join(scratch, "other-state") }), /overlaps the grant GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR/);
+      assert.doesNotThrow(() => resolveSettings({ ...writable, [grant]: join(scratch, "browsers") }));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 
   test("the home folder, a folder above it, the root and a relative path are refused", () => {
