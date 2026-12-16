@@ -1,6 +1,6 @@
 # weaviate
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official REST API; all twelve operations run live on 2026-12-16 against a real Weaviate 1.27.0 (Docker, anonymous access, own vectors): schema, create, batch, update, list, count, vector and BM25 search, GraphQL, delete, plus the agent write gate. Weaviate Cloud, API-key auth and vectorizer modules are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for [Weaviate](https://docs.weaviate.io/), self-hosted
@@ -122,9 +122,6 @@ is `api_error` rather than an empty result.
 
 Messages are Weaviate's `error[].message` (REST) or `errors[].message` (GraphQL).
 
-## Moving to stable
-`weaviate` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `weaviate-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -132,6 +129,7 @@ All notable changes to this plugin. Versions match the `weaviate-v<version>` tag
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

@@ -1,6 +1,6 @@
 # clickhouse
 
-**Status:** beta · **ToS risk:** none. Official HTTP interface; reviewed and unit-tested with fakes, checked live against the public playground with a bad user (auth_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official HTTP interface; all eight operations run live on 2026-12-16 against a real ClickHouse 24.8 (Docker, password login): ping, server info, databases, tables, describe, parameterised read-only query, insert and execute, and the read-only refusal. The live run found that failed JSON-format queries lost the server's error text; fixed. ClickHouse Cloud and TLS are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for [ClickHouse](https://clickhouse.com) over its
@@ -116,10 +116,9 @@ All notable changes to this plugin. Versions match the `clickhouse-v<version>` t
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `list_databases`, `list_tables`, `describe_table`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Fixed: a failed JSON-format query (a syntax error, a missing table, a read-only refusal) reported only `API error 400: Bad Request` or a retryable 500; the server's `exception` text is now in the message and a read-only refusal is `permission_denied`, never retried. Found by the live run on a real server.
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

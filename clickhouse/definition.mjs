@@ -98,8 +98,8 @@ const restDefinition = defineRestPlugin({
   baseUrl: resolveServerUrl,
   auth: { type: "custom", authorize: authorizeClickHouse },
   extraEnv: [URL_ENV, USER_ENV, PASSWORD_ENV, WRITE_OPT_IN_ENV],
-  // Errors are plain text ("Code: 60. DB::Exception: ..."), read as {text}; lib/clickhouse-errors.mjs maps the code.
-  errors: { messagePath: "text" },
+  // Errors are plain text ("Code: 60. DB::Exception: ...", read as {text}) or, for JSON-format queries, a JSON body with an `exception` field; lib/clickhouse-errors.mjs maps the code.
+  errors: { messagePath: ["text", "exception"] },
   apiRequest: false,
   operations: metadataOperations,
 });

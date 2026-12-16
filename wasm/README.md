@@ -14,6 +14,8 @@ fallback; the catalog lists the builds as `runtimes` of their plugin ([Picking a
 | [supabase](supabase/) | [supabase](../supabase/) in the default tool mode | Every agent tool except `download_object`: rows, writes behind `SUPABASE_TOOL_ALLOW_WRITES`, RPC, Storage reads and uploads, `api_request` |
 | [supabase-rpc](supabase-rpc/) | [supabase](../supabase/) with `SUPABASE_TOOL_MODE=user_rpc` | The per-user `call_function` tool (RPC as the signed-in end user, JWT from `tool_context`) |
 
+Status: open-meteo, currency-rates and wikipedia are `stable` (every operation run live on the wasm runtime, 2026-12-16). web-search, supabase and supabase-rpc stay `experimental`: they need a search provider key or a Supabase project that has not been used with the wasm builds yet.
+
 Each directory above is what gets installed: the `runtime: wasm` manifest, the module and a README. The sources are
 in [`crates/`](crates/):
 

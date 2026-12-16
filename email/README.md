@@ -1,6 +1,6 @@
 # email
 
-**Status:** beta · **ToS risk:** low. Live verify_connection against smtp.gmail.com with a wrong password gave auth_error (PR #18); no mail sent, IMAP tested with fakes only. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** low. Real SMTP and IMAP; run live on 2026-12-16 against a GreenMail 2.1.2 server over TLS (Docker): verify_connection, send, list mailboxes and messages, read, mark seen and unseen, move, and the agent gates (recipient allowlist, no attachments, off by default). Gmail, Outlook and STARTTLS are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin that sends email over **SMTP** (nodemailer) and reads,
@@ -182,10 +182,8 @@ All notable changes to this plugin. Versions match the `email-v<version>` tags a
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `verify_connection`, `list_messages`, `read_message`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0
