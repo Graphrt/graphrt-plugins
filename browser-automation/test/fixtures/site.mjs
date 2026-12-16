@@ -135,6 +135,35 @@ function shopPage(analyticsOrigin) {
 </script></body></html>`;
 }
 
+// A page with a far-away banner (an element-visible event), a carousel that reports a swipe, a drop target and a link to a
+// second page: what `goto`, `scroll` and `drag` are tested on. It reports to the stand-in analytics endpoint on the OTHER origin.
+function labPage(analyticsOrigin) {
+  return `<!doctype html><html lang="id"><head><title>Lab</title><style>body{margin:0}#spacer{height:2200px}#carousel{width:320px;height:90px;background:#cde;touch-action:none;user-select:none}#drop{width:200px;height:60px;background:#edc;margin-top:20px}</style></head><body>
+<h1>Lab</h1>
+<a href="/lab/dua">Halaman dua</a>
+<div id="spacer">ruang kosong</div>
+<section id="promo" aria-label="Promo musim panas"><h2>Promo musim panas</h2></section>
+<div id="carousel" aria-label="Banner carousel">Geser aku</div>
+<div id="drop" aria-label="Area lepas">Lepas di sini</div>
+<script>
+  const GA = ${JSON.stringify(analyticsOrigin)} + "/g/collect";
+  const send = (name, extra) => navigator.sendBeacon(GA + "?v=2&tid=G-LAB123&dl=" + encodeURIComponent(location.href) + "&en=" + name + (extra || ""), "");
+  send("page_view", "&ep.page_title=Lab");
+  new IntersectionObserver((entries, observer) => { if (entries.some((entry) => entry.isIntersecting)) { send("view_promotion", "&ep.promotion_name=musim-panas&epn.index=1"); observer.disconnect(); } }, { threshold: 0.6 }).observe(document.getElementById("promo"));
+  const carousel = document.getElementById("carousel");
+  let startX = null;
+  const drop = document.getElementById("drop");
+  carousel.addEventListener("pointerdown", (event) => { startX = event.clientX; });
+  window.addEventListener("pointerup", (event) => {
+    if (startX === null) return;
+    const box = drop.getBoundingClientRect();
+    if (event.clientX - startX <= -100) send("select_content", "&ep.content_type=banner");
+    if (event.clientY >= box.top && event.clientY <= box.bottom) send("drop_item");
+    startX = null;
+  });
+</script></body></html>`;
+}
+
 // A single-page app that reports to the stand-in analytics endpoint: one page_view on load; a click on "Tentang" changes the
 // route on the client (history.pushState, nothing is loaded, so network_idle returns at once) and the tag sends the new
 // page_view TWICE, 700 ms later, in two separate requests (the doubled event a QA run has to see).
@@ -160,6 +189,8 @@ function buildHandlers(state, { otherOrigin, internalOrigin, getSelf }) {
     // A shop page that reports to a Google Analytics look-alike on the OTHER origin: a page_view when it loads (a beacon) and a
     // purchase batch (two events, one per line) when the button is pressed. Nothing here talks to Google.
     "/shop": (request, response) => send(response, 200, "text/html", shopPage(otherOrigin())),
+    "/lab": (request, response) => send(response, 200, "text/html", labPage(otherOrigin())),
+    "/lab/dua": (request, response) => send(response, 200, "text/html", "<title>Lab dua</title><h1>Halaman dua</h1>"),
     "/spa-analytics": (request, response) => send(response, 200, "text/html", spaAnalyticsPage(otherOrigin())),
     "/g/collect": async (request, response, url) => {
       state.collects.push({ method: request.method, search: url.search, body: await readBody(request) });

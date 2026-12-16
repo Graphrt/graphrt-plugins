@@ -149,16 +149,124 @@ const selectOperation = {
   },
 };
 
+const gotoOperation = {
+  name: "goto",
+  title: "Go to page",
+  description:
+    "Navigate the session to another page of an allowlisted site (the same allowlist, public-host, robots.txt and navigation-rate rules as `open`), for flows that need a second page. A page the site redirects to must be allowlisted too.",
+  parameters: {
+    type: "object",
+    properties: {
+      session: SESSION_PROPERTY,
+      url: { type: "string", description: "Page to go to: an http:// or https:// URL on an allowlisted public host" },
+      wait_until: { type: "string", enum: ["load", "domcontentloaded", "networkidle"], default: "load", description: "When the page counts as loaded" },
+      timeout_seconds: { ...TIMEOUT_PROPERTY, minimum: 5, default: 30 },
+    },
+    required: ["session", "url"],
+  },
+  run: (context) =>
+    runOnSession({ ...context, name: "goto" }, async (session) => {
+      await context.client.sessions.navigate(session, { url: context.args.url, waitUntil: context.args.wait_until, timeoutMs: context.args.timeout_seconds * 1000, signal: context.signal });
+      return { ...(await describeSessionPage(session)), status: session.openStatus, untrusted_content: true };
+    }),
+};
+
+const SCROLL_DIRECTIONS = new Set(["down", "up", "top", "bottom"]);
+const MAX_SCROLL_PIXELS = 20000;
+
+const scrollOperation = {
+  name: "scroll",
+  title: "Scroll page",
+  description:
+    "Scroll the page: an element into view (`target`, e.g. to make an `onElementVisible` event fire), or the page itself by `direction` (`down`, `up`, `top`, `bottom`) and `pixels` (default one screen). Give a `target` or a `direction`, not both. It changes nothing on the site except what the page does when scrolled (lazy loading, scroll and visibility events).",
+  parameters: {
+    type: "object",
+    properties: {
+      ...ELEMENT_PROPERTIES,
+      target: { ...TARGET_PROPERTY, description: `${TARGET_PROPERTY.description}. The element to bring into view; omit to scroll the page by \`direction\`` },
+      direction: { type: "string", enum: [...SCROLL_DIRECTIONS], description: "Scroll the page: down, up, top or bottom" },
+      pixels: { type: "integer", minimum: 1, maximum: MAX_SCROLL_PIXELS, description: "How far for down and up (default: one screen, 800)" },
+    },
+    required: ["session"],
+  },
+  run: (context) => {
+    const { target, direction, pixels } = context.args;
+    if ((target === undefined) === (direction === undefined)) throw invalidInput("Give exactly one of `target` (an element to bring into view) or `direction` (down, up, top, bottom)");
+    if (direction !== undefined && !SCROLL_DIRECTIONS.has(direction)) throw invalidInput("`direction` must be down, up, top or bottom");
+    if (pixels !== undefined && direction === undefined) throw invalidInput("`pixels` goes with `direction`");
+    if (target !== undefined) {
+      return runElementAction(context, "scroll", async ({ locator, timeoutMs }) => {
+        await performWrite("Scrolling to the element", timeoutMs, () => locator.scrollIntoViewIfNeeded({ timeout: timeoutMs }));
+      }, {}, false);
+    }
+    return runOnSession({ ...context, name: "scroll" }, async (session) => {
+      const distance = Number(pixels ?? 800);
+      await session.page.evaluate(({ direction: where, distance: by }) => {
+        if (where === "top") window.scrollTo(0, 0);
+        else if (where === "bottom") window.scrollTo(0, document.documentElement.scrollHeight);
+        else window.scrollBy(0, where === "down" ? by : -by);
+      }, { direction, distance });
+      return { ...(await describeSessionPage(session)), direction };
+    }, { target: "page" });
+  },
+};
+
+const dragOperation = {
+  name: "drag",
+  title: "Drag element",
+  description:
+    "Drag one element with the mouse: onto another element (`to`) or by an offset in pixels (`offset`, e.g. {x: -300, y: 0} to swipe a carousel left). Give `to` or `offset`, not both. A drag can move or reorder data on the site: as an agent tool it needs BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1. Never retried after an uncertain outcome.",
+  parameters: {
+    type: "object",
+    properties: {
+      ...ELEMENT_PROPERTIES,
+      to: { ...TARGET_PROPERTY, description: `${TARGET_PROPERTY.description}. The element to drop onto` },
+      offset: {
+        type: "object",
+        description: "Drag by this many pixels from the element's centre (x: right is positive, y: down is positive; each within +-2000)",
+        properties: { x: { type: "integer", minimum: -2000, maximum: 2000 }, y: { type: "integer", minimum: -2000, maximum: 2000 } },
+      },
+    },
+    required: ["session", "target"],
+  },
+  run: (context) => {
+    const { to, offset } = context.args;
+    if ((to === undefined) === (offset === undefined)) throw invalidInput("Give exactly one of `to` (an element to drop onto) or `offset` ({x, y} in pixels)");
+    if (offset !== undefined && (offset.x ?? 0) === 0 && (offset.y ?? 0) === 0) throw invalidInput("`offset` must move the element by at least one pixel");
+    return runElementAction(context, "drag", async ({ locator, timeoutMs, session }) => {
+      await refuseFileInput(locator);
+      if (to !== undefined) {
+        const destination = await resolveSingleElement(session, { ...context.args, target: to, fallbacks: undefined });
+        await performWrite("Dragging the element", timeoutMs, () => locator.dragTo(destination.locator, { timeout: timeoutMs }));
+        return;
+      }
+      await performWrite("Dragging the element", timeoutMs, async () => {
+        // The mouse works in viewport coordinates: bring the element on screen first, as a click does by itself.
+        await locator.scrollIntoViewIfNeeded({ timeout: timeoutMs });
+        const box = await locator.boundingBox({ timeout: timeoutMs });
+        if (!box) throw new Error("Element is not visible");
+        const page = locator.page();
+        const startX = box.x + box.width / 2;
+        const startY = box.y + box.height / 2;
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(startX + (offset.x ?? 0), startY + (offset.y ?? 0), { steps: 12 });
+        await page.mouse.up();
+      });
+    });
+  },
+};
+
 // Shared shape of click/type/select: resolve one element, act, report where the page is now.
-function runElementAction(context, name, act, logDetails = {}) {
+function runElementAction(context, name, act, logDetails = {}, write = true) {
   const timeoutMs = context.args.timeout_seconds * 1000;
   let targetKind = null;
   return runOnSession(
-    { ...context, name, write: true },
+    { ...context, name, write },
     async (session) => {
       const { locator, targetKind: resolvedKind, usedFallback } = await resolveSingleElement(session, context.args);
       targetKind = resolvedKind;
-      await withHighlight(session, locator, () => act({ locator, timeoutMs }));
+      await withHighlight(session, locator, () => act({ locator, timeoutMs, session }));
       return { ...(await describeSessionPage(session)), ...fallbackNote(usedFallback) };
     },
     { ...logDetails, get target() { return targetKind; } },
@@ -170,4 +278,4 @@ function fallbackNote(usedFallback) {
   return usedFallback === undefined ? {} : { used_fallback: usedFallback };
 }
 
-export const interactOperations = [clickOperation, typeOperation, pressOperation, selectOperation];
+export const interactOperations = [clickOperation, typeOperation, pressOperation, selectOperation, gotoOperation, scrollOperation, dragOperation];

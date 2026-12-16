@@ -40,6 +40,10 @@ Which plugin to use:
   accessible name and state. Values of password, one-time-code, card and similar fields come back as `[disembunyikan]`.
 - **`click`, `type`, `press`, `select`:** act on exactly one element. `type` fills a field (optionally presses Enter);
   `select` chooses an option or sets a checkbox.
+- **`goto`, `scroll`, `drag`:** move around a flow. `goto` navigates the session to another page (the same allowlist, public-host, robots.txt and navigation-rate rules as `open`).
+  `scroll` brings one element into view (what makes an "element visible" analytics event fire) or scrolls the page (`down`, `up`, `top`, `bottom`, optionally `pixels`).
+  `drag` presses the mouse on one element and moves it onto another element (`to`) or by an `offset` in pixels, for sliders and swipes on a carousel. As an agent tool `drag`
+  needs `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1`, like `click`; `goto` counts as `open` and `scroll` as a read.
 - **`wait_for`:** exactly one condition: an element reaching a state, text appearing, the URL matching a glob (`**/dashboard*`: in a URL
   glob `*` stops at `/`, `**` does not), network idle, or a recorded `request` (see [Checking analytics events](#checking-analytics-events)).
   There is no free-form sleep.
@@ -371,7 +375,7 @@ offers it in the **beta channel** only, on purpose (`index.json` and a plain `gr
 ```bash
 graphrt plugin search --channel beta browser          # lists browser-automation (graphrt 0.16 or newer has --channel)
 graphrt plugin install browser-automation --channel beta --yes
-graphrt plugin install browser-automation@0.1.0-experimental.8 --yes   # an exact version also works on older graphrt, without --channel
+graphrt plugin install browser-automation@0.1.0-experimental.11 --yes   # an exact version also works on older graphrt, without --channel
 ```
 (`--yes` because an experimental plugin with a ToS risk is not installed without it; run it from a folder that has no `browser-automation`
 directory, or graphrt takes that directory as the source.) In Desktop, switch the beta channel on in the plugin page. The catalog entry says `needs_browser`,
@@ -428,7 +432,7 @@ A dashboard step, written by hand (every step passes the session id from `open`)
 | `BROWSER_AUTOMATION_TOOL_PROFILES` | no | *(none)* | Comma-separated profile names an **agent** may use (`open` with `profile`, `session_status`); nodes may use any profile |
 | `BROWSER_AUTOMATION_RESPECT_ROBOTS` | no | `1` | `0` ignores robots.txt (only for sites you own) |
 | `BROWSER_AUTOMATION_STRICT_SUBRESOURCES` | no | `0` | `1` limits images, scripts and XHR to the allowlist too |
-| `BROWSER_AUTOMATION_MAX_ACTIONS` | no | `100` | Actions per session: open, click, type, press, select (1–500). Over it: `limit_reached`, session closed |
+| `BROWSER_AUTOMATION_MAX_ACTIONS` | no | `100` | Actions per session: open, goto, click, type, press, select, drag (1–500). Over it: `limit_reached`, session closed |
 | `BROWSER_AUTOMATION_MAX_SESSION_MINUTES` | no | `10` | Total life of a session (1–30) |
 | `BROWSER_AUTOMATION_SESSION_IDLE_SECONDS` | no | `120` | A session unused this long ends (5–1800) |
 | `BROWSER_AUTOMATION_MAX_SESSIONS` | no | `2` | Sessions alive at once (1–4); `open` over it is `limit_reached` |
@@ -497,7 +501,7 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   `permission_denied` and the session keeps its one window.
 - **Shadow DOM:** `role`, `text` and `label` targets reach open shadow roots, but `css` targets and `snapshot` refs do not
   go through them.
-- **No `frame` for refs, no drag and drop, hover or scrolling by coordinates.**
+- **No `frame` for refs, no hover and no coordinates.** `drag` works on an element (onto another one or by an offset from its centre), never on a raw point of the page; `scroll` takes an element or a direction.
 - **The recorder** is a first version: iframes, uploads, sliders, multiple-choice lists and clearing a field are not recorded; a
   login form is left out on purpose; selector stability is only proven on a local fixture site, not on live sites; ids are not
   compared across two page loads; a **two-step login** (user name on one screen, password on the next) is not recognised on the first screen,
@@ -580,13 +584,14 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.8, not released yet.
+Manifest version 0.1.0-experimental.11, not released yet.
 
 #### Fixed
 - The `wait_for` documentation gave the URL glob `*/dashboard*`, which never matches a full URL: in a URL glob `*` stops at `/`. The example is now `**/dashboard*`, and the README says how the URL glob differs from the `path` glob of `network_log`.
 - `record.yaml` failed under `graphrt run`: its `human-input` step stopped the run and killed the plugin and the recording window. `record_stop` and `record_status` now take `wait_seconds` (0 to 85) and wait for the person to close the window; `record.yaml` has no `human-input` step any more.
 
 #### Added
+- `goto` (another page of the same session, same gates as `open`), `scroll` (an element into view, or the page by direction) and `drag` (onto an element or by an offset; needs the input opt-in as an agent tool). They exist for the [qa-tracking workflow](../qa-tracking/README.md), whose triggers are a page load, a click, an element becoming visible and a swipe.
 - `wait_for` with `request: {host, path, event_name, count, cursor, outcome}`: waits until the requests the session recorded (`capture_network`) match, or until `count` Google Analytics 4 events called `event_name` were sent, counted from a `cursor`. It works after a client-side route change, where `network_idle` returns at once. Returns `request_matches` and a new `cursor`.
 - `network_log` returns `event_counts` (`{"page_view": 2}`) next to `event_names`, so a doubled event is visible; `event_names` is unchanged.
 - `network_log` (read only; a workflow node and an agent tool, no `BROWSER_AUTOMATION_TOOL_ALLOW_INPUT`) and `open` with `capture_network`: a bounded (500) per-session summary of the requests to hosts the caller lists, with Google Analytics 4 `/g/collect` calls (GET and POST batches) parsed into events, secrets masked, identifiers dropped, blocked requests listed with their reason, and `analytics-qa.yaml`. Recording is off unless `open` asks; no `evaluate`, no bodies, headers or cookies.

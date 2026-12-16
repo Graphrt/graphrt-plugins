@@ -1,6 +1,6 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.8",
+  "version": "0.1.0-experimental.11",
   "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Check which analytics events a page really sent (a read-only, masked request summary). Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
   "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
@@ -778,6 +778,213 @@
       ]
     },
     {
+      "kind": "browser-automation.goto",
+      "title": "Go to page",
+      "description": "Navigate the session to another page of an allowlisted site (the same allowlist, public-host, robots.txt and navigation-rate rules as `open`), for flows that need a second page. A page the site redirects to must be allowlisted too.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "url": {
+            "type": "string",
+            "description": "Page to go to: an http:// or https:// URL on an allowlisted public host"
+          },
+          "wait_until": {
+            "type": "string",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle"
+            ],
+            "default": "load",
+            "description": "When the page counts as loaded"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60,
+            "default": 30,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "session",
+          "url"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.scroll",
+      "title": "Scroll page",
+      "description": "Scroll the page: an element into view (`target`, e.g. to make an `onElementVisible` event fire), or the page itself by `direction` (`down`, `up`, `top`, `bottom`) and `pixels` (default one screen). Give a `target` or a `direction`, not both. It changes nothing on the site except what the page does when scrolled (lazy loading, scroll and visibility events).",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "target": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). The element to bring into view; omit to scroll the page by `direction`"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
+          "frame": {
+            "type": "object",
+            "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 15,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "down",
+              "up",
+              "top",
+              "bottom"
+            ],
+            "description": "Scroll the page: down, up, top or bottom"
+          },
+          "pixels": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "description": "How far for down and up (default: one screen, 800)"
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
+      "kind": "browser-automation.drag",
+      "title": "Drag element",
+      "description": "Drag one element with the mouse: onto another element (`to`) or by an offset in pixels (`offset`, e.g. {x: -300, y: 0} to swipe a carousel left). Give `to` or `offset`, not both. A drag can move or reorder data on the site: as an agent tool it needs BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1. Never retried after an uncertain outcome.",
+      "category": "integration",
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "target": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
+          "frame": {
+            "type": "object",
+            "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 15,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          },
+          "to": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). The element to drop onto"
+          },
+          "offset": {
+            "type": "object",
+            "description": "Drag by this many pixels from the element's centre (x: right is positive, y: down is positive; each within +-2000)",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": -2000,
+                "maximum": 2000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": -2000,
+                "maximum": 2000
+              }
+            }
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Overrides the plugin's default token for this node (use a secret; needs --trust-plugin)"
+          }
+        },
+        "required": [
+          "session",
+          "target"
+        ]
+      },
+      "outputs": [
+        {
+          "name": "data",
+          "type": "any",
+          "description": "API result"
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "description": "Cursor for the next page, empty when there is none"
+        }
+      ]
+    },
+    {
       "kind": "browser-automation.wait_for",
       "title": "Wait for condition",
       "description": "Wait for exactly one condition: a `target` reaching a `state` (visible, hidden, attached, detached or enabled; default visible), `text` appearing on the page, the page `url` matching a glob (e.g. \"**/dashboard*\": in a URL glob `*` stops at `/` and `**` does not), `network_idle` (it returns at once after a client-side route change, because nothing was loaded), or a captured `request`: `{host?, path?, event_name?, count?, cursor?, outcome?}` waits until `count` (default 1) requests that finished after `cursor` (from `network_log` or an earlier `wait_for`; default: from the start) match, or `count` Google Analytics 4 events called `event_name` (e.g. \"page_view\"); it needs `open` with `capture_network`, `path` is a glob where `*` matches any run (e.g. \"/g/collect*\"), and it returns `request_matches` and a new `cursor`. There is no free-form sleep. Fails with `timeout` after timeout_seconds.",
@@ -1369,6 +1576,170 @@
           "checked": {
             "type": "boolean",
             "description": "Check (true) or uncheck (false) a checkbox; radio buttons can only be checked"
+          }
+        },
+        "required": [
+          "session",
+          "target"
+        ]
+      },
+      "effects": [
+        "write",
+        "send"
+      ]
+    },
+    {
+      "name": "goto",
+      "description": "Navigate the session to another page of an allowlisted site (the same allowlist, public-host, robots.txt and navigation-rate rules as `open`), for flows that need a second page. A page the site redirects to must be allowlisted too.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "url": {
+            "type": "string",
+            "description": "Page to go to: an http:// or https:// URL on an allowlisted public host"
+          },
+          "wait_until": {
+            "type": "string",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle"
+            ],
+            "default": "load",
+            "description": "When the page counts as loaded"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60,
+            "default": 30,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          }
+        },
+        "required": [
+          "session",
+          "url"
+        ]
+      },
+      "effects": [
+        "read",
+        "write"
+      ]
+    },
+    {
+      "name": "scroll",
+      "description": "Scroll the page: an element into view (`target`, e.g. to make an `onElementVisible` event fire), or the page itself by `direction` (`down`, `up`, `top`, `bottom`) and `pixels` (default one screen). Give a `target` or a `direction`, not both. It changes nothing on the site except what the page does when scrolled (lazy loading, scroll and visibility events).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "target": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). The element to bring into view; omit to scroll the page by `direction`"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
+          "frame": {
+            "type": "object",
+            "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 15,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "down",
+              "up",
+              "top",
+              "bottom"
+            ],
+            "description": "Scroll the page: down, up, top or bottom"
+          },
+          "pixels": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "description": "How far for down and up (default: one screen, 800)"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "effects": [
+        "read"
+      ]
+    },
+    {
+      "name": "drag",
+      "description": "Drag one element with the mouse: onto another element (`to`) or by an offset in pixels (`offset`, e.g. {x: -300, y: 0} to swipe a carousel left). Give `to` or `offset`, not both. A drag can move or reorder data on the site: as an agent tool it needs BROWSER_AUTOMATION_TOOL_ALLOW_INPUT=1. Never retried after an uncertain outcome.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "description": "Session id from `open` (use `{{#<open step>.data.session#}}` in a workflow)"
+          },
+          "target": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row)"
+          },
+          "fallbacks": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to two alternative targets, tried in order ONLY when `target` matches no element at all (never when it is ambiguous). A fallback that is used is reported as `used_fallback` in the result, so a changed site shows up instead of being quietly patched. Written by the recorder"
+          },
+          "frame": {
+            "type": "object",
+            "description": "Optional iframe to work inside: {css: \"iframe#app\"}. The frame's host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 15,
+            "description": "Longest wait for this action in seconds (element to appear, become visible, enabled and stable)"
+          },
+          "to": {
+            "type": "object",
+            "description": "The element, with exactly one of: {ref} from `snapshot`, {role, name?}, {text, exact?}, {label}, {css}. Optional: `nth` (0-based, only when several match on purpose) and `within` (another target that scopes it, e.g. a table row). The element to drop onto"
+          },
+          "offset": {
+            "type": "object",
+            "description": "Drag by this many pixels from the element's centre (x: right is positive, y: down is positive; each within +-2000)",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": -2000,
+                "maximum": 2000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": -2000,
+                "maximum": 2000
+              }
+            }
           }
         },
         "required": [

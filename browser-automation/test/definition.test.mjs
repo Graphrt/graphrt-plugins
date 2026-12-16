@@ -14,10 +14,10 @@ import { createHarness, rejection } from "./harness.mjs";
 
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
 const definition = createPluginDefinition();
-const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_pause", "record_resume", "record_stop", "click", "type", "press", "select", "wait_for", "extract", "screenshot", "network_log"];
+const OPERATIONS = ["open", "snapshot", "close", "login", "logout", "session_status", "record_start", "record_status", "record_pause", "record_resume", "record_stop", "click", "type", "press", "select", "goto", "scroll", "drag", "wait_for", "extract", "screenshot", "network_log"];
 const NODE_ONLY_OPERATIONS = ["login", "logout", "record_start", "record_status", "record_pause", "record_resume", "record_stop"];
 const TOOL_OPERATIONS = OPERATIONS.filter((name) => !NODE_ONLY_OPERATIONS.includes(name));
-const INPUT_OPERATIONS = ["click", "type", "press", "select"];
+const INPUT_OPERATIONS = ["click", "type", "press", "select", "drag"];
 
 describe("manifest", () => {
   const manifest = buildManifest(definition);
@@ -32,7 +32,8 @@ describe("manifest", () => {
     const effects = Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.effects]));
     for (const name of INPUT_OPERATIONS) assert.deepEqual(effects[name], ["write", "send"], name);
     assert.deepEqual(effects.open, ["read", "write"]);
-    for (const name of TOOL_OPERATIONS.filter((operation) => !INPUT_OPERATIONS.includes(operation) && operation !== "open")) assert.deepEqual(effects[name], ["read"], name);
+    assert.deepEqual(effects.goto, ["read", "write"], "goto carries the session's login into another page, like open");
+    for (const name of TOOL_OPERATIONS.filter((operation) => !INPUT_OPERATIONS.includes(operation) && operation !== "open" && operation !== "goto")) assert.deepEqual(effects[name], ["read"], name);
     assert.equal(manifest.min_graphrt_version, "0.7.0");
   });
 

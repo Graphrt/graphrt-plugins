@@ -19,16 +19,16 @@ import { readingOperations } from "./operations/reading.mjs";
 import { recordOperations } from "./operations/record.mjs";
 import { sessionOperations } from "./operations/session.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.8";
-const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select"]);
+export const PLUGIN_VERSION = "0.1.0-experimental.11";
+const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select", "drag"]);
 
 // Every tool is classified. A click, a typed value or a key press can submit a form, send a message or delete data
 // on the site, so those four count as `send` as well as `write`: graphrt 1.0 asks a person before an agent runs them.
 const TOOL_EFFECTS = {
-  read: ["open", "snapshot", "wait_for", "extract", "screenshot", "network_log", "close", "session_status"],
+  read: ["open", "snapshot", "wait_for", "extract", "screenshot", "network_log", "close", "session_status", "goto", "scroll"],
   // `open` with a profile carries the owner's identity into the page, so the tool counts as a write too.
-  write: ["open", "click", "type", "press", "select"],
-  send: ["click", "type", "press", "select"],
+  write: ["open", "goto", "click", "type", "press", "select", "drag"],
+  send: ["click", "type", "press", "select", "drag"],
 };
 
 /**

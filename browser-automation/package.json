@@ -1,6 +1,6 @@
 {
   "name": "graphrt-plugin-browser-automation",
-  "version": "0.1.0-experimental.8",
+  "version": "0.1.0-experimental.11",
   "private": true,
   "description": "graphrt plugin: act on allowlisted websites in a real Chromium (open, snapshot, click, type, press, select, wait, extract, screenshot)",
   "type": "module",
