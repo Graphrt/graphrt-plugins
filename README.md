@@ -303,6 +303,7 @@ The sources and mitigations behind each rating are in [docs/tos-audit.md](docs/t
 | [docs/community-plugins.md](docs/community-plugins.md) | Publishing a third-party plugin in the catalog |
 | [docs/icons.md](docs/icons.md) | Plugin icons, their sources and licences |
 | [docs/tos-audit.md](docs/tos-audit.md) | Terms-of-Service review behind each `tos_risk` |
+| [qa-tracking/README.md](qa-tracking/README.md) ([Indonesia](qa-tracking/README.id.md)) | A workflow, not a plugin: GA4 event QA for the web from a Notion tracking plan (notion-api, state-store, browser-automation, slack), run with plain `graphrt run` |
 | [wasm/README.md](wasm/README.md) | WebAssembly builds and when to pick them |
 | [Graphrt plugin docs](https://github.com/Graphrt/graphrt/blob/main/docs/plugins.md) | How Graphrt loads, installs and runs plugins |
 
