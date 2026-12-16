@@ -101,6 +101,22 @@ export function createSessionManager(dependencies) {
         throw openError;
       }
     },
+    /**
+     * Navigates a live session to another page. Runs inside `run` (the session's queue), with the same gates as `open`:
+     * allowlist, public-host check, robots.txt (anonymous sessions only), navigation rate and challenge detection.
+     *
+     * @param session - From find (object)
+     * @param request - `{url, waitUntil, timeoutMs, signal}` (object)
+     * @returns Nothing; the HTTP status is left in `session.openStatus` (Promise<void>)
+     */
+    async navigate(session, request) {
+      const target = parseNavigableUrl(request.url);
+      assertUrlAllowed(settings.allowlist, target.href);
+      const operationSignal = combineSignals(request.signal, AbortSignal.timeout(request.timeoutMs + 25000));
+      await dependencies.hostGuard.assertPublicHost(target.hostname, { signal: operationSignal });
+      if (dependencies.robotsChecker && !session.profile) await dependencies.robotsChecker.assertAllowed(target.href, { signal: operationSignal });
+      await navigateFirst(session, target, request, operationSignal);
+    },
     /** Returns the live session or throws `session_lost`. */
     find(sessionId) {
       const session = sessions.get(String(sessionId ?? ""));

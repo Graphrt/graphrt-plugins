@@ -17,7 +17,7 @@ import { writeScreenshotFile } from "./screenshots.mjs";
 import { createSessionManager } from "./session-manager.mjs";
 import { ENV, resolveSettings } from "./settings.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.8";
+export const PLUGIN_VERSION = "0.1.0-experimental.11";
 export const PROJECT_URL = "https://github.com/Graphrt/graphrt-plugins";
 export const PRODUCT_TOKEN = "graphrt-browser-automation";
 const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "Windows NT 10.0; Win64; x64" };
