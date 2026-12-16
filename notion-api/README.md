@@ -15,6 +15,8 @@ content, appends paragraphs and adds comments. Every operation is a workflow nod
   Notion JSON using the database's schema; raw Notion JSON in `properties` works for every property type
 - **Databases:** get a database, get a data source (the table schema), query with Notion filters and sorts
 - **Content:** read child blocks, append plain-text paragraphs (≤ 100 per call), comment on a page, block or thread
+- **Files:** `upload_file` (Notion's file upload API: create + send) and `attach_file` (a file/image block, or an item in a Files
+  property), for example a QA screenshot on a test-result row. See [File uploads](#file-uploads)
 - **`api_request`:** any other endpoint (GET only when called by an agent)
 - Page ids can be given as ids (with or without dashes) or as Notion page URLs
 
@@ -38,6 +40,7 @@ No `npm install` needed: the plugin has no dependencies.
 |---------|----------|-------------|
 | `NOTION_TOKEN` | yes | Internal integration secret (`ntn_...`) |
 | `NOTION_TOOL_ALLOW_PEOPLE` | no | `1` lets agent tools set people properties (which notifies those people). Default: refused |
+| `NOTION_API_UPLOAD_DIR` | for local files | Folder `upload_file` may read from (absolute paths inside it only). Without it only https URLs are accepted. Sandbox grant: `GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR` (also read when the first is unset) |
 | `NOTION_TOOL_ALLOW_COMMENT` | no | `1` lets agent tools call `add_comment` (which notifies people following the page). Default: refused |
 
 graphrt starts plugins with a clean environment, and only these variables are passed through. A node can take
@@ -50,7 +53,7 @@ integrations; it has **capabilities** you tick when creating the integration, pl
 | Operations | Capability needed |
 |---|---|
 | `search`, `get_page`, `get_page_property`, `get_database`, `get_data_source`, `query_database`, `get_block_children` | Read content |
-| `create_page`, `update_page_properties`, `archive_page`, `restore_page`, `append_paragraphs` | Insert and update content |
+| `create_page`, `update_page_properties`, `archive_page`, `restore_page`, `append_paragraphs`, `upload_file`, `attach_file` | Insert and update content |
 | `add_comment` | Insert comments (and Read comments for `api_request` on `/comments`) |
 
 ## Pricing
@@ -110,6 +113,35 @@ The example only calls `search`; it changes nothing.
   not restricted.
 - A page created under another page only has a title: use `values: {"title": "..."}`.
 - Unknown property names fail `invalid_input` with the list of names. Reading the schema costs one extra GET.
+
+### File uploads
+Notion uploads take three steps; the plugin has one operation for the first two and one for the third:
+```yaml
+- id: shot
+  type: notion-api.upload_file
+  file: "/work/shots/login-web.png"        # inside NOTION_API_UPLOAD_DIR, or an https URL
+- id: attach
+  type: notion-api.attach_file
+  file_upload_id: "{{#shot.data.file_upload_id#}}"
+  page_id: "{{#row.id#}}"
+  property_name: Screenshot                 # a Files property; leave out to append an image/file block instead
+  # block_type: image                       # block mode: file (default), image, pdf, audio, video
+```
+- `upload_file` returns `data.file_upload_id`, `filename`, `content_type`, `size` and `status`. The file is not visible in
+  Notion until `attach_file`; an upload nobody attaches expires after an hour.
+- **Limits:** 20 MiB per file (Notion's single-part limit; a free workspace allows 5 MiB, and Notion answers
+  `invalid_input` above its own limit). Larger files (multi-part mode) are not supported.
+- **Local files** are read only from `NOTION_API_UPLOAD_DIR` (real path, no symlink escape, regular files only). https sources
+  go through the public-host guard (no private addresses, redirects re-checked).
+- `attach_file` with `property_name` adds to the Files property and keeps the files already there (it reads the page
+  first); `replace: true` overwrites. Block mode appends at the end of the page or block.
+- Both are never retried after an unknown outcome (the error says how to check). Both are tools (class `write`).
+- Verified with fixtures only; the live check with a real workspace is still open (this plugin is `beta`).
+
+### The QA tracking database
+A database with `Component`, `Trigger`, `Event`, `Params` and `Notes` columns is read with `query_database` (filter on
+`Testing Result` to get only rows not tested yet). The results go back with `update_page_properties`:
+`values: {"Testing Result": "Pass", "Test Note": "..."}` works for select, status and rich text properties.
 
 ### Pagination
 List operations take `limit` (1-100) and `cursor` and return `next_cursor` (null on the last page).

@@ -32,11 +32,11 @@ const NOT_FOUND_HINT = ". Share the page or database with the integration (â€¢â€
 /**
  * Creates a Notion client for the run's token.
  *
- * @param options - `{accessToken, fetchImpl}` (object)
- * @returns Shared API client `{request, requestWithHeaders}` (object)
+ * @param options - `{accessToken, fetchImpl, resolveHostAddresses}` (object)
+ * @returns Shared API client `{request, requestWithHeaders}` plus `fetchImpl` and `resolveHostAddresses` (object)
  */
-export function createNotionClient({ accessToken, fetchImpl }) {
-  return createApiClient({
+export function createNotionClient({ accessToken, fetchImpl, resolveHostAddresses }) {
+  const client = createApiClient({
     baseUrl: NOTION_BASE_URL,
     defaultHeaders: { "notion-version": NOTION_VERSION },
     authorize: ({ headers }) => {
@@ -45,6 +45,8 @@ export function createNotionClient({ accessToken, fetchImpl }) {
     parseError: parseNotionError,
     fetchImpl,
   });
+  // Exposed for the file operations, which download https sources through the same (injectable) fetch.
+  return { ...client, fetchImpl: fetchImpl ?? ((...fetchArguments) => globalThis.fetch(...fetchArguments)), resolveHostAddresses };
 }
 
 /**
