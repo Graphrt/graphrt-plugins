@@ -32,4 +32,4 @@ service account di Tag Manager → Admin → User management dengan izin Read), 
 ```
 
 Status `beta`: dites dengan fixture, dan baru dijalankan sungguhan dengan kredensial tidak valid (`auth_error`).
-Kuota default kecil (sekitar 0,25 query per detik per project), jadi batasi concurrency jika banyak worker memakainya.
+Kuota default per project kecil (lihat halaman kuota Tag Manager API di Cloud console), jadi batasi concurrency jika banyak worker memakainya.

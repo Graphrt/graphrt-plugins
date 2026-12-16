@@ -59,8 +59,8 @@ was granted with, so grant only this one; the plugin has no write operation eith
 2. Either create an OAuth client and get a refresh token for `tagmanager.readonly`, or create a service account,
    download a JSON key and add its `client_email` in Tag Manager → Admin → User management with Read permission.
 
-**Pricing / limits:** the API is free. Default quota is 0.25 queries per second per project and user and a daily cap
-that can be raised in the Cloud console; exhausted quota is `rate_limited`.
+**Pricing / limits:** the API is free. The default quota per project is small (see the quota page of the Tag Manager API in the Cloud console, where it can be raised);
+exhausted quota is `rate_limited`.
 
 ## Quick Start
 ```bash
