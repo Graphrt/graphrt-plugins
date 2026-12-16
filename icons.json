@@ -365,6 +365,12 @@
     "version": "16.38.1",
     "color": "#34A853"
   },
+  "google-tag-manager": {
+    "source": "simple-icons",
+    "slug": "googletagmanager",
+    "version": "16.38.1",
+    "color": "#246FDB"
+  },
   "google-translate": {
     "source": "simple-icons",
     "slug": "googletranslate",

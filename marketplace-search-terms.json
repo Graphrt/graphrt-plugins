@@ -1011,6 +1011,23 @@
     "tambah baris pesanan baru ke Google Sheets"
    ]
   },
+  "google-tag-manager": {
+   "id": [
+    "tag manager",
+    "cek tag aktif",
+    "pelacakan analitik",
+    "versi container"
+   ],
+   "en": [
+    "tag manager",
+    "gtm",
+    "live container version",
+    "tracking tags"
+   ],
+   "examples": [
+    "tampilkan tag yang aktif di container GTM situs kami"
+   ]
+  },
   "google-translate": {
    "id": [
     "terjemahkan",

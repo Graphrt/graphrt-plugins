@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-google-tag-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "graphrt plugin: Google Tag Manager API v2, read only (accounts, containers, workspaces, tags, triggers, versions)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}
