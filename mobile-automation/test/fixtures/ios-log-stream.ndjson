@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-16 10:00:01.123456+0700","processID":812,"eventMessage":"[FirebaseAnalytics][I-ACS023051] Logging event: origin, name, parameters: auto, screen_view, {\n    firebase_screen_class = ViewController;\n    firebase_screen_id = \"-12345\";\n    firebase_event_origin = auto;\n}"}
+{"timestamp":"2026-12-16 10:00:02.000000+0700","processID":812,"eventMessage":"[FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, add_to_cart, {\n    \"item_name\" = \"Kopi; Susu \\\"Besar\\\"\";\n    currency = IDR;\n    value = \"12.5\";\n    items =     (\n                {\n            item_id = 1;\n        }\n    );\n}"}
+{"timestamp":"2026-12-16 10:00:02.500000+0700","processID":812,"eventMessage":"[FirebaseAnalytics][I-ACS023051] Logging event: origin, name, parameters: app, app_open"}
+{"timestamp":"2026-12-16 10:00:03.000000+0700","processID":812,"eventMessage":"[FirebaseAnalytics][I-ACS023007] Setting user property: plan, pro"}
+not json at all

@@ -1,0 +1,51 @@
+# QA of analytics tracking in an Android app: after a tap, did the app log the right Firebase/GA4 event with the right parameters?
+#   export MOBILE_AUTOMATION_ALLOWED_APPS=com.example.shop           # nothing is allowed until you list the app
+#   appium &                                                          # or: export MOBILE_AUTOMATION_APPIUM_AUTOSTART=1
+#   graphrt run mobile-automation/analytics-qa.android.yaml --plugins . \
+#     -i device=emulator-5554 -i app_id=com.example.shop -i button="Add to cart" -i event_name=add_to_cart
+# `open` locks the device (a second job on it waits up to `lock_wait_seconds`, then fails with device_busy), turns Firebase debug
+# logging on (adb setprop debug.firebase.analytics.app + the FA and FA-SVC log tags) and starts reading logcat. `capture_events` takes
+# a cursor before the tap and reads only what the tap caused. Nothing here calls a model.
+version: "1"
+name: mobile-automation-analytics-qa-android
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: device, type: text-input, required: true, max_length: 64, label: "adb serial, e.g. emulator-5554" }
+        - { variable: app_id, type: text-input, required: true, max_length: 150, label: "Package name" }
+        - { variable: button, type: text-input, required: true, max_length: 100, label: "Text of the button to tap" }
+        - { variable: event_name, type: text-input, required: true, max_length: 100, label: "Event that must follow the tap" }
+    - id: open
+      type: mobile-automation.open
+      platform: android
+      device: "{{#start.device#}}"
+      app_id: "{{#start.app_id#}}"
+      lock_wait_seconds: 120
+    # The position in the event log before the tap: the next read returns only what the tap caused.
+    - { id: before, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", max_entries: 1 }
+    - { id: tap, type: mobile-automation.tap, session: "{{#open.data.session#}}", target: { text: "{{#start.button#}}" } }
+    - { id: log, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", event_name: "{{#start.event_name#}}", wait_seconds: 10, max_entries: 20 }
+    - { id: shot, type: mobile-automation.screenshot, session: "{{#open.data.session#}}" }
+    - { id: close, type: mobile-automation.close, session: "{{#open.data.session#}}" }
+    - id: sent
+      type: if-else
+      title: Did the tap log the event?
+      cases:
+        - case_id: sent
+          logical_operator: and
+          conditions:
+            - { variable_selector: [log, data, events], comparison_operator: not empty }
+    - { id: ok, type: answer, answer: "{{#start.event_name#}} after \"{{#start.button#}}\":\n\n{{#log.data.events#}}\n\nScreenshot: {{#shot.data.path#}}" }
+    - { id: none, type: answer, answer: "No {{#start.event_name#}} event after \"{{#start.button#}}\". Event stream: {{#log.data.event_stream#}}. Screenshot: {{#shot.data.path#}}" }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: before }
+    - { source: before, target: tap }
+    - { source: tap, target: log }
+    - { source: log, target: shot }
+    - { source: shot, target: close }
+    - { source: close, target: sent }
+    - { source: sent, target: ok, handle: sent }
+    - { source: sent, target: none, handle: "false" }

@@ -1,0 +1,31 @@
+# The same QA on an iOS SIMULATOR (macOS with Xcode only; EXPERIMENTAL, see README.md). Appium with the xcuitest driver must run.
+#   export MOBILE_AUTOMATION_ALLOWED_APPS=com.example.shop
+#   xcrun simctl list devices booted                                   # the UDID of the simulator
+#   graphrt run mobile-automation/analytics-qa.ios.yaml --plugins . \
+#     -i device=<simulator UDID> -i app_id=com.example.shop -i button="Add to cart" -i event_name=add_to_cart
+# `open` starts the app with the launch arguments -FIRAnalyticsDebugEnabled and -FIRDebugEnabled and reads the simulator's log stream
+# (xcrun simctl spawn <udid> log stream), which prints the Firebase "Logging event" messages.
+version: "1"
+name: mobile-automation-analytics-qa-ios
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: device, type: text-input, required: true, max_length: 64, label: "Simulator UDID" }
+        - { variable: app_id, type: text-input, required: true, max_length: 150, label: "Bundle id" }
+        - { variable: button, type: text-input, required: true, max_length: 100, label: "Label of the button to tap" }
+        - { variable: event_name, type: text-input, required: true, max_length: 100, label: "Event that must follow the tap" }
+    - { id: open, type: mobile-automation.open, platform: ios, device: "{{#start.device#}}", app_id: "{{#start.app_id#}}", lock_wait_seconds: 120 }
+    - { id: before, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", max_entries: 1 }
+    - { id: tap, type: mobile-automation.tap, session: "{{#open.data.session#}}", target: { text: "{{#start.button#}}" } }
+    - { id: log, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", event_name: "{{#start.event_name#}}", wait_seconds: 10, max_entries: 20 }
+    - { id: close, type: mobile-automation.close, session: "{{#open.data.session#}}" }
+    - { id: answer, type: answer, answer: "Events named {{#start.event_name#}} after \"{{#start.button#}}\" (iOS, experimental): {{#log.data.count#}}\n\n{{#log.data.events#}}" }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: before }
+    - { source: before, target: tap }
+    - { source: tap, target: log }
+    - { source: log, target: close }
+    - { source: close, target: answer }

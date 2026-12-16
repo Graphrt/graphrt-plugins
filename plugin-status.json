@@ -479,6 +479,12 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "mobile-automation": {
+    "status": "experimental",
+    "reason": "Mobile app automation (taps, typing, deep links, an installed build and a test account) through Appium, adb and xcrun on allowlisted apps: the logcat and iOS log parsers, the allowlisted command builders, the device lock and the Appium client are tested with fixtures, fakes and a fake Appium server; iOS needs macOS and was never run on one.",
+    "tos_risk": "low",
+    "tos_notes": "Drives apps on emulators and simulators the owner controls, with test accounts; the owner must check the terms of any third-party app and use test builds of their own apps."
+  },
   "mongodb": {
     "status": "stable",
     "reason": "Live integration tests against a temporary mongod 8.0 (PR #26); auth, Atlas and SRV not tested.",
