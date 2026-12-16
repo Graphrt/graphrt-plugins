@@ -1,6 +1,6 @@
 # elasticsearch
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official REST API; all sixteen operations except the agent-only ES|QL gate run live on 2026-12-16 against a real Elasticsearch 8.15.3 (Docker, security off): index, create, get, multi get, search, count, update, bulk, delete, delete by query, ES|QL and api_request. Elastic Cloud, API-key and basic auth are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the
@@ -135,10 +135,8 @@ All notable changes to this plugin. Versions match the `elasticsearch-v<version>
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
-- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation). Not yet stable: see *To reach stable* below.
-
-#### To reach stable
-A maintainer must run this plugin's read operations (for example `get_cluster_info`, `get_cluster_health`, `list_indices`) against a real account of the service, and its write or paid operations on a test account, and record the result and date in the pull request that sets `plugin-status.json` to `stable`. Until then it has only been checked with fixtures and, live, with an invalid credential.
+- Beta release after a full audit (input validation, error handling, agent-safety policy, tests for every operation).
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

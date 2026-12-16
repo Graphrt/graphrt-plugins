@@ -73,13 +73,13 @@
     "tos_risk": "none"
   },
   "chroma": {
-    "status": "beta",
-    "reason": "Official API; checked live against Chroma Cloud with a bad key (auth_error); get/delete addressing is unverified live.",
+    "status": "stable",
+    "reason": "Official REST API; all fifteen tested operations run live on 2026-12-16 against a real Chroma server (latest Docker image, no auth): collections, add, upsert, update, count, get, query, delete and the not-found error. Chroma Cloud, token auth and the Search API are not tested.",
     "tos_risk": "none"
   },
   "clickhouse": {
-    "status": "beta",
-    "reason": "Official HTTP interface; reviewed and unit-tested with fakes, checked live against the public playground with a bad user (auth_error).",
+    "status": "stable",
+    "reason": "Official HTTP interface; all eight operations run live on 2026-12-16 against a real ClickHouse 24.8 (Docker, password login): ping, server info, databases, tables, describe, parameterised read-only query, insert and execute, and the read-only refusal. The live run found that failed JSON-format queries lost the server's error text; fixed. ClickHouse Cloud and TLS are not tested.",
     "tos_risk": "none"
   },
   "clickup": {
@@ -160,8 +160,8 @@
     "tos_risk": "none"
   },
   "elasticsearch": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",
+    "status": "stable",
+    "reason": "Official REST API; all sixteen operations except the agent-only ES|QL gate run live on 2026-12-16 against a real Elasticsearch 8.15.3 (Docker, security off): index, create, get, multi get, search, count, update, bulk, delete, delete by query, ES|QL and api_request. Elastic Cloud, API-key and basic auth are not tested.",
     "tos_risk": "none"
   },
   "elevenlabs": {
@@ -170,8 +170,8 @@
     "tos_risk": "none"
   },
   "email": {
-    "status": "beta",
-    "reason": "Live verify_connection against smtp.gmail.com with a wrong password gave auth_error (PR #18); no mail sent, IMAP tested with fakes only.",
+    "status": "stable",
+    "reason": "Real SMTP and IMAP; run live on 2026-12-16 against a GreenMail 2.1.2 server over TLS (Docker): verify_connection, send, list mailboxes and messages, read, mark seen and unseen, move, and the agent gates (recipient allowlist, no attachments, off by default). Gmail, Outlook and STARTTLS are not tested.",
     "tos_risk": "low",
     "tos_notes": "Provider anti-spam rules and sending limits; the plugin has its own daily send cap."
   },
@@ -490,8 +490,8 @@
     "tos_risk": "none"
   },
   "neo4j": {
-    "status": "beta",
-    "reason": "Official Query API; reviewed and unit-tested with fakes, checked live against the public demo with a bad password (auth_error).",
+    "status": "stable",
+    "reason": "Official Query API; all eleven operations run live on 2026-12-16 against a real Neo4j 5.26 Community (Docker, basic auth): read and write queries, schema listings, get and delete node, the read-access refusal of a write, and the agent write gate. Aura and TLS are not tested.",
     "tos_risk": "none"
   },
   "news-api": {
@@ -570,8 +570,8 @@
     "tos_risk": "none"
   },
   "qdrant": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",
+    "status": "stable",
+    "reason": "Official REST API; every operation except facet_counts and the inference variants run live on 2026-12-16 against a real Qdrant (latest Docker image, no API key): collection create, upsert, query, scroll, group, count, payload, delete and api_request, plus the agent write gate. Qdrant Cloud, API-key auth and Cloud Inference are not tested.",
     "tos_risk": "none"
   },
   "qontak": {
@@ -653,8 +653,8 @@
     "tos_risk": "none"
   },
   "sftp": {
-    "status": "beta",
-    "reason": "Loopback ssh2 tests for host-key pinning; checked live only against an unreachable host, never a real SSH server.",
+    "status": "stable",
+    "reason": "Real SSH server; all seven operations run live on 2026-12-16 against OpenSSH (Docker) with password login: list, stat, read, download, upload (also refused over an existing file, then overwrite), make directory, delete, host-key pinning (a wrong fingerprint and a wrong password refused), root confinement and the agent write gate. Key-file login and a chrooted account are not tested.",
     "tos_risk": "none"
   },
   "shell-exec": {
@@ -824,8 +824,8 @@
     "tos_notes": "The device (QR) mode drives a WhatsApp account outside the official Business Platform, against WhatsApp's ToS on automated means. Prefer whatsapp-api."
   },
   "weaviate": {
-    "status": "beta",
-    "reason": "Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error).",
+    "status": "stable",
+    "reason": "Official REST API; all twelve operations run live on 2026-12-16 against a real Weaviate 1.27.0 (Docker, anonymous access, own vectors): schema, create, batch, update, list, count, vector and BM25 search, GraphQL, delete, plus the agent write gate. Weaviate Cloud, API-key auth and vectorizer modules are not tested.",
     "tos_risk": "none"
   },
   "web-browser": {

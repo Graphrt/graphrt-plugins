@@ -1,6 +1,6 @@
 # qdrant
 
-**Status:** beta · **ToS risk:** none. Official API; reviewed and unit-tested with fakes, checked live only against an unreachable host (network_error). See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Official REST API; every operation except facet_counts and the inference variants run live on 2026-12-16 against a real Qdrant (latest Docker image, no API key): collection create, upsert, query, scroll, group, count, payload, delete and api_request, plus the agent write gate. Qdrant Cloud, API-key auth and Cloud Inference are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for the [Qdrant](https://api.qdrant.tech/api-reference)
@@ -112,9 +112,6 @@ Point ids are unsigned integers or UUID strings. Limit-like parameters are named
 See the repository guide [docs/declarative-plugins.md](../docs/declarative-plugins.md). Run `npm run sync && npm test`
 at the repo root.
 
-## Moving to stable
-`qdrant` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `qdrant-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -122,6 +119,7 @@ All notable changes to this plugin. Versions match the `qdrant-v<version>` tags 
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

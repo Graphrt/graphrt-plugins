@@ -1,6 +1,6 @@
 # sftp
 
-**Status:** beta · **ToS risk:** none. Loopback ssh2 tests for host-key pinning; checked live only against an unreachable host, never a real SSH server. See [plugin status](../README.md#plugin-status).
+**Status:** stable · **ToS risk:** none. Real SSH server; all seven operations run live on 2026-12-16 against OpenSSH (Docker) with password login: list, stat, read, download, upload (also refused over an existing file, then overwrite), make directory, delete, host-key pinning (a wrong fingerprint and a wrong password refused), root confinement and the agent write gate. Key-file login and a chrooted account are not tested. See [plugin status](../README.md#plugin-status).
 
 ## Overview
 A [graphrt](https://github.com/Graphrt/graphrt) plugin for **one SFTP server**: list, stat and read remote
@@ -122,9 +122,6 @@ before trying again.
 | `timeout` / `cancelled` | `SFTP_OPERATION_TIMEOUT_MS` passed or the call was cancelled |
 | `plugin_error` | Other server failures (e.g. deleting a non-empty directory) |
 
-## Moving to stable
-`sftp` stays `beta` until someone runs it against a real account and reports it in the PR that promotes it: the read operations, and the write operations where a test or sandbox account makes that safe, with the date. See [Promoting status labels](../CONTRIBUTING.md#promoting-status-labels).
-
 ## Changelog
 All notable changes to this plugin. Versions match the `sftp-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
@@ -132,6 +129,7 @@ All notable changes to this plugin. Versions match the `sftp-v<version>` tags an
 
 #### Changed
 - Audited for input validation, agent-tool limits and error handling. Released as `1.0.0-beta.1` (beta channel only): the unit tests use fakes and the only live check was an invalid credential, so it is not `stable` yet.
+- Verified live on 2026-12-16 and labelled `stable` in `plugin-status.json` (what was run is in the status line at the top); the version is unchanged.
 
 ## License
 Apache-2.0

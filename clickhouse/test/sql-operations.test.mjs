@@ -63,6 +63,18 @@ test("a readonly refusal is permission_denied and an auth failure is auth_error,
   assert.equal(auth.error?.kind, "auth_error");
 });
 
+test("a real server answers a failed JSON-format query with a JSON body whose `exception` field holds the reason", async () => {
+  // Seen live on ClickHouse 24.8: with default_format=JSON the error body is {meta, data, rows, exception}, not plain text.
+  const jsonError = (code, name, text) => ({ meta: [], data: [], rows: 0, exception: `Code: ${code}. DB::Exception: ${text}. (${name}) (version 24.8.14.39 (official build))` });
+  const syntax = await run("query", { sql: "SELEC 1" }, { responses: [{ status: 400, body: jsonError(62, "SYNTAX_ERROR", "Syntax error: failed at position 1 ('SELEC')") }] });
+  assert.equal(syntax.error?.kind, "invalid_input");
+  assert.match(syntax.error.message, /Syntax error: failed at position 1/);
+  const readonly = await run("query", { sql: "DROP TABLE t" }, { responses: [{ status: 500, body: jsonError(164, "READONLY", "gw4: Cannot execute query in readonly mode") }] });
+  assert.equal(readonly.error?.kind, "permission_denied");
+  assert.equal(readonly.error.retryable, false, "a readonly refusal is never worth repeating");
+  assert.match(readonly.error.message, /readonly mode/);
+});
+
 test("an exception streamed after a 200 status is an error, not data", async () => {
   const streamed = "{\"meta\": [\n__exception__\nCode: 241. DB::Exception: Memory limit exceeded. (MEMORY_LIMIT_EXCEEDED)\n";
   const { error } = await run("query", { sql: "SELECT 1" }, { responses: [{ body: streamed, headers: { "content-type": "text/plain", "x-clickhouse-exception-code": "241" } }] });
