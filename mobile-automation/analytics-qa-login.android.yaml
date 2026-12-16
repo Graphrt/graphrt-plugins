@@ -1,0 +1,48 @@
+# A longer Android flow: install a build, start it with a feature flag and a test account, log in, open a deep link, scroll to a
+# product and check the events. The account comes from the workflow's `env` variables (QA_PASSWORD is a `secret`); the plugin
+# passes it to the app as the launch arguments test_username / test_password (your debug build must read them) and never logs it.
+#   export MOBILE_AUTOMATION_ALLOWED_APPS=com.example.shop
+#   export MOBILE_AUTOMATION_APP_DIRS=$HOME/builds                  # the only folder `build` may point into
+#   export QA_USER=qa@example.com QA_PASSWORD=...
+#   graphrt run mobile-automation/analytics-qa-login.android.yaml --plugins . --trust-plugin mobile-automation --input device=emulator-5554 --input build=shop-debug.apk
+# --trust-plugin is needed so the `secret` variable reaches the plugin as the real password and not as asterisks (the plugin refuses asterisks).
+version: "1"
+name: mobile-automation-analytics-qa-login-android
+env:
+  - { name: QA_USER, type: string }
+  - { name: QA_PASSWORD, type: secret }
+graph:
+  nodes:
+    - id: start
+      type: start
+      variables:
+        - { variable: device, type: text-input, required: true, max_length: 64, label: "adb serial" }
+        - { variable: build, type: text-input, required: true, max_length: 200, label: "APK in MOBILE_AUTOMATION_APP_DIRS" }
+    - id: open
+      type: mobile-automation.open
+      platform: android
+      device: "{{#start.device#}}"
+      app_id: com.example.shop
+      build: "{{#start.build#}}"
+      activity: .MainActivity
+      feature_flags: { new_checkout: true }
+      test_account: { username: "{{#env.QA_USER#}}", password: "{{#env.QA_PASSWORD#}}" }
+      lock_wait_seconds: 300
+    - { id: login, type: mobile-automation.tap, session: "{{#open.data.session#}}", target: { id: login_button }, timeout_seconds: 30 }
+    - { id: link, type: mobile-automation.deeplink, session: "{{#open.data.session#}}", url: "shop://category/coffee" }
+    - { id: scroll, type: mobile-automation.scroll_to, session: "{{#open.data.session#}}", target: { text: "Kopi Susu" }, max_swipes: 10 }
+    - { id: before, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", max_entries: 1 }
+    - { id: tap, type: mobile-automation.tap, session: "{{#open.data.session#}}", target: { text: "Kopi Susu" } }
+    - { id: log, type: mobile-automation.capture_events, session: "{{#open.data.session#}}", cursor: "{{#before.data.cursor#}}", event_name: "select_*", wait_seconds: 10 }
+    - { id: close, type: mobile-automation.close, session: "{{#open.data.session#}}", stop_app: true }
+    - { id: answer, type: answer, answer: "{{#log.data.count#}} select_* events:\n{{#log.data.events#}}" }
+  edges:
+    - { source: start, target: open }
+    - { source: open, target: login }
+    - { source: login, target: link }
+    - { source: link, target: scroll }
+    - { source: scroll, target: before }
+    - { source: before, target: tap }
+    - { source: tap, target: log }
+    - { source: log, target: close }
+    - { source: close, target: answer }

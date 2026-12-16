@@ -1,0 +1,9 @@
+{
+  "name": "graphrt-plugin-mobile-automation",
+  "version": "0.1.0-experimental.1",
+  "private": true,
+  "description": "graphrt plugin: QA of analytics events in Android and iOS apps through Appium, adb and xcrun",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

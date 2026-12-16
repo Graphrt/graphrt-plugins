@@ -1525,6 +1525,23 @@
     "ekstrak teks dari dokumen dengan OCR"
    ]
   },
+  "mobile-automation": {
+   "id": [
+    "otomasi aplikasi mobile",
+    "tes tracking event aplikasi Android dan iOS",
+    "event Firebase Analytics",
+    "ketuk dan scroll di emulator"
+   ],
+   "en": [
+    "mobile app automation",
+    "test analytics events in an Android or iOS app",
+    "Firebase Analytics events",
+    "tap and scroll on an emulator"
+   ],
+   "examples": [
+    "cek event add_to_cart terkirim dengan parameter yang benar di app Android"
+   ]
+  },
   "mongodb": {
    "id": [
     "database dokumen",

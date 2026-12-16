@@ -557,6 +557,12 @@
     "version": "16.38.1",
     "color": "#FA520F"
   },
+  "mobile-automation": {
+    "source": "lucide",
+    "slug": "smartphone",
+    "version": "1.78.0",
+    "color": "#64748B"
+  },
   "mongodb": {
     "source": "simple-icons",
     "slug": "mongodb",

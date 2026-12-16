@@ -1,0 +1,10 @@
+--------- beginning of main
+12-16 10:00:00.100  4242  4242 I ActivityManager: Start proc com.example.shop
+12-16 10:00:01.123  4242  4301 V FA-SVC : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{firebase_event_origin(_o)=auto, firebase_screen_class(_sc)=MainActivity, firebase_screen_id(_si)=-123456789, firebase_screen(_sn)=Home}]
+12-16 10:00:02.456  4242  4301 V FA-SVC : Logging event (FE): origin=app,name=add_to_cart,params=Bundle[{currency=IDR, item_id=SKU-1, value=12500.5, item_name=Kopi Susu, Gula, Es, firebase_event_origin(_o)=app}]
+12-16 10:00:02.460  4242  4301 V FA      : Event recorded: Event{appId='com.example.shop', name='add_to_cart', params=Bundle[{item_id=SKU-1}]}
+12-16 10:00:03.001  4242  4301 V FA-SVC : Logging event: origin=app,name=login,params=Bundle[{method=email, user_email=qa@example.com, auth_token=abc123}]
+12-16 10:00:03.500  4242  4301 V FA-SVC : Logging event: origin=app,name=view_item_list,params=Bundle[{items=[Bundle[{item_id=1, price=2}], Bundle[{item_id=2, price=3}]], item_list_name=Promo}]
+12-16 10:00:04.000  4242  4301 V FA-SVC : Logging event: origin=app,name=custom_ping,params=Bundle[mParcelledData.dataSize=92]
+12-16 10:00:04.100  4242  4301 D FA-SVC : Setting user property: origin=app,name=plan,value=pro
+12-16 10:00:05.000  9999  9999 D OtherTag : Logging event: origin=app,name=not_firebase,params=Bundle[{a=b}]
