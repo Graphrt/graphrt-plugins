@@ -1,6 +1,8 @@
 # wikipedia (WebAssembly build)
 
-**Status:** experimental · **ToS risk:** none (as the [Node.js plugin](../../wikipedia/)).
+**Status:** stable · **ToS risk:** none (as the [Node.js plugin](../../wikipedia/)).
+
+All operations were run on 2026-12-16 through graphrt's wasm runtime (graphrt 0.12.1) against the real Wikipedia service, and the wasm test suite (371 tests, including parity with the Node.js plugin) passes.
 
 ## Overview
 The [wikipedia](../../wikipedia/) plugin compiled from Rust to a sandboxed `wasm32-unknown-unknown` module

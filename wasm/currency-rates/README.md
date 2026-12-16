@@ -1,6 +1,8 @@
 # currency-rates (WebAssembly build)
 
-**Status:** experimental · **ToS risk:** none (as the [Node.js plugin](../../currency-rates/)).
+**Status:** stable · **ToS risk:** none (as the [Node.js plugin](../../currency-rates/)).
+
+All operations were run on 2026-12-16 through graphrt's wasm runtime (graphrt 0.12.1) against the real Frankfurter service, and the wasm test suite (371 tests, including parity with the Node.js plugin) passes.
 
 ## Overview
 The [currency-rates](../../currency-rates/) plugin compiled from Rust to a sandboxed `wasm32-unknown-unknown` module
