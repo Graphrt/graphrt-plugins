@@ -301,6 +301,7 @@ The sources and mitigations behind each rating are in [docs/tos-audit.md](docs/t
 | [docs/declarative-plugins.md](docs/declarative-plugins.md) | Writing a REST plugin as a declarative definition (`defineRestPlugin`) |
 | [docs/catalog.md](docs/catalog.md) | Release tarballs, the signed catalog format, minimum app and Graphrt versions |
 | [docs/skills.md](docs/skills.md) | Adding and releasing agent skills |
+| [docs/parallel-workers.md](docs/parallel-workers.md) | Running web, Android and iOS workers in parallel and limiting concurrency ([Indonesian](docs/parallel-workers.id.md)) |
 | [docs/community-plugins.md](docs/community-plugins.md) | Publishing a third-party plugin in the catalog |
 | [docs/icons.md](docs/icons.md) | Plugin icons, their sources and licences |
 | [docs/tos-audit.md](docs/tos-audit.md) | Terms-of-Service review behind each `tos_risk` |

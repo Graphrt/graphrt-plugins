@@ -439,6 +439,10 @@ A dashboard step, written by hand (every step passes the session id from `open`)
 | `BROWSER_AUTOMATION_AUDIT_FILE` | no | *(off)* | Also write the action log lines to this JSONL file (mode 600, rotated at 5 MB) |
 | `GRAPHRT_LIVE_VIEW_DIR` | no | *(unset)* | Set by a host that shows pages live (the graphrt desktop app); frames stay on the machine |
 
+Several workers at once (for example web, Android and iOS as the items of a parallel `iteration`): `BROWSER_AUTOMATION_MAX_SESSIONS`
+(default 2) is the number of browser sessions alive at once and a saved login profile serves one session at a time. How to size and
+limit the fan-out is in [docs/parallel-workers.md](../docs/parallel-workers.md) ([Indonesian](../docs/parallel-workers.id.md)).
+
 ## Credentials, scopes, pricing and agent policy
 - **Credentials:** there is no API key. Saved logins need one secret you make yourself, `BROWSER_AUTOMATION_SESSION_KEY`
   (`openssl rand -base64 32`), which only encrypts the profile files. The plugin never stores or accepts a password:
