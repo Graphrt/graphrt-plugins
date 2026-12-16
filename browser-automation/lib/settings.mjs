@@ -5,7 +5,7 @@
  * changes the User-Agent: the public-host policy can only be relaxed by injecting `allowedTestHosts` in tests.
  */
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { ALLOWED_DOMAINS_ENV, parseAllowedDomains } from "./allowlist.mjs";
 import { invalidInput } from "./errors.mjs";
 import { resolveLiveViewDirectory } from "./live-view.mjs";
@@ -40,6 +40,12 @@ export const FOLDER_GRANTS = Object.freeze({
   [ENV.recordingsDir]: "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR",
 });
 
+/**
+ * The folder with the Chromium install (Playwright's browsers folder) that graphrt's plugin sandbox may read and start programs from.
+ * Not a folder the plugin writes: when `PLAYWRIGHT_BROWSERS_PATH` is not set, Playwright is pointed at it (see `preferBrowsersInsidePlugin`).
+ */
+export const BROWSERS_DIR_GRANT = "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR";
+
 export const PROFILE_NAME_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 export const DEFAULTS = Object.freeze({
@@ -67,7 +73,7 @@ const FALSE_VALUES = new Set(["0", "false", "no", "off"]);
 export function resolveSettings(rawEnvironment = {}) {
   const environment = withFolderGrants(rawEnvironment);
   const homeDirectory = environment.HOME || homedir();
-  return {
+  const settings = {
     allowlist: parseAllowedDomains(environment[ENV.allowedDomains]),
     screenshotDirectory: resolveDirectory(environment[ENV.screenshotDir], ENV.screenshotDir, join(homeDirectory, ".graphrt", "browser-automation", "screenshots"), homeDirectory),
     respectRobots: readBoolean(environment, ENV.respectRobots, true),
@@ -87,6 +93,43 @@ export function resolveSettings(rawEnvironment = {}) {
     toolProfiles: parseProfileList(environment[ENV.toolProfiles]),
     recordingsDirectory: environment[ENV.recordingsDir]?.trim() ? resolveDirectory(environment[ENV.recordingsDir], ENV.recordingsDir, null, homeDirectory) : null,
   };
+  checkBrowsersDirectory(environment[BROWSERS_DIR_GRANT], homeDirectory, {
+    "the screenshot folder": settings.screenshotDirectory,
+    "the state folder": settings.stateDirectory,
+    "the recordings folder": settings.recordingsDirectory,
+  });
+  return settings;
+}
+
+/**
+ * Refuses a browsers folder the plugin could also write to, or that is or holds the user's home. graphrt's sandbox lets the plugin START any
+ * program in `${BROWSERS_DIR}/chromium*-*`; if that folder were (inside, or above) a folder the plugin writes, it could put a program
+ * there and run it. The home folder holds far more than browsers.
+ *
+ * @param browsersDirectory - Value of the browsers folder grant (string | undefined)
+ * @param homeDirectory - The user's home (string)
+ * @param writableDirectories - Label to folder the plugin may write, null when unset (object)
+ * @throws PluginError kind `invalid_input` - When the folder overlaps one of them, or is or holds the home folder
+ */
+export function checkBrowsersDirectory(browsersDirectory, homeDirectory, writableDirectories) {
+  const configured = String(browsersDirectory ?? "").trim();
+  if (configured === "") return;
+  if (!isAbsolute(configured)) throw invalidInput(`${BROWSERS_DIR_GRANT} must be an absolute path, got ${JSON.stringify(configured)}`);
+  const browsers = resolve(configured);
+  if (isInside(homeDirectory, browsers)) {
+    throw invalidInput(`${BROWSERS_DIR_GRANT} must not be, or hold, your home folder (${homeDirectory}): graphrt would let the plugin start programs from it. Use the folder of the Playwright browsers, e.g. ~/.cache/ms-playwright.`);
+  }
+  for (const [label, directory] of Object.entries(writableDirectories)) {
+    if (directory && (isInside(browsers, directory) || isInside(directory, browsers))) {
+      throw invalidInput(`${BROWSERS_DIR_GRANT} (${browsers}) overlaps ${label} (${directory}): the plugin could write a program there and have it started. Keep the browsers folder apart from every folder the plugin writes.`);
+    }
+  }
+}
+
+// True when `path` is `folder` or lies below it.
+function isInside(path, folder) {
+  const relation = relative(resolve(folder), resolve(path));
+  return relation === "" || (!relation.startsWith("..") && !isAbsolute(relation));
 }
 
 // A folder variable that is not set is filled from its sandbox grant, when the person set that one.

@@ -26,6 +26,8 @@ import { folderEnvNames, folderGrantName } from "../../shared/lib/operations.mjs
 
 /** The first graphrt release with the permission keys `domains`, `fs`, `exec` (an older one refuses the manifest). */
 export const SANDBOX_MIN_GRAPHRT_VERSION = "0.13.0";
+/** The first graphrt release with `permissions.display` (a sandboxed plugin may open a window) and `exec` folder patterns such as `${NAME}/chromium*-*`. */
+export const DISPLAY_MIN_GRAPHRT_VERSION = "0.18.0";
 
 /**
  * The sandbox declarations of a plugin, or null when nothing can be said about it.
@@ -50,11 +52,15 @@ function fromDefinition(pluginDefinition) {
   const { sandbox } = pluginDefinition;
   const label = `${pluginDefinition.name}: \`sandbox\``;
   if (sandbox === null || typeof sandbox !== "object" || Array.isArray(sandbox)) throw new Error(`${label} must be an object`);
-  const unknown = Object.keys(sandbox).filter((key) => !["domains", "fs", "exec"].includes(key));
+  const unknown = Object.keys(sandbox).filter((key) => !["domains", "fs", "exec", "display"].includes(key));
   if (unknown.length > 0) throw new Error(`${label} has unknown keys: ${unknown.join(", ")}`);
   const declared = { exec: sandbox.exec ?? false };
   if (!(declared.exec === false || declared.exec === true || (Array.isArray(declared.exec) && declared.exec.every((name) => typeof name === "string")))) {
     throw new Error(`${label}.exec must be false, true or a list of program names`);
+  }
+  if (sandbox.display !== undefined) {
+    if (sandbox.display !== true) throw new Error(`${label}.display must be true (leave it out for no window)`);
+    declared.display = true;
   }
   if (sandbox.domains !== undefined) declared.domains = stringList(sandbox.domains, `${label}.domains`);
   if (sandbox.fs !== undefined) {
@@ -70,7 +76,7 @@ function stringList(value, label) {
 
 function orderKeys(declared) {
   const ordered = {};
-  for (const key of ["domains", "fs", "exec"]) if (declared[key] !== undefined) ordered[key] = declared[key];
+  for (const key of ["domains", "fs", "exec", "display"]) if (declared[key] !== undefined) ordered[key] = declared[key];
   return ordered;
 }
 
@@ -129,13 +135,16 @@ export function withSandboxPermissions(manifest, pluginDefinition, compareVersio
   const declared = sandboxPermissionsFor(pluginDefinition);
   if (declared === null) return manifest;
   const current = manifest.min_graphrt_version;
-  const raise = current === undefined || compareVersions(current, SANDBOX_MIN_GRAPHRT_VERSION) < 0;
+  // `display` and a `*` in an `exec` folder pattern exist only since graphrt 0.18.0; an older one refuses or misreads them.
+  const needsNewerGraphrt = declared.display === true || (Array.isArray(declared.exec) && declared.exec.some((entry) => entry.includes("*")));
+  const floor = needsNewerGraphrt ? DISPLAY_MIN_GRAPHRT_VERSION : SANDBOX_MIN_GRAPHRT_VERSION;
+  const raise = current === undefined || compareVersions(current, floor) < 0;
   const { name, version, description, min_graphrt_version: _unused, license, ...rest } = manifest;
   return {
     name,
     version,
     description,
-    min_graphrt_version: raise ? SANDBOX_MIN_GRAPHRT_VERSION : current,
+    min_graphrt_version: raise ? floor : current,
     license,
     ...rest,
     permissions: { ...manifest.permissions, ...declared },
