@@ -15,7 +15,7 @@ const basePluginDefinition = {
   name: "notion-api",
   // Declared for the plugin sandbox (graphrt plugin-sandbox.md): the one API host this plugin calls, no other program.
   sandbox: { domains: ["api.notion.com"], fs: { read: [`\${${UPLOAD_DIR_GRANT_ENV}}`], write: [] }, exec: false },
-  version: "1.1.0-beta.1",
+  version: "1.1.0-beta.2",
   description: "Notion via the official API: search, pages and properties, database (data source) queries, page content, file uploads and comments",
   toolUserToken: true,
   tokenEnv: "NOTION_TOKEN",

@@ -69,8 +69,7 @@ describe("cost: the model is cheap, deterministic and used where only a model ca
 
 describe("safety", () => {
   test("Notion is only written for a decided verdict: after the Ambiguous gate, or after a person answered", () => {
-    assert.deepEqual(edges.filter((edge) => edge.target === "put").map((edge) => [edge.source, edge.handle]), [["is_ambiguous", "false"]]);
-    assert.deepEqual(edges.filter((edge) => edge.target === "write").map((edge) => edge.source), ["put"]);
+    assert.deepEqual(edges.filter((edge) => edge.target === "write").map((edge) => [edge.source, edge.handle]), [["is_ambiguous", "false"]]);
     assert.deepEqual(edges.filter((edge) => edge.target === "h_write").map((edge) => edge.source), ["h_map"]);
     assert.deepEqual(edges.filter((edge) => edge.target === "h_map").map((edge) => edge.source), ["ask", "ask", "ask", "ask"]);
   });
@@ -82,9 +81,10 @@ describe("safety", () => {
   });
 
   test("a Pass is remembered only after Notion accepted the write, and a person's Pass too", () => {
-    assert.ok(edges.some((edge) => edge.source === "write" && edge.target === "is_pass"));
+    assert.ok(edges.some((edge) => edge.source === "write" && edge.target === "has_shot"), "the screenshot step comes after the write");
+    assert.deepEqual(edges.filter((edge) => edge.target === "is_pass").map((edge) => edge.source).sort(), ["attach", "has_shot"]);
     assert.ok(edges.some((edge) => edge.source === "is_pass" && edge.target === "mark_pass" && edge.handle === "pass"));
-    assert.ok(edges.some((edge) => edge.source === "h_write" && edge.target === "h_is_pass"));
+    assert.deepEqual(edges.filter((edge) => edge.target === "h_is_pass").map((edge) => edge.source).sort(), ["h_attach", "h_has_shot"]);
   });
 
   test("the model never chooses where the browser goes, and no credential is written in the file", () => {
@@ -93,8 +93,37 @@ describe("safety", () => {
     for (const pattern of [/ntn_[A-Za-z0-9]{10,}/, /xox[bp]-[A-Za-z0-9-]{10,}/, /sk-[A-Za-z0-9]{20,}/, /password/i]) assert.doesNotMatch(workflowText, pattern);
   });
 
-  test("the Notion columns are built in a node (graphrt adds `<key>_raw` inside a map that holds a template)", () => {
-    for (const id of ["write", "h_write"]) assert.match(nodeLines(id).join("\n"), /values: "\{\{#\w+\.values#\}\}"/);
+  test("the Notion columns are plain `values` of the write nodes (notion-api drops the `<key>_raw` graphrt adds inside a map)", () => {
+    for (const [id, verdict] of [["write", "pick_verdict.output.verdict"], ["h_write", "h_map.verdict"]]) {
+      const text = nodeLines(id).join("\n");
+      assert.match(text, new RegExp(`Testing Result: "\\{\\{#${verdict.replaceAll(".", "\\.")}#\\}\\}"`), id);
+      assert.match(text, /Test Note: /, id);
+    }
+    assert.equal(nodeIds().includes("put"), false, "no node builds the map any more");
+  });
+
+  test("a screenshot is uploaded and attached as an image, only when there is one, and its failure never changes the verdict", () => {
+    for (const [gate, upload, attach, file] of [["has_shot", "upload", "attach", "pick_verdict.output.screenshot"], ["h_has_shot", "h_upload", "h_attach", "humans.item.screenshot"]]) {
+      assert.equal(typeOf(upload), "notion-api.upload_file");
+      assert.equal(typeOf(attach), "notion-api.attach_file");
+      assert.match(nodeLines(upload).join("\n"), new RegExp(`file: "\\{\\{#${file.replaceAll(".", "\\.")}#\\}\\}"`));
+      assert.match(nodeLines(attach).join("\n"), /block_type: image/);
+      for (const id of [upload, attach]) assert.match(nodeLines(id).join("\n"), /on_error: \{ strategy: default-value/, id);
+      assert.ok(edges.some((edge) => edge.source === gate && edge.target === upload && edge.handle === "shot"));
+      assert.ok(edges.some((edge) => edge.source === upload && edge.target === attach));
+    }
+    assert.doesNotMatch(workflowText, /Screenshot \(lokal\)/, "no local path in the Test Note");
+  });
+
+  test("every page of the database is read: a loop with a cursor, a bounded number of rounds", () => {
+    assert.equal(typeOf("paging"), "loop");
+    assert.equal(typeOf("query"), "notion-api.query_database");
+    const text = nodeLines("paging").join("\n");
+    assert.match(text, /loop_count: 20\b/);
+    assert.match(text, /comparison_operator: is, value: "no"/);
+    assert.match(nodeLines("query").join("\n"), /cursor: "\{\{#paging\.cursor#\}\}"/);
+    assert.match(nodeLines("query").join("\n"), /limit: "\{\{#start\.page_size#\}\}"/);
+    assert.ok(edges.some((edge) => edge.source === "paging" && edge.target === "plan"));
   });
 
   test("no code node reads the network, the disk or the clock: they only decide", () => {
@@ -116,7 +145,7 @@ describe("the docs match the workflow, in English and in Indonesian", () => {
   test("every node a README names in code font that looks like a node id exists, and every trigger is explained", () => {
     const ids = new Set(nodeIds());
     for (const [language, text] of Object.entries(readmes)) {
-      for (const id of ["query", "plan", "seen", "pick", "ctx", "spec", "route", "compare", "judge", "pick_verdict", "put", "write", "mark_pass", "humans", "summary", "slack"]) {
+      for (const id of ["paging", "query", "plan", "seen", "pick", "ctx", "spec", "route", "compare", "judge", "pick_verdict", "write", "upload", "attach", "mark_pass", "humans", "summary", "slack"]) {
         assert.ok(ids.has(id), `the workflow has no node ${id}`);
         assert.ok(text.includes(`\`${id}\``), `${language}: node ${id} is not described`);
       }

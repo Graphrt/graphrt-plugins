@@ -40,7 +40,7 @@ describe("ga4-web.yaml end to end (real graphrt, real Chromium, pretend services
     before(async () => {
       world = await startWorld();
       first = await world.start();
-      atFirstPause = { llmCalls: world.llm.calls.length, slackPosts: world.slack.posts.length, results: Object.fromEntries(Object.entries(ROW_ID).map(([name, id]) => [name, world.notion.result(id)])) };
+      atFirstPause = { attachments: world.notion.attachments.length, llmCalls: world.llm.calls.length, slackPosts: world.slack.posts.length, results: Object.fromEntries(Object.entries(ROW_ID).map(([name, id]) => [name, world.notion.result(id)])) };
       // The pauses come in the order of the rows: apply_coupon (hidden value), share (broken snippet), hover_menu (unknown trigger).
       final = await answerAll(world, first, { "humans[0]/ask": "pass", "humans[1]/ask": "failed", "humans[2]/ask": "pending" });
     });
@@ -51,11 +51,16 @@ describe("ga4-web.yaml end to end (real graphrt, real Chromium, pretend services
       assert.equal(validation.code, 0, validation.output);
     });
 
-    test("Notion is asked for Done rows whose result is empty or Failed, one page of at most 100", () => {
-      assert.equal(world.notion.queries.length >= 1, true);
-      const query = world.notion.queries[0];
-      assert.equal(query.page_size, 100);
-      assert.deepEqual(query.filter, { and: [{ property: "Status", status: { equals: "Done" } }, { or: [{ property: "Testing Result", select: { is_empty: true } }, { property: "Testing Result", select: { equals: "Failed" } }] }] });
+    test("Notion is asked for Done rows whose result is empty or Failed, page after page until it has no more", () => {
+      const filter = { and: [{ property: "Status", status: { equals: "Done" } }, { or: [{ property: "Testing Result", select: { is_empty: true } }, { property: "Testing Result", select: { equals: "Failed" } }] }] };
+      const firstRunQueries = world.notion.queries.slice(0, 3);
+      assert.deepEqual(firstRunQueries.map((query) => query.start_cursor), [undefined, "5", "10"], "14 matching rows at 5 a page: three pages, each asked with the cursor of the one before");
+      for (const query of firstRunQueries) assert.deepEqual([query.page_size, query.filter], [5, filter]);
+      assert.equal(world.notion.queries.length, 3, "nothing is asked after the last page");
+    });
+
+    test("every row of every page was tested: the rows of the second and third page too", () => {
+      for (const name of ["view_promotion", "select_content", "add_payment_info", "view_item", "apply_coupon", "share", "ghost_click", "hover_menu"]) assert.notEqual(world.notion.result(ROW_ID[name]), null, name);
     });
 
     test("the run pauses only for Ambiguous rows, and only after every other row is done and written", () => {
@@ -98,7 +103,30 @@ describe("ga4-web.yaml end to end (real graphrt, real Chromium, pretend services
       assert.match(note("purchase"), /terkirim 1x setelah trigger onClick, 5 aturan param sesuai/);
       assert.match(note("ghost_click"), /"Tombol Hantu"/);
       assert.match(note("share"), /Diputuskan manusia \(Failed\).*kurung \{ tidak ditutup/);
-      assert.match(note("purchase"), /Screenshot \(lokal\): .*\.png/);
+      for (const name of Object.keys(ROW_ID)) assert.equal(note(name).includes("Screenshot") || note(name).includes("/shots/"), false, `${name}: no local path in the note`);
+    });
+
+    test("each screenshot is uploaded to Notion and attached to its own page as an image", async () => {
+      const files = await readdir(join(world.directory, "shots"));
+      assert.equal(world.notion.uploads.size, 10, "one upload per job that reached the page");
+      assert.equal(world.notion.attachments.length, 10);
+      for (const upload of world.notion.uploads.values()) {
+        assert.equal(upload.status, "uploaded");
+        assert.match(upload.filename, /\.png$/);
+        assert.equal(upload.bytes.subarray(1, 4).toString(), "PNG", "the bytes that arrived are a PNG");
+        assert.ok(files.includes(upload.filename), "it is a file of the screenshot folder");
+      }
+      const attached = new Set(world.notion.attachments.map((attachment) => attachment.page_id));
+      for (const name of ["page_view", "purchase", "add_to_cart", "sign_up", "wishlist_add", "view_promotion", "select_content", "add_payment_info", "view_item", "apply_coupon"]) assert.ok(attached.has(ROW_ID[name]), `${name} has its screenshot`);
+      for (const name of ["ghost_click", "share", "hover_menu"]) assert.equal(attached.has(ROW_ID[name]), false, `${name} never reached a page`);
+      const [block] = world.notion.attachments[0].children;
+      assert.deepEqual([block.type, block.image.type], ["image", "file_upload"]);
+      assert.ok(world.notion.uploads.has(block.image.file_upload.id));
+      assert.match(block.image.caption[0].text.content, /^Screenshot: page_view \(Pass\)$/);
+    });
+
+    test("the screenshot of a row a person decided is attached after the answer, not before", () => {
+      assert.equal(atFirstPause.attachments, 9, "apply_coupon waited for a person");
     });
 
     test("one screenshot per job that reached the page", async () => {
@@ -191,6 +219,43 @@ describe("ga4-web.yaml end to end (real graphrt, real Chromium, pretend services
       assert.equal(world.notion.updates.length, 0);
       assert.equal(world.slack.posts.length, 1);
       assert.match(world.slack.posts[0].text, /tidak ada job yang perlu dites.*Panggilan model: 0/);
+    });
+  });
+
+  describe("a screenshot that cannot be uploaded", () => {
+    let world;
+    let outcome;
+    before(async () => {
+      const rows = trackingPlanRows().filter((page) => page.id === ROW_ID.page_view);
+      world = await startWorld({ rows, failUploads: true });
+      outcome = await world.start();
+    });
+    after(async () => world?.cleanup());
+
+    test("never changes the verdict: the row is written, the summary says what failed", () => {
+      assert.equal(outcome.code, 0, outcome.output);
+      assert.equal(world.notion.result(ROW_ID.page_view), "Pass");
+      assert.equal(world.notion.attachments.length, 0);
+      assert.match(world.slack.posts[0].text, /Screenshot page_view gagal diunggah ke Notion: .*uploads are refused/);
+    });
+  });
+
+  describe("a database bigger than the pages the workflow reads", () => {
+    let world;
+    let outcome;
+    before(async () => {
+      // 25 rows that match the filter but have no web snippet: nothing to test, so the run costs nothing, and 20 pages of 1 are the limit.
+      const rows = Array.from({ length: 25 }, (_, index) => notionPage(`dddddddd-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, { status: "Done", result: "", component: `c${index}`, trigger: "On click", event: `e${index}`, snippet: "" }));
+      world = await startWorld({ rows, pageSize: 1 });
+      outcome = await world.start();
+    });
+    after(async () => world?.cleanup());
+
+    test("reads at most 20 pages, and says so in Slack, so the next run takes the rest", () => {
+      assert.equal(outcome.code, 0, outcome.output);
+      assert.equal(world.notion.queries.length, 20);
+      assert.match(world.slack.posts[0].text, /tanpa snippet web 20\b/);
+      assert.match(world.slack.posts[0].text, /jalankan lagi/);
     });
   });
 });

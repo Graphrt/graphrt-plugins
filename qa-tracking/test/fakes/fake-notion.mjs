@@ -1,7 +1,8 @@
 /**
  * A local stand-in for the part of the Notion API the workflow uses: a database with one data source, `query` (with the
- * filter the workflow sends, evaluated for real), `GET /pages/{id}` and `PATCH /pages/{id}`. It keeps the pages in memory,
- * so a second run sees what the first one wrote, and records every query and update for the assertions.
+ * filter the workflow sends, evaluated for real, paged by `start_cursor` and `page_size`), `GET /pages/{id}`, `PATCH /pages/{id}`
+ * and the file upload API (`POST /file_uploads`, `POST /file_uploads/{id}/send`, `PATCH /blocks/{id}/children`). It keeps the
+ * pages in memory, so a second run sees what the first one wrote, and records every query, update, upload and attachment.
  */
 import http from "node:http";
 
@@ -64,17 +65,22 @@ function matches(page, filter) {
  * Starts the fake Notion.
  *
  * @param pages - Initial pages, from notionPage (object[])
- * @param options - `{readOnly}`: accept updates but do not keep them (a Notion that "forgets" writes) (object)
- * @returns `{origin, pages, queries, updates, close()}` (Promise<object>)
+ * @param options - `{readOnly, failUploads}`: accept updates but do not keep them (a Notion that "forgets" writes); refuse every file upload (object)
+ * @returns `{origin, pages, queries, updates, uploads, attachments, close()}` (Promise<object>)
  */
-export async function startFakeNotion(pages, { readOnly = false } = {}) {
+export async function startFakeNotion(pages, { readOnly = false, failUploads = false } = {}) {
   const store = new Map(pages.map((page) => [page.id, structuredClone(page)]));
   const queries = [];
   const updates = [];
+  const uploads = new Map();
+  const attachments = [];
   const server = http.createServer((request, response) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
     request.on("end", () => {
+      const raw = Buffer.concat(chunks);
+      const isJson = (request.headers["content-type"] ?? "").includes("json");
+      const body = isJson ? raw.toString("utf8") : "";
       const json = body ? JSON.parse(body) : {};
       const path = new URL(request.url, "http://local").pathname.replace(/^\/v1/, "");
       const reply = (status, payload) => {
@@ -84,8 +90,37 @@ export async function startFakeNotion(pages, { readOnly = false } = {}) {
       if (request.method === "GET" && path === `/databases/${DATABASE_ID}`) return reply(200, { object: "database", id: DATABASE_ID, data_sources: [{ id: DATA_SOURCE_ID, name: "Tracking plan" }] });
       if (request.method === "POST" && path === `/data_sources/${DATA_SOURCE_ID}/query`) {
         queries.push(json);
-        const results = [...store.values()].filter((page) => matches(page, json.filter)).slice(0, json.page_size ?? 100);
-        return reply(200, { object: "list", results: structuredClone(results), has_more: false, next_cursor: null });
+        const matching = [...store.values()].filter((page) => matches(page, json.filter));
+        const from = json.start_cursor === undefined ? 0 : Number(json.start_cursor);
+        if (!Number.isInteger(from) || from < 0) return reply(400, { object: "error", status: 400, code: "validation_error", message: `fake Notion: bad start_cursor ${JSON.stringify(json.start_cursor)}` });
+        const size = json.page_size ?? 100;
+        const results = matching.slice(from, from + size);
+        const hasMore = from + size < matching.length;
+        return reply(200, { object: "list", results: structuredClone(results), has_more: hasMore, next_cursor: hasMore ? String(from + size) : null });
+      }
+      if (request.method === "POST" && path === "/file_uploads" && failUploads) return reply(400, { object: "error", status: 400, code: "validation_error", message: "fake Notion: uploads are refused" });
+      if (request.method === "POST" && path === "/file_uploads") {
+        const id = `ffffffff-0000-4000-8000-${String(uploads.size + 1).padStart(12, "0")}`;
+        uploads.set(id, { id, filename: json.filename, content_type: json.content_type, size: 0, status: "pending" });
+        return reply(200, { object: "file_upload", id, status: "pending", filename: json.filename });
+      }
+      const sendMatch = /^\/file_uploads\/([0-9a-f-]+)\/send$/i.exec(path);
+      if (request.method === "POST" && sendMatch && uploads.has(sendMatch[1])) {
+        const upload = uploads.get(sendMatch[1]);
+        // The multipart body holds the PNG after its part headers: its length and signature are what the test checks.
+        const start = raw.indexOf("\r\n\r\n") + 4;
+        const end = raw.lastIndexOf("\r\n--");
+        upload.bytes = raw.subarray(start, end);
+        upload.size = upload.bytes.length;
+        upload.status = "uploaded";
+        return reply(200, { object: "file_upload", id: upload.id, status: "uploaded" });
+      }
+      const uploadMatch = /^\/file_uploads\/([0-9a-f-]+)$/i.exec(path);
+      if (request.method === "GET" && uploadMatch && uploads.has(uploadMatch[1])) return reply(200, { object: "file_upload", id: uploadMatch[1], status: uploads.get(uploadMatch[1]).status, filename: uploads.get(uploadMatch[1]).filename });
+      const childrenMatch = /^\/blocks\/([0-9a-f-]+)\/children$/i.exec(path);
+      if (request.method === "PATCH" && childrenMatch && store.has(childrenMatch[1])) {
+        attachments.push({ page_id: childrenMatch[1], children: json.children });
+        return reply(200, { object: "list", results: json.children });
       }
       const pageMatch = /^\/pages\/([0-9a-f-]+)$/i.exec(path);
       if (pageMatch && store.has(pageMatch[1])) {
@@ -113,6 +148,8 @@ export async function startFakeNotion(pages, { readOnly = false } = {}) {
     pages: store,
     queries,
     updates,
+    uploads,
+    attachments,
     result: (id) => valueOf(store.get(id).properties["Testing Result"]),
     note: (id) => (store.get(id).properties["Test Note"].rich_text ?? []).map((part) => part.plain_text ?? part.text?.content ?? "").join(""),
     close: () => new Promise((resolve) => server.close(resolve)),

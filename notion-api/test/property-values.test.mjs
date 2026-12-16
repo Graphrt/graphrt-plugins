@@ -119,3 +119,17 @@ test("buildParagraphBlocks makes one paragraph block per string", () => {
     { object: "block", type: "paragraph", paragraph: { rich_text: [] } },
   ]);
 });
+
+test("withoutTemplateSiblings drops the `<key>_raw` graphrt adds next to a template, at any depth, and keeps real properties", async () => {
+  const { withoutTemplateSiblings } = await import("../lib/property-values.mjs");
+  const sent = {
+    "Testing Result": "Pass",
+    "Testing Result_raw": "{{#pick.output.verdict#}}",
+    Tags: [{ name: "a", name_raw: "{{#x.a#}}" }],
+    price_raw: "12", // no sibling without the suffix: a real property
+    cost: "1",
+    cost_raw: "about one", // not a template: a real property
+  };
+  assert.deepEqual(withoutTemplateSiblings(sent), { "Testing Result": "Pass", Tags: [{ name: "a" }], price_raw: "12", cost: "1", cost_raw: "about one" });
+  assert.equal(withoutTemplateSiblings(undefined), undefined);
+});

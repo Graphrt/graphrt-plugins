@@ -31,5 +31,6 @@ export const RAW_PROPERTIES_PROPERTY = {
  * @returns Pagination fields, undefined values omitted by the client (object)
  */
 export function buildPagination(args) {
-  return { start_cursor: args.cursor, page_size: args.limit };
+  // An empty cursor is no cursor: a workflow loop starts with "" and passes the `next_cursor` it got, which is "" on the last page.
+  return { start_cursor: args.cursor || undefined, page_size: args.limit };
 }

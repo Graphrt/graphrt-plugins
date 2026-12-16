@@ -5,7 +5,7 @@
  * set absolute values, so they are marked idempotent and may be retried.
  */
 import { assertPeopleWritesAllowed } from "../lib/people-guard.mjs";
-import { buildPropertyValues, readPropertyTypes } from "../lib/property-values.mjs";
+import { buildPropertyValues, readPropertyTypes, withoutTemplateSiblings } from "../lib/property-values.mjs";
 import { buildParagraphBlocks } from "../lib/rich-text.mjs";
 import { extractNotionId, notionIdSegment, rejectInput, toCursorResult, withWriteOutcomeHint } from "../lib/client.mjs";
 import {
@@ -53,11 +53,14 @@ async function resolveNewPageParent(context) {
 
 async function mergeProperties(context, loadPropertyTypes) {
   const { args } = context;
-  assertPeopleWritesAllowed(context, args.properties);
-  if (!hasEntries(args.values)) return { ...args.properties };
+  // A workflow node that writes `Result: "{{#x.v#}}"` also hands us `Result_raw`; it is not a property.
+  const properties = withoutTemplateSiblings(args.properties);
+  const values = withoutTemplateSiblings(args.values);
+  assertPeopleWritesAllowed(context, properties);
+  if (!hasEntries(values)) return { ...properties };
   const propertyTypes = await loadPropertyTypes();
-  assertPeopleWritesAllowed(context, args.values, propertyTypes);
-  return { ...buildPropertyValues(args.values, propertyTypes), ...args.properties };
+  assertPeopleWritesAllowed(context, values, propertyTypes);
+  return { ...buildPropertyValues(values, propertyTypes), ...properties };
 }
 
 async function createPage(context) {

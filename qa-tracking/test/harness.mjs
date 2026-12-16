@@ -85,11 +85,11 @@ async function copyPlugin(name, destination, entry) {
 /**
  * Builds the world.
  *
- * @param options - `{rows, notionReadOnly, model, live}`; `live` is `{baseUrl, analyticsHost}`: use the plugin's real entry (no test hosts) and a real site instead of the pretend shop (object, optional)
+ * @param options - `{rows, notionReadOnly, failUploads, model, live, pageSize}` (a small `pageSize` makes the workflow page through Notion); `live` is `{baseUrl, analyticsHost}`: use the plugin's real entry (no test hosts) and a real site instead of the pretend shop (object, optional)
  * @returns The pretend services, `start()`, `resume()`, `validate()` and `cleanup()` (Promise<object>)
  */
-export async function startWorld({ rows = trackingPlanRows(), notionReadOnly = false, model = pretendModel, live = null } = {}) {
-  const [notion, slack, llm, site] = await Promise.all([startFakeNotion(rows, { readOnly: notionReadOnly }), startFakeSlack(), startFakeLlm(model), live ? null : startLabSite()]);
+export async function startWorld({ rows = trackingPlanRows(), notionReadOnly = false, failUploads = false, model = pretendModel, live = null, pageSize = live ? 100 : 5 } = {}) {
+  const [notion, slack, llm, site] = await Promise.all([startFakeNotion(rows, { readOnly: notionReadOnly, failUploads }), startFakeSlack(), startFakeLlm(model), live ? null : startLabSite()]);
   const directory = await mkdtemp(join(tmpdir(), "qa-tracking-"));
   const plugins = join(directory, "plugins");
   await mkdir(plugins);
@@ -99,6 +99,8 @@ export async function startWorld({ rows = trackingPlanRows(), notionReadOnly = f
   await copyPlugin("browser-automation", plugins, live ? REAL_ENTRY : BROWSER_ENTRY);
   const home = join(directory, "home");
   await mkdir(home);
+  // The folder must exist before graphrt starts the notion-api plugin: the sandbox grant for reading it is made when the plugin starts.
+  await mkdir(join(directory, "shots"));
   const env = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -108,13 +110,16 @@ export async function startWorld({ rows = trackingPlanRows(), notionReadOnly = f
     OPENAI_BASE_URL: `${llm.origin}/v1`,
     BROWSER_AUTOMATION_ALLOWED_DOMAINS: live ? new URL(live.baseUrl).hostname : "127.0.0.1",
     BROWSER_AUTOMATION_SCREENSHOT_DIR: join(directory, "shots"),
+    // upload_file reads a local file only from this folder: the one the screenshots are written to.
+    NOTION_API_UPLOAD_DIR: join(directory, "shots"),
+    GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR: join(directory, "shots"),
     BROWSER_AUTOMATION_RESPECT_ROBOTS: live ? "1" : "0",
     BROWSER_AUTOMATION_MIN_ACTION_INTERVAL_MS: "100",
     STATE_STORE_DIR: join(directory, "state"),
   };
   const graphrt = await findGraphrt();
   const snapshot = join(directory, "snapshot.json");
-  const baseInputs = ["--input", `database_id=${NOTION_IDS.database}`, "--input", `base_url=${live ? live.baseUrl : site.origin}`, "--input", "slack_channel=#qa-tracking", "--input", `analytics_host=${live ? live.analyticsHost : site.analyticsHost}`];
+  const baseInputs = ["--input", `database_id=${NOTION_IDS.database}`, "--input", `base_url=${live ? live.baseUrl : site.origin}`, "--input", "slack_channel=#qa-tracking", "--input", `page_size=${pageSize}`, "--input", `analytics_host=${live ? live.analyticsHost : site.analyticsHost}`];
   const common = ["--plugins", plugins, "--no-default-plugins", "--snapshot-out", snapshot, "--timeout-ms", "240000"];
   return {
     notion, slack, llm, site, directory, graphrt,

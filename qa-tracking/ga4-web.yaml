@@ -4,7 +4,7 @@
 #   export SLACK_BOT_TOKEN=xoxb-...                  # needs chat:write in the channel
 #   export OPENAI_API_KEY=sk-...                     # the model of the Context Builder and of the (rare) judge: a cheap one
 #   export BROWSER_AUTOMATION_ALLOWED_DOMAINS=shop.example.com
-#   export BROWSER_AUTOMATION_SCREENSHOT_DIR=$PWD/shots STATE_STORE_DIR=$PWD/state
+#   mkdir -p shots && export BROWSER_AUTOMATION_SCREENSHOT_DIR=$PWD/shots NOTION_API_UPLOAD_DIR=$PWD/shots STATE_STORE_DIR=$PWD/state
 #   graphrt run qa-tracking/ga4-web.yaml --plugins . --input database_id=<notion id> --input base_url=https://shop.example.com \
 #     --input slack_channel='#qa-tracking'
 # A row whose verdict is Ambiguous pauses the run at its `human-input` step (after every other row is done and written): answer it with
@@ -16,7 +16,7 @@
 #   M2  per job: ctx (parameter-extractor, ONE cheap model call) -> spec (Expected Spec) -> route by trigger
 #   M3  per job: browser-automation open (+ capture_network) -> action (click / scroll / drag / nothing) -> network_log -> screenshot -> close
 #   M4  per job: compare (rules in code; the model only judges what the rules cannot) -> verdict Pass / Failed / Pending / Not implemented / Ambiguous
-#   M5  Notion Testing Result + Test Note, state-store mark for Pass, human-input for Ambiguous, Slack summary
+#   M5  Notion Testing Result + Test Note + screenshot (upload_file, attach_file), state-store mark for Pass, human-input for Ambiguous, Slack summary
 # Web only: one platform entry in `plan`; mobile adds its own (see README).
 version: "1"
 name: qa-tracking-ga4-web
@@ -29,21 +29,52 @@ graph:
         - { variable: base_url, type: text-input, required: true, max_length: 300, label: "Site under test, e.g. https://shop.example.com (its host must be in BROWSER_AUTOMATION_ALLOWED_DOMAINS)" }
         - { variable: slack_channel, type: text-input, required: true, max_length: 100, label: "Slack channel for the summary" }
         - { variable: analytics_host, type: text-input, required: false, default: "*.google-analytics.com", max_length: 200, label: "Host of the GA4 collect endpoint (change it for server-side tagging)" }
+        - { variable: page_size, type: number, required: false, default: 100, label: "Rows per Notion page (1 to 100); the workflow reads every page" }
         - { variable: profile, type: text-input, required: false, default: "", max_length: 60, label: "Saved login to open the site with (made once with browser-automation login); empty = logged out" }
 
     # ---------------------------------------------------------------- M1: Notion sync, normalize, lint, filter, plan
     # Status must be Done and Testing Result empty or Failed; the plan below checks it again, so a filter that drifts never tests the wrong rows.
-    # One page of at most 100 rows: the next run picks up the rest, because rows that got a result no longer match.
+    # Status must be Done and Testing Result empty or Failed; the plan below checks it again, so a filter that drifts never tests the wrong rows.
+    # Every Notion page is read: a loop asks for the next page until Notion has no more (at most 20 pages, which is 2000 rows at 100 a page;
+    # a database that is bigger says so in the summary and the next run takes the rest, because rows that got a result no longer match).
+    - id: paging
+      type: loop
+      title: Read every page of the Notion database
+      loop_count: 20
+      loop_variables:
+        - { name: rows, type: "array[object]", input_type: constant, value: [] }
+        - { name: cursor, type: string, input_type: constant, value: "" }
+        - { name: more, type: string, input_type: constant, value: "yes" }
+      break_conditions:
+        - { variable_selector: [paging, more], comparison_operator: is, value: "no" }
+      logical_operator: and
+    - { id: paging_start, type: loop-start, parent: paging }
     - id: query
       type: notion-api.query_database
+      parent: paging
       database_id: "{{#start.database_id#}}"
-      limit: 100
+      limit: "{{#start.page_size#}}"
+      cursor: "{{#paging.cursor#}}"
       filter:
         and:
           - { property: Status, status: { equals: Done } }
           - or:
               - { property: Testing Result, select: { is_empty: true } }
               - { property: Testing Result, select: { equals: Failed } }
+    - id: next_page
+      type: code
+      parent: paging
+      code: |
+        function main({ next_cursor }) { var cursor = next_cursor ? String(next_cursor) : ""; return { cursor: cursor, more: cursor ? "yes" : "no" }; }
+      variables: [{ variable: next_cursor, value_selector: [query, next_cursor] }]
+      outputs: { cursor: { type: string }, more: { type: string } }
+    - id: collect
+      type: assigner
+      parent: paging
+      items:
+        - { variable_selector: [paging, rows], operation: extend, input_type: variable, value: [query, data, results] }
+        - { variable_selector: [paging, cursor], operation: over-write, input_type: variable, value: [next_page, cursor] }
+        - { variable_selector: [paging, more], operation: over-write, input_type: variable, value: [next_page, more] }
     - id: plan
       type: code
       title: Normalize, lint and plan the jobs
@@ -139,9 +170,9 @@ graph:
           return { jobs: jobs, job_ids: jobs.map(function (job) { return job.job_id; }), counts: counts, site_host: origin[2].toLowerCase(), base_origin: origin[1].toLowerCase() + "://" + origin[2].toLowerCase() + (origin[3] || ""), truncated: !!more };
         }
       variables:
-        - { variable: pages, value_selector: [query, data, results] }
+        - { variable: pages, value_selector: [paging, rows] }
         - { variable: base_url, value_selector: [start, base_url] }
-        - { variable: more, value_selector: [query, next_cursor] }
+        - { variable: more, value_selector: [paging, cursor] }
       outputs:
         jobs: { type: "array[object]" }
         job_ids: { type: "array[string]" }
@@ -602,23 +633,37 @@ graph:
           logical_operator: and
           conditions:
             - { variable_selector: [pick_verdict, output, verdict], comparison_operator: is, value: Ambiguous }
-    # The columns are built in a node, not written as a map in the `write` node: graphrt adds a `<key>_raw` sibling inside every map that
-    # holds a template, and Notion would then be asked to set a column called "Testing Result_raw" (see "Known gaps" in the README).
-    - id: put
-      type: code
-      parent: each
-      code: |
-        function main({ verdict, note, screenshot }) { return { values: { "Testing Result": verdict, "Test Note": note + (screenshot ? "\nScreenshot (lokal): " + screenshot : "") } }; }
-      variables:
-        - { variable: verdict, value_selector: [pick_verdict, output, verdict] }
-        - { variable: note, value_selector: [pick_verdict, output, note] }
-        - { variable: screenshot, value_selector: [pick_verdict, output, screenshot] }
-      outputs: { values: { type: object } }
     - id: write
       type: notion-api.update_page_properties
       parent: each
       page_id: "{{#each.item.page_id#}}"
-      values: "{{#put.values#}}"
+      values:
+        Testing Result: "{{#pick_verdict.output.verdict#}}"
+        Test Note: "{{#pick_verdict.output.note#}}"
+      on_error: { strategy: default-value, values: {} }
+    # The screenshot goes to the page as an image block: upload_file reads it from NOTION_API_UPLOAD_DIR (the same folder as
+    # BROWSER_AUTOMATION_SCREENSHOT_DIR), attach_file puts it at the end of the page. A job without a screenshot (it never reached the
+    # page) skips both. A failed upload never changes the verdict: it is reported in the summary.
+    - id: has_shot
+      type: if-else
+      parent: each
+      cases:
+        - case_id: shot
+          logical_operator: and
+          conditions:
+            - { variable_selector: [pick_verdict, output, screenshot], comparison_operator: not empty }
+    - id: upload
+      type: notion-api.upload_file
+      parent: each
+      file: "{{#pick_verdict.output.screenshot#}}"
+      on_error: { strategy: default-value, values: {} }
+    - id: attach
+      type: notion-api.attach_file
+      parent: each
+      page_id: "{{#each.item.page_id#}}"
+      file_upload_id: "{{#upload.data.file_upload_id#}}"
+      block_type: image
+      caption: "Screenshot: {{#each.item.event#}} ({{#pick_verdict.output.verdict#}})"
       on_error: { strategy: default-value, values: {} }
     - id: is_pass
       type: if-else
@@ -638,15 +683,17 @@ graph:
       type: code
       parent: each
       code: |
-        function main({ job, res, write_error, mark_error }) {
+        function main({ job, res, write_error, mark_error, upload_error, attach_error }) {
           var written = res.verdict !== "Ambiguous" && !write_error;
-          return { result: { job_id: job.job_id, page_id: job.page_id, platform: job.platform, component: job.component, event: job.event, trigger: job.trigger, verdict: res.verdict, note: res.note, screenshot: res.screenshot, model_calls: res.model_calls, model_tokens: res.model_tokens, written: written, write_error: write_error || "", mark_error: mark_error || "" } };
+          return { result: { job_id: job.job_id, page_id: job.page_id, platform: job.platform, component: job.component, event: job.event, trigger: job.trigger, verdict: res.verdict, note: res.note, screenshot: res.screenshot, model_calls: res.model_calls, model_tokens: res.model_tokens, written: written, write_error: write_error || "", mark_error: mark_error || "", screenshot_error: upload_error || attach_error || "" } };
         }
       variables:
         - { variable: job, value_selector: [each, item] }
         - { variable: res, value_selector: [pick_verdict, output] }
         - { variable: write_error, value_selector: [write, error_message] }
         - { variable: mark_error, value_selector: [mark_pass, error_message] }
+        - { variable: upload_error, value_selector: [upload, error_message] }
+        - { variable: attach_error, value_selector: [attach, error_message] }
       outputs: { result: { type: object } }
 
     # ---------------------------------------------------------------- Ambiguous: a person decides, after every other job is done and written
@@ -692,18 +739,41 @@ graph:
           var names = { pass: "Pass", failed: "Failed", pending: "Pending", not_implemented: "Not implemented" };
           var verdict = names[action] || "Pending";
           var text = "Diputuskan manusia (" + verdict + "). Sebelumnya: " + item.note + (note ? " Catatan: " + note : "");
-          return { verdict: verdict, note: text, values: { "Testing Result": verdict, "Test Note": text + (item.screenshot ? "\nScreenshot (lokal): " + item.screenshot : "") } };
+          return { verdict: verdict, note: text };
         }
       variables:
         - { variable: action, value_selector: [ask, action] }
         - { variable: note, value_selector: [ask, note] }
         - { variable: item, value_selector: [humans, item] }
-      outputs: { verdict: { type: string }, note: { type: string }, values: { type: object } }
+      outputs: { verdict: { type: string }, note: { type: string } }
     - id: h_write
       type: notion-api.update_page_properties
       parent: humans
       page_id: "{{#humans.item.page_id#}}"
-      values: "{{#h_map.values#}}"
+      values:
+        Testing Result: "{{#h_map.verdict#}}"
+        Test Note: "{{#h_map.note#}}"
+      on_error: { strategy: default-value, values: {} }
+    - id: h_has_shot
+      type: if-else
+      parent: humans
+      cases:
+        - case_id: shot
+          logical_operator: and
+          conditions:
+            - { variable_selector: [humans, item, screenshot], comparison_operator: not empty }
+    - id: h_upload
+      type: notion-api.upload_file
+      parent: humans
+      file: "{{#humans.item.screenshot#}}"
+      on_error: { strategy: default-value, values: {} }
+    - id: h_attach
+      type: notion-api.attach_file
+      parent: humans
+      page_id: "{{#humans.item.page_id#}}"
+      file_upload_id: "{{#h_upload.data.file_upload_id#}}"
+      block_type: image
+      caption: "Screenshot: {{#humans.item.event#}} ({{#h_map.verdict#}})"
       on_error: { strategy: default-value, values: {} }
     - id: h_is_pass
       type: if-else
@@ -723,8 +793,8 @@ graph:
       type: code
       parent: humans
       code: |
-        function main({ item, verdict, note, write_error, mark_error }) {
-          return { result: Object.assign({}, item, { verdict: verdict, note: note, by_human: true, written: !write_error, write_error: write_error || "", mark_error: mark_error || "" }) };
+        function main({ item, verdict, note, write_error, mark_error, upload_error, attach_error }) {
+          return { result: Object.assign({}, item, { verdict: verdict, note: note, by_human: true, written: !write_error, write_error: write_error || "", mark_error: mark_error || "", screenshot_error: upload_error || attach_error || "" }) };
         }
       variables:
         - { variable: item, value_selector: [humans, item] }
@@ -732,6 +802,8 @@ graph:
         - { variable: note, value_selector: [h_map, note] }
         - { variable: write_error, value_selector: [h_write, error_message] }
         - { variable: mark_error, value_selector: [h_mark, error_message] }
+        - { variable: upload_error, value_selector: [h_upload, error_message] }
+        - { variable: attach_error, value_selector: [h_attach, error_message] }
       outputs: { result: { type: object } }
 
     # ---------------------------------------------------------------- Slack summary
@@ -751,13 +823,14 @@ graph:
             tokens += Number(item.model_tokens) || 0;
             if (item.verdict === "Failed" || item.verdict === "Not implemented") problems.push("• " + item.verdict + " - " + item.event + " (" + item.component + "): " + String(item.note).slice(0, 220));
             if (!item.written) problems.push("• Notion belum terisi untuk " + item.event + ": " + (item.write_error || "tidak ditulis"));
+            if (item.screenshot_error) problems.push("• Screenshot " + item.event + " gagal diunggah ke Notion: " + String(item.screenshot_error).slice(0, 160));
           });
           var lines = [
             "*QA tracking GA4 web*: " + all.length + " job dites. Pass " + tally["Pass"] + ", Failed " + tally["Failed"] + ", Pending " + tally["Pending"] + ", Not implemented " + tally["Not implemented"] + ", Ambiguous " + tally["Ambiguous"] + ". Diputuskan manusia (awalnya Ambiguous, sudah ada di angka itu): " + (decided || []).length + ".",
             "Dilewati: Hold " + counts.hold + ", belum Done " + counts.not_done + ", sudah ada hasil " + counts.has_result + ", tanpa snippet web " + counts.no_snippet + ", sudah Pass " + counts.already_pass + ". Snippet rusak (Ambiguous tanpa browser): " + counts.lint_ambiguous + ".",
             "Panggilan model: " + calls + " (" + tokens + " token)."
           ];
-          if (truncated) lines.push("Ada lebih dari 100 baris: jalankan lagi untuk sisanya.");
+          if (truncated) lines.push("Masih ada baris di Notion yang belum terbaca (dibaca 20 halaman): jalankan lagi untuk sisanya.");
           if (problems.length) lines.push("Perlu perhatian:\n" + problems.slice(0, 15).join("\n"));
           return { text: lines.join("\n"), tested: all.length, passed: tally["Pass"], failed: tally["Failed"], model_calls: calls, model_tokens: tokens };
         }
@@ -778,7 +851,7 @@ graph:
       title: Summary when there is nothing to test
       code: |
         function main({ counts, truncated }) {
-          return { text: "*QA tracking GA4 web*: tidak ada job yang perlu dites. Dilewati: Hold " + counts.hold + ", belum Done " + counts.not_done + ", sudah ada hasil " + counts.has_result + ", tanpa snippet web " + counts.no_snippet + ", sudah Pass " + counts.already_pass + ". Panggilan model: 0." + (truncated ? " Ada lebih dari 100 baris: jalankan lagi untuk sisanya." : "") };
+          return { text: "*QA tracking GA4 web*: tidak ada job yang perlu dites. Dilewati: Hold " + counts.hold + ", belum Done " + counts.not_done + ", sudah ada hasil " + counts.has_result + ", tanpa snippet web " + counts.no_snippet + ", sudah Pass " + counts.already_pass + ". Panggilan model: 0." + (truncated ? " Masih ada baris di Notion yang belum terbaca (dibaca 20 halaman): jalankan lagi untuk sisanya." : "") };
         }
       variables:
         - { variable: counts, value_selector: [pick, counts] }
@@ -797,8 +870,11 @@ graph:
     - { id: done, type: answer, answer: "{{#text.output#}}" }
 
   edges:
-    - { source: start, target: query }
-    - { source: query, target: plan }
+    - { source: start, target: paging }
+    - { source: paging_start, target: query }
+    - { source: query, target: next_page }
+    - { source: next_page, target: collect }
+    - { source: paging, target: plan }
     - { source: plan, target: seen }
     - { source: seen, target: pick }
     - { source: pick, target: has_jobs }
@@ -846,9 +922,12 @@ graph:
     - { source: v_lint, target: pick_verdict }
     - { source: pick_verdict, target: is_ambiguous }
     - { source: is_ambiguous, target: item_out, handle: ambiguous }
-    - { source: is_ambiguous, target: put, handle: "false" }
-    - { source: put, target: write }
-    - { source: write, target: is_pass }
+    - { source: is_ambiguous, target: write, handle: "false" }
+    - { source: write, target: has_shot }
+    - { source: has_shot, target: upload, handle: shot }
+    - { source: has_shot, target: is_pass, handle: "false" }
+    - { source: upload, target: attach }
+    - { source: attach, target: is_pass }
     - { source: is_pass, target: mark_pass, handle: pass }
     - { source: is_pass, target: item_out, handle: "false" }
     - { source: mark_pass, target: item_out }
@@ -861,7 +940,11 @@ graph:
     - { source: ask, target: h_map, handle: pending }
     - { source: ask, target: h_map, handle: not_implemented }
     - { source: h_map, target: h_write }
-    - { source: h_write, target: h_is_pass }
+    - { source: h_write, target: h_has_shot }
+    - { source: h_has_shot, target: h_upload, handle: shot }
+    - { source: h_has_shot, target: h_is_pass, handle: "false" }
+    - { source: h_upload, target: h_attach }
+    - { source: h_attach, target: h_is_pass }
     - { source: h_is_pass, target: h_mark, handle: pass }
     - { source: h_is_pass, target: h_out, handle: "false" }
     - { source: h_mark, target: h_out }
