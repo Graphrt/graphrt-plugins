@@ -315,6 +315,11 @@
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
     "tos_risk": "none"
   },
+  "google-tag-manager": {
+    "status": "beta",
+    "reason": "Official API, read only; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",
+    "tos_risk": "none"
+  },
   "google-translate": {
     "status": "beta",
     "reason": "Official API; reviewed and unit-tested with fakes, checked live only with an invalid credential (auth_error).",

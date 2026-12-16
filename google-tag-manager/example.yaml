@@ -1,0 +1,13 @@
+# The tags that are published (live) in one Tag Manager container. Read-only.
+# Find the ids first: list_accounts, then list_containers (containerId, not the GTM-XXXX public id).
+#   GOOGLE_REFRESH_TOKEN=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... graphrt run google-tag-manager/example.yaml --plugins .
+version: "1"
+name: google-tag-manager-demo
+graph:
+  nodes:
+    - { id: start, type: start }
+    - { id: accounts, type: google-tag-manager.list_accounts }
+    - { id: answer, type: answer, answer: "Accounts: {{#accounts.data#}}" }
+  edges:
+    - { source: start, target: accounts }
+    - { source: accounts, target: answer }
