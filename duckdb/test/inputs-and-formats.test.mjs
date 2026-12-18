@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { resolveSettings } from "../lib/settings.mjs";
 import { withProject } from "./helpers.mjs";
@@ -9,7 +10,7 @@ import { withProject } from "./helpers.mjs";
 test("every file format is read: tsv, json, ndjson, parquet, a custom delimiter and a CSV without header", async () => {
   const instance = await DuckDBInstance.create(":memory:");
   const connection = await instance.connect();
-  const parquetPath = join(process.env.TMPDIR ?? "/tmp", `graphrt-duckdb-test-${process.pid}.parquet`);
+  const parquetPath = join(tmpdir(), `graphrt-duckdb-test-${process.pid}.parquet`);
   await connection.run(`COPY (SELECT 'Kemang' AS store, 7 AS n) TO '${parquetPath}' (FORMAT parquet)`);
   const { readFile, rm } = await import("node:fs/promises");
   const parquetBytes = await readFile(parquetPath);
@@ -75,8 +76,8 @@ test("a symlink or a glob cannot reach outside the allowed directories", async (
 });
 
 test("DUCKDB_ALLOWED_DIRS lists several directories, ~ expanded, and a relative one is refused", () => {
-  assert.deepEqual(resolveSettings({ DUCKDB_ALLOWED_DIRS: "/data/a, /data/b", HOME: "/home/x" }).allowedDirectories, ["/data/a", "/data/b"]);
-  assert.deepEqual(resolveSettings({ DUCKDB_ALLOWED_DIRS: "~/reports", HOME: "/home/x" }).allowedDirectories, ["/home/x/reports"]);
+  assert.deepEqual(resolveSettings({ DUCKDB_ALLOWED_DIRS: "/data/a, /data/b", HOME: "/home/x" }).allowedDirectories, [resolve("/data/a"), resolve("/data/b")]);
+  assert.deepEqual(resolveSettings({ DUCKDB_ALLOWED_DIRS: "~/reports", HOME: "/home/x" }).allowedDirectories, [join("/home/x", "reports")]);
   assert.deepEqual(resolveSettings({}).allowedDirectories, []);
 });
 

@@ -8,6 +8,8 @@ import { parseAllowedDomains } from "../lib/allowlist.mjs";
 import { acquireProfileLock } from "../lib/profile-lock.mjs";
 import { assertProfileName, createProfileStore, MAX_PROFILE_BYTES, summarizeStorageState } from "../lib/profile-store.mjs";
 
+/** Windows keeps no owner, group and other bits: a file there is private through the ACL of the profile folder it is in. */
+const POSIX_MODES = process.platform !== "win32";
 const key = randomBytes(32);
 const allowedDomains = parseAllowedDomains("tugas.example.com, *.corp.example");
 const storageState = {
@@ -38,10 +40,10 @@ describe("profile store", () => {
 
   test("writes an encrypted file (mode 600) in a private directory (mode 700) and reads it back", async () => {
     assert.deepEqual(await store.write("dashboard-tugas", key, content), { savedAt: "2026-12-13T10:00:00.000Z" });
-    assert.equal((await stat(directory)).mode & 0o777, 0o700);
+    if (POSIX_MODES) assert.equal((await stat(directory)).mode & 0o777, 0o700);
     const files = await readdir(directory);
     assert.deepEqual(files, ["dashboard-tugas.profile"], "no temporary file is left behind");
-    assert.equal((await stat(join(directory, files[0]))).mode & 0o777, 0o600);
+    if (POSIX_MODES) assert.equal((await stat(join(directory, files[0]))).mode & 0o777, 0o600);
     const onDisk = await readFile(join(directory, files[0]));
     for (const secret of ["cookie-SENTINEL-2", "storage-SENTINEL-3", "tugas.example.com", "fx", "sid"]) assert.equal(onDisk.includes(Buffer.from(secret)), false, secret);
     const read = await store.read("dashboard-tugas", key);

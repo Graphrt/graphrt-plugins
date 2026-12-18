@@ -1,11 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../check-first-party-scan.mjs";
 import { inert } from "../lib/scan-report.mjs";
 import { CAPABILITIES_FILE_NAME, capabilityGrowth, compareVersions, diffBaselines, judgeReport, listFirstPartyPlugins, pinProblems, readBaselines, readCliPin, renderChangeSummary, safe } from "../lib/first-party-scan.mjs";
+
+/**
+ * The fake `graphrt` is a Node script with a `#!` line. Windows does not start such a file, so there it is started through node; a
+ * path that is not a file is still started as it is, so the error of a missing binary stays the real one.
+ */
+const runFake = process.platform === "win32" ? (command, args, options) => (existsSync(command) ? spawnSync(process.execPath, [command, ...args], options) : spawnSync(command, args, options)) : undefined;
 
 /**
  * A repository root with plugins, each with a `report.json` the fake `graphrt` prints (adding `baseline_compared` when it is given
@@ -34,7 +41,7 @@ process.exit(report.verdict === "reject" ? 1 : 0);
     chmodSync(fake, 0o755);
     const logs = [];
     const outs = [];
-    return action({ root, fake, logs, outs, run: (extra) => main(extra, { root, log: (line) => logs.push(line), out: (line) => outs.push(line) }) });
+    return action({ root, fake, logs, outs, run: (extra) => main(extra, { root, run: runFake, log: (line) => logs.push(line), out: (line) => outs.push(line) }) });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

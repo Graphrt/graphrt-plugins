@@ -176,7 +176,9 @@ test("off Linux, rendering is setup_required with the reason, and listing templa
     });
   }));
 
-test("png_sequence makes a new folder of numbered frames with a sequence.json, and nothing else is left", () =>
+// The plugin renders on Linux only, by decision (see the README). The other tests stand in for Linux with fakes on every system; this
+// one cannot on Windows, where renaming the staged folder onto the claimed empty one is refused (EPERM).
+test("png_sequence makes a new folder of numbered frames with a sequence.json, and nothing else is left", { skip: process.platform === "win32" ? "three-render renders on Linux only, and Windows does not rename a folder onto an existing empty one" : false }, () =>
   withFakes({}, async ({ runOperation, outputDirectory, runner }) => {
     const { data } = await runOperation("render_scene", { scene: { ...SCENE, background: "transparent" }, format: "png_sequence", output_name: "clip" }, AS_TOOL);
     assert.match(data.file_name, /^clip-\d{8}-\d{6}-[0-9a-f]{8}$/);

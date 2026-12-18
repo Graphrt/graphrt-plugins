@@ -124,7 +124,8 @@ test("fuzz: a single changed byte anywhere in packed.json or a tarball is always
   assert.equal(readPacked(directory, { expectedSha256: fileSha256, commit: COMMIT, knownNames: KNOWN }).packedPlugins.length, 2);
 }));
 
-test("npm output never reaches stdout of the process that packs: stdout stays the JSON result", () => withDirectory((directory) => {
+// The fake `npm` is a shell script, which Windows does not start; plugins are packed on Linux runners only.
+test("npm output never reaches stdout of the process that packs: stdout stays the JSON result", { skip: process.platform === "win32" ? "the fake npm is a shell script, and plugins are packed on Linux runners only" : false }, () => withDirectory((directory) => {
   // A fake npm that prints what the real one prints to stdout, like `added 12 packages in 93ms`.
   const binDirectory = join(directory, "bin");
   mkdirSync(binDirectory);

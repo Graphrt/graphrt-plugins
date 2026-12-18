@@ -37,7 +37,8 @@ test("the review source is the upload's files without node_modules", () => {
     assert.equal(written.manifest.display_name, "Acme CRM");
     assert.ok(existsSync(join(root, "submissions", "acme-crm", "1.0.0", "plugin.mjs")));
     assert.ok(!existsSync(join(root, "submissions", "acme-crm", "1.0.0", "node_modules")));
-    assert.equal(statSync(join(root, "submissions", "acme-crm", "1.0.0", "bin", "run.sh")).mode & 0o111, 0o111);
+    // Windows keeps no executable bit.
+    if (process.platform !== "win32") assert.equal(statSync(join(root, "submissions", "acme-crm", "1.0.0", "bin", "run.sh")).mode & 0o111, 0o111);
   });
 });
 
