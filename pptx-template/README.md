@@ -18,6 +18,10 @@ The operation `fill` does it in two ways:
   closest to another box), which paragraph (by its label) and which table row (by its label) each value goes to.
   A changed template means a changed map, not changed code. Format: [TEMPLATE-MAP.md](TEMPLATE-MAP.md).
 
+Table cells can also get a **fill colour**: from the data (`{"value": 0.142, "fill": "#63BE7B"}`) or from a
+colour scale in the template map (a heat map: the lowest number of a column gets the first colour, the highest
+the last). See [Cell colours](#cell-colours).
+
 The second operation, `read`, is the inverse of `fill` with the same template map: it takes the texts back out
 of a deck (last month's figures, a deck someone edited by hand) in the shape of the values `fill` takes.
 
@@ -57,6 +61,35 @@ A mark whose value is missing stays in the deck, so you see it, and is flagged (
 tables are formatted like the template cell they replace (or like the example cell of a `{{table:...}}` row);
 percent values are ratios (`0.142` is `14.20%`), rounded half up as in spreadsheets. A cell value may also be
 `{"value": 0.142, "format": "0.00%"}`: the format is used when the template cell holds no number (`-`).
+
+### Cell colours
+A table cell gets a solid fill colour in two ways; nothing else changes (text, borders, other cells), and a cell
+nobody colours keeps the template's fill.
+
+- **From the data.** A cell value `{"value": 0.142, "fill": "#63BE7B"}` (in a `{{table:key}}` row, a map `rows`
+  entry or a `{{key}}` alone in a cell) writes the value as usual and colours its cell. `fill` is `#RRGGBB` or
+  `RRGGBB`; `null` or `""` leaves the cell's fill. A fill that is no colour is flagged (`value_invalid`) and the
+  cell keeps its fill.
+- **From a colour scale in the template map** (a heat map). A table rule with `colors` (and `rows` or not, so it
+  works on a `{{table:key}}` table too) colours the numbers of the given columns, after every text is written:
+
+```yaml
+version: 1
+slides:
+  - match: {contains: "Segmentation"}
+    tables:
+      - find: {contains: "Segmentation"}
+        colors:
+          - columns: "2-11"                       # a number, a list [2, 3, 7] or a range
+            skip_rows: ["All"]                    # rows by their label (label_column, default 1)
+            scale: ["#FFFFFF", "#63BE7B"]         # lowest -> highest; three colours for low, middle, high
+```
+
+Each column is its own scale by default (`per: table` shares one over all the columns of the rule), from its
+lowest to its highest number, or between fixed `min` and `max` (numbers as the cells show them: `14.2` for
+`14.20%`). The number is read from the cell's text (`$1,844`, `14.20%`, `7x`); a cell without one (`-`, `n/a`)
+is not coloured. A cell the data gave a fill keeps it. The first row (the header) is left out unless
+`first_row: 1`. Full keys: [TEMPLATE-MAP.md](TEMPLATE-MAP.md#cell-colours-colors).
 
 ### [QC] marks
 The values may hold an `errors` list of paths (at the root, and in every item a slide is filled from): fields that
@@ -192,6 +225,21 @@ back as flags.
 ## Changelog
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
+
+### [1.1.0-beta.1] - Unreleased
+
+#### Added
+- Table cell fill colours. A cell value `{"value": ..., "fill": "#63BE7B"}` colours its cell (in a
+  `{{table:key}}` row, a map `rows` entry or a lone `{{key}}` in a cell), and a table rule of the template map
+  takes `colors`: a two- or three-colour scale over the numbers of some columns (per column or over all of them,
+  between their lowest and highest number or fixed `min`, `mid` and `max`, with `first_row`, `last_row` and
+  `skip_rows`), applied once every text, also of `{{table:key}}` rows, is written. A table rule may now have
+  `colors` without `rows`; `label_column` and `first_column` are only needed with `rows`. `read` skips colours.
+  A deck filled without `fill` values or `colors` is the same as before.
+
+#### Fixed
+- The rows of a `{{table:key}}` mark are copies of the marked row, not each of the previous copy (the texts were
+  the same; a fill one item's data gave no longer carries over to the next item).
 
 ### [0.4.0] - Unreleased
 
