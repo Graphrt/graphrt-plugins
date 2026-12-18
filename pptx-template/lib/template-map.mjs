@@ -5,6 +5,7 @@
  */
 import { parse as parseYaml } from "yaml";
 import { invalidInput } from "./errors.mjs";
+import { parseColor } from "./cell-colors.mjs";
 
 const ROOT_KEYS = ["version", "qc_prefix", "slides"];
 const SLIDE_KEYS = ["name", "match", "for_each", "label", "duplicate", "group", "when", "required", "shapes", "tables", "checks"];
@@ -13,8 +14,11 @@ const FIND_KEYS = ["text", "starts_with", "contains", "pattern", "alt_pattern", 
 const SHAPE_KEYS = ["find", "variant", "text", "replace", "paragraphs", "anchor", "inset_top", "space_before", "underfill", "required", "optional", "flag_if_changed"];
 const PARAGRAPH_KEYS = ["index", "starts_with", "after", "section", "text", "expect", "message", "required", "optional"];
 const PARAGRAPH_SELECTORS = ["index", "starts_with", "after", "section"];
-const TABLE_KEYS = ["find", "label_column", "first_column", "rows", "required"];
+const TABLE_KEYS = ["find", "label_column", "first_column", "rows", "colors", "required"];
 const ROW_KEYS = ["values", "required"];
+const COLOR_KEYS = ["columns", "first_row", "last_row", "skip_rows", "scale", "min", "mid", "max", "per"];
+const COLOR_PER = ["column", "table"];
+const MAX_COLUMN = 1000;
 const CHECK_KEYS = ["find", "stacked", "code", "severity", "message"];
 const SEVERITIES = ["info", "warn", "error"];
 const ANCHORS = { top: "t", middle: "ctr", bottom: "b" };
@@ -129,17 +133,73 @@ function checkParagraph(paragraph, where) {
 function checkTable(table, where) {
   requireObject(table, where);
   allowKeys(table, TABLE_KEYS, where);
-  for (const key of ["label_column", "first_column"]) {
+  if (table.rows === undefined && table.colors === undefined) throw invalidInput(`${where}: give \`rows\` (what to write) or \`colors\` (how to colour the cells)`);
+  // Columns are needed to write rows; a colour rule alone only reads the label column (default 1).
+  const columnKeys = table.rows === undefined ? [] : ["label_column", "first_column"];
+  for (const key of columnKeys) {
     if (!(Number.isInteger(table[key]) && table[key] >= 1)) throw invalidInput(`${where}.${key} must be a column number from 1`);
   }
-  requireObject(table.rows, `${where}.rows`);
-  const rows = Object.entries(table.rows).map(([label, row]) => {
-    if (typeof row === "string") return { label, values: row, required: true };
-    requireObject(row, `${where}.rows.${label}`);
-    allowKeys(row, ROW_KEYS, `${where}.rows.${label}`);
-    return { label, values: requireText(row.values, `${where}.rows.${label}.values`), required: row.required ?? true };
+  if (table.label_column !== undefined && !(Number.isInteger(table.label_column) && table.label_column >= 1)) throw invalidInput(`${where}.label_column must be a column number from 1`);
+  let rows = [];
+  if (table.rows !== undefined) {
+    requireObject(table.rows, `${where}.rows`);
+    rows = Object.entries(table.rows).map(([label, row]) => {
+      if (typeof row === "string") return { label, values: row, required: true };
+      requireObject(row, `${where}.rows.${label}`);
+      allowKeys(row, ROW_KEYS, `${where}.rows.${label}`);
+      return { label, values: requireText(row.values, `${where}.rows.${label}.values`), required: row.required ?? true };
+    });
+  }
+  const labelColumn = table.label_column ?? 1;
+  const colors = list(table.colors, `${where}.colors`).map((rule, index) => checkColorRule(rule, labelColumn, `${where}.colors[${index}]`));
+  return { find: checkFind(table.find, `${where}.find`), labelColumn, firstColumn: table.first_column, rows, colors, required: table.required };
+}
+
+function checkColorRule(rule, labelColumn, where) {
+  requireObject(rule, where);
+  allowKeys(rule, COLOR_KEYS, where);
+  const columns = checkColumns(rule.columns, `${where}.columns`);
+  for (const key of ["first_row", "last_row"]) {
+    if (rule[key] !== undefined && !(Number.isInteger(rule[key]) && rule[key] >= 1)) throw invalidInput(`${where}.${key} must be a row number from 1`);
+  }
+  if (!(Array.isArray(rule.scale) && (rule.scale.length === 2 || rule.scale.length === 3))) throw invalidInput(`${where}.scale must be a list of two or three colours, lowest number first (e.g. ["#FFFFFF", "#63BE7B"])`);
+  const colors = rule.scale.map((color, index) => {
+    const parsed = parseColor(color);
+    if (!parsed) throw invalidInput(`${where}.scale[${index}] must be a colour such as "#63BE7B"`);
+    return parsed;
   });
-  return { find: checkFind(table.find, `${where}.find`), labelColumn: table.label_column, firstColumn: table.first_column, rows, required: table.required };
+  for (const key of ["min", "mid", "max"]) {
+    if (rule[key] !== undefined && !(typeof rule[key] === "number" && Number.isFinite(rule[key]))) throw invalidInput(`${where}.${key} must be a number, as the cells show it (14.2 for "14.20%")`);
+  }
+  if (rule.mid !== undefined && colors.length !== 3) throw invalidInput(`${where}.mid needs three colours in \`scale\``);
+  if (rule.min !== undefined && rule.max !== undefined && rule.min >= rule.max) throw invalidInput(`${where}: \`min\` must be below \`max\``);
+  if (rule.per !== undefined && !COLOR_PER.includes(rule.per)) throw invalidInput(`${where}.per must be one of ${COLOR_PER.join(", ")}`);
+  const skipRows = rule.skip_rows === undefined ? [] : rule.skip_rows;
+  if (!(Array.isArray(skipRows) && skipRows.every((label) => typeof label === "string"))) throw invalidInput(`${where}.skip_rows must be a list of row labels (texts)`);
+  return {
+    columns,
+    firstRow: rule.first_row ?? 2,
+    lastRow: rule.last_row,
+    skipRows,
+    labelColumn,
+    colors,
+    min: rule.min,
+    mid: rule.mid,
+    max: rule.max,
+    per: rule.per ?? "column",
+  };
+}
+
+// A column number, a list of them, or a range such as "3-11".
+function checkColumns(value, where) {
+  const problem = () => invalidInput(`${where} must be a column number from 1, a list of them or a range such as "3-11"`);
+  if (Number.isInteger(value) && value >= 1) return [value];
+  if (Array.isArray(value) && value.length > 0 && value.every((item) => Number.isInteger(item) && item >= 1)) return [...new Set(value)];
+  const range = typeof value === "string" ? /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(value) : null;
+  if (!range) throw problem();
+  const [from, to] = [Number(range[1]), Number(range[2])];
+  if (from < 1 || to < from || to > MAX_COLUMN) throw problem();
+  return Array.from({ length: to - from + 1 }, (_, index) => from + index);
 }
 
 function checkCheck(check, where) {

@@ -25,6 +25,23 @@ export function parseNumberFormat(text) {
 }
 
 /**
+ * Reads the number of a number text, as it is written: "$1,844" is 1844, "14.20%" is 14.2, "-7x" is -7.
+ *
+ * @param text - A cell text (string)
+ * @returns The number, or null when the text is not a number ("-", "n/a", "") (number | null)
+ */
+export function parseNumberText(text) {
+  const match = NUMBER_TEXT_PATTERN.exec(String(text ?? ""));
+  if (!match) return null;
+  const [, sign, prefix, innerSign, integer, fraction] = match;
+  // "Q1", "H2" or "W3" name a period, not a number; "$", "Rp" or "US$" are a currency.
+  if (!/\d/.test(integer) || /^[A-Za-z]$/.test(prefix)) return null;
+  const value = Number(`${integer.replace(/,/g, "")}.${fraction ?? "0"}`);
+  if (!Number.isFinite(value)) return null;
+  return sign || innerSign ? -value : value;
+}
+
+/**
  * Formats a value like an example text.
  *
  * @param value - The number (number), or a `{value, format}` object whose format is used when the example is no number

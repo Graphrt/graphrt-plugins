@@ -123,6 +123,44 @@ A row label may hold references (`"{{store_code}}"`). A cell value is a number (
 cell: `$1,844`, `14.20%`, `7x`; percent values are ratios), a text, `null` (written `-`), or
 `{"value": ..., "format": "0.00%"}` (the format is used when the template cell holds no number). A row the table
 does not have is flagged `table_row_missing` unless `required` is false or a reference to an empty value.
+A cell value `{"value": ..., "fill": "#63BE7B"}` also colours the cell (see below).
+
+### Cell colours: `colors`
+A table rule may colour cells by their numbers, as a heat map. `rows` is then optional, so a rule with only `find`
+and `colors` colours a table filled by a `{{table:key}}` mark; `label_column` (default 1) and `first_column` are
+only needed with `rows`. The colours are set once every text of the deck is written, so they follow the numbers
+the cells show.
+
+```yaml
+tables:
+  - find: {contains: "Segmentation"}
+    colors:
+      - columns: "2-11"                          # 2, [2, 4, 7] or "2-11"
+        skip_rows: ["All"]                       # the total row is neither coloured nor counted
+        scale: ["#FFFFFF", "#63BE7B"]            # white (lowest) to green (highest)
+      - columns: 12
+        scale: ["#F8696B", "#FFEB84", "#63BE7B"] # red, yellow, green
+        min: -10                                 # fixed ends: -10% and lower red, 10% and higher green
+        mid: 0
+        max: 10
+```
+
+| Key | Meaning |
+|-----|---------|
+| `columns` | The columns to colour: a number, a list, or a range `"2-11"` |
+| `scale` | Two colours (lowest, highest) or three (lowest, middle, highest), `#RRGGBB` or `RRGGBB`. Numbers between get a blend |
+| `per` | `column` (default): each column is its own scale. `table`: one scale over all the columns of the rule |
+| `min`, `max` | Fixed ends of the scale, numbers as the cells show them (`14.2` for `14.20%`, `1844` for `$1,844`); a number beyond is the end colour. Default: the lowest and highest number |
+| `mid` | With three colours: the number that gets the middle colour (default halfway between the ends) |
+| `first_row`, `last_row` | The rows to colour, counted in the filled table (default from 2, after the header, to the last) |
+| `skip_rows` | Row labels (the text in `label_column`, any case) neither coloured nor counted, such as a total row |
+
+The number of a cell is read from its text: `$1,844`, `14.20%`, `-7x`, `Rp1,000`. A cell without a number (`-`,
+`n/a`, `INPUT MANUAL`, a header such as `Q1`) and a merged-over cell are not coloured. When all the numbers are the
+same, two colours give the blend halfway and three the middle colour. A cell whose value gave its own `fill`
+keeps it (its number still counts). A colour sets the cell's solid fill and replaces the template's fill of that
+cell; the text keeps its colour. When the table is not on the slide, `table_missing` is flagged once.
+`read` skips `colors`.
 
 ## Checks: `checks`
 ```yaml
@@ -157,8 +195,8 @@ boxes or slides match, the first one is read. A `duplicate` rule is matched with
 deck has one slide per item.
 
 `read` skips what says nothing about where a value sits: writes whose text is not a lone reference (such as
-`"USD 1 = {{rate}}"`), `expect`, `checks`, `flag_if_changed`, `variant` and the layout keys (`anchor`, `inset_top`,
-`space_before`, `underfill`). A rule with nothing to read is skipped too.
+`"USD 1 = {{rate}}"`), `expect`, `checks`, `flag_if_changed`, `variant`, the table `colors` and the layout keys
+(`anchor`, `inset_top`, `space_before`, `underfill`). A rule with nothing to read is skipped too.
 
 `group` changes nothing for `read`: each rule is read per item, its slide matched with the item's values. `when`
 skips an item whose value is empty when the values hold that value; when they do not (the read values have only

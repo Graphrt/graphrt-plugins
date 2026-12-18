@@ -7,12 +7,16 @@
  *   path that has no place on the deck,
  * - slides, boxes, paragraphs, table rows and values that were not found,
  * - every table cell that differs from the template.
+ *
+ * Table cells get a fill colour where the data gives one (`{"value": ..., "fill": "#63BE7B"}`) or a colour rule
+ * of the map says so (a scale over the cells' numbers), after every text is written.
  */
 import { PptxPackage } from "./pptx-package.mjs";
 import { countStacked, findShapes, listShapes, rowCells, shapeText, tableRows, tableTexts, cellText } from "./shapes.mjs";
 import { describe, describeParagraph, findParagraph, findTableRow, matchSlides, sectionBoundaries } from "./map-targets.mjs";
 import { fillTableMarks, fillTextBody, setCellText } from "./placeholders.mjs";
 import { formatLike } from "./number-format.mjs";
+import { colorTable, parseColor, setCellFill } from "./cell-colors.mjs";
 import { createScope, isTruthy, lookup, parseReference, render, toText } from "./values.mjs";
 import { DEFAULT_QC_PREFIX } from "./template-map.mjs";
 import { excerpt, staleKind } from "./stale-text.mjs";
@@ -53,6 +57,8 @@ class DeckFiller {
     this.slideScopes = new Map();
     this.templateTables = new Map();
     this.itemScopes = new Map();
+    this.colorRules = [];
+    this.dataFills = new Set();
   }
 
   run() {
@@ -60,6 +66,7 @@ class DeckFiller {
     for (const slide of this.deck.slides()) this.templateTables.set(slide.partName, this.tablesOf(slide));
     for (const rules of ruleUnits(this.map.slides)) this.applyRules(rules);
     for (const slide of this.deck.slides()) this.fillMarks(slide, this.slideScopes.get(slide.partName) ?? this.root);
+    this.applyColorRules();
     this.checkLengths();
     this.flagUnplaced();
     if (before) this.flagUnchanged(before);
@@ -356,6 +363,7 @@ class DeckFiller {
       if (isTruthy(spec.required, scope)) this.flag("table_missing", "warn", slide, `${where}: no table matches ${describe(spec.find, scope)}`);
       return;
     }
+    if (spec.colors.length > 0) this.colorRules.push({ spec, slide, scope, where });
     for (const { table } of tables) {
       for (const entry of spec.rows) {
         const label = render(entry.label, scope).text.trim();
@@ -374,8 +382,42 @@ class DeckFiller {
         const cells = rowCells(row);
         values.forEach((value, offset) => {
           const cell = cells[spec.firstColumn - 1 + offset];
-          if (cell && value !== undefined) setCellText(cell, formatLike(value, cellText(cell)));
+          if (cell && value !== undefined) {
+            setCellText(cell, formatLike(value, cellText(cell)));
+            this.paintCell(cell, value, slide, where);
+          }
         });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- cell colours
+
+  // A `{"value": ..., "fill": "#63BE7B"}` cell value colours its cell; the map's scales leave that cell alone.
+  paintCell(cell, value, slide, where) {
+    if (!isFormattedNumber(value) || value.fill === undefined || value.fill === null || value.fill === "") return;
+    const color = parseColor(value.fill);
+    if (!color) {
+      this.flag("value_invalid", "warn", slide, `${where}: fill ${JSON.stringify(value.fill)} is not a colour such as "#63BE7B"; the cell keeps its fill`);
+      return;
+    }
+    setCellFill(cell, color);
+    this.dataFills.add(cell);
+  }
+
+  // The map's colour rules, once every text (also of {{table:}} rows) is written: the scales read the cells' numbers.
+  applyColorRules() {
+    const present = new Set(this.deck.slides().map((slide) => slide.partName));
+    for (const { spec, slide, scope, where } of this.colorRules) {
+      if (!present.has(slide.partName)) continue;
+      const tables = findShapes(listShapes(slide.document), spec.find, scope, "table");
+      if (tables.length === 0) {
+        this.flag("table_missing", "warn", slide, `${where}: no table matches ${describe(spec.find, scope)} once filled; its colours were not set`);
+        continue;
+      }
+      for (const { table } of tables) {
+        const rows = tableRows(table).map(rowCells);
+        for (const rule of spec.colors) colorTable(rows, rule, cellText, this.dataFills);
       }
     }
   }
@@ -414,11 +456,18 @@ class DeckFiller {
     const where = scope.label || `slide ${this.deck.slides().findIndex((candidate) => candidate.partName === slide.partName) + 1}`;
     for (const shape of listShapes(slide.document)) {
       if (shape.table) {
-        fillTableMarks(shape.table, (path) => this.resolveTable(path, scope, slide, where));
+        fillTableMarks(shape.table, (path) => this.resolveTable(path, scope, slide, where), (cell, value) => this.paintCell(cell, value, slide, where));
         for (const row of tableRows(shape.table)) {
           for (const cell of rowCells(row)) {
             const textBody = firstChild(cell, NS.a, "txBody");
-            if (textBody && bodyText(textBody).includes("{{")) fillTextBody(textBody, (inner) => this.resolveMark(inner, scope, slide, where));
+            if (!textBody || !bodyText(textBody).includes("{{")) continue;
+            const written = [];
+            fillTextBody(textBody, (inner) => {
+              const result = this.resolveMark(inner, scope, slide, where);
+              if (result.value !== undefined) written.push(result.value);
+              return result;
+            });
+            for (const value of written) this.paintCell(cell, value, slide, where);
           }
         }
       } else if (shape.textBody && shapeText(shape).includes("{{")) {
@@ -441,7 +490,7 @@ class DeckFiller {
     if (isFormattedNumber(result.value)) {
       // `{"value": 0.142, "format": "0.00%"}` in a text: the number in its own format.
       const prefix = result.text.startsWith(this.map.qcPrefix) ? this.map.qcPrefix : "";
-      return { text: prefix + formatLike(result.value, "") };
+      return { text: prefix + formatLike(result.value, ""), value: result.value };
     }
     return { text: result.text };
   }

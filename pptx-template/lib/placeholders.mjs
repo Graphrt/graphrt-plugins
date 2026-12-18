@@ -98,9 +98,10 @@ function replaceInline(paragraph, resolve) {
  *
  * @param table - `a:tbl` element
  * @param resolve - `(path) => {rows, missing}` (function)
+ * @param paint - `(cell, value) => void`, called for every cell written with its value, to colour it (function, optional)
  * @returns Number of rows written, or null when the table has no mark (number | null)
  */
-export function fillTableMarks(table, resolve) {
+export function fillTableMarks(table, resolve, paint = () => {}) {
   let written = null;
   for (const row of tableRows(table)) {
     const cells = rowCells(row);
@@ -113,8 +114,13 @@ export function fillTableMarks(table, resolve) {
     let previous = row;
     const copies = [];
     for (const item of result.rows) {
-      const copy = cloneAfter(previous);
-      rowCells(copy).forEach((cell, index) => setCellText(cell, index < item.length ? formatLike(item[index], examples[index], "") : ""));
+      // A copy of the marked row, not of the previous copy: a fill one item's data gave stays with that item.
+      const copy = row.cloneNode(true);
+      previous.parentNode.insertBefore(copy, previous.nextSibling);
+      rowCells(copy).forEach((cell, index) => {
+        setCellText(cell, index < item.length ? formatLike(item[index], examples[index], "") : "");
+        if (index < item.length) paint(cell, item[index]);
+      });
       copies.push(copy);
       previous = copy;
     }
