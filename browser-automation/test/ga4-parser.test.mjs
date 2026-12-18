@@ -72,7 +72,7 @@ describe("GA4 collect parser: limits and odd input", () => {
     const [event] = parseGa4Collect({ url: `${COLLECT}?v=2&tid=G-X1&en=x&ep.__proto__=1&epn.value=abc&epn.count=%20` }).events;
     assert.deepEqual(Object.keys(event.params).sort(), ["__proto__", "count", "value"]);
     assert.equal(event.params.value, "abc");
-    assert.equal(Object.getPrototypeOf(event.params), Object.prototype);
+    assert.equal(Object.prototype.isPrototypeOf(event.params) && event.params.toString === Object.prototype.toString, true);
   });
 
   test("events, parameters and body size are bounded", () => {

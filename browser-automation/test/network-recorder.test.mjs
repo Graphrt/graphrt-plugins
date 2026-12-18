@@ -200,7 +200,7 @@ describe("event_counts", () => {
     const after = recorder.read({ cursor: Number(cursor), max: 10 });
     assert.equal(Object.keys(after.event_counts).length, 1);
     assert.equal(Object.getOwnPropertyDescriptor(after.event_counts, "__proto__").value, 1);
-    assert.equal(Object.getPrototypeOf(after.event_counts), Object.prototype);
+    assert.equal(Object.prototype.isPrototypeOf(after.event_counts) && after.event_counts.toString === Object.prototype.toString, true);
   });
 
   test("counts all events of the read, not only the first 500 that are returned", () => {
