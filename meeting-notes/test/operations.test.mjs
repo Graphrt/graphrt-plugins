@@ -182,8 +182,11 @@ test("titles and app names are single-line and capped, and meeting files are pri
     assert.ok(data.meeting_title.startsWith("Weekly sync "));
     assert.ok(data.meeting_title.length <= MAX_LABEL_LENGTH);
     const folder = join(directory, data.meeting_id);
-    assert.equal((await stat(folder)).mode & 0o077, 0, "the meeting folder is for the owner only");
-    assert.equal((await stat(join(folder, "meta.json"))).mode & 0o077, 0, "meta.json is for the owner only");
+    // Windows keeps no group and other bits: the folder is private through the ACL of the profile folder it is in.
+    if (process.platform !== "win32") {
+      assert.equal((await stat(folder)).mode & 0o077, 0, "the meeting folder is for the owner only");
+      assert.equal((await stat(join(folder, "meta.json"))).mode & 0o077, 0, "meta.json is for the owner only");
+    }
   });
   assert.equal(cleanLabel("   "), null);
   assert.equal(cleanLabel(undefined), null);

@@ -10,7 +10,7 @@
  * they name a permission, not a server) and the reserved example names (`example.com`, `example.org`, `acme.com`).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 const SKIPPED = new Set(["node_modules", "shared", "test", ".git"]);
 const EXAMPLE_HOSTS = /(^|\.)(example\.(com|org|net)|acme\.com|localhost)$/;
@@ -49,7 +49,7 @@ export function findUndeclaredHosts(pluginDirectory, domains) {
       for (const match of line.matchAll(/["'`]https:\/\/([a-z0-9][a-z0-9.-]*)(\/[^"'`\s]*)?/gi)) {
         const host = match[1].toLowerCase();
         if (EXAMPLE_HOSTS.test(host) || (match[2] ?? "").startsWith("/auth/")) continue;
-        if (!covered(domains, host) && !missing.has(host)) missing.set(host, `${relative(pluginDirectory, file)}:${index + 1}`);
+        if (!covered(domains, host) && !missing.has(host)) missing.set(host, `${relative(pluginDirectory, file).split(sep).join("/")}:${index + 1}`);
       }
     });
   }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { describe, test } from "node:test";
 import { ENV, resolveSettings, listEnvironmentVariables } from "../lib/settings.mjs";
 import { buildCapabilities, buildLocator, normalizeTarget } from "../lib/locators.mjs";
@@ -60,7 +61,7 @@ describe("settings", () => {
     assert.equal(resolveSettings({ [ENV.appiumUrl]: "http://localhost:4725/" }).appiumUrl, "http://localhost:4725");
     for (const url of ["https://127.0.0.1:4723", "http://example.com:4723", "http://user:pw@127.0.0.1:4723", "not a url", "http://169.254.169.254"]) assert.throws(() => resolveSettings({ [ENV.appiumUrl]: url }), (error) => error.kind === "invalid_input", url);
     assert.throws(() => resolveSettings({ [ENV.adbBinary]: "adb" }), /absolute/);
-    assert.equal(resolveSettings({ [ENV.adbBinary]: "/sdk/platform-tools/adb" }).executables.adb, "/sdk/platform-tools/adb");
+    assert.equal(resolveSettings({ [ENV.adbBinary]: "/sdk/platform-tools/adb" }).executables.adb, resolve("/sdk/platform-tools/adb"));
     assert.deepEqual(resolveSettings({ [ENV.allowedApps]: " com.a.b , com.c.d,com.a.b" }).allowedApps, ["com.a.b", "com.c.d"]);
     assert.throws(() => resolveSettings({ [ENV.allowedApps]: "com.a.b;rm" }), /not an app id/);
     assert.throws(() => resolveSettings({ [ENV.appDirs]: "relative/dir" }), /absolute|path/);

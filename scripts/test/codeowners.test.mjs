@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 
 const OWNER = "@bima-catalystlabs";
@@ -52,7 +52,8 @@ export function closureOf(entries, root = REPO_ROOT) {
     for (const match of text.matchAll(JOINED)) visit(join(root, match[1]));
   };
   entries.forEach(visit);
-  return [...seen].map((file) => relative(root, file)).sort();
+  // CODEOWNERS and the workflows write paths with `/`, on every system.
+  return [...seen].map((file) => relative(root, file).split(sep).join("/")).sort();
 }
 
 /** The workflows that hold a credential: OIDC to AWS, a secret, or the environment that has the signing key. */
@@ -69,7 +70,7 @@ export function entriesOfWorkflow(text, root = REPO_ROOT) {
     for (const match of command.matchAll(/node\s+(?:--[a-z-]+\s+)*((?:scripts|wasm)\/[\w./*-]+\.mjs)/g)) {
       if (match[1].includes("*")) {
         const directory = dirname(match[1]);
-        for (const name of readdirSync(join(root, directory)).filter((file) => file.endsWith(".mjs") && new RegExp(`^${basenamePattern(match[1])}$`).test(file))) entries.add(join(directory, name));
+        for (const name of readdirSync(join(root, directory)).filter((file) => file.endsWith(".mjs") && new RegExp(`^${basenamePattern(match[1])}$`).test(file))) entries.add(`${directory}/${name}`);
       } else entries.add(match[1]);
     }
     for (const match of command.matchAll(/(scripts\/[\w./-]+\.sh)/g)) entries.add(match[1]);

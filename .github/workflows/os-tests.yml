@@ -22,6 +22,11 @@ on:
         type: choice
         options: [windows macos, windows, macos]
         default: windows macos
+      macos_runner:
+        description: "Runner of the macOS job"
+        type: choice
+        options: [macos-15-intel, macos-latest]
+        default: macos-15-intel
 
 permissions:
   contents: read
@@ -84,7 +89,9 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(needs.plan.outputs.systems) }}
-    runs-on: ${{ matrix.system }}-latest
+    # macOS runs on Intel (macos-15-intel) unless a manual run picks arm64 (macos-latest): the arm64 pool is short, and a job
+    # that waits for it is cancelled after 15 minutes without having run a step, which made every night red.
+    runs-on: ${{ matrix.system == 'macos' && (inputs.macos_runner || 'macos-15-intel') || format('{0}-latest', matrix.system) }}
     timeout-minutes: 15
     defaults:
       run:

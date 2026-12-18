@@ -3,6 +3,7 @@
  * e2e-hostile.test.mjs (a headless stand-in) and e2e-headed.test.mjs (a real window under a screen, opt-in).
  */
 import assert from "node:assert/strict";
+import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { buildLogRecord } from "../lib/action-log.mjs";
 import { FOLDER_GRANTS, resolveSettings } from "../lib/settings.mjs";
@@ -53,12 +54,12 @@ describe("folder grants of the plugin sandbox", () => {
       GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR: "/srv/granted/profiles",
       GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR: "/srv/granted/recordings",
     });
-    assert.equal(granted.stateDirectory, "/srv/granted/profiles");
-    assert.equal(granted.recordingsDirectory, "/srv/granted/recordings");
+    assert.equal(granted.stateDirectory, resolve("/srv/granted/profiles"));
+    assert.equal(granted.recordingsDirectory, resolve("/srv/granted/recordings"));
     const own = resolveSettings({ HOME: "/home/someone", BROWSER_AUTOMATION_STATE_DIR: "/srv/own", GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR: "/srv/granted/profiles" });
-    assert.equal(own.stateDirectory, "/srv/own");
+    assert.equal(own.stateDirectory, resolve("/srv/own"));
     const none = resolveSettings({ HOME: "/home/someone" });
-    assert.equal(none.stateDirectory, "/home/someone/.graphrt/browser-automation/profiles");
+    assert.equal(none.stateDirectory, join("/home/someone", ".graphrt", "browser-automation", "profiles"));
     assert.equal(none.recordingsDirectory, null);
   });
 
