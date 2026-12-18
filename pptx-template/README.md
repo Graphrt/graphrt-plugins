@@ -226,7 +226,13 @@ back as flags.
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
 
-### [1.1.0-beta.1] - Unreleased
+### [1.1.0] - Unreleased
+
+The first stable 1.x release: everything since 0.4.0 (the 1.0.0-beta.1 audit fixes, folder grants as graphrt
+variables, the 1.0.0-beta.2 `report_unchanged` fix and the cell colours of 1.1.0-beta.1 below) on the stable
+channel. No change since 1.1.0-beta.1.
+
+### [1.1.0-beta.1] - 2026-12-18
 
 #### Added
 - Table cell fill colours. A cell value `{"value": ..., "fill": "#63BE7B"}` colours its cell (in a
