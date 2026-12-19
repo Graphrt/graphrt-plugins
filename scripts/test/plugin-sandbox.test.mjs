@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT, findSharedPlugins } from "../plugins.mjs";
-import { SANDBOX_MIN_GRAPHRT_VERSION, sandboxPermissionsFor, withSandboxPermissions } from "../lib/plugin-sandbox.mjs";
+import { DISPLAY_MIN_GRAPHRT_VERSION, SANDBOX_MIN_GRAPHRT_VERSION, sandboxPermissionsFor, withSandboxPermissions } from "../lib/plugin-sandbox.mjs";
 import { compareGraphrtVersions, folderGrantName, withFolderAliases } from "../../shared/lib/operations.mjs";
 import { defineRestPlugin } from "../../shared/lib/rest-plugin.mjs";
 
+// The only absolute folders a manifest may read besides the ones a person grants: parts of /sys Chromium's GPU process cannot start without, for one plugin.
+// Never /proc (graphrt narrows it itself and an explicit grant would undo that), never a folder to write.
+const ABSOLUTE_READS = { "browser-automation": ["/sys/devices", "/sys/bus"] };
 const op = { name: "list_items", title: "List items", description: "List the items of the account", path: "/v1/items" };
 const rest = (extra = {}) => defineRestPlugin({
   name: "acme", version: "0.1.0", description: "Acme: list the items of the account", baseUrl: "https://api.acme.com",
@@ -55,6 +58,8 @@ test("a definition states its own declarations, and they are checked", () => {
   assert.deepEqual(sandboxPermissionsFor(own), { fs: { read: ["/srv/in"], write: ["${OUT_DIR}"] }, exec: ["ffmpeg"] });
   assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { exec: "yes" } }), /exec must be/);
   assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { domain: [] } }), /unknown keys/);
+  assert.deepEqual(sandboxPermissionsFor({ name: "x", sandbox: { display: true, exec: ["${X_DIR}/chromium*-*"] } }), { exec: ["${X_DIR}/chromium*-*"], display: true });
+  assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { display: false } }), /display must be true/);
   assert.throws(() => sandboxPermissionsFor({ name: "x", sandbox: { domains: [""] } }), /non-empty strings/);
 });
 
@@ -96,7 +101,8 @@ test("no declared manifest reads or writes a file at a path it was not given", (
   // The REST layer's file features go through the folders of their environment variables, which the declaration names.
   for (const directory of findSharedPlugins()) {
     const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
-    for (const path of [...(manifest.permissions.fs?.read ?? []), ...(manifest.permissions.fs?.write ?? [])]) assert.ok(path.startsWith("${"), `${manifest.name}: ${path}`);
+    for (const path of manifest.permissions.fs?.read ?? []) assert.ok(path.startsWith("${") || (ABSOLUTE_READS[manifest.name] ?? []).includes(path), `${manifest.name}: reads ${path}`);
+    for (const path of manifest.permissions.fs?.write ?? []) assert.ok(path.startsWith("${"), `${manifest.name}: writes ${path}`);
   }
   assert.ok(REPO_ROOT.length > 0);
 });
@@ -146,8 +152,35 @@ test("every folder variable of a manifest is in graphrt's namespace and names th
     const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
     const own = `GRAPHRT_PLUGIN_${manifest.name.toUpperCase().replaceAll("-", "_")}__`;
     for (const path of [...(manifest.permissions.fs?.read ?? []), ...(manifest.permissions.fs?.write ?? [])]) {
+      if ((ABSOLUTE_READS[manifest.name] ?? []).includes(path)) continue;
       const variable = /^\$\{([A-Z0-9_]+)\}/.exec(path)?.[1];
       assert.ok(variable?.startsWith(own) && variable.endsWith("_DIR"), `${manifest.name}: ${path}`);
     }
   }
+});
+
+test("no manifest reads /proc or all of /sys, and exec never names a program by absolute path", () => {
+  for (const directory of findSharedPlugins()) {
+    const manifest = JSON.parse(readFileSync(join(directory, "graphrt-plugin.json"), "utf8"));
+    for (const path of [...(manifest.permissions.fs?.read ?? []), ...(manifest.permissions.fs?.write ?? [])]) {
+      assert.ok(!/^\/(proc|sys)?\/?$/.test(path) && !path.startsWith("/proc"), `${manifest.name}: ${path}`);
+    }
+    if (Array.isArray(manifest.permissions.exec)) for (const entry of manifest.permissions.exec) assert.ok(!entry.startsWith("/"), `${manifest.name}: exec ${entry}`);
+  }
+});
+
+test("an exec folder pattern with `*` needs graphrt 0.18.0 even without a window", () => {
+  const manifest = { name: "win", version: "1.0.0", description: "d", min_graphrt_version: "0.7.0", license: "Apache-2.0", permissions: { network: true, env: [] } };
+  const patterned = withSandboxPermissions(manifest, { name: "win", sandbox: { exec: ["${WIN_DIR}/chromium*-*"] } }, compareGraphrtVersions);
+  assert.equal(patterned.min_graphrt_version, DISPLAY_MIN_GRAPHRT_VERSION);
+  const plain = withSandboxPermissions(manifest, { name: "win", sandbox: { exec: ["${WIN_DIR}/tool"] } }, compareGraphrtVersions);
+  assert.equal(plain.min_graphrt_version, SANDBOX_MIN_GRAPHRT_VERSION);
+});
+
+test("a plugin that opens windows needs graphrt 0.18.0, the first with `permissions.display`", () => {
+  const manifest = { name: "win", version: "1.0.0", description: "d", min_graphrt_version: "0.7.0", license: "Apache-2.0", permissions: { network: true, env: [] } };
+  const own = { name: "win", sandbox: { display: true, exec: false } };
+  assert.equal(withSandboxPermissions(manifest, own, compareGraphrtVersions).min_graphrt_version, DISPLAY_MIN_GRAPHRT_VERSION);
+  assert.equal(withSandboxPermissions(manifest, own, compareGraphrtVersions).permissions.display, true);
+  assert.equal(withSandboxPermissions(manifest, { name: "win", sandbox: { exec: false } }, compareGraphrtVersions).min_graphrt_version, SANDBOX_MIN_GRAPHRT_VERSION, "without a window the older floor stays");
 });

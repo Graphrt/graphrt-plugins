@@ -1,8 +1,8 @@
 {
   "name": "browser-automation",
-  "version": "0.1.0-experimental.11",
+  "version": "0.1.0-experimental.12",
   "description": "Act on allowlisted websites in a real Chromium: open a page, read it as structured text, click, type, press keys, select, wait, extract values and take screenshots. Check which analytics events a page really sent (a read-only, masked request summary). Record what you do in a visible window as a ready-to-edit workflow. Domains must be allowlisted; saved logins are made by hand and stored encrypted; no JavaScript, uploads, downloads or bot-detection evasion.",
-  "min_graphrt_version": "0.7.0",
+  "min_graphrt_version": "0.18.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -35,8 +35,26 @@
       "XAUTHORITY",
       "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR",
       "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR",
-      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR"
-    ]
+      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR",
+      "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR",
+      "PLAYWRIGHT_BROWSERS_PATH"
+    ],
+    "fs": {
+      "read": [
+        "${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR}",
+        "/sys/devices",
+        "/sys/bus"
+      ],
+      "write": [
+        "${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR}",
+        "${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR}",
+        "${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR}"
+      ]
+    },
+    "exec": [
+      "${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR}/chromium*-*"
+    ],
+    "display": true
   },
   "limits": {
     "timeout_ms": 100000,

@@ -2,14 +2,19 @@
  * browser-automation under graphrt's plugin sandbox (`--plugin-sandbox enforce`), with a REAL graphrt, a REAL Chromium
  * and the local fixture site. Skipped unless both are given:
  *   BROWSER_AUTOMATION_E2E=1 BROWSER_AUTOMATION_SANDBOX_GRAPHRT=/path/to/graphrt node --test test/sandbox.test.mjs
- * (graphrt 0.13 or newer, Linux; Chromium installed as `npx playwright install chromium` in this folder or the cache).
+ * (graphrt 0.18.0 or newer, Linux; Chromium installed as `npx playwright install chromium`). A kernel with Landlock older than 9
+ * cannot confine `permissions.display` exactly, so graphrt runs here with `--plugin-sandbox-level guard`, as its error says.
  *
- * What it proves:
- *  - the manifest as shipped declares no sandbox, so `enforce` refuses the plugin with a message that says what is missing;
- *  - with the declarations of sandbox-profile.json added to a COPY of the manifest, a real workflow (open, wait, click,
- *    type, screenshot, close) runs confined, and the screenshot lands in the one folder that was granted;
+ * What it proves, with the manifest AS SHIPPED (only the entry file of a COPY differs, to allow 127.0.0.1 as a "public" host):
+ *  - a real workflow (open, wait, click, type, screenshot, close) runs confined, and the screenshot lands in the one folder that was granted;
+ *  - without the grant of the browsers folder the plugin cannot start Chromium (nothing but the granted folder may start programs);
  *  - a folder that was not granted cannot be written (the sandbox, not the plugin, says no);
- *  - the plugin never sees what it was not given: a variable that is not in its `env` list never reaches it.
+ *  - the plugin never sees what it was not given: a variable that is not in its `env` list never reaches it;
+ *  - a visible window (`headed`) opens under the sandbox, on a fresh home folder (needs DISPLAY: `xvfb-run -a ...`);
+ *  - headless sessions never connect to the screen (they run with a DISPLAY that leads nowhere);
+ *  - the deny paths, from inside the confined process (a probe entry file): another process's /proc/<pid>/environ, /sys outside
+ *    /sys/devices and /sys/bus, a program outside the Chromium folders, and a program the plugin itself wrote into a folder it may write;
+ *  - a browsers folder that is the home folder or overlaps a folder the plugin writes is refused before anything starts.
  *
  * The copy runs the plugin's own code through a two-line entry file that allows 127.0.0.1 as a "public" host (the real
  * entry cannot: that switch exists only in tests). Nothing leaves the machine and no model is called.
@@ -25,7 +30,7 @@ import { fileURLToPath } from "node:url";
 import { startFixtureSite } from "./fixtures/site.mjs";
 
 const graphrt = process.env.BROWSER_AUTOMATION_SANDBOX_GRAPHRT;
-const skip = process.env.BROWSER_AUTOMATION_E2E !== "1" ? "set BROWSER_AUTOMATION_E2E=1 to run" : !graphrt ? "set BROWSER_AUTOMATION_SANDBOX_GRAPHRT to a graphrt 0.13 or newer" : process.platform !== "linux" ? "the sandbox exists on Linux only" : !hasLandlock() ? "this kernel has no Landlock, so graphrt cannot confine a plugin here" : false;
+const skip = process.env.BROWSER_AUTOMATION_E2E !== "1" ? "set BROWSER_AUTOMATION_E2E=1 to run" : !graphrt ? "set BROWSER_AUTOMATION_SANDBOX_GRAPHRT to a graphrt 0.18.0 or newer" : process.platform !== "linux" ? "the sandbox exists on Linux only" : !hasLandlock() ? "this kernel has no Landlock, so graphrt cannot confine a plugin here" : false;
 function hasLandlock() {
   try {
     return readFileSync("/sys/kernel/security/lsm", "utf8").split(",").includes("landlock");
@@ -34,6 +39,35 @@ function hasLandlock() {
   }
 }
 const pluginDirectory = fileURLToPath(new URL("..", import.meta.url));
+const PROBE_ENTRY = `import { startPlugin } from "./lib/shared/operations.mjs";
+import { execFile } from "node:child_process";
+import { chmod, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+const run = (program) => new Promise((resolve) => execFile(program, ["--version"], (error) => resolve(error ? { ok: false, code: error.code ?? String(error.message).slice(0, 80) } : { ok: true })));
+const probe = {
+  name: "probe",
+  title: "Probe",
+  description: "Tries one thing the sandbox must refuse or allow, and says what happened",
+  parameters: { type: "object", properties: { action: { type: "string", description: "What to try" }, path: { type: "string", description: "Where" } }, required: ["action", "path"] },
+  run: async ({ args }) => {
+    try {
+      if (args.action === "read") return { data: { ok: true, bytes: (await readFile(args.path)).length } };
+      if (args.action === "exec") return { data: await run(args.path) };
+      if (args.action === "write-and-exec") {
+        const file = join(args.path, "own-program.sh");
+        await writeFile(file, "#!/bin/sh\\nexit 0\\n");
+        await chmod(file, 0o755);
+        return { data: await run(file) };
+      }
+      return { data: { ok: false, code: "unknown_action" } };
+    } catch (error) {
+      return { data: { ok: false, code: error.code ?? "error" } };
+    }
+  },
+};
+await startPlugin({ name: "browser-automation", version: "0.0.0", description: "probe", tokenEnv: "BROWSER_AUTOMATION_ALLOWED_DOMAINS", resolveAccessToken: () => "local", createClient: () => ({}), operations: [probe] });
+`;
+const headedSkip = process.env.DISPLAY ? false : "no display: run under xvfb-run -a";
 
 const ENTRY = `import { startPlugin } from "./lib/shared/operations.mjs";
 import { installShutdownHandlers } from "./lib/shutdown.mjs";
@@ -50,6 +84,8 @@ describe("browser-automation under the plugin sandbox (real graphrt, real Chromi
   let confined;
   let homeDirectory;
   let granted;
+  let browsersRoot;
+  let probe;
 
   before(async () => {
     site = await startFixtureSite({ host: "127.0.0.1" });
@@ -59,6 +95,9 @@ describe("browser-automation under the plugin sandbox (real graphrt, real Chromi
     await Promise.all([homeDirectory, ...Object.values(granted)].map((directory) => mkdir(directory, { recursive: true })));
     confined = join(scratch, "confined");
     await prepareConfinedCopy(confined);
+    probe = join(scratch, "probe");
+    await prepareProbeCopy(probe);
+    browsersRoot = await browsersFolder();
   });
   after(async () => {
     await site?.close();
@@ -69,11 +108,15 @@ describe("browser-automation under the plugin sandbox (real graphrt, real Chromi
   async function runGraphrt(directory, workflow, extraEnvironment = {}) {
     const file = join(scratch, `workflow-${Math.random().toString(16).slice(2)}.yaml`);
     await writeFile(file, workflow);
-    const child = spawn(graphrt, ["run", file, "--plugins", directory, "--no-default-plugins", "--plugin-sandbox", "enforce", "--timeout-ms", "90000"], {
+    const child = spawn(graphrt, ["run", file, "--plugins", directory, "--no-default-plugins", "--plugin-sandbox", "enforce", "--plugin-sandbox-level", "guard", "--timeout-ms", "90000"], {
       cwd: scratch,
       env: {
         PATH: process.env.PATH,
         HOME: homeDirectory,
+        // graphrt passes these on to the plugin only when it has a display (the headed test); the others never matter to it.
+        ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}),
+        ...(process.env.XAUTHORITY ? { XAUTHORITY: process.env.XAUTHORITY } : {}),
+        GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR: browsersRoot,
         BROWSER_AUTOMATION_ALLOWED_DOMAINS: "127.0.0.1",
         BROWSER_AUTOMATION_RESPECT_ROBOTS: "0",
         BROWSER_AUTOMATION_MIN_ACTION_INTERVAL_MS: "100",
@@ -105,11 +148,22 @@ ${steps}
     - { source: start, target: open }
 `;
 
-  test("the manifest as shipped declares nothing, so `enforce` refuses it and says so", async () => {
-    const result = await runGraphrt(pluginDirectory, workflowFor(`    - { id: open, type: browser-automation.open, url: "${site.origin}/board" }`));
+  test("the shipped manifest declares what the plugin needs, so `enforce` accepts it", async () => {
+    const manifest = JSON.parse(await readFile(join(pluginDirectory, "graphrt-plugin.json"), "utf8"));
+    assert.equal(manifest.permissions.display, true);
+    assert.deepEqual(manifest.permissions.exec, ["${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR}/chromium*-*"]);
+    assert.ok(manifest.permissions.env.includes("GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR"));
+    assert.ok(manifest.min_graphrt_version.split(".").map(Number)[1] >= 18, "display and exec patterns need graphrt 0.18.0");
+  });
+
+  test("without the grant of the browsers folder Chromium cannot start", async () => {
+    // The variable is set to a folder with no browser in it: nothing may be started from anywhere else.
+    const empty = join(scratch, "no-browsers");
+    await mkdir(empty);
+    const result = await runGraphrt(confined, workflowFor(`    - { id: open, type: browser-automation.open, url: "${site.origin}/board" }`), { GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR: empty });
     assert.notEqual(result.status, 0);
-    assert.match(`${result.stdout}${result.stderr}`, /sandbox|declare|permissions/i, "the refusal talks about the sandbox declarations");
-    assert.equal(site.state.hits.length, 0, "the plugin never started, so the site was not asked");
+    assert.match(`${result.stdout}${result.stderr}`, /chromium|browser/i);
+    assert.equal(site.state.hits.length, 0, "no browser started, so the site was not asked");
   });
 
   test("a workflow runs confined: open, wait, type, click, screenshot and close, with the screenshot in the granted folder", async () => {
@@ -130,6 +184,23 @@ ${steps}
     assert.equal(output.includes("SECRET-SENTINEL-6021"), false);
   });
 
+  test("goto, scroll and drag run confined: another page, an element into view, the page by direction, a drag by an offset", async () => {
+    const session = "{{#open.data.session#}}";
+    const steps = `    - { id: open, type: browser-automation.open, url: "${site.origin}/lab" }
+    - { id: first, type: browser-automation.wait_for, session: "${session}", text: "Lab", timeout_seconds: 10 }
+    - { id: next, type: browser-automation.goto, session: "${session}", url: "${site.origin}/lab/dua" }
+    - { id: back, type: browser-automation.goto, session: "${session}", url: "${site.origin}/lab" }
+    - { id: into, type: browser-automation.scroll, session: "${session}", target: { label: "Banner carousel" } }
+    - { id: down, type: browser-automation.scroll, session: "${session}", direction: bottom }
+    - { id: top, type: browser-automation.scroll, session: "${session}", direction: top }
+    - { id: swipe, type: browser-automation.drag, session: "${session}", target: { label: "Banner carousel" }, offset: { x: -200, y: 0 } }
+    - { id: close, type: browser-automation.close, session: "${session}" }`;
+    const edges = ["open>first", "first>next", "next>back", "back>into", "into>down", "down>top", "top>swipe", "swipe>close"].map((edge) => `    - { source: ${edge.split(">")[0]}, target: ${edge.split(">")[1]} }`).join("\n");
+    const result = await runGraphrt(confined, `${workflowFor(steps)}${edges}\n`);
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+    assert.ok(site.state.hits.some((hit) => String(hit.url ?? hit).includes("/lab/dua")), "goto reached the second page");
+  });
+
   test("a folder that was not granted cannot be written: the sandbox says no, and nothing is written there", async () => {
     const elsewhere = join(scratch, "not-granted");
     await mkdir(elsewhere);
@@ -144,34 +215,111 @@ ${steps}
     assert.match(`${result.stdout}${result.stderr}`, /Could not save a screenshot in .*permission denied.*GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR/s, "the error says what to grant");
     assert.deepEqual(await readdir(elsewhere), [], "nothing was written outside the grant");
   });
+
+  test("headless sessions never connect to the screen: they run with a DISPLAY that leads nowhere", async () => {
+    const steps = `    - { id: open, type: browser-automation.open, url: "${site.origin}/board" }
+    - { id: wait, type: browser-automation.wait_for, session: "{{#open.data.session#}}", text: "Review kontrak", timeout_seconds: 10 }
+    - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}" }`;
+    const edges = ["open>wait", "wait>close"].map((edge) => `    - { source: ${edge.split(">")[0]}, target: ${edge.split(">")[1]} }`).join("\n");
+    const result = await runGraphrt(confined, `${workflowFor(steps)}${edges}\n`, { DISPLAY: ":987", XAUTHORITY: join(scratch, "no-such-authority") });
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  });
+
+  describe("what the confined process cannot do (a probe with the shipped permissions)", () => {
+    async function tryIt(action, path) {
+      const steps = `    - { id: probe, type: browser-automation.probe, action: ${JSON.stringify(action)}, path: ${JSON.stringify(path)} }
+    - { id: answer, type: answer, answer: "PROBE {{#probe.data.ok#}} {{#probe.data.code#}}" }`;
+      const edges = `    - { source: probe, target: answer }\n`;
+      const result = await runGraphrt(probe, `${workflowFor(steps).replace("target: open", "target: probe")}${edges}`);
+      const output = `${result.stdout}${result.stderr}`;
+      const match = /PROBE (true|false) ?(\S*)/.exec(output);
+      assert.ok(match, `the probe did not answer: ${output.slice(-600)}`);
+      return { ok: match[1] === "true", code: match[2] };
+    }
+
+    test("it can read what it was given: the CPU topology under /sys/devices", async () => {
+      assert.equal((await tryIt("read", "/sys/devices/system/cpu/possible")).ok, true);
+    });
+    test("it cannot read the environment of another process (this test's own /proc/<pid>/environ)", async () => {
+      const outcome = await tryIt("read", `/proc/${process.pid}/environ`);
+      assert.equal(outcome.ok, false);
+      assert.match(outcome.code, /EACCES|ENOENT|EPERM/);
+    });
+    test("it cannot read /sys outside /sys/devices and /sys/bus", async () => {
+      for (const path of ["/sys/kernel/security/lsm", "/sys/kernel/mm/transparent_hugepage/enabled", "/sys/fs/cgroup/cgroup.controllers"]) {
+        const outcome = await tryIt("read", path);
+        assert.equal(outcome.ok, false, path);
+        assert.match(outcome.code, /EACCES|ENOENT|EPERM/, path);
+      }
+    });
+    test("it cannot start a program outside the Chromium folders", async () => {
+      const outcome = await tryIt("exec", "/bin/true");
+      assert.equal(outcome.ok, false);
+      assert.match(outcome.code, /EACCES|EPERM/);
+    });
+    test("it cannot start a program it wrote into a folder it may write", async () => {
+      const outcome = await tryIt("write-and-exec", granted.profiles);
+      assert.equal(outcome.ok, false);
+      assert.match(outcome.code, /EACCES|EPERM/);
+    });
+  });
+
+  describe("a browsers folder the plugin could also write is refused before anything starts", () => {
+    const open = (site) => `    - { id: open, type: browser-automation.open, url: "${site.origin}/board" }`;
+    test("the home folder", async () => {
+      const before = site.state.hits.length;
+      const result = await runGraphrt(confined, workflowFor(open(site)), { GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR: homeDirectory });
+      assert.notEqual(result.status, 0);
+      assert.match(`${result.stdout}${result.stderr}`, /home|refus|grant|BROWSERS_DIR/i);
+      assert.equal(site.state.hits.length, before);
+    });
+    test("the state folder, a folder inside it, and a folder above all the writable ones", async () => {
+      for (const folder of [granted.profiles, join(granted.profiles, "chromium-1"), scratch]) {
+        const before = site.state.hits.length;
+        const result = await runGraphrt(confined, workflowFor(open(site)), { GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR: folder });
+        assert.notEqual(result.status, 0, folder);
+        assert.match(`${result.stdout}${result.stderr}`, /overlaps|BROWSERS_DIR/, folder);
+        assert.equal(site.state.hits.length, before, folder);
+      }
+    });
+  });
+
+  test("a visible window opens under the sandbox on a fresh home folder, and its files stay in the granted state folder", { skip: headedSkip }, async () => {
+    const fresh = await mkdtemp(join(scratch, "fresh-home-"));
+    const steps = `    - { id: open, type: browser-automation.open, url: "${site.origin}/board", headed: true }
+    - { id: wait, type: browser-automation.wait_for, session: "{{#open.data.session#}}", text: "Review kontrak", timeout_seconds: 10 }
+    - { id: close, type: browser-automation.close, session: "{{#open.data.session#}}" }`;
+    const edges = ["open>wait", "wait>close"].map((edge) => `    - { source: ${edge.split(">")[0]}, target: ${edge.split(">")[1]} }`).join("\n");
+    const result = await runGraphrt(confined, `${workflowFor(steps)}${edges}\n`, { HOME: fresh });
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+    assert.deepEqual(await readdir(fresh), [], "the window wrote nothing under the user's home");
+    assert.ok((await readdir(granted.profiles)).includes("chromium-home"), "its own home is inside the granted state folder");
+  });
 });
 
-// The plugin folder without tests, the sandbox declarations of sandbox-profile.json added to the manifest, the test
-// entry file, and a headless Chromium inside the folder (the one place the profile lets the plugin start programs from).
-async function prepareConfinedCopy(destination) {
-  await cp(pluginDirectory, destination, { recursive: true, filter: (source) => !/[\\/]test([\\/]|$)/.test(source.slice(pluginDirectory.length)) && !/[\\/]\.local-browsers([\\/]|$)/.test(source) });
-  const profile = JSON.parse(await readFile(join(pluginDirectory, "sandbox-profile.json"), "utf8"));
+// The confined copy with a probe in place of the plugin's code: same manifest permissions, one node that tries one thing.
+async function prepareProbeCopy(destination) {
+  await prepareConfinedCopy(destination);
   const manifestPath = join(destination, "graphrt-plugin.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  const confinedManifest = { ...manifest, min_graphrt_version: profile.min_graphrt_version, args: ["plugin-test-entry.mjs"], permissions: { ...manifest.permissions, ...profile.permissions, exec: profile.permissions.exec.map((entry) => entry.replace("<plugin folder>", destination)) } };
-  await writeFile(manifestPath, JSON.stringify(confinedManifest, null, 2));
-  await writeFile(join(destination, "plugin-test-entry.mjs"), ENTRY);
-  const target = join(destination, "node_modules", "playwright-core", ".local-browsers");
-  await mkdir(target, { recursive: true });
-  const source = await headlessShellFolder();
-  await cp(source, join(target, source.split("/").at(-1)), { recursive: true });
+  const node = { kind: "browser-automation.probe", title: "Probe", description: "Tries one thing the sandbox must refuse", category: "integration", config_schema: { type: "object", properties: { action: { type: "string" }, path: { type: "string" } }, required: ["action", "path"] }, outputs: [{ name: "data", type: "any", description: "What happened" }, { name: "next_cursor", type: "string", description: "none" }] };
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, args: ["probe-entry.mjs"], nodes: [node], tools: [] }, null, 2));
+  await writeFile(join(destination, "probe-entry.mjs"), PROBE_ENTRY);
 }
 
-// Where the installed headless Chromium lives: the plugin folder's own install, or the Playwright cache.
-async function headlessShellFolder() {
-  const local = join(pluginDirectory, "node_modules", "playwright-core", ".local-browsers");
+// The plugin folder without tests and the test entry file. The manifest stays exactly as shipped, with its permissions.
+async function prepareConfinedCopy(destination) {
+  await cp(pluginDirectory, destination, { recursive: true, filter: (source) => !/[\\/]test([\\/]|$)/.test(source.slice(pluginDirectory.length)) && !/[\\/]\.local-browsers([\\/]|$)/.test(source) });
+  const manifestPath = join(destination, "graphrt-plugin.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, args: ["plugin-test-entry.mjs"] }, null, 2));
+  await writeFile(join(destination, "plugin-test-entry.mjs"), ENTRY);
+}
+
+// The folder the Playwright install keeps its browsers in: what a person grants as GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR.
+async function browsersFolder() {
   const { chromium } = await import("playwright");
-  const revision = /chromium-(\d+)/.exec(chromium.executablePath())?.[1];
-  const roots = [local, dirname(dirname(dirname(chromium.executablePath())))];
-  for (const root of roots) {
-    if (!existsSync(root)) continue;
-    const found = (await readdir(root)).find((name) => name === `chromium_headless_shell-${revision}`);
-    if (found) return join(root, found);
-  }
-  throw new Error(`no chromium_headless_shell-${revision} found: run \`npx playwright install chromium\``);
+  const root = dirname(dirname(dirname(chromium.executablePath())));
+  if (!existsSync(root) || !(await readdir(root)).some((name) => name.startsWith("chromium"))) throw new Error(`no Chromium in ${root}: run \`npx playwright install chromium\``);
+  return root;
 }

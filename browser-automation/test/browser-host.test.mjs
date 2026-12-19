@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createBrowserHost } from "../lib/browser-host.mjs";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { browserEnvironment, createBrowserHost, headedBrowserEnvironment, preferBrowsersInsidePlugin } from "../lib/browser-host.mjs";
+import { BROWSERS_DIR_GRANT } from "../lib/settings.mjs";
 
 function createFakeTimers() {
   const pending = [];
@@ -59,5 +63,43 @@ describe("createBrowserHost", () => {
     await assert.rejects(host.newContext({}), (error) => error.kind === "setup_required" && /npx playwright install chromium/.test(error.message));
     const other = createBrowserHost({ launchBrowser: async () => { throw new Error("boom\nsecond line"); }, timers: createFakeTimers() });
     await assert.rejects(other.newContext({}), (error) => error.kind === "browser_error" && error.message === "Failed to start the browser: boom");
+  });
+});
+
+describe("Chromium under graphrt's plugin sandbox", () => {
+  test("the folder granted for the browsers is where Playwright looks, unless the person chose another", () => {
+    const granted = { [BROWSERS_DIR_GRANT]: "/srv/browsers" };
+    assert.equal(preferBrowsersInsidePlugin(granted), true);
+    assert.equal(granted.PLAYWRIGHT_BROWSERS_PATH, "/srv/browsers");
+    const chosen = { [BROWSERS_DIR_GRANT]: "/srv/browsers", PLAYWRIGHT_BROWSERS_PATH: "/own" };
+    assert.equal(preferBrowsersInsidePlugin(chosen), false);
+    assert.equal(chosen.PLAYWRIGHT_BROWSERS_PATH, "/own");
+    const relative = { [BROWSERS_DIR_GRANT]: "relative/dir" };
+    preferBrowsersInsidePlugin(relative);
+    assert.notEqual(relative.PLAYWRIGHT_BROWSERS_PATH, "relative/dir", "a relative grant is never used");
+  });
+
+  test("Chromium never inherits the key of the saved logins, headless or visible", () => {
+    const environment = { PATH: "/bin", BROWSER_AUTOMATION_SESSION_KEY: "SECRET-KEY-SENTINEL", DISPLAY: ":99" };
+    assert.deepEqual(browserEnvironment(environment), { PATH: "/bin", DISPLAY: ":99" });
+    assert.equal("BROWSER_AUTOMATION_SESSION_KEY" in browserEnvironment(environment), false);
+    assert.equal("BROWSER_AUTOMATION_SESSION_KEY" in environment, true, "the plugin's own environment is not changed");
+  });
+
+  test("a visible window gets its own home inside the granted folder, and headless gets nothing", async () => {
+    const scratch = await mkdtemp(join(tmpdir(), "ba-home-"));
+    try {
+      const home = join(scratch, "state", "chromium-home");
+      const environment = headedBrowserEnvironment(home, { PATH: "/bin", HOME: "/home/someone" });
+      assert.equal(environment.HOME, home);
+      assert.equal(environment.XDG_CONFIG_HOME, join(home, ".config"));
+      assert.equal(environment.XDG_CACHE_HOME, join(home, ".cache"));
+      assert.equal(environment.XDG_DATA_HOME, join(home, ".local", "share"));
+      assert.equal(environment.PATH, "/bin", "the rest of the environment is kept");
+      assert.equal(((await stat(home)).mode & 0o777), 0o700);
+      assert.equal(headedBrowserEnvironment(null, { HOME: "/home/someone" }), null);
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
+    }
   });
 });

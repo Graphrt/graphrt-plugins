@@ -11,7 +11,7 @@
 import { withToolEffects } from "./lib/shared/operations.mjs";
 import { createClientFactory } from "./lib/client.mjs";
 import { createOperationTracker } from "./lib/operation-tracker.mjs";
-import { ENV, FOLDER_GRANTS } from "./lib/settings.mjs";
+import { BROWSERS_DIR_GRANT, ENV, FOLDER_GRANTS } from "./lib/settings.mjs";
 import { interactOperations } from "./operations/interact.mjs";
 import { networkOperations } from "./operations/network.mjs";
 import { profileOperations } from "./operations/profile.mjs";
@@ -19,7 +19,7 @@ import { readingOperations } from "./operations/reading.mjs";
 import { recordOperations } from "./operations/record.mjs";
 import { sessionOperations } from "./operations/session.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.11";
+export const PLUGIN_VERSION = "0.1.0-experimental.12";
 const INPUT_OPERATION_NAMES = new Set(["click", "type", "press", "select", "drag"]);
 
 // Every tool is classified. A click, a typed value or a key press can submit a form, send a message or delete data
@@ -59,7 +59,21 @@ export function createPluginDefinition(dependencies = {}) {
       "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
       // The folder grants of graphrt's plugin sandbox: a person who sets one has also said where the folder is.
       ...Object.values(FOLDER_GRANTS),
+      // Where Chromium is installed: the sandbox grant (read and start programs from it) and the variable Playwright reads.
+      BROWSERS_DIR_GRANT, "PLAYWRIGHT_BROWSERS_PATH",
     ],
+    // graphrt's plugin sandbox (`--plugin-sandbox enforce`, Linux, graphrt 0.18.0 or newer). Every path is a folder the person who
+    // runs graphrt chose by setting the variable; one that is not set grants nothing. `display` is for login, the recorder and
+    // `headed` sessions (a window on the screen graphrt runs in); `exec` is the Chromium folders of a Playwright install.
+    sandbox: {
+      display: true,
+      exec: [`\${${BROWSERS_DIR_GRANT}}/chromium*-*`],
+      fs: {
+        // The browsers, and the two parts of /sys Chromium's GPU process cannot start without (measured; /proc is graphrt's own, narrowed one).
+        read: [`\${${BROWSERS_DIR_GRANT}}`, "/sys/devices", "/sys/bus"],
+        write: Object.values(FOLDER_GRANTS).map((grant) => `\${${grant}}`),
+      },
+    },
     // timeout_seconds (max 60) + 25 s for browser start and reading stays under the 90 s tool deadline.
     limits: { timeout_ms: 100000, max_concurrency: 4 },
     resolveAccessToken: () => "local",

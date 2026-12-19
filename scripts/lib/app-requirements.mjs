@@ -125,6 +125,17 @@ export const MANIFEST_FEATURES = Object.freeze([
     permissionKeys: ["domains", "fs", "exec", "secret_names"],
     uses: (manifest) => ["domains", "fs", "exec", "secret_names"].some((key) => Object.hasOwn(manifest.permissions ?? {}, key)),
   },
+  {
+    // `permissions.display` (graphrt 0.18.0): a sandboxed plugin may open a window. It is read by the graphrt that has the
+    // plugin sandbox, so no Desktop before the one that enables `sandbox` knows it; no Desktop release bundles graphrt 0.18.0
+    // yet (0.4.10 is the latest). 0.5.0 is provisional, like the floor of `plugin-sandbox`: the Desktop pull request that
+    // updates graphrt to 0.18.0 must set the real number here.
+    id: "plugin-display",
+    minAppVersion: "0.5.0",
+    reason: "lets a sandboxed plugin open a window on the screen (manifest `permissions.display`)",
+    permissionKeys: ["display"],
+    uses: (manifest) => Object.hasOwn(manifest.permissions ?? {}, "display"),
+  },
 ]);
 
 /**
