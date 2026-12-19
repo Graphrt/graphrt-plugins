@@ -95,6 +95,8 @@ export function colorTable(rows, rule, cellText, keep) {
   for (const entries of groups.values()) {
     const values = entries.map((entry) => entry.value);
     const scale = { colors: rule.colors, min: rule.min ?? Math.min(...values), mid: rule.mid, max: rule.max ?? Math.max(...values) };
+    // One number, or all the same: nothing to compare, so the cells keep the template's fill (as in a hand-made heat map).
+    if (scale.max <= scale.min) continue;
     for (const { cell, value } of entries) {
       if (keep.has(cell)) continue;
       setCellFill(cell, scaleColor(value, scale));
