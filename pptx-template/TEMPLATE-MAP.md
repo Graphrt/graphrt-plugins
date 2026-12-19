@@ -156,8 +156,9 @@ tables:
 | `skip_rows` | Row labels (the text in `label_column`, any case) neither coloured nor counted, such as a total row |
 
 The number of a cell is read from its text: `$1,844`, `14.20%`, `-7x`, `Rp1,000`. A cell without a number (`-`,
-`n/a`, `INPUT MANUAL`, a header such as `Q1`) and a merged-over cell are not coloured. When all the numbers are the
-same, two colours give the blend halfway and three the middle colour. A cell whose value gave its own `fill`
+`n/a`, `INPUT MANUAL`, a header such as `Q1`) and a merged-over cell are not coloured. When all the numbers of a
+column (of the rule with `per: table`) are the same, or there is only one, its cells are not coloured: they keep
+the template's fill. A cell whose value gave its own `fill`
 keeps it (its number still counts). A colour sets the cell's solid fill and replaces the template's fill of that
 cell; the text keeps its colour. When the table is not on the slide, `table_missing` is flagged once.
 `read` skips `colors`.

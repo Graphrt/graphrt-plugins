@@ -55,6 +55,14 @@ test("by default the first row (the header) is not coloured, even when it holds 
   assert.deepEqual(cellFills(result.bytes), [[null, null, null], [null, "FFFFFF", "000000"], [null, "000000", "FFFFFF"]]);
 });
 
+test("a column whose numbers are all the same, or only one, is not coloured; the other columns are", () => {
+  const rows = [["Segment", "Buyers", "Rate", "Sales"], ["A", "5", "2.00%", "100"], ["B", "5", "4.00%", "n/a"]];
+  const result = fill(buildDeck([[table(3, rows)]]), map([{ find: { contains: "Segment" }, colors: [{ columns: "2-4", scale: ["#FFFFFF", "#63BE7B"] }] }]), {});
+  assert.deepEqual(cellFills(result.bytes), [[null, null, null, null], [null, null, WHITE, null], [null, null, GREEN, null]]);
+  assert.doesNotMatch(slideXml(result.bytes), /B1DFBD/);
+  assert.deepEqual(result.flags, []);
+});
+
 test("skip_rows leaves a total row out of the scale, and per: table shares one scale over the columns", () => {
   const rows = [["Segment", "Jan", "Feb"], ["All", "1,000", "2,000"], ["A", "10", "20"], ["B", "30", "40"]];
   const result = fill(buildDeck([[table(3, rows)]]), map([{ find: { contains: "Segment" }, colors: [{ columns: "2-3", skip_rows: ["all"], per: "table", scale: ["#FFFFFF", "#000000"] }] }]), {});

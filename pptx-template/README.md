@@ -86,7 +86,7 @@ slides:
 ```
 
 Each column is its own scale by default (`per: table` shares one over all the columns of the rule), from its
-lowest to its highest number, or between fixed `min` and `max` (numbers as the cells show them: `14.2` for
+lowest to its highest number (a column whose numbers are all the same is not coloured), or between fixed `min` and `max` (numbers as the cells show them: `14.2` for
 `14.20%`). The number is read from the cell's text (`$1,844`, `14.20%`, `7x`); a cell without one (`-`, `n/a`)
 is not coloured. A cell the data gave a fill keeps it. The first row (the header) is left out unless
 `first_row: 1`. Full keys: [TEMPLATE-MAP.md](TEMPLATE-MAP.md#cell-colours-colors).
@@ -226,7 +226,13 @@ back as flags.
 All notable changes to this plugin. Versions match the `pptx-template-v<version>` tags and GitHub Releases, and
 dates are the release dates (UTC).
 
-### [1.1.0] - Unreleased
+### [1.1.1] - Unreleased
+
+#### Fixed
+- A colour scale over a column whose numbers are all the same (or a single number) no longer colours its cells
+  with the halfway blend or the middle colour: they keep the template's fill, as in a hand-made heat map.
+
+### [1.1.0] - 2026-12-18
 
 The first stable 1.x release: everything since 0.4.0 (the 1.0.0-beta.1 audit fixes, folder grants as graphrt
 variables, the 1.0.0-beta.2 `report_unchanged` fix and the cell colours of 1.1.0-beta.1 below) on the stable
