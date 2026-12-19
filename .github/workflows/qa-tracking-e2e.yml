@@ -1,0 +1,67 @@
+# The end-to-end test of qa-tracking/ga4-web.yaml: a REAL graphrt and a REAL Chromium against a pretend Notion, Slack, model, shop and
+# GA4 endpoint that all run inside the job. No Notion, Google Analytics, Slack or model account is touched and no secret is used.
+#
+# It is NOT part of `ci-ok` (a browser and a downloaded binary are slower and flakier than the unit tests, which `npm test` in ci.yml
+# already runs for the same files). It runs on pull requests that touch the workflow or a plugin it uses, every Monday, and by hand.
+name: qa-tracking e2e
+
+on:
+  pull_request:
+    paths:
+      - "qa-tracking/**"
+      - "browser-automation/**"
+      - "notion-api/**"
+      - "slack/**"
+      - "state-store/**"
+      - ".github/workflows/qa-tracking-e2e.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The graphrt release the test runs with: an official release asset, verified against this sha256 before it is unpacked.
+  # To move to a newer release, take the sha256 of graphrt-x86_64-unknown-linux-musl.tar.gz from that release's SHA256SUMS.
+  GRAPHRT_VERSION: "0.18.0"
+  GRAPHRT_SHA256: "c8cbc071648524242815d01049d2a5880623867d348950a990d0d27f00014771"
+
+jobs:
+  e2e:
+    name: ga4-web end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install graphrt (checked against its sha256)
+        run: |
+          set -euo pipefail
+          asset=graphrt-x86_64-unknown-linux-musl.tar.gz
+          mkdir -p "$RUNNER_TEMP/graphrt"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/graphrt/$asset" "https://github.com/Graphrt/graphrt/releases/download/v${GRAPHRT_VERSION}/${asset}"
+          echo "${GRAPHRT_SHA256}  $RUNNER_TEMP/graphrt/$asset" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/graphrt/$asset" -C "$RUNNER_TEMP/graphrt"
+          echo "QA_TRACKING_GRAPHRT=$RUNNER_TEMP/graphrt/graphrt-x86_64-unknown-linux-musl/graphrt" >> "$GITHUB_ENV"
+
+      - name: Install Chromium for browser-automation
+        working-directory: browser-automation
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        env:
+          BROWSER_AUTOMATION_E2E: "1"
+        run: |
+          "$QA_TRACKING_GRAPHRT" --version
+          node --test --test-reporter=spec qa-tracking/test/e2e.test.mjs
