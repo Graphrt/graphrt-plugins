@@ -1,6 +1,6 @@
 {
   "name": "stable-audio",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Stability AI Stable Audio: music and sound effects from text, audio-to-audio and inpainting saved as audio files, plus credit balance",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -548,7 +548,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "audio_to_audio",
@@ -617,7 +620,10 @@
           "prompt",
           "audio"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "inpaint_audio",
@@ -677,7 +683,10 @@
           "prompt",
           "audio"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "text_to_audio_v3",
@@ -731,7 +740,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_audio_result",
@@ -747,7 +759,10 @@
         "required": [
           "generation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_balance",
@@ -756,7 +771,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_account",
@@ -765,7 +783,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -800,7 +821,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

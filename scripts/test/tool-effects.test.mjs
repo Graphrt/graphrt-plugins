@@ -66,3 +66,13 @@ test("a tool named like a change declares write, send or pay, not only read", ()
   const tiktok = { name: "tiktok-ads", operations: [{ name: "create_lead_download_task", effects: ["read"] }] };
   assert.deepEqual(findToolEffectProblems(tiktok), []);
 });
+
+test("a tool that asks a model for an answer may be named create_ and declare only read", () => {
+  for (const name of ["create_chat_completion", "create_embeddings", "create_moderation", "create_speech", "create_transcription", "create_response", "create_fim_completion", "create_prediction"]) {
+    assert.deepEqual(findToolEffectProblems({ name: "openai", operations: [{ name, effects: ["read"] }] }), [], name);
+  }
+  // A batch job or an upload still changes what the service keeps.
+  for (const name of ["create_batch", "create_batch_job", "create_chat_completion_job"]) {
+    assert.equal(findToolEffectProblems({ name: "openai", operations: [{ name, effects: ["read"] }] }).length, 1, name);
+  }
+});

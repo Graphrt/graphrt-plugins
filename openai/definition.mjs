@@ -11,6 +11,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardRemoteTools, REMOTE_TOOLS_ENV } from "./lib/remote-tools.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const GENERATION_TIMEOUT_MS = 280000;
 const BATCH_ENDPOINTS = ["/v1/responses", "/v1/chat/completions", "/v1/embeddings", "/v1/completions", "/v1/moderations"];
@@ -235,7 +236,7 @@ const cancelBatch = {
 
 const restDefinition = defineRestPlugin({
   name: "openai",
-  version: "1.0.0",
+  version: "1.1.0",
   description: "OpenAI API: Responses and chat completions (non-streaming), embeddings, moderation, models, files and batches",
   apiName: "OpenAI API",
   extraEnv: [REMOTE_TOOLS_ENV],
@@ -271,7 +272,15 @@ const restDefinition = defineRestPlugin({
   ],
 });
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...restDefinition,
   operations: restDefinition.operations.map((operation) => (operation.name === "create_response" ? guardRemoteTools(operation) : operation)),
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["create_response", "get_response", "create_chat_completion", "create_embeddings", "create_moderation", "list_models", "get_model", "list_files", "get_file", "download_file_content", "get_batch", "list_batches"],
+  write: ["upload_file", "create_batch", "api_request"],
+});

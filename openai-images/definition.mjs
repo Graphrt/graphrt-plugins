@@ -8,6 +8,7 @@
  * retired by OpenAI (use edit_image with a prompt instead), so it is not offered.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "OPENAI_IMAGES_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "OPENAI_IMAGES_UPLOAD_DIR";
@@ -103,9 +104,9 @@ const editImageFromReferences = {
   download: saveImages,
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "openai-images",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "OpenAI Images: generate and edit images with GPT Image and DALL·E models, saved to a local folder (paid)",
   apiName: "OpenAI API",
   baseUrl: "https://api.openai.com/v1",
@@ -127,4 +128,12 @@ export const pluginDefinition = defineRestPlugin({
   toolOutput: { maxChars: 20000 },
   apiRequest: { examplePath: "/models" },
   operations: [listModels, generateImage, editImage, editImageFromReferences],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_models", "generate_image", "edit_image", "edit_image_from_references"],
+  write: ["api_request"],
 });

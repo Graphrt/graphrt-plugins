@@ -10,6 +10,7 @@
  * cancels are node only.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const GENERATION_TIMEOUT_MS = 280000;
 const PAID_CHECK_HINT = "the call may have been billed; check usage in the Mistral console before retrying";
@@ -229,9 +230,9 @@ const cancelBatchJob = {
   params: jobIdParam,
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "mistral",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Mistral AI API: chat and FIM completions (non-streaming), embeddings, moderation, OCR, models, files and batch jobs",
   apiName: "Mistral AI API",
   baseUrl: "https://api.mistral.ai",
@@ -259,4 +260,12 @@ export const pluginDefinition = defineRestPlugin({
     listBatchJobs,
     cancelBatchJob,
   ],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["create_chat_completion", "create_fim_completion", "create_embeddings", "moderate_text", "moderate_chat", "ocr_document", "list_models", "get_model", "list_files", "get_file", "download_file_content", "get_batch_job", "list_batch_jobs"],
+  write: ["upload_file", "create_batch_job", "api_request"],
 });

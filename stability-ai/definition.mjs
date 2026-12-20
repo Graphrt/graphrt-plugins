@@ -9,6 +9,7 @@
  * credits (1 credit = $0.01; failed results are free).
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "STABILITY_AI_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "STABILITY_AI_UPLOAD_DIR";
@@ -258,9 +259,9 @@ const controlStyle = imageOperation({
   },
 });
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "stability-ai",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Stability AI Stable Image: generate (Ultra, Core, SD 3.5), upscale, edit and control images, saved to a local folder (paid in credits)",
   apiName: "Stability AI REST API",
   baseUrl: "https://api.stability.ai",
@@ -280,4 +281,12 @@ export const pluginDefinition = defineRestPlugin({
     erase, inpaint, outpaint, searchAndReplace, searchAndRecolor, removeBackground,
     controlSketch, controlStructure, controlStyle,
   ],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_account", "get_balance", "generate_ultra", "generate_core", "generate_sd3", "upscale_fast", "upscale_conservative", "upscale_creative", "get_result", "erase_object", "inpaint", "outpaint", "search_and_replace", "search_and_recolor", "remove_background", "control_sketch", "control_structure", "control_style"],
+  write: ["api_request"],
 });

@@ -10,6 +10,7 @@
  * `download_document` is "unsafe" too.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const PRO_URL = "https://api.deepl.com";
 const FREE_URL = "https://api-free.deepl.com";
@@ -153,9 +154,9 @@ const downloadDocument = {
   response: { binary: { envDir: "DEEPL_OUTPUT_DIR", maxBytes: 100 * 1024 * 1024 } },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "deepl",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "DeepL API: translate and rephrase text, translate documents, usage, languages and glossaries",
   apiName: "DeepL API",
   extraEnv: ["DEEPL_API_URL"],
@@ -167,4 +168,12 @@ export const pluginDefinition = defineRestPlugin({
   errors: { messagePath: ["message", "detail"], kindByStatus: { 403: "auth_error", 456: "permission_denied", 529: "rate_limited" } },
   apiRequest: { examplePath: "/v2/usage" },
   operations: [translateText, rephraseText, getUsage, listLanguages, listGlossaries, getGlossary, getGlossaryEntries, translateDocument, getDocumentStatus, downloadDocument],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["translate_text", "rephrase_text", "get_usage", "list_languages", "list_glossaries", "get_glossary", "get_glossary_entries", "get_document_status", "download_document"],
+  write: ["translate_document", "api_request"],
 });

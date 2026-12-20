@@ -9,6 +9,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { describeTimeBudgets } from "./lib/shared/rest-spec-helpers.mjs";
 import { parseHostList, withRestrictedDownloads } from "./lib/restricted-downloads.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // Video models often run 1–10 minutes, longer under load; outputs can be hundreds of MB.
 const HOST_TIMEOUT_MS = 900000;
@@ -177,7 +178,7 @@ const getAccount = {
 const operationSpecs = [runModel, runVersion, withWebhook(runModel), withWebhook(runVersion), getPrediction, cancelPrediction, listPredictions, getModel, listModelVersions, getCollection, searchModels, getAccount];
 const restDefinition = defineRestPlugin({
   name: "replicate-video",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Replicate predictions for video models (Veo, Kling, Hailuo, Wan, ...): run and wait with downloads, prediction status, model discovery",
   apiName: "Replicate HTTP API",
   baseUrl: "https://api.replicate.com/v1",
@@ -203,7 +204,15 @@ function restrictDownloads(operation) {
   return withRestrictedDownloads(operation, { saveTo, budgetMs: downloadBudgetMs, resolveAllowedHosts });
 }
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...restDefinition,
   operations: restDefinition.operations.map(restrictDownloads),
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["run_model", "run_version", "get_prediction", "list_predictions", "get_model", "list_model_versions", "get_collection", "search_models", "get_account"],
+  write: ["api_request"],
+});
