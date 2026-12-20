@@ -362,7 +362,7 @@ Pausing a paused recording, or resuming one that is not paused, changes nothing.
 
 ## Prerequisites
 - Node.js >= 20
-- graphrt 0.7.0 or newer (the manifest uses tool effects)
+- graphrt 0.18.0 or newer (the manifest declares the plugin sandbox, including `permissions.display`)
 - About 150 MB of disk for Chromium
 - For `login`, `record_start` and `open` with `headed`: a desktop session (a screen) on the machine the plugin runs on. On Linux
   graphrt gives a plugin process only the variables its manifest lists, so the manifest lists `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY`
@@ -375,7 +375,7 @@ offers it in the **beta channel** only, on purpose (`index.json` and a plain `gr
 ```bash
 graphrt plugin search --channel beta browser          # lists browser-automation (graphrt 0.16 or newer has --channel)
 graphrt plugin install browser-automation --channel beta --yes
-graphrt plugin install browser-automation@0.1.0-experimental.11 --yes   # an exact version also works on older graphrt, without --channel
+graphrt plugin install browser-automation@0.1.0-experimental.12 --yes   # an exact version also works on older graphrt, without --channel
 ```
 (`--yes` because an experimental plugin with a ToS risk is not installed without it; run it from a folder that has no `browser-automation`
 directory, or graphrt takes that directory as the source.) In Desktop, switch the beta channel on in the plugin page. The catalog entry says `needs_browser`,
@@ -508,14 +508,11 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
   so the user name there is recorded as an ordinary input (check `inputs` and use `sensitive_steps`, or log in with `login` first
   and start the recording from the page after it); there is no live "mark as sensitive" button (use `sensitive_steps` on
   `record_stop`); the graphrt Desktop screens for it (live step panel, review and edit) are not part of this plugin.
-- **No sandbox declaration in the manifest, on purpose.** graphrt's plugin sandbox blocks the connection to the screen, so a
-  manifest that declared one would stop `login`, the recorder and `headed` sessions from opening a window for everybody on Linux
-  (measured again with graphrt 0.16.0 under Xvfb: with the declaration of `sandbox-profile.json` the window fails with `browser_error`,
-  also when `/tmp` is added to the folders it may read and write; without a declaration the same workflow opens the window). The manifest
-  has no way to say "this operation needs the screen", so the gap is in graphrt's sandbox declaration, not here (a switch such as
-  `permissions.display`, or a profile per operation, would close it). Headless operations can be confined by an operator who wants that: see
-  [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox). `--plugin-sandbox enforce` refuses the plugin as shipped.
-- **Linux only for the sandbox**, and a graphrt process does not pass `DISPLAY` on to plugins (see Prerequisites).
+- **Needs graphrt 0.18.0.** The manifest declares what the plugin needs for graphrt's plugin sandbox, including `permissions.display` (a
+  window on the screen graphrt runs in) and a `exec` pattern for Chromium, which only graphrt 0.18.0 knows; an older graphrt refuses it.
+  On a kernel with Landlock older than 9, `--plugin-sandbox enforce` also needs `--plugin-sandbox-level guard` (graphrt says so). See
+  [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox).
+- **Linux only for the sandbox.** Under it the plugin gets `DISPLAY` only when graphrt itself runs with one (a session, or `xvfb-run`; see Prerequisites).
 - Dialogs (`alert`, `confirm`, `prompt`) are dismissed and `beforeunload` is accepted.
 - `extract` and `snapshot` read the main frame (`extract` can take `frame`); content of cross-origin iframes is not part
   of a snapshot.
@@ -524,35 +521,45 @@ HTTP error statuses (404, 500, …) are not errors by themselves: `open` returns
 - Experimental: only a local fixture site and a real Chromium were run. No live site has been tested.
 
 ## Running under graphrt's plugin sandbox
-graphrt 0.13 and newer can confine a process plugin (Landlock and seccomp, Linux): `--plugin-sandbox enforce` runs only plugins that
-declare what they use. **This plugin does not declare anything in the shipped manifest** (the headed mode is why: see Limitations), so `enforce` refuses it (and `warn`, the
-default, runs it with every access of your user, as before). The reason is measured, not assumed: with a declaration, a window
-cannot reach the X11 socket, so `login`, `record_*` and `headed` would break for everybody who just runs the plugin on Linux.
+graphrt 0.18.0 and newer confine a process plugin (Landlock and seccomp, Linux): `--plugin-sandbox enforce` runs only plugins that declare what they
+use, and this one does. The manifest declares, and nothing more:
+- `network`: open. A manifest can only name hosts it knows in advance (`domains`), and the allowlist is yours, set in an environment variable, so it cannot be declared. **This is a known gap**: the allowlist, the public-address rules and the egress proxy are checks inside the plugin process, they are not a kernel boundary. A Chromium renderer that was exploited by an allowlisted page could reach any host, including `127.0.0.1`, the local network and cloud metadata addresses. Run it on a machine or network where that is acceptable.
+- `display`: `true`, so login windows, recordings and `headed` sessions can open a window on the screen graphrt runs in. **A manifest cannot ask for it per operation**, so it is on for headless sessions as well; headless Chromium does not connect to the screen (the test runs headless sessions with a `DISPLAY` that leads nowhere), but the permission is there. X11 has no isolation between its clients: with the `DISPLAY` of your real desktop, a plugin that was taken over could read every window and send keys to them. **Run the sandboxed plugin on a dedicated screen** (`xvfb-run -a graphrt run ...`, or Xephyr), and on a machine without bubblewrap graphrt also leaves the abstract Unix sockets of the host (such as D-Bus) reachable while `display` and `network` are both on (`graphrt plugin list` says so);
+- `exec`: `${GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR}/chromium*-*`, the Chromium and headless-shell folders of a Playwright install, and no other program;
+- `fs.read`: the browsers folder, and `/sys/devices` and `/sys/bus` (Chromium's GPU process reads the hardware tree there and does not start without it; measured, `/sys/class`, `/sys/kernel` and `/sys/fs` are not needed). **Not `/proc`**: graphrt gives the plugin a `/proc` of its own (or only its own processes), and an explicit grant would undo that and expose the environment of every other process of your user;
+- `fs.write`: the three folders below.
 
-An operator who wants the **headless** operations (`open`, `snapshot`, `click`, `type`, `press`, `select`, `wait_for`, `extract`,
-`screenshot`, `close`, saved logins) confined can do it by hand. [`sandbox-profile.json`](sandbox-profile.json) is the declaration that was tested:
-1. Install Chromium **inside the plugin folder**: `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium`. The plugin uses
-   `node_modules/playwright-core/.local-browsers` when it exists (unless `PLAYWRIGHT_BROWSERS_PATH` is set). It has to be there because
-   `permissions.exec` names programs by path, and the one place that is the same on every machine is the plugin's own folder.
-2. Add the `permissions` of the profile to the plugin's `graphrt-plugin.json` (and `min_graphrt_version` 0.13.0), writing the **absolute
-   path** of the plugin folder where it says `<plugin folder>` (graphrt resolves a relative `exec` path against the folder it was started
-   in, not the plugin's).
-3. Name the three folders you allow it to write by setting `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR`, `..__SCREENSHOT_DIR` and
+To run it confined:
+1. Install Chromium the usual way (`npx playwright install chromium`) and grant its folder with
+   `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR` (on Linux Playwright keeps it in `~/.cache/ms-playwright`). The plugin points Playwright at it
+   (unless `PLAYWRIGHT_BROWSERS_PATH` is set). A plugin whose browsers folder is not granted cannot start Chromium.
+   **Keep that folder apart from every folder the plugin writes**: graphrt lets the plugin start whatever is in `chromium*-*` there, so a browsers
+   folder that is, holds or sits inside the state, screenshot or recordings folder would let it write a program and run it. The plugin refuses to
+   start (`invalid_input`) when they overlap, or when the folder is, or holds, your home folder.
+2. Name the three folders you allow it to write by setting `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR`, `..__SCREENSHOT_DIR` and
    `..__RECORDINGS_DIR` in graphrt's environment (the plugin reads them when its own `BROWSER_AUTOMATION_*_DIR` variable is not set;
    a folder you do not set cannot be written, and the error says which variable grants it).
-4. Run `graphrt run ... --plugin-sandbox enforce`.
+3. For a window (`headed`, `login`, `record_start`) start graphrt where it has a screen. Prefer a dedicated one (`xvfb-run -a graphrt run ...`) to your desktop session: see `display` above.
+   graphrt passes `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY` to the plugin; without one the window fails with `browser_error`.
+4. Run `graphrt run ... --plugin-sandbox enforce`. A kernel with Landlock older than 9 cannot say which Unix sockets a plugin with `display` may
+   use, so graphrt refuses `enforce` there unless you add `--plugin-sandbox-level guard` (check `cat /sys/kernel/security/lsm` and `graphrt plugin list`).
 
-What it allows: reading `/proc` and `/sys` (Chromium needs both), starting programs only from the plugin's `.local-browsers`, writing only the
-folders you granted. Network access stays open (`domains` cannot be declared: the allowlist is yours, not the manifest's), which is why the
-plugin's own egress proxy and allowlist remain the network boundary. `test/sandbox.test.mjs` runs a real workflow through a real graphrt with
-exactly this profile.
+Chromium itself runs with the plugin's environment minus `BROWSER_AUTOMATION_SESSION_KEY` (the key of the saved logins).
+
+A visible Chromium also writes settings and caches under its home folder, which the sandbox does not allow. The plugin therefore gives each window
+a home of its own, `chromium-home` inside the state folder (`HOME` and the `XDG_*` folders of that browser process only), so nothing is written to your real home and
+no folder beyond the three above is asked for. Headless sessions need none of it.
+
+`test/sandbox.test.mjs` runs real workflows through a real graphrt with exactly the shipped manifest, headless and (under `xvfb-run -a`) with a visible window.
+Measured with graphrt 0.18.0, Linux kernel with Landlock 6 (`--plugin-sandbox-level guard`), real Chromium, under Xvfb: `open`, `wait_for` with
+`request: {event_name: page_view}`, `network_log`, a click and a `screenshot` all ran confined, headless and headed.
 
 ## Development
 ```bash
 npm test                                            # unit tests and fakes: no browser starts
 npm run test:e2e                                    # real Chromium against local fixture sites (needs `npx playwright install chromium`)
 xvfb-run -a npm run test:e2e                        # also the tests that open a REAL visible window (they skip without a display)
-BROWSER_AUTOMATION_E2E=1 BROWSER_AUTOMATION_SANDBOX_GRAPHRT=/path/to/graphrt node --test test/sandbox.test.mjs   # under --plugin-sandbox enforce
+BROWSER_AUTOMATION_E2E=1 BROWSER_AUTOMATION_SANDBOX_GRAPHRT=/path/to/graphrt xvfb-run -a node --test test/sandbox.test.mjs   # graphrt 0.18.0 or newer, under --plugin-sandbox enforce
 ```
 A CI job that runs all of this under Xvfb, with Chromium installed inside the plugin folder, is proposed in a separate pull request (it changes `.github/workflows/ci.yml`, which needs a code owner); until it is merged these suites run only locally.
 The end-to-end tests serve a fake task dashboard from `test/fixtures/site.mjs` on 127.0.0.1 (the allowlisted origin), a
@@ -584,9 +591,15 @@ a redirect loop) and the `headed`/`highlight` tests; `test/e2e-headed.test.mjs` 
 All notable changes to this plugin. Versions match the `browser-automation-v<version>` tags and GitHub Releases.
 
 ### [Unreleased]
-Manifest version 0.1.0-experimental.11, not released yet.
+Manifest version 0.1.0-experimental.12, not released yet.
+
+#### Changed
+- The manifest now declares the plugin sandbox (`permissions.display`, `exec`, `fs`: no `/proc`, only `/sys/devices` and `/sys/bus`) and needs graphrt 0.18.0 (`min_graphrt_version`), so `--plugin-sandbox enforce` runs the plugin, headless and with a window. It replaces `sandbox-profile.json` (removed) and its hand-edited copy of the manifest. Chromium is found through the new `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR` grant (or `PLAYWRIGHT_BROWSERS_PATH`); a Chromium inside the plugin folder is still used when nothing else is set. See [Running under graphrt's plugin sandbox](#running-under-graphrts-plugin-sandbox).
+- The plugin refuses a `GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR` that overlaps the state, screenshot or recordings folder, or that is or holds the home folder (`invalid_input`), and Chromium no longer inherits `BROWSER_AUTOMATION_SESSION_KEY`.
+- A visible Chromium (`login`, the recorder, `headed`) now runs with its own home folder, `chromium-home` inside the state folder, instead of the user's home; a sandboxed window could not start without it.
 
 #### Fixed
+- Under the plugin sandbox a window failed with `browser_error` (the sandbox blocked the screen, and Chromium's writes to the user's home).
 - The `wait_for` documentation gave the URL glob `*/dashboard*`, which never matches a full URL: in a URL glob `*` stops at `/`. The example is now `**/dashboard*`, and the README says how the URL glob differs from the `path` glob of `network_log`.
 - `record.yaml` failed under `graphrt run`: its `human-input` step stopped the run and killed the plugin and the recording window. `record_stop` and `record_status` now take `wait_seconds` (0 to 85) and wait for the person to close the window; `record.yaml` has no `human-input` step any more.
 

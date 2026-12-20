@@ -4,10 +4,11 @@
  *
  * Chromium runs with the same flags as web-browser and nothing more: no flag hides that it is automated.
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { classifyLaunchError } from "./errors.mjs";
+import { BROWSERS_DIR_GRANT, ENV } from "./settings.mjs";
 
 const CLOSE_TIMEOUT_MS = 10000;
 const LAUNCH_TIMEOUT_MS = 30000;
@@ -18,10 +19,11 @@ export const CHROMIUM_ARGS = ["--force-webrtc-ip-handling-policy=disable_non_pro
 /**
  * Creates the browser host.
  *
- * @param options - `{launchBrowser, launchHeadedBrowser, timers, lingerMs}`; all optional, for tests (object)
+ * @param options - `{launchBrowser, launchHeadedBrowser, headedHomeDirectory, timers, lingerMs}`; all optional. `headedHomeDirectory` is where a visible Chromium keeps its own home (see `headedBrowserEnvironment`); the others are for tests (object)
  * @returns `{newContext(options), newHeadedContext(options), version(), noteSessionCount(count), close(), isOpen()}` (object)
  */
-export function createBrowserHost({ launchBrowser = launchWithPlaywright, launchHeadedBrowser = launchHeadedWithPlaywright, timers = globalThis, lingerMs = BROWSER_LINGER_MS } = {}) {
+export function createBrowserHost({ launchBrowser = launchWithPlaywright, launchHeadedBrowser, headedHomeDirectory = null, timers = globalThis, lingerMs = BROWSER_LINGER_MS } = {}) {
+  launchHeadedBrowser ??= () => launchHeadedWithPlaywright(headedHomeDirectory);
   const state = { browser: null, launchPromise: null, lingerTimer: null };
   const ensureBrowser = async () => {
     if (state.browser && state.browser.isConnected?.() !== false) return state.browser;
@@ -136,6 +138,12 @@ export async function closeWithTimeout(closable, label) {
  */
 export function preferBrowsersInsidePlugin(environment = process.env) {
   if (environment.PLAYWRIGHT_BROWSERS_PATH !== undefined) return false;
+  // The folder the person granted to graphrt's plugin sandbox for the browsers is the one to use (it is the only one Chromium may start from).
+  const granted = String(environment[BROWSERS_DIR_GRANT] ?? "").trim();
+  if (isAbsolute(granted)) {
+    environment.PLAYWRIGHT_BROWSERS_PATH = granted;
+    return true;
+  }
   try {
     const folder = join(dirname(createRequire(import.meta.url).resolve("playwright-core/package.json")), ".local-browsers");
     if (!existsSync(folder) || !readdirSync(folder).some((name) => name.startsWith("chromium"))) return false;
@@ -146,16 +154,45 @@ export function preferBrowsersInsidePlugin(environment = process.env) {
   }
 }
 
+/**
+ * The environment Chromium (and every page's renderer) inherits: the plugin's own, without the key that encrypts the saved logins.
+ * A page script that escaped the renderer must not find it in the process environment.
+ *
+ * @param environment - The environment to copy (object)
+ * @returns A copy without `BROWSER_AUTOMATION_SESSION_KEY` (object)
+ */
+export function browserEnvironment(environment = process.env) {
+  const { [ENV.sessionKey]: _sessionKey, ...rest } = environment;
+  return rest;
+}
+
 async function launchWithPlaywright() {
   // Imported lazily so tests and `npm run sync` work without node_modules.
   preferBrowsersInsidePlugin();
   const { chromium } = await import("playwright");
-  return chromium.launch({ headless: true, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+  return chromium.launch({ headless: true, args: CHROMIUM_ARGS, env: browserEnvironment(), timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
 }
 
-async function launchHeadedWithPlaywright() {
+/**
+ * The environment of a visible Chromium, with its home, config, cache and data folders moved into `homeDirectory`.
+ * A window writes settings, font and shader caches and a certificate store under the user's home; a sandboxed plugin
+ * may write only the folders it was granted, so the window would not start. The folder is inside the state folder, which
+ * is granted anyway, so no extra access is asked for. Headless Chromium needs none of this.
+ *
+ * @param homeDirectory - Folder for the window's own home, or null to leave the environment as it is (string | null)
+ * @param environment - The environment to copy (object)
+ * @returns The environment for the browser process, or null when nothing changes (object | null)
+ */
+export function headedBrowserEnvironment(homeDirectory, environment = process.env) {
+  if (!homeDirectory) return null;
+  mkdirSync(homeDirectory, { recursive: true, mode: 0o700 });
+  return { ...browserEnvironment(environment), HOME: homeDirectory, XDG_CONFIG_HOME: join(homeDirectory, ".config"), XDG_CACHE_HOME: join(homeDirectory, ".cache"), XDG_DATA_HOME: join(homeDirectory, ".local", "share") };
+}
+
+async function launchHeadedWithPlaywright(homeDirectory) {
   preferBrowsersInsidePlugin();
   const { chromium } = await import("playwright");
+  const environment = headedBrowserEnvironment(homeDirectory);
   // The same flags as the headless browser, so a login window is as locked down as a session (no WebRTC around the proxy).
-  return chromium.launch({ headless: false, args: CHROMIUM_ARGS, timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+  return chromium.launch({ headless: false, args: CHROMIUM_ARGS, ...(environment ? { env: environment } : {}), timeout: LAUNCH_TIMEOUT_MS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
 }

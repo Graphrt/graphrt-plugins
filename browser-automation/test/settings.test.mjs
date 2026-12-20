@@ -99,3 +99,27 @@ describe("resolveSettings", () => {
     }
   });
 });
+
+describe("the browsers folder granted to graphrt's plugin sandbox", () => {
+  const grant = "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__BROWSERS_DIR";
+  const base = { HOME: "/home/someone", GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR: "/srv/w/state", GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR: "/srv/w/shots", GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR: "/srv/w/rec" };
+
+  test("a folder apart from everything the plugin writes is accepted, also inside the home", () => {
+    assert.doesNotThrow(() => resolveSettings({ ...base, [grant]: "/home/someone/.cache/ms-playwright" }));
+    assert.doesNotThrow(() => resolveSettings({ ...base, [grant]: "/opt/browsers" }));
+    assert.doesNotThrow(() => resolveSettings(base));
+  });
+
+  test("a folder that is, holds or sits inside a folder the plugin writes is refused", () => {
+    for (const folder of ["/srv/w/state", "/srv/w/state/chromium-1", "/srv/w", "/srv", "/srv/w/shots/x", "/srv/w/rec"]) {
+      assert.throws(() => resolveSettings({ ...base, [grant]: folder }), /overlaps/, folder);
+    }
+    // The default folders count too, when none is granted.
+    assert.throws(() => resolveSettings({ HOME: "/home/someone", [grant]: "/home/someone/.graphrt/browser-automation/profiles/chromium-1" }), /overlaps the state folder/);
+  });
+
+  test("the home folder, a folder above it, the root and a relative path are refused", () => {
+    for (const folder of ["/home/someone", "/home", "/"]) assert.throws(() => resolveSettings({ ...base, [grant]: folder }), /home folder/, folder);
+    assert.throws(() => resolveSettings({ ...base, [grant]: "browsers" }), /absolute/);
+  });
+});

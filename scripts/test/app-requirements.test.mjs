@@ -110,6 +110,18 @@ test("permission and limit keys of a feature are known and raise the app floor",
   assert.equal(describeAppRequirement(processManifest, {}).minAppVersion, null);
 });
 
+test("`permissions.display` is a known feature that raises the app floor, and only a real key counts", () => {
+  const windowed = { ...processManifest, permissions: { ...processManifest.permissions, display: true } };
+  assert.deepEqual(findUnaccountedManifestFeatures(windowed), []);
+  const requirement = describeAppRequirement(windowed, {});
+  assert.ok(compareAppVersions(requirement.minAppVersion, "0.5.0") >= 0);
+  assert.ok(requirement.reasons.some(({ reason }) => /permissions\.display/.test(reason)));
+  // The strict reader of an older app refuses the key itself, so even `display: false` counts.
+  assert.ok(describeAppRequirement({ ...windowed, permissions: { ...windowed.permissions, display: false } }, {}).minAppVersion !== null);
+  assert.equal(describeAppRequirement(processManifest, {}).minAppVersion, null);
+  assert.equal(repoManifest("browser-automation").permissions.display, true);
+});
+
 test("every manifest feature states a valid version and what it covers", () => {
   for (const feature of MANIFEST_FEATURES) {
     assert.ok(parseAppVersion(feature.minAppVersion), feature.id);

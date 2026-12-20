@@ -3,6 +3,7 @@
  * screenshot writer. The shared runner calls `createClient` for every operation, so the client is cached per
  * distinct settings for the life of the process.
  */
+import { join } from "node:path";
 import { createHostGuard } from "./address-policy.mjs";
 import { createActionLog } from "./action-log.mjs";
 import { createBrowserHost } from "./browser-host.mjs";
@@ -17,7 +18,7 @@ import { writeScreenshotFile } from "./screenshots.mjs";
 import { createSessionManager } from "./session-manager.mjs";
 import { ENV, resolveSettings } from "./settings.mjs";
 
-export const PLUGIN_VERSION = "0.1.0-experimental.11";
+export const PLUGIN_VERSION = "0.1.0-experimental.12";
 export const PROJECT_URL = "https://github.com/Graphrt/graphrt-plugins";
 export const PRODUCT_TOKEN = "graphrt-browser-automation";
 const PLATFORM_TOKENS = { darwin: "Macintosh; Intel Mac OS X 10_15_7", win32: "Windows NT 10.0; Win64; x64" };
@@ -62,7 +63,7 @@ export function createClientFactory(dependencies = {}) {
 
 function buildClient(settings, dependencies) {
   const hostGuard = createHostGuard({ resolveHostAddresses: dependencies.resolveHostAddresses, allowedTestHosts: dependencies.allowedTestHosts, pluginName: "browser-automation" });
-  const browserHost = createBrowserHost({ launchBrowser: dependencies.launchBrowser, launchHeadedBrowser: dependencies.launchHeadedBrowser, timers: dependencies.timers });
+  const browserHost = createBrowserHost({ launchBrowser: dependencies.launchBrowser, launchHeadedBrowser: dependencies.launchHeadedBrowser, headedHomeDirectory: join(settings.stateDirectory, "chromium-home"), timers: dependencies.timers });
   const robotsChecker = settings.respectRobots
     ? createRobotsChecker({
         hostGuard,
