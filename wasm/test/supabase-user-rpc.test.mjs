@@ -153,6 +153,8 @@ test("wasm describes one tool with the Node.js plugin's parameters", () => {
   assert.deepEqual(manifest.tools.map((tool) => tool.name), ["call_function"]);
   const nodeTool = pluginDefinition.resolveToolOperations({ ...USER_RPC_ENV, SUPABASE_TOOL_RPC_ALLOWLIST: "" })[0];
   assert.deepEqual(manifest.tools[0].parameters, nodeTool.parameters);
+  // It changes data in the database, so an agent with ask_before_effects: [write] asks before each call.
+  assert.deepEqual(manifest.tools[0].effects, ["write"]);
 });
 
 test("wasm serves user_rpc mode only", () => {
