@@ -1,6 +1,6 @@
 {
   "name": "supabase",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.1",
   "description": "Supabase: table rows via the Data API (PostgREST) with safely encoded filters, inserts/updates/upserts and RPC, and Storage files",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -824,10 +824,7 @@
           }
         },
         "required": []
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "select_rows",
@@ -874,10 +871,7 @@
         "required": [
           "table"
         ]
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "insert_rows",
@@ -910,10 +904,7 @@
           "table",
           "rows"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     },
     {
       "name": "upsert_rows",
@@ -959,10 +950,7 @@
           "table",
           "rows"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     },
     {
       "name": "update_rows",
@@ -1000,10 +988,7 @@
           "values",
           "filters"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     },
     {
       "name": "call_function",
@@ -1028,10 +1013,7 @@
         "required": [
           "function_name"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     },
     {
       "name": "list_buckets",
@@ -1040,10 +1022,7 @@
         "type": "object",
         "properties": {},
         "required": []
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "get_bucket",
@@ -1059,10 +1038,7 @@
         "required": [
           "bucket_id"
         ]
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "list_objects",
@@ -1115,10 +1091,7 @@
         "required": [
           "bucket_id"
         ]
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "get_object_info",
@@ -1139,10 +1112,7 @@
           "bucket_id",
           "object_path"
         ]
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "download_object",
@@ -1163,10 +1133,7 @@
           "bucket_id",
           "object_path"
         ]
-      },
-      "effects": [
-        "read"
-      ]
+      }
     },
     {
       "name": "upload_object",
@@ -1201,10 +1168,7 @@
           "object_path",
           "file"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     },
     {
       "name": "api_request",
@@ -1239,10 +1203,7 @@
         "required": [
           "path"
         ]
-      },
-      "effects": [
-        "write"
-      ]
+      }
     }
   ]
 }
