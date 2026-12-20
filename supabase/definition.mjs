@@ -17,6 +17,7 @@ import { applyRowQueries, applyUpsertResolution, refuseToolOverwrites, RETURN_PR
 import { FILTER_OPERATORS } from "./lib/postgrest-query.mjs";
 import { applyRpcToolLimits, createUserRpcOperation, isUserRpcMode, RPC_TOOL_ENV } from "./lib/rpc-tool.mjs";
 import { createErrorParser } from "./lib/shared/rest-errors.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:SUPABASE_TOOL_ALLOW_WRITES";
 const URL_ENV = "SUPABASE_URL";
@@ -305,7 +306,7 @@ const SUPABASE_ERRORS = {
 
 const restDefinition = defineRestPlugin({
   name: "supabase",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Supabase: table rows via the Data API (PostgREST) with safely encoded filters, inserts/updates/upserts and RPC, and Storage files",
   apiName: "Supabase project API (Data API /rest/v1, Storage /storage/v1)",
   limits: { timeout_ms: 130000 },
@@ -331,9 +332,16 @@ const rowQueryDefinition = applyRowQueries(guardedDefinition, {
 
 const policyDefinition = refuseToolOverwrites(applyUpsertResolution(rowQueryDefinition, "upsert_rows"), "upload_object");
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...applyRpcToolLimits(policyDefinition, "call_function"),
   // user_rpc: one per-user RPC tool and nothing else (no select_rows, api_request, writes or storage).
   resolveToolOperations: (environment) =>
     isUserRpcMode(environment) ? [createUserRpcOperation({ environment, errors: SUPABASE_ERRORS, createErrorParser })] : undefined,
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_api_schema", "select_rows", "list_buckets", "get_bucket", "list_objects", "get_object_info", "download_object"],
+  write: ["insert_rows", "upsert_rows", "update_rows", "call_function", "upload_object", "api_request"],
+});

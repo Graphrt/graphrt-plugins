@@ -1,6 +1,6 @@
 {
   "name": "chroma",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Chroma (HTTP API v2, local or Chroma Cloud): collections, get, query and search records; adds and upserts opt-in for agents, deletes node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -828,7 +828,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_identity",
@@ -837,7 +840,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_collections",
@@ -857,7 +863,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "count_collections",
@@ -866,7 +875,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_collection",
@@ -882,7 +894,10 @@
         "required": [
           "collection_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_collection",
@@ -912,7 +927,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "count_records",
@@ -928,7 +946,10 @@
         "required": [
           "collection_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_records",
@@ -989,7 +1010,10 @@
         "required": [
           "collection_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query_records",
@@ -1056,7 +1080,10 @@
           "collection_id",
           "query_embeddings"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_records",
@@ -1090,7 +1117,10 @@
           "collection_id",
           "searches"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_records",
@@ -1139,7 +1169,10 @@
           "ids",
           "embeddings"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upsert_records",
@@ -1188,7 +1221,10 @@
           "ids",
           "embeddings"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_records",
@@ -1236,7 +1272,10 @@
           "collection_id",
           "ids"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1271,7 +1310,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

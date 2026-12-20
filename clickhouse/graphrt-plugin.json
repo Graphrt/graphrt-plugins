@@ -1,6 +1,6 @@
 {
   "name": "clickhouse",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "ClickHouse HTTP interface: read-only parameterised queries (readonly=1, time and result caps), databases, tables and columns, JSONEachRow inserts; DDL node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -368,7 +368,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "server_info",
@@ -377,7 +380,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_databases",
@@ -386,7 +392,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_tables",
@@ -401,7 +410,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "describe_table",
@@ -422,7 +434,10 @@
         "required": [
           "table"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "query",
@@ -477,7 +492,10 @@
         "required": [
           "sql"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "insert_rows",
@@ -514,7 +532,10 @@
           "table",
           "rows"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

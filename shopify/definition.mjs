@@ -10,6 +10,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { addIdempotencyKeys, checkInventoryChanges, checkUserErrors } from "./lib/graphql-mutations.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const SHOPIFY_API_VERSION = "2026-10";
 const GRAPHQL_PATH = `/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
@@ -240,7 +241,7 @@ const writeOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "shopify",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Shopify Admin GraphQL API: shop, products, orders, customers, locations, inventory levels; product writes opt-in, inventory, refunds and cancellations node only",
   apiName: "Shopify Admin GraphQL API",
   baseUrl: resolveShopOrigin,
@@ -262,4 +263,11 @@ const restDefinition = defineRestPlugin({
 const userErrorCheckedDefinition = checkUserErrors(checkInventoryChanges(restDefinition), ["create_product", "update_product", "adjust_inventory", "update_order", "create_refund", "cancel_order"]);
 
 // Outermost, so every error of a keyed mutation names the key to retry with.
-export const pluginDefinition = addIdempotencyKeys(userErrorCheckedDefinition, ["adjust_inventory", "create_refund"]);
+const definitionWithoutEffects = addIdempotencyKeys(userErrorCheckedDefinition, ["adjust_inventory", "create_refund"]);
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_shop", "list_products", "get_product", "list_orders", "get_order", "list_customers", "get_customer", "list_locations", "list_inventory_levels"],
+  write: ["create_product", "update_product"],
+});

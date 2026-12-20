@@ -11,6 +11,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { restrictApiRequestForTools } from "./lib/api-request-policy.mjs";
 import { BASE_URL_ENV, resolveTypeformBaseUrl } from "./lib/typeform-region.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const FORM_ID = { in: "path", type: "string", required: true, description: "Form id, e.g. u6nXL7 (the last part of the form URL)" };
 const idList = (description) => ({ in: "query", type: "array", items: { type: "string" }, maxItems: 1000, description });
@@ -88,7 +89,7 @@ const workspaceOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "typeform",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Typeform: list and read forms, responses (with filters and paging), insights and workspaces; form creation behind an opt-in, deletes node only (US and EU data centers)",
   apiName: "Typeform API",
   baseUrl: resolveTypeformBaseUrl,
@@ -116,4 +117,11 @@ export const restDefinition = defineRestPlugin({
 
 // The contract suite runs on restDefinition (its api_request probe uses an arbitrary path); test/contract.test.mjs
 // checks the guard on pluginDefinition.
-export const pluginDefinition = { ...restDefinition, operations: restDefinition.operations.map((operation) => (operation.name === "api_request" ? restrictApiRequestForTools(operation) : operation)) };
+const definitionWithoutEffects = { ...restDefinition, operations: restDefinition.operations.map((operation) => (operation.name === "api_request" ? restrictApiRequestForTools(operation) : operation)) };
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_me", "list_forms", "get_form", "list_responses", "get_insights_summary", "list_workspaces", "get_workspace"],
+  write: ["create_form", "api_request"],
+});

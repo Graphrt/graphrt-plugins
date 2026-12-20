@@ -1,6 +1,6 @@
 {
   "name": "sentry",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Sentry: organizations, projects, issues (list, get, resolve, ignore, assign), events with stack traces and releases",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -817,7 +817,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_projects",
@@ -847,7 +850,10 @@
         "required": [
           "organization"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_releases",
@@ -889,7 +895,10 @@
         "required": [
           "organization"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_issues",
@@ -954,7 +963,10 @@
         "required": [
           "organization"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_issue",
@@ -975,7 +987,10 @@
           "organization",
           "issue_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_issue_events",
@@ -1025,7 +1040,10 @@
           "organization",
           "issue_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_issue_event",
@@ -1059,7 +1077,10 @@
           "issue_id",
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_project_events",
@@ -1091,7 +1112,10 @@
           "organization",
           "project"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project_event",
@@ -1117,7 +1141,10 @@
           "project",
           "event_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "update_issue",
@@ -1165,7 +1192,10 @@
           "organization",
           "issue_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "resolve_issue",
@@ -1194,7 +1224,10 @@
           "organization",
           "issue_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "ignore_issue",
@@ -1247,7 +1280,10 @@
           "organization",
           "issue_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1282,7 +1318,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

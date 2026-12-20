@@ -25,6 +25,7 @@ import {
   resolveChromaRootUrl,
   resolveOptionalToken,
 } from "./lib/chroma-config.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:CHROMA_TOOL_ALLOW_WRITES";
 const INCLUDE_VALUES = ["documents", "embeddings", "metadatas", "distances", "uris"];
@@ -227,7 +228,7 @@ const recordWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "chroma",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Chroma (HTTP API v2, local or Chroma Cloud): collections, get, query and search records; adds and upserts opt-in for agents, deletes node only",
   apiName: "Chroma API (database-scoped)",
   baseUrl: resolveChromaDatabaseUrl,
@@ -250,4 +251,11 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
   reason: "agent tools may only read collection metadata of the configured database; use a workflow node",
 });
 
-export const pluginDefinition = { ...withRecordChecks(guardedDefinition), resolveAccessToken: resolveOptionalToken };
+const definitionWithoutEffects = { ...withRecordChecks(guardedDefinition), resolveAccessToken: resolveOptionalToken };
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["heartbeat", "get_identity", "list_collections", "count_collections", "get_collection", "count_records", "get_records", "query_records", "search_records"],
+  write: ["create_collection", "add_records", "upsert_records", "update_records", "api_request"],
+});

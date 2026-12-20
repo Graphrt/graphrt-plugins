@@ -9,6 +9,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { endPaginationOnEmptyPage } from "./lib/empty-page.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:SENTRY_TOOL_ALLOW_WRITE";
 const REGIONS = ["us", "de"];
@@ -203,7 +204,7 @@ const issueWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "sentry",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Sentry: organizations, projects, issues (list, get, resolve, ignore, assign), events with stack traces and releases",
   apiName: "Sentry API",
   baseUrl: resolveSentryApiUrl,
@@ -219,4 +220,11 @@ const restDefinition = defineRestPlugin({
 
 const guardedDefinition = guardToolApiRequest(restDefinition, { blockedPaths: TOOL_API_BLOCKED_PATHS, reason: "service hooks, project keys, tokens and integration apps carry secrets; use a workflow node" });
 
-export const pluginDefinition = endPaginationOnEmptyPage(guardedDefinition);
+const definitionWithoutEffects = endPaginationOnEmptyPage(guardedDefinition);
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_organizations", "list_projects", "list_releases", "list_issues", "get_issue", "list_issue_events", "get_issue_event", "list_project_events", "get_project_event"],
+  write: ["update_issue", "resolve_issue", "ignore_issue", "api_request"],
+});

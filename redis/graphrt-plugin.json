@@ -1,7 +1,8 @@
 {
   "name": "redis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Redis: binary-safe strings, hashes, lists, sets, sorted sets, streams, SCAN and publish, with an optional key prefix (agent tools read-only unless REDIS_TOOL_ALLOW_WRITES=1)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -1586,7 +1587,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "mget",
@@ -1612,7 +1616,10 @@
         "required": [
           "keys"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "set",
@@ -1663,7 +1670,10 @@
           "key",
           "value"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "del",
@@ -1680,7 +1690,10 @@
         "required": [
           "keys"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "exists",
@@ -1697,7 +1710,10 @@
         "required": [
           "keys"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "expire",
@@ -1729,7 +1745,10 @@
           "key",
           "seconds"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "ttl",
@@ -1744,7 +1763,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "incr",
@@ -1759,7 +1781,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "incrby",
@@ -1779,7 +1804,10 @@
           "key",
           "increment"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "hget",
@@ -1807,7 +1835,10 @@
           "key",
           "field"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "hset",
@@ -1836,7 +1867,10 @@
           "key",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "hgetall",
@@ -1860,7 +1894,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "hdel",
@@ -1881,7 +1918,10 @@
           "key",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "lpush",
@@ -1914,7 +1954,10 @@
           "key",
           "values"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "rpush",
@@ -1947,7 +1990,10 @@
           "key",
           "values"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "lrange",
@@ -1981,7 +2027,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "llen",
@@ -1996,7 +2045,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "sadd",
@@ -2029,7 +2081,10 @@
           "key",
           "members"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "smembers",
@@ -2053,7 +2108,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "srem",
@@ -2086,7 +2144,10 @@
           "key",
           "members"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "zadd",
@@ -2140,7 +2201,10 @@
           "key",
           "members"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "zrange",
@@ -2199,7 +2263,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "zrem",
@@ -2232,7 +2299,10 @@
           "key",
           "members"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "scan",
@@ -2279,7 +2349,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "publish",
@@ -2309,7 +2382,10 @@
           "channel",
           "message"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "xadd",
@@ -2354,7 +2430,10 @@
           "key",
           "fields"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "xrange",
@@ -2400,7 +2479,10 @@
         "required": [
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "xreadgroup",
@@ -2451,7 +2533,10 @@
           "group",
           "consumer"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "xgroup_create",
@@ -2481,7 +2566,10 @@
           "key",
           "group"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "xack",
@@ -2510,7 +2598,10 @@
           "group",
           "ids"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

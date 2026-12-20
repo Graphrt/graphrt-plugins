@@ -26,6 +26,7 @@ import { refuseLeadDataWithoutOptIn, refuseTokenQueries, refuseUnsafeFieldsForTo
 import { capToolAmounts } from "./lib/tool-amount-cap.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { stripSecretFieldsForTools } from "./lib/tool-secret-fields.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const DEFAULT_GRAPH_VERSION = "v27.0";
 const WRITE_POLICY = "optIn:META_ADS_TOOL_ALLOW_WRITES";
@@ -327,7 +328,7 @@ const creationOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "meta-ads",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Meta (Facebook/Instagram) ads: ad accounts, campaigns, ad sets, ads, creatives, insights and async reports, Lead Ads forms and leads; pause/activate and capped budget changes for agents after opt-in, creates and deletes node only",
   apiName: "Meta Marketing API",
   extraEnv: ["META_GRAPH_VERSION", "META_ADS_TOOL_ACCOUNT_IDS", "META_ADS_TOOL_MAX_DAILY_BUDGET", "META_ADS_TOOL_API_EXTRA_PATHS"],
@@ -368,4 +369,11 @@ const fieldGuardedDefinition = refuseUnsafeFieldsForTools(refuseTokenQueries(pat
 const idCheckedDefinition = validateToolIds(fieldGuardedDefinition, ["get_insights", "run_insights_report"]);
 const leadGuardedDefinition = refuseLeadDataWithoutOptIn(idCheckedDefinition, "META_ADS_TOOL_ALLOW_LEADS");
 
-export const pluginDefinition = stripSecretFieldsForTools(leadGuardedDefinition, ["access_token"]);
+const definitionWithoutEffects = stripSecretFieldsForTools(leadGuardedDefinition, ["access_token"]);
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_ad_accounts", "get_ad_account", "list_campaigns", "list_ad_sets", "list_ads", "list_ad_creatives", "get_campaign", "get_ad", "get_ad_set", "get_insights", "run_insights_report", "get_insights_report_rows", "list_lead_forms", "list_leads"],
+  write: ["set_status", "set_budget", "api_request"],
+});

@@ -1,6 +1,6 @@
 {
   "name": "shopify",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Shopify Admin GraphQL API: shop, products, orders, customers, locations, inventory levels; product writes opt-in, inventory, refunds and cancellations node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -751,7 +751,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_products",
@@ -781,7 +784,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_product",
@@ -798,7 +804,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_orders",
@@ -828,7 +837,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_order",
@@ -845,7 +857,10 @@
         "required": [
           "order_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_customers",
@@ -875,7 +890,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_customer",
@@ -892,7 +910,10 @@
         "required": [
           "customer_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_locations",
@@ -913,7 +934,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_inventory_levels",
@@ -941,7 +965,10 @@
         "required": [
           "inventory_item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_product",
@@ -982,7 +1009,10 @@
         "required": [
           "product_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_product",
@@ -1027,7 +1057,10 @@
         "required": [
           "product_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }
