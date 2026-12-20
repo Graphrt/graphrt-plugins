@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 
-const OWNER = "@bima-catalystlabs";
+const OWNER = "@BimaPangestu28";
 
 /** The rules of a CODEOWNERS text, in order: `{pattern, owners}`. */
 export function parseCodeowners(text) {
@@ -109,7 +109,7 @@ test("every script the credentialed workflows run, and everything those scripts 
 });
 
 test("a script that a credentialed workflow runs and CODEOWNERS leaves out is reported", () => {
-  const without = parseCodeowners("/.github/workflows/ @bima-catalystlabs\n/scripts/lib/ @bima-catalystlabs\n");
+  const without = parseCodeowners("/.github/workflows/ @BimaPangestu28\n/scripts/lib/ @BimaPangestu28\n");
   assert.ok(uncovered(without, ["scripts/publish-plugins.mjs", "scripts/lib/marketplace-state.mjs"]).includes("scripts/publish-plugins.mjs"));
   assert.deepEqual(uncovered(without, ["scripts/lib/marketplace-state.mjs"]), []);
 });
