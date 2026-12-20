@@ -1,6 +1,6 @@
 {
   "name": "weaviate",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Weaviate: near-text, vector, hybrid and BM25 search with filters, counts, objects and schema; agent writes need an opt-in, deletes are node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -804,7 +804,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_collections",
@@ -813,7 +816,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_collection",
@@ -830,7 +836,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_nodes_status",
@@ -849,7 +858,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_objects",
@@ -979,7 +991,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "count_objects",
@@ -1003,7 +1018,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_objects",
@@ -1043,7 +1061,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_object",
@@ -1087,7 +1108,10 @@
           "collection",
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_object",
@@ -1137,7 +1161,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_object",
@@ -1189,7 +1216,10 @@
           "collection",
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "batch_objects",
@@ -1218,7 +1248,10 @@
         "required": [
           "objects"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "graphql_query",
@@ -1239,7 +1272,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1274,7 +1310,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

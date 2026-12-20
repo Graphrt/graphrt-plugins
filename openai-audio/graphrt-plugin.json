@@ -1,6 +1,6 @@
 {
   "name": "openai-audio",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "OpenAI audio: text to speech saved as audio files, transcription and translation to English from files or URLs",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -386,7 +386,10 @@
         "required": [
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_transcription",
@@ -463,7 +466,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_translation",
@@ -505,7 +511,10 @@
         "required": [
           "file"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_models",
@@ -514,7 +523,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -549,7 +561,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

@@ -1,7 +1,8 @@
 {
   "name": "sftp",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "SFTP with a pinned host key: list, stat and read remote files inside SFTP_ROOT, download to an allowed local directory, upload from one (staged, no overwrite unless a node asks); agent writes opt-in, deletes node only",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -327,7 +328,10 @@
             "description": "Most entries; `truncated` says when there were more"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "stat",
@@ -343,7 +347,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "read_file",
@@ -380,7 +387,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "download",
@@ -400,7 +410,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upload",
@@ -431,7 +444,10 @@
           "local_path",
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "make_directory",
@@ -452,7 +468,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

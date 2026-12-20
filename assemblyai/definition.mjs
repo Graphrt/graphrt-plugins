@@ -5,6 +5,7 @@
  * (docs/declarative-plugins.md). `upload_file` sends the file as the raw request body (bodyMode "file").
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const REGION_ENV = "ASSEMBLYAI_REGION";
 const UPLOAD_DIR_ENV = "ASSEMBLYAI_UPLOAD_DIR";
@@ -198,7 +199,7 @@ const listLlmModels = {
 
 const restDefinition = defineRestPlugin({
   name: "assemblyai",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "AssemblyAI: upload audio, transcribe with speakers, PII redaction and audio intelligence, subtitles and word search, and LLM Gateway prompts",
   apiName: "AssemblyAI API",
   baseUrl: (environment) => resolveRegionalBaseUrl(environment, "api"),
@@ -212,4 +213,12 @@ const restDefinition = defineRestPlugin({
   operations: [uploadFile, transcribe, getTranscript, listTranscripts, getSentences, getParagraphs, getSubtitles, searchWords, deleteTranscript, createChatCompletion, listLlmModels],
 });
 
-export const pluginDefinition = restDefinition;
+const definitionWithoutEffects = restDefinition;
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["transcribe", "get_transcript", "list_transcripts", "get_sentences", "get_paragraphs", "get_subtitles", "search_words", "create_chat_completion", "list_llm_models"],
+  write: ["upload_file", "api_request"],
+});

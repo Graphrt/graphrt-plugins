@@ -11,6 +11,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { acceptThinkLevels, API_KEY_ENV, authorizeOptionalBearer } from "./lib/ollama-extras.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 const GENERATION_TIMEOUT_MS = 600000;
@@ -150,7 +151,7 @@ const deleteModel = {
 
 const restDefinition = defineRestPlugin({
   name: "ollama",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Ollama on your own machine: generate, chat and embed (non-streaming), list, show, pull, copy and delete local models",
   apiName: "Ollama API",
   extraEnv: ["OLLAMA_URL", API_KEY_ENV],
@@ -165,7 +166,15 @@ const restDefinition = defineRestPlugin({
   operations: [generate, chat, embed, listModels, showModel, listRunningModels, getVersion, pullModel, copyModel, deleteModel],
 });
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...restDefinition,
   operations: restDefinition.operations.map((operation) => (["generate", "chat"].includes(operation.name) ? acceptThinkLevels(operation) : operation)),
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["generate", "chat", "embed", "list_models", "show_model", "list_running_models", "get_version"],
+  write: ["api_request"],
+});

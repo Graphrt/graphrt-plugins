@@ -13,6 +13,7 @@ import { CALL_TIMEOUT_MS, CONNECTION_VARIABLES, FILE_VARIABLES, LIMIT_VARIABLES,
 import { browseOperations } from "./operations/browse.mjs";
 import { manageOperations } from "./operations/manage.mjs";
 import { transferOperations } from "./operations/transfer.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -23,7 +24,7 @@ import { transferOperations } from "./operations/transfer.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "sftp",
-    version: "1.0.0-beta.1",
+    version: "1.0.0-beta.2",
     description: "SFTP with a pinned host key: list, stat and read remote files inside SFTP_ROOT, download to an allowed local directory, upload from one (staged, no overwrite unless a node asks); agent writes opt-in, deletes node only",
     extraEnv: [...CONNECTION_VARIABLES, ...Object.values(FILE_VARIABLES), TOOL_WRITES_VARIABLE, ...LIMIT_VARIABLES],
     noCredentials: true,
@@ -33,4 +34,11 @@ export function createPluginDefinition(dependencies = {}) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const definitionWithoutEffects = createPluginDefinition();
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_directory", "stat", "read_file", "download"],
+  write: ["upload", "make_directory"],
+});

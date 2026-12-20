@@ -15,6 +15,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { API_KEY_ENV, authorizeWeaviate, createCountObjectsOperation, createSearchObjectsOperation, PROVIDER_HEADERS_ENV, resolveWeaviateUrl, URL_ENV } from "./lib/weaviate-extras.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:WEAVIATE_TOOL_ALLOW_WRITES";
 const collectionPathParam = { in: "path", type: "string", required: true, minLength: 1, description: 'Collection (class) name, e.g. "Article"' };
@@ -151,7 +152,7 @@ const objectWriteOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "weaviate",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description:
     "Weaviate: near-text, vector, hybrid and BM25 search with filters, counts, objects and schema; agent writes need an opt-in, deletes are node only",
   apiName: "Weaviate REST API",
@@ -192,7 +193,14 @@ const guardedDefinition = guardToolApiRequest(restDefinition, {
   reason: "agent tools may only read meta, schema, nodes, objects, aliases and classifications; use a workflow node",
 });
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...guardedDefinition,
   operations: [...guardedDefinition.operations.slice(0, 4), createSearchObjectsOperation(), createCountObjectsOperation(), ...guardedDefinition.operations.slice(4)],
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_meta", "list_collections", "get_collection", "get_nodes_status", "search_objects", "count_objects", "list_objects", "get_object", "graphql_query"],
+  write: ["create_object", "update_object", "batch_objects", "api_request"],
+});

@@ -18,6 +18,7 @@ import { defineTenantAwarePlugin, TENANT_ENV } from "./lib/graph-tenant.mjs";
 import { wrapSearchQuery } from "./lib/search-query.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
 import { stripUrlsForTools } from "./lib/tool-output.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const UPLOAD_DIR_ENV = "ONEDRIVE_UPLOAD_DIR";
 const API_EXTRA_PATHS_ENV = "ONEDRIVE_TOOL_API_EXTRA_PATHS";
@@ -160,7 +161,7 @@ const writeOperations = [
 
 const buildSpec = (tokenUrl) => ({
   name: "onedrive",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "OneDrive (Microsoft Graph): browse, search, download to a directory, upload up to 250 MB, folders, rename/move/copy (agents: folder allowlist), sharing links and deletes node only",
   apiName: "Microsoft Graph",
   baseUrl: "https://graph.microsoft.com/v1.0",
@@ -206,9 +207,16 @@ const wrappedDefinition = {
 const TOOL_API_PATHS = [/^\/me\/drives?(\/.*)?$/, /^\/drives\/[^/]+(\/.*)?$/];
 const TOOL_API_BLOCKED_PATHS = [/(^|\/)content$/];
 
-export const pluginDefinition = guardToolApiRequest(wrappedDefinition, {
+const definitionWithoutEffects = guardToolApiRequest(wrappedDefinition, {
   allowedPaths: TOOL_API_PATHS,
   blockedPaths: TOOL_API_BLOCKED_PATHS,
   extraAllowedPathsEnv: API_EXTRA_PATHS_ENV,
   reason: "agent tools may only read the user's drives (not mail, users or other Graph data), and file content comes through download_item; use a workflow node",
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_drive", "list_drives", "list_root_children", "list_children", "get_item", "get_item_by_path", "search", "list_permissions", "download_item"],
+  write: ["upload_file", "create_folder", "update_item", "copy_item", "api_request"],
 });

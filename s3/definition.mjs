@@ -12,6 +12,7 @@ import { CREDENTIAL_VARIABLES, resolveCredentials, SETTING_VARIABLES } from "./l
 import { listingOperations } from "./operations/listing.mjs";
 import { objectOperations } from "./operations/objects.mjs";
 import { assertToolBucketsAllowed } from "./operations/properties.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -22,7 +23,7 @@ import { assertToolBucketsAllowed } from "./operations/properties.mjs";
 export function createPluginDefinition(dependencies = {}) {
   return {
     name: "s3",
-    version: "1.0.0-beta.1",
+    version: "1.0.0-beta.2",
     description: "Amazon S3 and S3-compatible storage (R2, MinIO): list buckets and objects, metadata, download to an allowed directory, upload, copy, delete and presigned URLs (SigV4)",
     tokenEnv: "AWS_SECRET_ACCESS_KEY",
     extraEnv: [...CREDENTIAL_VARIABLES, ...SETTING_VARIABLES],
@@ -50,4 +51,11 @@ function withRedactedErrors(operation) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const definitionWithoutEffects = createPluginDefinition();
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_buckets", "list_objects", "head_object", "get_object"],
+  write: ["put_object", "copy_object"],
+});

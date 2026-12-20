@@ -15,6 +15,7 @@ import { MONGODB_URL_ENV, SETTINGS_ENV } from "./lib/settings.mjs";
 import { listingOperations } from "./operations/listing.mjs";
 import { readingOperations } from "./operations/reading.mjs";
 import { writingOperations } from "./operations/writing.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -27,7 +28,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...readingOperations, ...listingOperations, ...writingOperations];
   return {
     name: "mongodb",
-    version: "1.0.0",
+    version: "1.1.0",
     description:
       "MongoDB: find, count, distinct and aggregate with Extended JSON, list databases and collections, and insert/update/replace/delete (agent tools read-only unless MONGODB_TOOL_ALLOW_WRITES=1)",
     tokenEnv: MONGODB_URL_ENV,
@@ -73,4 +74,11 @@ function withRedactedErrors(operation) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const definitionWithoutEffects = createPluginDefinition();
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["find", "find_one", "count", "distinct", "aggregate", "list_databases", "list_collections"],
+  write: ["insert_one", "insert_many", "update_one", "update_many", "replace_one", "delete_one", "delete_many"],
+});

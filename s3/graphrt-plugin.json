@@ -1,7 +1,8 @@
 {
   "name": "s3",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Amazon S3 and S3-compatible storage (R2, MinIO): list buckets and objects, metadata, download to an allowed directory, upload, copy, delete and presigned URLs (SigV4)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -532,7 +533,10 @@
             "description": "next_cursor from the previous call"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_objects",
@@ -572,7 +576,10 @@
         "required": [
           "bucket"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "head_object",
@@ -599,7 +606,10 @@
           "bucket",
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_object",
@@ -643,7 +653,10 @@
           "bucket",
           "key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "put_object",
@@ -709,7 +722,10 @@
           "bucket",
           "key"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "copy_object",
@@ -765,7 +781,10 @@
           "bucket",
           "key"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

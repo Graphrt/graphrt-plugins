@@ -11,6 +11,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { mapOperationErrors } from "./lib/clickhouse-errors.mjs";
 import { sqlOperations, WRITE_OPT_IN_ENV } from "./lib/clickhouse-operations.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const URL_ENV = "CLICKHOUSE_URL";
 const USER_ENV = "CLICKHOUSE_USER";
@@ -91,7 +92,7 @@ const metadataOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "clickhouse",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "ClickHouse HTTP interface: read-only parameterised queries (readonly=1, time and result caps), databases, tables and columns, JSONEachRow inserts; DDL node only",
   apiName: "ClickHouse HTTP interface",
   limits: { timeout_ms: 150000 },
@@ -104,4 +105,11 @@ const restDefinition = defineRestPlugin({
   operations: metadataOperations,
 });
 
-export const pluginDefinition = mapOperationErrors({ ...restDefinition, operations: [...restDefinition.operations, ...sqlOperations] });
+const definitionWithoutEffects = mapOperationErrors({ ...restDefinition, operations: [...restDefinition.operations, ...sqlOperations] });
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["ping", "server_info", "list_databases", "list_tables", "describe_table", "query"],
+  write: ["insert_rows"],
+});

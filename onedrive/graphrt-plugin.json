@@ -1,6 +1,6 @@
 {
   "name": "onedrive",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "OneDrive (Microsoft Graph): browse, search, download to a directory, upload up to 250 MB, folders, rename/move/copy (agents: folder allowlist), sharing links and deletes node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -869,7 +869,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_drives",
@@ -890,7 +893,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_root_children",
@@ -934,7 +940,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_children",
@@ -984,7 +993,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_item",
@@ -1007,7 +1019,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_item_by_path",
@@ -1030,7 +1045,10 @@
         "required": [
           "item_path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search",
@@ -1076,7 +1094,10 @@
         "required": [
           "query"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_permissions",
@@ -1092,7 +1113,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upload_file",
@@ -1127,7 +1151,10 @@
           "file_name",
           "file"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "create_folder",
@@ -1157,7 +1184,10 @@
           "parent_id",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_item",
@@ -1184,7 +1214,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "copy_item",
@@ -1220,7 +1253,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "download_item",
@@ -1236,7 +1272,10 @@
         "required": [
           "item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1271,7 +1310,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "airtable-api",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Airtable via the official Web API: bases and schemas, list/find/get records, create, update and upsert records",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -573,7 +573,10 @@
             "description": "`next_cursor` (Airtable offset) from the previous page"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_base_schema",
@@ -586,7 +589,10 @@
             "description": "Base id (\"app...\"); defaults to AIRTABLE_BASE_ID"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_records",
@@ -647,7 +653,10 @@
         "required": [
           "table"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "find_records",
@@ -712,7 +721,10 @@
           "table",
           "where"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_record",
@@ -737,7 +749,10 @@
           "table",
           "record_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_records",
@@ -771,7 +786,10 @@
           "table",
           "records"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_records",
@@ -805,7 +823,10 @@
           "table",
           "records"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "upsert_records",
@@ -848,7 +869,10 @@
           "records",
           "fields_to_merge_on"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -883,7 +907,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

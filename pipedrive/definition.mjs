@@ -10,6 +10,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 export const COMPANY_DOMAIN_ENV = "PIPEDRIVE_COMPANY_DOMAIN";
 export const TOOL_API_EXTRA_PATHS_ENV = "PIPEDRIVE_TOOL_API_EXTRA_PATHS";
@@ -323,7 +324,7 @@ export const TOOL_API_PATHS = [new RegExp(`^/v[12]/(${TOOL_API_RESOURCES.join("|
 
 export const restDefinition = defineRestPlugin({
   name: "pipedrive",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Pipedrive CRM (API v2/v1, API token): persons, organizations, deals and activities (list, get, search, create, update), pipelines, stages and notes; deletes are node only",
   apiName: "Pipedrive API",
   baseUrl: buildPipedriveBaseUrl,
@@ -337,8 +338,15 @@ export const restDefinition = defineRestPlugin({
   operations: [...personOperations, ...organizationOperations, ...dealOperations, ...activityOperations, ...pipelineOperations, ...noteOperations],
 });
 
-export const pluginDefinition = guardToolApiRequest(restDefinition, {
+const definitionWithoutEffects = guardToolApiRequest(restDefinition, {
   allowedPaths: TOOL_API_PATHS,
   extraAllowedPathsEnv: TOOL_API_EXTRA_PATHS_ENV,
   reason: `agent tools may only read CRM records and their fields (not webhooks, connections or settings); add paths to ${TOOL_API_EXTRA_PATHS_ENV} or use a workflow node`,
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["list_persons", "get_person", "search_persons", "list_organizations", "get_organization", "search_organizations", "list_deals", "get_deal", "search_deals", "list_activities", "get_activity", "list_pipelines", "list_stages", "list_notes", "get_note", "get_current_user", "api_request"],
+  write: ["create_person", "update_person", "create_organization", "update_organization", "create_deal", "update_deal", "create_activity", "update_activity", "create_note", "update_note"],
 });

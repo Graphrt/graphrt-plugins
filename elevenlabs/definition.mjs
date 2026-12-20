@@ -7,6 +7,7 @@
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { requireExactlyOne } from "./lib/require-one-of.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "ELEVENLABS_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "ELEVENLABS_UPLOAD_DIR";
@@ -205,7 +206,7 @@ const deleteVoice = {
 
 const restDefinition = defineRestPlugin({
   name: "elevenlabs",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "ElevenLabs: text to speech and sound effects saved as audio files, speech to text, voices, models, history and usage",
   apiName: "ElevenLabs API",
   baseUrl: "https://api.elevenlabs.io",
@@ -243,4 +244,12 @@ const restDefinition = defineRestPlugin({
   ],
 });
 
-export const pluginDefinition = requireExactlyOne(restDefinition, "speech_to_text", ["file", "source_url"]);
+const definitionWithoutEffects = requireExactlyOne(restDefinition, "speech_to_text", ["file", "source_url"]);
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["text_to_speech", "generate_sound_effect", "speech_to_text", "list_voices", "get_voice", "list_models", "list_history", "get_history_audio", "get_subscription"],
+  write: ["api_request"],
+});

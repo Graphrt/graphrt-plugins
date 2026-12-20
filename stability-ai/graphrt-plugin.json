@@ -1,6 +1,6 @@
 {
   "name": "stability-ai",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Stability AI Stable Image: generate (Ultra, Core, SD 3.5), upscale, edit and control images, saved to a local folder (paid in credits)",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -1472,7 +1472,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_balance",
@@ -1481,7 +1484,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_ultra",
@@ -1565,7 +1571,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_core",
@@ -1639,7 +1648,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_sd3",
@@ -1746,7 +1758,10 @@
         "required": [
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upscale_fast",
@@ -1771,7 +1786,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upscale_conservative",
@@ -1818,7 +1836,10 @@
           "image",
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "upscale_creative",
@@ -1893,7 +1914,10 @@
           "image",
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_result",
@@ -1909,7 +1933,10 @@
         "required": [
           "generation_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "erase_object",
@@ -1950,7 +1977,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "inpaint",
@@ -2024,7 +2054,10 @@
           "image",
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "outpaint",
@@ -2112,7 +2145,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_and_replace",
@@ -2188,7 +2224,10 @@
           "prompt",
           "search_prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "search_and_recolor",
@@ -2264,7 +2303,10 @@
           "prompt",
           "select_prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "remove_background",
@@ -2288,7 +2330,10 @@
         "required": [
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "control_sketch",
@@ -2358,7 +2403,10 @@
           "prompt",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "control_structure",
@@ -2428,7 +2476,10 @@
           "prompt",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "control_style",
@@ -2513,7 +2564,10 @@
           "prompt",
           "image"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -2548,7 +2602,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

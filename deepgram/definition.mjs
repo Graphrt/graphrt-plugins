@@ -8,6 +8,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { requireExactlyOne } from "./lib/require-one-of.mjs";
 import { checkHttpUrl, checkSpeechText, withInputChecks } from "./lib/input-guards.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "DEEPGRAM_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "DEEPGRAM_UPLOAD_DIR";
@@ -162,7 +163,7 @@ const listProjectRequests = {
 
 const restDefinition = defineRestPlugin({
   name: "deepgram",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Deepgram: pre-recorded transcription by URL or file, Aura text to speech saved as audio files, text intelligence, models and project usage",
   apiName: "Deepgram API",
   baseUrl: "https://api.deepgram.com",
@@ -188,4 +189,12 @@ const restDefinition = defineRestPlugin({
 
 const oneOfChecked = requireExactlyOne(restDefinition, "analyze_text", ["text", "url"]);
 // requireExactlyOne wraps analyze_text first, so its one-of message wins over the URL check.
-export const pluginDefinition = withInputChecks(oneOfChecked, { transcribe_url: checkHttpUrl, analyze_text: checkHttpUrl, text_to_speech: checkSpeechText });
+const definitionWithoutEffects = withInputChecks(oneOfChecked, { transcribe_url: checkHttpUrl, analyze_text: checkHttpUrl, text_to_speech: checkSpeechText });
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["transcribe_url", "transcribe_file", "text_to_speech", "analyze_text", "list_models", "get_model", "list_projects", "get_project_balances", "list_project_requests"],
+  write: ["api_request"],
+});

@@ -6,6 +6,7 @@
  * OpenAI may already have processed and billed it.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "OPENAI_AUDIO_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "OPENAI_AUDIO_UPLOAD_DIR";
@@ -120,9 +121,9 @@ const listModels = {
   response: { dataPath: "data" },
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "openai-audio",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "OpenAI audio: text to speech saved as audio files, transcription and translation to English from files or URLs",
   apiName: "OpenAI API",
   baseUrl: "https://api.openai.com/v1",
@@ -137,4 +138,12 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/models" },
   operations: [createSpeech, createTranscription, createTranslation, listModels],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["create_speech", "create_transcription", "create_translation", "list_models"],
+  write: ["api_request"],
 });

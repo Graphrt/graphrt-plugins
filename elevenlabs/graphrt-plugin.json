@@ -1,6 +1,6 @@
 {
   "name": "elevenlabs",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "ElevenLabs: text to speech and sound effects saved as audio files, speech to text, voices, models, history and usage",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -840,7 +840,10 @@
           "voice_id",
           "text"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "generate_sound_effect",
@@ -911,7 +914,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "speech_to_text",
@@ -979,7 +985,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_voices",
@@ -1046,7 +1055,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_voice",
@@ -1062,7 +1074,10 @@
         "required": [
           "voice_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_models",
@@ -1071,7 +1086,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_history",
@@ -1128,7 +1146,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_history_audio",
@@ -1144,7 +1165,10 @@
         "required": [
           "history_item_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_subscription",
@@ -1153,7 +1177,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -1188,7 +1215,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

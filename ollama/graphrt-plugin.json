@@ -1,6 +1,6 @@
 {
   "name": "ollama",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Ollama on your own machine: generate, chat and embed (non-streaming), list, show, pull, copy and delete local models",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -579,7 +579,10 @@
           "model",
           "prompt"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "chat",
@@ -634,7 +637,10 @@
           "model",
           "messages"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "embed",
@@ -671,7 +677,10 @@
           "model",
           "input"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_models",
@@ -680,7 +689,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "show_model",
@@ -700,7 +712,10 @@
         "required": [
           "model"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_running_models",
@@ -709,7 +724,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_version",
@@ -718,7 +736,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -753,7 +774,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

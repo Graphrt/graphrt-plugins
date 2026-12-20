@@ -10,6 +10,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { describeTimeBudgets } from "./lib/shared/rest-spec-helpers.mjs";
 import { parseHostList, withRestrictedDownloads } from "./lib/restricted-downloads.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "REPLICATE_OUTPUT_DIR";
 const EXTRA_HOSTS_ENV = "REPLICATE_EXTRA_DOWNLOAD_HOSTS";
@@ -179,7 +180,7 @@ const cancelPrediction = {
 
 const restDefinition = defineRestPlugin({
   name: "replicate",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Replicate: run models and deployments as predictions (waits for the job, downloads output files), browse models, versions and collections (paid per run)",
   apiName: "Replicate HTTP API",
   baseUrl: "https://api.replicate.com",
@@ -202,7 +203,15 @@ const restrictedDownloadSettings = {
 };
 const predictionOperationNames = new Set([runModel.name, createPrediction.name, runDeployment.name]);
 
-export const pluginDefinition = {
+const definitionWithoutEffects = {
   ...restDefinition,
   operations: restDefinition.operations.map((operation) => (predictionOperationNames.has(operation.name) ? withRestrictedDownloads(operation, restrictedDownloadSettings) : operation)),
 };
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_account", "search", "list_models", "get_model", "list_model_versions", "get_model_version", "list_collections", "get_collection", "list_hardware", "run_model", "create_prediction", "run_deployment", "get_prediction", "list_predictions"],
+  write: ["cancel_prediction", "api_request"],
+});

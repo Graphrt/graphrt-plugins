@@ -1,6 +1,6 @@
 {
   "name": "deepl",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "DeepL API: translate and rephrase text, translate documents, usage, languages and glossaries",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -647,7 +647,10 @@
           "text",
           "target_lang"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "rephrase_text",
@@ -679,7 +682,10 @@
         "required": [
           "text"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_usage",
@@ -688,7 +694,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_languages",
@@ -707,7 +716,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_glossaries",
@@ -716,7 +728,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_glossary",
@@ -732,7 +747,10 @@
         "required": [
           "glossary_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_glossary_entries",
@@ -758,7 +776,10 @@
           "source_lang",
           "target_lang"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "translate_document",
@@ -802,7 +823,10 @@
           "file",
           "target_lang"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_document_status",
@@ -823,7 +847,10 @@
           "document_id",
           "document_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "download_document",
@@ -844,7 +871,10 @@
           "document_id",
           "document_key"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -879,7 +909,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

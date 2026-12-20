@@ -10,6 +10,7 @@
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { applyDefaultTeam, clarifyInvalidTokenErrors, stripSecretFieldsForTools } from "./lib/vercel-wrappers.mjs";
 import { guardToolApiRequest } from "./lib/tool-path-policy.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const WRITE_OPT_IN = "optIn:VERCEL_TOOL_ALLOW_WRITE";
 // GET paths agent tools may reach through api_request (normalized: lowercase, decoded, dot segments resolved). Project
@@ -260,7 +261,7 @@ const domainOperations = [
 
 const restDefinition = defineRestPlugin({
   name: "vercel",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Vercel REST API: deployments (list, inspect, build logs, cancel, redeploy), projects, environment variables and domains",
   apiName: "Vercel REST API",
   baseUrl: "https://api.vercel.com",
@@ -283,4 +284,11 @@ const guardedDefinition = guardToolApiRequest(teamScopedDefinition, {
 });
 const strippedDefinition = stripSecretFieldsForTools(guardedDefinition, { operationNames: ["get_project", "list_projects"], fieldNames: PROJECT_SECRET_FIELDS });
 
-export const pluginDefinition = clarifyInvalidTokenErrors(strippedDefinition);
+const definitionWithoutEffects = clarifyInvalidTokenErrors(strippedDefinition);
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_user", "list_teams", "list_projects", "get_project", "list_deployments", "get_deployment", "list_deployment_events", "list_domains", "get_domain", "get_domain_config", "list_project_domains"],
+  write: ["cancel_deployment", "add_project_domain", "api_request"],
+});

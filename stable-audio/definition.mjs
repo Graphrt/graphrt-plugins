@@ -6,6 +6,7 @@
  * $STABLE_AUDIO_OUTPUT_DIR; local input audio must be inside $STABLE_AUDIO_UPLOAD_DIR.
  */
 import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 const OUTPUT_DIR_ENV = "STABLE_AUDIO_OUTPUT_DIR";
 const UPLOAD_DIR_ENV = "STABLE_AUDIO_UPLOAD_DIR";
@@ -135,9 +136,9 @@ const getAccount = {
   path: "/v1/user/account",
 };
 
-export const pluginDefinition = defineRestPlugin({
+const definitionWithoutEffects = defineRestPlugin({
   name: "stable-audio",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Stability AI Stable Audio: music and sound effects from text, audio-to-audio and inpainting saved as audio files, plus credit balance",
   apiName: "Stability AI API",
   baseUrl: "https://api.stability.ai",
@@ -151,4 +152,12 @@ export const pluginDefinition = defineRestPlugin({
   },
   apiRequest: { examplePath: "/v1/user/balance" },
   operations: [textToAudio, audioToAudio, inpaintAudio, textToAudioV3, getAudioResult, getBalance, getAccount],
+});
+
+// What each tool does besides answering (graphrt `tools[].effects`): a model's answer, an image, audio or a transcript
+// is `read` (nothing the service keeps changes); uploads, batch jobs and the generic `api_request` are `write`, so an
+// agent with `ask_before_effects: [write]` asks a person before them.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["text_to_audio", "audio_to_audio", "inpaint_audio", "text_to_audio_v3", "get_audio_result", "get_balance", "get_account"],
+  write: ["api_request"],
 });

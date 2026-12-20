@@ -1,7 +1,8 @@
 {
   "name": "mongodb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MongoDB: find, count, distinct and aggregate with Extended JSON, list databases and collections, and insert/update/replace/delete (agent tools read-only unless MONGODB_TOOL_ALLOW_WRITES=1)",
+  "min_graphrt_version": "0.7.0",
   "license": "Apache-2.0",
   "runtime": "process",
   "command": "node",
@@ -839,7 +840,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "find_one",
@@ -878,7 +882,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "count",
@@ -909,7 +916,10 @@
         "required": [
           "collection"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "distinct",
@@ -946,7 +956,10 @@
           "collection",
           "field"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "aggregate",
@@ -994,7 +1007,10 @@
           "collection",
           "pipeline"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_databases",
@@ -1002,7 +1018,10 @@
       "parameters": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_collections",
@@ -1015,7 +1034,10 @@
             "description": "Database name; defaults to MONGODB_DATABASE or the database in the connection string"
           }
         }
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "insert_one",
@@ -1047,7 +1069,10 @@
           "collection",
           "document"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "insert_many",
@@ -1088,7 +1113,10 @@
           "collection",
           "documents"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_one",
@@ -1130,7 +1158,10 @@
           "filter",
           "update"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_many",
@@ -1177,7 +1208,10 @@
           "filter",
           "update"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "replace_one",
@@ -1219,7 +1253,10 @@
           "filter",
           "replacement"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "delete_one",
@@ -1251,7 +1288,10 @@
           "collection",
           "filter"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "delete_many",
@@ -1288,7 +1328,10 @@
           "collection",
           "filter"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }
