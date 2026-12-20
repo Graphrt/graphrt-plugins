@@ -89,18 +89,39 @@ fn describe(manifest: Manifest) -> Manifest {
                     .to_owned()
             };
             let parameters = spec.get("parameters").cloned().unwrap_or_default();
-            manifest.tool(&text("name"), &text("description"), parameters)
+            manifest.tool_with_effects(&text("name"), &text("description"), parameters, &effects_of(&spec))
         })
+}
+
+/// The `effects` of a tool line (`["read"]`, `["write"]`), as the Node.js manifest declares them.
+#[cfg(not(feature = "user-rpc"))]
+fn effects_of(spec: &graphrt_wasm_guest::Value) -> Vec<graphrt_wasm_guest::Effect> {
+    let names = spec.get("effects").and_then(graphrt_wasm_guest::Value::as_array);
+    names.into_iter().flatten().filter_map(graphrt_wasm_guest::Value::as_str).filter_map(effect).collect()
+}
+
+/// One effect by its manifest name.
+#[cfg(not(feature = "user-rpc"))]
+fn effect(name: &str) -> Option<graphrt_wasm_guest::Effect> {
+    match name {
+        "read" => Some(graphrt_wasm_guest::Effect::Read),
+        "write" => Some(graphrt_wasm_guest::Effect::Write),
+        "send" => Some(graphrt_wasm_guest::Effect::Send),
+        "pay" => Some(graphrt_wasm_guest::Effect::Pay),
+        _ => None,
+    }
 }
 
 #[cfg(feature = "user-rpc")]
 fn describe(manifest: Manifest) -> Manifest {
     manifest
         .describe("Supabase per-user RPC tool (SUPABASE_TOOL_MODE=user_rpc), WebAssembly build")
-        .tool(
+        .tool_with_effects(
             user_rpc::TOOL_NAME,
             user_rpc::TOOL_DESCRIPTION,
             user_rpc::tool_parameters(),
+            // It calls a database function, which can change data.
+            &[graphrt_wasm_guest::Effect::Write],
         )
 }
 

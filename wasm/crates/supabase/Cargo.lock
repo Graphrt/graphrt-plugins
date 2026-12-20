@@ -17,7 +17,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "graphrt-wasm-guest"
 version = "0.1.0"
-source = "git+https://github.com/Graphrt/graphrt?rev=824ccf6d09ebd9e9b16546abed31e4f896dab2b0#824ccf6d09ebd9e9b16546abed31e4f896dab2b0"
+source = "git+https://github.com/Graphrt/graphrt?rev=2c7478e8c27c2d5c095ff3e524d51536fcbde9f1#2c7478e8c27c2d5c095ff3e524d51536fcbde9f1"
 dependencies = [
  "serde",
  "serde_json",

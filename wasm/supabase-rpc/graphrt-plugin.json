@@ -36,7 +36,10 @@
         "required": [
           "function_name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }
