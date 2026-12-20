@@ -53,3 +53,16 @@ test("invalid effects are reported instead of thrown", () => {
   const problems = findToolEffectProblems({ name: "demo", operations: [tool("get", { effects: ["read", "read"] })] });
   assert.match(problems[0], /effects must be distinct values/);
 });
+
+test("a tool named like a change declares write, send or pay, not only read", () => {
+  const plugin = (effects) => ({ name: "crm", operations: [{ name: "update_contact", effects }, { name: "getOrders", effects: ["read"] }] });
+  const [problem] = findToolEffectProblems(plugin(["read"]));
+  assert.match(problem, /crm: tool `update_contact` changes data by its name/);
+  assert.deepEqual(findToolEffectProblems(plugin(["write"])), []);
+  assert.deepEqual(findToolEffectProblems(plugin(["read", "send"])), []);
+  const camel = { name: "crm", operations: [{ name: "deleteRow", effects: ["read"] }] };
+  assert.equal(findToolEffectProblems(camel).length, 1);
+  // An export of existing records named "create_..." is listed as reading.
+  const tiktok = { name: "tiktok-ads", operations: [{ name: "create_lead_download_task", effects: ["read"] }] };
+  assert.deepEqual(findToolEffectProblems(tiktok), []);
+});

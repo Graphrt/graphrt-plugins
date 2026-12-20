@@ -15,6 +15,7 @@ import { collectionOperations } from "./operations/collections.mjs";
 import { createCommandOperation } from "./operations/command.mjs";
 import { stringOperations } from "./operations/strings.mjs";
 import { streamOperations } from "./operations/streams.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 /**
  * Builds the plugin definition, optionally with injected side effects (tests).
@@ -27,7 +28,7 @@ export function createPluginDefinition(dependencies = {}) {
   const operations = [...stringOperations, ...collectionOperations, ...streamOperations, createCommandOperation({ loadFinder: dependencies.loadFinder })];
   return {
     name: "redis",
-    version: "1.0.0",
+    version: "1.1.0",
     description:
       "Redis: binary-safe strings, hashes, lists, sets, sorted sets, streams, SCAN and publish, with an optional key prefix (agent tools read-only unless REDIS_TOOL_ALLOW_WRITES=1)",
     tokenEnv: REDIS_URL_ENV,
@@ -65,4 +66,11 @@ function withRedactedErrors(operation) {
   };
 }
 
-export const pluginDefinition = createPluginDefinition();
+const definitionWithoutEffects = createPluginDefinition();
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get", "mget", "exists", "ttl", "hget", "hgetall", "lrange", "llen", "smembers", "zrange", "scan", "xrange"],
+  write: ["set", "del", "expire", "incr", "incrby", "hset", "hdel", "lpush", "rpush", "sadd", "srem", "zadd", "zrem", "publish", "xadd", "xreadgroup", "xgroup_create", "xack"],
+});

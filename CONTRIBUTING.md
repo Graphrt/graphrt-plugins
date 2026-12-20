@@ -116,7 +116,8 @@ operation that is node only or opt-in.
   it (a payment, a payment link or invoice, an order that charges). Every tool must be listed once a plugin uses
   it, and a tool may have several effects. The manifest carries them (graphrt's `tools[].effects`), and graphrt
   1.0 makes an agent ask a person before a `send` or `pay` call unless the workflow lists the tool in
-  `auto_approve`; older hosts ignore the field. `npm run check` (`scripts/check-tool-effects.mjs`) fails when a
+  `auto_approve`, and with `ask_before_effects: [write]` before a `write` call too (so a tool that creates,
+  updates or deletes is never listed only under `read`); older hosts ignore the field. `npm run check` (`scripts/check-tool-effects.mjs`) fails when a
   tool behind a send gate (a recipient allowlist, or an opt-in env `*_TOOL_ALLOW_SEND`, `_POST`, `_DM` or
   `_PUBLISH`) lacks `send`, or a tool behind a payment gate (`*_TOOL_ALLOW_PAYMENT(S)`, `_PAYMENT_INTENTS`,
   `_PAYMENT_LINKS`, `_ORDERS` or `_INVOICES`) lacks `pay`. An operation that checks its opt-in inside `run` sets

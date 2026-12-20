@@ -14,6 +14,7 @@ import { defineRestPlugin } from "./lib/shared/rest-plugin.mjs";
 import { DEFAULT_TOOL_OUTPUT, truncateForTool } from "./lib/shared/rest-response.mjs";
 import { ACCOUNT_ID_ENV, authorizeZoomRequest, CLIENT_ID_ENV, CLIENT_SECRET_ENV, invalidateZoomToken, registerRunSignal, registerTokenFetch } from "./lib/zoom-token.mjs";
 import { prepareMeetingUuid, restrictApiRequestForTools, stripBearerFields } from "./lib/zoom-tool-safety.mjs";
+import { withToolEffects } from "./lib/shared/operations.mjs";
 
 // Agent tools may create or change meetings only when this is 1 (workflow nodes are not affected).
 const WRITE_OPT_IN = "optIn:ZOOM_TOOL_ALLOW_WRITE";
@@ -148,7 +149,7 @@ const recordingOperations = [
 
 export const restDefinition = defineRestPlugin({
   name: "zoom",
-  version: "1.0.0-beta.1",
+  version: "1.0.0-beta.2",
   description: "Zoom: users, meetings (list, get, create, update; delete is node only), past meetings and participants, cloud recordings (Server-to-Server OAuth; start and download links hidden from agents)",
   apiName: "Zoom API",
   baseUrl: "https://api.zoom.us/v2",
@@ -201,4 +202,11 @@ export function decorateZoomDefinition(definition, { restrictApiRequest = true }
 }
 
 // Declared for the plugin sandbox besides the API host: zoom.us (a token endpoint or the live API that the plugin also calls).
-export const pluginDefinition = { ...decorateZoomDefinition(restDefinition), sandboxDomains: ["zoom.us"] };
+const definitionWithoutEffects = { ...decorateZoomDefinition(restDefinition), sandboxDomains: ["zoom.us"] };
+
+// What each tool does besides answering (graphrt `tools[].effects`): `write` tools change data the service keeps,
+// so an agent with `ask_before_effects: [write]` asks a person before each call.
+export const pluginDefinition = withToolEffects(definitionWithoutEffects, {
+  read: ["get_me", "list_users", "get_user", "list_meetings", "get_meeting", "get_past_meeting", "list_past_meeting_instances", "list_past_meeting_participants", "list_recordings", "get_meeting_recordings"],
+  write: ["create_meeting", "update_meeting", "api_request"],
+});

@@ -1,6 +1,6 @@
 {
   "name": "vercel",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Vercel REST API: deployments (list, inspect, build logs, cancel, redeploy), projects, environment variables and domains",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -1035,7 +1035,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_teams",
@@ -1055,7 +1058,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_projects",
@@ -1087,7 +1093,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_project",
@@ -1107,7 +1116,10 @@
         "required": [
           "id_or_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_deployments",
@@ -1149,7 +1161,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_deployment",
@@ -1169,7 +1184,10 @@
         "required": [
           "id_or_url"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_deployment_events",
@@ -1204,7 +1222,10 @@
         "required": [
           "id_or_url"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "cancel_deployment",
@@ -1224,7 +1245,10 @@
         "required": [
           "deployment_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_domains",
@@ -1248,7 +1272,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_domain",
@@ -1268,7 +1295,10 @@
         "required": [
           "domain"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_domain_config",
@@ -1290,7 +1320,10 @@
         "required": [
           "domain"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_project_domains",
@@ -1326,7 +1359,10 @@
         "required": [
           "id_or_name"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "add_project_domain",
@@ -1368,7 +1404,10 @@
           "id_or_name",
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -1403,7 +1442,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

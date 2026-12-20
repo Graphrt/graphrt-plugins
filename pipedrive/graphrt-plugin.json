@@ -1,6 +1,6 @@
 {
   "name": "pipedrive",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Pipedrive CRM (API v2/v1, API token): persons, organizations, deals and activities (list, get, search, create, update), pipelines, stages and notes; deletes are node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -2318,7 +2318,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_person",
@@ -2335,7 +2338,10 @@
         "required": [
           "person_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_person",
@@ -2399,7 +2405,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_person",
@@ -2467,7 +2476,10 @@
         "required": [
           "person_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_persons",
@@ -2525,7 +2537,10 @@
         "required": [
           "term"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_organizations",
@@ -2604,7 +2619,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_organization",
@@ -2621,7 +2639,10 @@
         "required": [
           "organization_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_organization",
@@ -2674,7 +2695,10 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_organization",
@@ -2732,7 +2756,10 @@
         "required": [
           "organization_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_organizations",
@@ -2777,7 +2804,10 @@
         "required": [
           "term"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_deals",
@@ -2886,7 +2916,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_deal",
@@ -2903,7 +2936,10 @@
         "required": [
           "deal_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_deal",
@@ -2997,7 +3033,10 @@
         "required": [
           "deal_title"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_deal",
@@ -3096,7 +3135,10 @@
         "required": [
           "deal_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "search_deals",
@@ -3165,7 +3207,10 @@
         "required": [
           "term"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_activities",
@@ -3268,7 +3313,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_activity",
@@ -3292,7 +3340,10 @@
         "required": [
           "activity_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_activity",
@@ -3365,7 +3416,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_activity",
@@ -3445,7 +3499,10 @@
         "required": [
           "activity_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_pipelines",
@@ -3482,7 +3539,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_stages",
@@ -3525,7 +3585,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_notes",
@@ -3586,7 +3649,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_note",
@@ -3603,7 +3669,10 @@
         "required": [
           "note_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_note",
@@ -3663,7 +3732,10 @@
         "required": [
           "content"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "update_note",
@@ -3727,7 +3799,10 @@
         "required": [
           "note_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "get_current_user",
@@ -3736,7 +3811,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -3771,7 +3849,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     }
   ]
 }

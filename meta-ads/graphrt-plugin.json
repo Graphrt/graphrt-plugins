@@ -1,6 +1,6 @@
 {
   "name": "meta-ads",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Meta (Facebook/Instagram) ads: ad accounts, campaigns, ad sets, ads, creatives, insights and async reports, Lead Ads forms and leads; pause/activate and capped budget changes for agents after opt-in, creates and deletes node only",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -1451,7 +1451,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_ad_account",
@@ -1473,7 +1476,10 @@
         "required": [
           "ad_account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_campaigns",
@@ -1520,7 +1526,10 @@
         "required": [
           "ad_account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_ad_sets",
@@ -1567,7 +1576,10 @@
         "required": [
           "ad_account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_ads",
@@ -1614,7 +1626,10 @@
         "required": [
           "ad_account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_ad_creatives",
@@ -1661,7 +1676,10 @@
         "required": [
           "ad_account_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_campaign",
@@ -1683,7 +1701,10 @@
         "required": [
           "campaign_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_ad_set",
@@ -1705,7 +1726,10 @@
         "required": [
           "ad_set_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_ad",
@@ -1727,7 +1751,10 @@
         "required": [
           "ad_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_insights",
@@ -1843,7 +1870,10 @@
         "required": [
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "run_insights_report",
@@ -1953,7 +1983,10 @@
         "required": [
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_insights_report_rows",
@@ -1981,7 +2014,10 @@
         "required": [
           "report_run_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_lead_forms",
@@ -2014,7 +2050,10 @@
         "required": [
           "page_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_leads",
@@ -2054,7 +2093,10 @@
         "required": [
           "lead_source_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "set_status",
@@ -2088,7 +2130,10 @@
           "object_id",
           "status"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "set_budget",
@@ -2123,7 +2168,10 @@
         "required": [
           "object_id"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "api_request",
@@ -2158,7 +2206,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }

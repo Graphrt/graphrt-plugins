@@ -1,6 +1,6 @@
 {
   "name": "typeform",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Typeform: list and read forms, responses (with filters and paging), insights and workspaces; form creation behind an opt-in, deletes node only (US and EU data centers)",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",
@@ -532,7 +532,10 @@
         "type": "object",
         "properties": {},
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_forms",
@@ -575,7 +578,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_form",
@@ -591,7 +597,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "create_form",
@@ -607,7 +616,10 @@
         "required": [
           "form"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     },
     {
       "name": "list_responses",
@@ -690,7 +702,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_insights_summary",
@@ -706,7 +721,10 @@
         "required": [
           "form_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "list_workspaces",
@@ -731,7 +749,10 @@
           }
         },
         "required": []
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "get_workspace",
@@ -746,7 +767,10 @@
         "required": [
           "workspace_id"
         ]
-      }
+      },
+      "effects": [
+        "read"
+      ]
     },
     {
       "name": "api_request",
@@ -781,7 +805,10 @@
         "required": [
           "path"
         ]
-      }
+      },
+      "effects": [
+        "write"
+      ]
     }
   ]
 }
