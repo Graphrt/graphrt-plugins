@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { DEFAULTS, ENV, resolveSettings } from "../lib/settings.mjs";
 
 describe("recordings folder", () => {
   test("is read from BROWSER_AUTOMATION_RECORDINGS_DIR: absolute or under ~", () => {
-    assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "/var/rec" }).recordingsDirectory, "/var/rec");
+    assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "/var/rec" }).recordingsDirectory, resolve("/var/rec"));
     assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "~/rec" }).recordingsDirectory, join("/home/test", "rec"));
     assert.equal(resolveSettings({ HOME: "/home/test", [ENV.recordingsDir]: "  " }).recordingsDirectory, null);
     assert.throws(() => resolveSettings({ [ENV.recordingsDir]: "relative/dir" }), (error) => error.kind === "invalid_input");
@@ -50,7 +50,7 @@ describe("resolveSettings", () => {
       HOME: "/home/test",
     });
     assert.deepEqual(settings.allowlist.exact, ["a.example.com"]);
-    assert.equal(settings.screenshotDirectory, "/var/shots");
+    assert.equal(settings.screenshotDirectory, resolve("/var/shots"));
     assert.equal(settings.respectRobots, false);
     assert.equal(settings.toolAllowInput, true);
     assert.equal(settings.maxActions, 7);
@@ -60,7 +60,7 @@ describe("resolveSettings", () => {
     assert.equal(settings.maxNavigationsPerMinute, 5);
     assert.equal(settings.minActionIntervalMs, 250);
     assert.equal(settings.maxDownloadBytes, 3 * 1024 * 1024);
-    assert.equal(settings.auditFile, "/home/test/audit.jsonl");
+    assert.equal(settings.auditFile, join("/home/test", "audit.jsonl"));
     assert.equal(settings.strictSubresources, true);
   });
 
@@ -70,7 +70,7 @@ describe("resolveSettings", () => {
     assert.equal(settings.sessionKey, null);
     assert.deepEqual(settings.toolProfiles, []);
     const configured = resolveSettings({ HOME: "/home/test", [ENV.stateDir]: "~/states", [ENV.sessionKey]: " abc ", [ENV.toolProfiles]: "dashboard-tugas, kas  dashboard-tugas" });
-    assert.equal(configured.stateDirectory, "/home/test/states");
+    assert.equal(configured.stateDirectory, join("/home/test", "states"));
     assert.equal(configured.sessionKey, "abc", "the key is validated when a profile is used, not at start, so other operations keep working");
     assert.deepEqual(configured.toolProfiles, ["dashboard-tugas", "kas"]);
     for (const bad of ["Dashboard", "a_b", "x".repeat(41), "../x"]) {

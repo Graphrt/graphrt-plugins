@@ -24,6 +24,9 @@ describe("buildLogRecord", () => {
   });
 });
 
+/** Windows keeps no owner, group and other bits: a file there is private through the ACL of the profile folder it is in. */
+const POSIX_MODES = process.platform !== "win32";
+
 describe("createActionLog", () => {
   test("writes one JSON line per record and never throws when the sink fails", () => {
     const lines = [];
@@ -41,7 +44,7 @@ describe("createActionLog", () => {
       const log = createActionLog({ auditFile, writeLine: () => {}, now: () => NOW });
       log.record({ op: "open", url: "https://a.example/x?q=1", result: "ok" });
       await log.flush();
-      assert.equal((await stat(auditFile)).mode & 0o777, 0o600);
+      if (POSIX_MODES) assert.equal((await stat(auditFile)).mode & 0o777, 0o600);
       assert.equal(JSON.parse((await readFile(auditFile, "utf8")).trim()).path, "/x");
       await writeFile(auditFile, "x".repeat(AUDIT_ROTATE_BYTES));
       log.record({ op: "close", result: "ok" });

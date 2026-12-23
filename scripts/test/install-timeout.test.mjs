@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { createS3Store } from "../lib/marketplace-publish.mjs";
 import { installProductionDependencies } from "../lib/plugin-package.mjs";
 
+/** The fake `npm` is a shell script, which Windows does not start; plugins are packed on Linux runners only. */
+const NEEDS_A_SHELL_SCRIPT = process.platform === "win32" ? "the fake npm is a shell script, and plugins are packed on Linux runners only" : false;
+
 /** A plugin directory with one dependency and a lockfile, and a directory with an `npm` that is the given shell script. */
 function withFakeNpm(script, action) {
   const root = mkdtempSync(join(tmpdir(), "install-timeout-"));
@@ -24,7 +27,7 @@ function withFakeNpm(script, action) {
   }
 }
 
-test("an npm ci that never answers is stopped after the timeout, with a message that says so", () => {
+test("an npm ci that never answers is stopped after the timeout, with a message that says so", { skip: NEEDS_A_SHELL_SCRIPT }, () => {
   withFakeNpm("sleep 30", (staged, environment) => {
     const started = Date.now();
     assert.throws(() => installProductionDependencies(staged, environment, null, 400), /npm ci did not finish in 0\.4 seconds and was stopped/);
@@ -32,7 +35,7 @@ test("an npm ci that never answers is stopped after the timeout, with a message 
   });
 });
 
-test("without a timeout (a release) npm runs as before, and a failing npm is still an error", () => {
+test("without a timeout (a release) npm runs as before, and a failing npm is still an error", { skip: NEEDS_A_SHELL_SCRIPT }, () => {
   withFakeNpm("exit 0", (staged, environment) => {
     installProductionDependencies(staged, environment, null, undefined);
   });

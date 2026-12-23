@@ -6,6 +6,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { REPO_ROOT } from "../plugins.mjs";
+
+/** The rebuild runs `npm ci` and `ln`, and reads the executable bit of a file: it is a job of the Linux runners, and Windows has neither `ln` nor that bit. */
+const LINUX_TOOLING_ONLY = process.platform === "win32" ? "rebuilds run on Linux runners only: Windows has no executable bit and no `ln`, and `npm` is not a program `spawnSync` starts there" : false;
 import { AUTO_UPDATE_LIMITS, MINIMUM_SCAN_VERSIONS } from "../lib/auto-update-constants.mjs";
 import {
   NotEligible, autoUpdateReason, checkAutoUpdates, checkLimits, compareParsed, compareUploadToSource, judgeCandidate, parseRuleset, parseScanner, parseStableVersion, publisherWasRecentlyRejected, readApprovedSource, rewriteVersions, scanIsNewEnough, versionJumpAllowed,
@@ -232,7 +235,7 @@ test("fuzz: the comparison accepts exactly what an independent model accepts, ov
 
 // ---- a real plugin with dependencies --------------------------------------------------------------------------------------------------------
 
-test("a real plugin with dependencies: the rebuild of the rewritten source differs from the base in exactly four files, and the upload comparison holds", { skip: process.env.GRAPHRT_OFFLINE === "1" ? "offline" : false }, () => {
+test("a real plugin with dependencies: the rebuild of the rewritten source differs from the base in exactly four files, and the upload comparison holds", { skip: process.env.GRAPHRT_OFFLINE === "1" ? "offline" : LINUX_TOOLING_ONLY }, () => {
   const scratch = mkdtempSync(join(tmpdir(), "auto-update-real-"));
   try {
     const sourceDirectory = join(scratch, "v1.0.0");
@@ -273,7 +276,7 @@ test("a real plugin with dependencies: the rebuild of the rewritten source diffe
 
 // ---- the approved source on disk ------------------------------------------------------------------------------------------------------------
 
-test("an approved source directory is read as regular files only", () => {
+test("an approved source directory is read as regular files only", { skip: LINUX_TOOLING_ONLY }, () => {
   const scratch = mkdtempSync(join(tmpdir(), "auto-update-source-"));
   try {
     writeFileSync(join(scratch, "a.txt"), "a");

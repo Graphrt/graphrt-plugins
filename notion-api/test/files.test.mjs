@@ -68,7 +68,10 @@ test("upload_file refuses a local path without a folder, outside it, and missing
   withUploadDirectory(async (directory) => {
     const noFolder = await run("upload_file", { file: join(directory, "shot.png") });
     assert.ok(isInvalidInput(noFolder.error) && /NOTION_API_UPLOAD_DIR/.test(noFolder.error.message));
-    const outside = await run("upload_file", { file: "/etc/hostname" }, { environment: { NOTION_API_UPLOAD_DIR: directory } });
+    // A file that exists on every system, next to the upload folder and not in it.
+    const outsideDirectory = mkdtempSync(join(tmpdir(), "notion-outside-"));
+    writeFileSync(join(outsideDirectory, "hostname"), "host");
+    const outside = await run("upload_file", { file: join(outsideDirectory, "hostname") }, { environment: { NOTION_API_UPLOAD_DIR: directory } }).finally(() => rmSync(outsideDirectory, { recursive: true, force: true }));
     assert.ok(isInvalidInput(outside.error) && /outside/.test(outside.error.message));
     const missing = await run("upload_file", { file: join(directory, "nope.png") }, { environment: { NOTION_API_UPLOAD_DIR: directory } });
     assert.ok(isInvalidInput(missing.error) && /does not exist/.test(missing.error.message));

@@ -163,7 +163,8 @@ function mixedQueue(entries, { run, clock, budgetMs, now = new Date("2026-12-08T
 
 const IDS = ["20261207-000000000001", "20261207-000000000002", "20261207-000000000003"];
 
-test("broken objects among good submissions are skipped and marked, the rest of the pass runs, and the run ends failed", () => {
+// One of the broken keys has a line break in it. The bucket of this test is a folder, and Windows has no such file name.
+test("broken objects among good submissions are skipped and marked, the rest of the pass runs, and the run ends failed", { skip: process.platform === "win32" ? "an object key with a line break is not a file name on Windows, and the bucket of this test is a folder" : false }, () => {
   const result = mixedQueue([
     { id: "20261207-aaaaaaaaaaaa", record: "{oops" },
     { id: "20261207-bbbbbbbbbbbb", record: "[1,2]" },

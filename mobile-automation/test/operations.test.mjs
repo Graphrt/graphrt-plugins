@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, test } from "node:test";
 import { androidResponder, createHarness, eventually, rejection, SIMULATORS } from "./helpers.mjs";
@@ -104,7 +104,9 @@ describe("open", () => {
     assert.equal((await rejection(harness.runNode("open", { ...OPEN, build: "shop.ipa" }))).kind, "invalid_input");
     assert.equal(harness.spawnCalls.length, 0, "nothing touched the device");
     const { data } = await harness.runNode("open", { ...OPEN, build: "shop.apk" });
-    assert.ok(harness.spawnCalls.some((call) => call.args.join(" ") === `-s emulator-5554 install -r -t ${join(builds, "shop.apk")}`));
+    // The build is installed by its real path: on Windows the temporary folder has a short name (RUNNER~1) that resolves to a longer one.
+    const realBuilds = await realpath(builds);
+    assert.ok(harness.spawnCalls.some((call) => call.args.join(" ") === `-s emulator-5554 install -r -t ${join(realBuilds, "shop.apk")}`));
     await harness.runNode("close", { session: data.session });
   });
 
@@ -244,7 +246,8 @@ describe("tap, type, scroll_to, swipe, deeplink, screenshot", () => {
     const { session } = await opened();
     const { data } = await harness.runNode("screenshot", { session });
     assert.ok(data.path.startsWith(join(harness.directory, "shots")));
-    assert.equal((await stat(data.path)).mode & 0o777, 0o600);
+    // Windows keeps no owner, group and other bits.
+    if (process.platform !== "win32") assert.equal((await stat(data.path)).mode & 0o777, 0o600);
     assert.equal((await readFile(data.path)).subarray(1, 4).toString(), "PNG");
   });
 });
