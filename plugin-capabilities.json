@@ -89,7 +89,8 @@
         "env": [
           "ANTHROPIC_API_KEY",
           "ANTHROPIC_TOOL_ALLOW_BATCH",
-          "ANTHROPIC_UPLOAD_DIR"
+          "ANTHROPIC_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_ANTHROPIC__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -200,7 +201,8 @@
         "env": [
           "ASSEMBLYAI_API_KEY",
           "ASSEMBLYAI_REGION",
-          "ASSEMBLYAI_UPLOAD_DIR"
+          "ASSEMBLYAI_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_ASSEMBLYAI__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -421,6 +423,93 @@
         "bins": []
       },
       "commands": []
+    },
+    "browser-automation": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "BROWSER_AUTOMATION_ALLOWED_DOMAINS",
+          "BROWSER_AUTOMATION_AUDIT_FILE",
+          "BROWSER_AUTOMATION_MAX_ACTIONS",
+          "BROWSER_AUTOMATION_MAX_DOWNLOAD_MB",
+          "BROWSER_AUTOMATION_MAX_NAVIGATIONS_PER_MINUTE",
+          "BROWSER_AUTOMATION_MAX_SESSIONS",
+          "BROWSER_AUTOMATION_MAX_SESSION_MINUTES",
+          "BROWSER_AUTOMATION_MIN_ACTION_INTERVAL_MS",
+          "BROWSER_AUTOMATION_RECORDINGS_DIR",
+          "BROWSER_AUTOMATION_RESPECT_ROBOTS",
+          "BROWSER_AUTOMATION_SCREENSHOT_DIR",
+          "BROWSER_AUTOMATION_SESSION_IDLE_SECONDS",
+          "BROWSER_AUTOMATION_SESSION_KEY",
+          "BROWSER_AUTOMATION_STATE_DIR",
+          "BROWSER_AUTOMATION_STRICT_SUBRESOURCES",
+          "BROWSER_AUTOMATION_TOOL_ALLOW_INPUT",
+          "BROWSER_AUTOMATION_TOOL_PROFILES",
+          "DISPLAY",
+          "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__RECORDINGS_DIR",
+          "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__SCREENSHOT_DIR",
+          "GRAPHRT_PLUGIN_BROWSER_AUTOMATION__STATE_DIR",
+          "WAYLAND_DISPLAY",
+          "XAUTHORITY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "native",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "a.example",
+        "another.example",
+        "app.example",
+        "bücher.example",
+        "contract.example",
+        "corp.example",
+        "elsewhere.example",
+        "evil.example",
+        "frame.example",
+        "github.com",
+        "google-analytics.com",
+        "google.com",
+        "googletagmanager.com",
+        "other.example",
+        "shop.example",
+        "x.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "playwright": "1"
+        },
+        "install_scripts": [],
+        "bins": [
+          "playwright",
+          "playwright-core"
+        ]
+      },
+      "commands": [
+        "*",
+        "graphrt",
+        "mkfifo"
+      ]
     },
     "business-templates": {
       "manifest": {
@@ -802,7 +891,9 @@
         "env": [
           "DEEPGRAM_API_KEY",
           "DEEPGRAM_OUTPUT_DIR",
-          "DEEPGRAM_UPLOAD_DIR"
+          "DEEPGRAM_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_DEEPGRAM__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_DEEPGRAM__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -840,7 +931,9 @@
           "DEEPL_API_KEY",
           "DEEPL_API_URL",
           "DEEPL_OUTPUT_DIR",
-          "DEEPL_UPLOAD_DIR"
+          "DEEPL_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_DEEPL__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_DEEPL__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -986,7 +1079,8 @@
           "DOCUSIGN_TOOL_ALLOW_VOID",
           "DOCUSIGN_TOOL_RECIPIENT_ALLOWLIST",
           "DOCUSIGN_UPLOAD_DIR",
-          "DOCUSIGN_USER_ID"
+          "DOCUSIGN_USER_ID",
+          "GRAPHRT_PLUGIN_DOCUSIGN__DOWNLOAD_DIR"
         ],
         "files": []
       },
@@ -1028,7 +1122,9 @@
           "DROPBOX_TOOL_ALLOW_MOVE",
           "DROPBOX_TOOL_PATH_ALLOWLIST",
           "DROPBOX_TOOL_TOKEN_SOURCE",
-          "DROPBOX_UPLOAD_DIR"
+          "DROPBOX_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_DROPBOX__DOWNLOAD_DIR",
+          "GRAPHRT_PLUGIN_DROPBOX__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -1069,7 +1165,8 @@
           "DROPBOX_SIGN_TOOL_ALLOW_CANCEL",
           "DROPBOX_SIGN_TOOL_ALLOW_SEND",
           "DROPBOX_SIGN_TOOL_RECIPIENT_ALLOWLIST",
-          "DROPBOX_SIGN_UPLOAD_DIR"
+          "DROPBOX_SIGN_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_DROPBOX_SIGN__DOWNLOAD_DIR"
         ],
         "files": []
       },
@@ -1227,7 +1324,9 @@
         "env": [
           "ELEVENLABS_API_KEY",
           "ELEVENLABS_OUTPUT_DIR",
-          "ELEVENLABS_UPLOAD_DIR"
+          "ELEVENLABS_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_ELEVENLABS__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_ELEVENLABS__UPLOAD_DIR"
         ],
         "files": []
       },
@@ -1428,7 +1527,8 @@
         "env": [
           "FAL_AI_EXTRA_DOWNLOAD_HOSTS",
           "FAL_AI_OUTPUT_DIR",
-          "FAL_KEY"
+          "FAL_KEY",
+          "GRAPHRT_PLUGIN_FAL_AI__OUTPUT_DIR"
         ],
         "files": []
       },
@@ -1893,7 +1993,8 @@
           "GOOGLE_CLIENT_ID",
           "GOOGLE_CLIENT_SECRET",
           "GOOGLE_REFRESH_TOKEN",
-          "GOOGLE_SERVICE_ACCOUNT_JSON"
+          "GOOGLE_SERVICE_ACCOUNT_JSON",
+          "GRAPHRT_PLUGIN_GMAIL_API__GMAIL_ATTACHMENT_DIR"
         ],
         "files": []
       },
@@ -2163,7 +2264,8 @@
           "GOOGLE_DRIVE_TOOL_TOKEN_SOURCE",
           "GOOGLE_DRIVE_UPLOAD_DIR",
           "GOOGLE_REFRESH_TOKEN",
-          "GOOGLE_SERVICE_ACCOUNT_JSON"
+          "GOOGLE_SERVICE_ACCOUNT_JSON",
+          "GRAPHRT_PLUGIN_GOOGLE_DRIVE__DOWNLOAD_DIR"
         ],
         "files": []
       },
@@ -2246,7 +2348,8 @@
         "env": [
           "GEMINI_API_KEY",
           "GOOGLE_IMAGEN_OUTPUT_DIR",
-          "GOOGLE_IMAGEN_UPLOAD_DIR"
+          "GOOGLE_IMAGEN_UPLOAD_DIR",
+          "GRAPHRT_PLUGIN_GOOGLE_IMAGEN__OUTPUT_DIR"
         ],
         "files": []
       },
@@ -2436,6 +2539,48 @@
       },
       "commands": []
     },
+    "google-tag-manager": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "GOOGLE_ACCESS_TOKEN",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          "GOOGLE_SERVICE_ACCOUNT_JSON",
+          "GOOGLE_TAG_MANAGER_TOOL_TOKEN_SOURCE"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "env.enum",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw"
+      ],
+      "domains": [
+        "oauth2.googleapis.com",
+        "tagmanager.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": []
+    },
     "google-translate": {
       "manifest": {
         "network": true,
@@ -2481,7 +2626,8 @@
           "GOOGLE_CLOUD_LOCATION",
           "GOOGLE_CLOUD_PROJECT",
           "GOOGLE_REFRESH_TOKEN",
-          "GOOGLE_VEO_OUTPUT_DIR"
+          "GOOGLE_VEO_OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_GOOGLE_VEO__OUTPUT_DIR"
         ],
         "files": []
       },
@@ -2552,6 +2698,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_GROQ__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_GROQ__UPLOAD_DIR",
           "GROQ_API_KEY",
           "GROQ_OUTPUT_DIR",
           "GROQ_TOOL_ALLOW_BATCH",
@@ -2726,6 +2874,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_IDEOGRAM__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_IDEOGRAM__UPLOAD_DIR",
           "IDEOGRAM_API_KEY",
           "IDEOGRAM_OUTPUT_DIR",
           "IDEOGRAM_UPLOAD_DIR"
@@ -2879,6 +3029,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_KLING__OUTPUT_DIR",
           "KLING_API_KEY",
           "KLING_OUTPUT_DIR"
         ],
@@ -3181,6 +3332,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_LUMA_AI__LUMA_OUTPUT_DIR",
           "LUMA_API_KEY",
           "LUMA_OUTPUT_DIR"
         ],
@@ -3548,6 +3700,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_MINIMAX_VIDEO__MINIMAX_OUTPUT_DIR",
           "MINIMAX_API_KEY",
           "MINIMAX_OUTPUT_DIR",
           "MINIMAX_REGION"
@@ -3586,6 +3739,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_MISTRAL__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_MISTRAL__UPLOAD_DIR",
           "MISTRAL_API_KEY",
           "MISTRAL_OUTPUT_DIR",
           "MISTRAL_TOOL_ALLOW_BATCH",
@@ -3618,6 +3773,72 @@
         "bins": []
       },
       "commands": []
+    },
+    "mobile-automation": {
+      "manifest": {
+        "network": true,
+        "secrets": true,
+        "env": [
+          "ANDROID_HOME",
+          "ANDROID_SDK_ROOT",
+          "DEVELOPER_DIR",
+          "HOME",
+          "JAVA_HOME",
+          "MOBILE_AUTOMATION_ADB_BINARY",
+          "MOBILE_AUTOMATION_ALLOWED_APPS",
+          "MOBILE_AUTOMATION_ALLOWED_DEVICES",
+          "MOBILE_AUTOMATION_APPIUM_AUTOSTART",
+          "MOBILE_AUTOMATION_APPIUM_BINARY",
+          "MOBILE_AUTOMATION_APPIUM_URL",
+          "MOBILE_AUTOMATION_APP_DIRS",
+          "MOBILE_AUTOMATION_MAX_ACTIONS",
+          "MOBILE_AUTOMATION_MAX_SESSIONS",
+          "MOBILE_AUTOMATION_MAX_SESSION_MINUTES",
+          "MOBILE_AUTOMATION_SCREENSHOT_DIR",
+          "MOBILE_AUTOMATION_SESSION_IDLE_SECONDS",
+          "MOBILE_AUTOMATION_STATE_DIR",
+          "MOBILE_AUTOMATION_TOOL_ALLOW_INPUT",
+          "MOBILE_AUTOMATION_XCRUN_BINARY"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.eval",
+        "dynamic.require",
+        "env.enum",
+        "env.read",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "169.254.169.254",
+        "contract.example",
+        "example.shop"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "*",
+        "graphrt",
+        "mkfifo",
+        "pgrep"
+      ]
     },
     "mongodb": {
       "manifest": {
@@ -3800,7 +4021,9 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR",
           "NOTION_API_TOOL_TOKEN_SOURCE",
+          "NOTION_API_UPLOAD_DIR",
           "NOTION_TOKEN",
           "NOTION_TOOL_ALLOW_COMMENT",
           "NOTION_TOOL_ALLOW_PEOPLE"
@@ -3921,6 +4144,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_ONEDRIVE__UPLOAD_DIR",
           "MICROSOFT_CLIENT_ID",
           "MICROSOFT_CLIENT_SECRET",
           "MICROSOFT_REFRESH_TOKEN",
@@ -3999,6 +4223,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_OPENAI__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_OPENAI__UPLOAD_DIR",
           "OPENAI_API_KEY",
           "OPENAI_OUTPUT_DIR",
           "OPENAI_TOOL_ALLOW_BATCH",
@@ -4038,6 +4264,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_OPENAI_AUDIO__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_OPENAI_AUDIO__UPLOAD_DIR",
           "OPENAI_API_KEY",
           "OPENAI_AUDIO_OUTPUT_DIR",
           "OPENAI_AUDIO_UPLOAD_DIR"
@@ -4075,6 +4303,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_OPENAI_IMAGES__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_OPENAI_IMAGES__UPLOAD_DIR",
           "OPENAI_API_KEY",
           "OPENAI_IMAGES_OUTPUT_DIR",
           "OPENAI_IMAGES_UPLOAD_DIR"
@@ -4200,6 +4430,51 @@
       },
       "commands": [
         "*",
+        "mkfifo"
+      ]
+    },
+    "pii-mask": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [
+          "PII_MASK_CONFIG_DIRS"
+        ],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {
+          "yaml": "2"
+        },
+        "install_scripts": [],
+        "bins": [
+          "yaml"
+        ]
+      },
+      "commands": [
+        "graphrt",
         "mkfifo"
       ]
     },
@@ -4685,6 +4960,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_REPLICATE__OUTPUT_DIR",
           "REPLICATE_API_TOKEN",
           "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
           "REPLICATE_OUTPUT_DIR"
@@ -4723,6 +4999,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_REPLICATE_VIDEO__REPLICATE_OUTPUT_DIR",
           "REPLICATE_API_TOKEN",
           "REPLICATE_EXTRA_DOWNLOAD_HOSTS",
           "REPLICATE_OUTPUT_DIR"
@@ -4835,6 +5112,7 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_RUNWAY__OUTPUT_DIR",
           "RUNWAY_API_KEY",
           "RUNWAY_OUTPUT_DIR"
         ],
@@ -5538,6 +5816,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_STABILITY_AI__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_STABILITY_AI__UPLOAD_DIR",
           "STABILITY_AI_OUTPUT_DIR",
           "STABILITY_AI_UPLOAD_DIR",
           "STABILITY_API_KEY"
@@ -5575,6 +5855,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_STABLE_AUDIO__OUTPUT_DIR",
+          "GRAPHRT_PLUGIN_STABLE_AUDIO__UPLOAD_DIR",
           "STABILITY_API_KEY",
           "STABLE_AUDIO_OUTPUT_DIR",
           "STABLE_AUDIO_UPLOAD_DIR"
@@ -5693,6 +5975,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_SUPABASE__DOWNLOAD_DIR",
+          "GRAPHRT_PLUGIN_SUPABASE__UPLOAD_DIR",
           "SUPABASE_DOWNLOAD_DIR",
           "SUPABASE_KEY",
           "SUPABASE_TOOL_ALLOW_WRITES",
@@ -5807,6 +6091,44 @@
         "bins": []
       },
       "commands": []
+    },
+    "text-compare": {
+      "manifest": {
+        "network": false,
+        "secrets": false,
+        "env": [],
+        "files": []
+      },
+      "exec": {
+        "runtime": "process",
+        "command": "node",
+        "args": [
+          "plugin.mjs"
+        ],
+        "entrypoint": "plugin.mjs"
+      },
+      "observed": [
+        "dynamic.require",
+        "env.enum",
+        "fs.outside",
+        "fs.read",
+        "fs.write",
+        "net.dynamic",
+        "net.http",
+        "net.raw",
+        "proc.spawn"
+      ],
+      "domains": [
+        "contract.example"
+      ],
+      "dependencies": {
+        "direct": {},
+        "install_scripts": [],
+        "bins": []
+      },
+      "commands": [
+        "mkfifo"
+      ]
     },
     "threads-api": {
       "manifest": {
@@ -6449,6 +6771,7 @@
         "contract.example",
         "does-not-exist.example",
         "e.com",
+        "evilexample.org",
         "github.com",
         "internal.example",
         "internal.test",
@@ -6970,6 +7293,8 @@
         "network": true,
         "secrets": true,
         "env": [
+          "GRAPHRT_PLUGIN_ZEROBOUNCE__FILE_DIR",
+          "GRAPHRT_PLUGIN_ZEROBOUNCE__OUTPUT_DIR",
           "ZEROBOUNCE_API_KEY",
           "ZEROBOUNCE_FILE_DIR",
           "ZEROBOUNCE_OUTPUT_DIR",

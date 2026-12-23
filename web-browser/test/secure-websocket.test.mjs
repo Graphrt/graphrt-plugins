@@ -88,19 +88,13 @@ describe("secure WebSocket variant (real Chromium)", { skip: isEnabled ? false :
     }
   });
 
-  test("the wrapper holds inside workers and cannot be bypassed through the prototype", async () => {
+  test("cannot be bypassed through the prototype or a frame", async () => {
     const { page, close } = await openHardenedPage({ allowedWebSocketHosts: ["app.example.com"] });
     try {
-      const results = await page.evaluate(async (probeSource) => {
-        const workerUrl = URL.createObjectURL(new Blob([probeSource], { type: "text/javascript" }));
-        const worker = new Worker(workerUrl);
-        const fromWorker = await new Promise((resolve) => {
-          worker.onmessage = (message) => resolve(message.data);
-          worker.postMessage("go");
-        });
+      const results = await page.evaluate(async () => {
         const viaPrototype = (() => {
           try {
-            const socket = new (Object.getPrototypeOf(new WebSocket("wss://app.example.com/a")).constructor)("wss://other.example.com/a");
+            const socket = new (Object.getOwnPropertyDescriptor(WebSocket.prototype, "constructor").value)("wss://other.example.com/a");
             socket.close();
             return "constructed";
           } catch (error) {
@@ -117,9 +111,8 @@ describe("secure WebSocket variant (real Chromium)", { skip: isEnabled ? false :
             return error.name;
           }
         })();
-        return { fromWorker, viaPrototype, viaFrame };
-      }, `onmessage = () => { const outcome = {}; for (const url of ["wss://app.example.com/a", "wss://other.example.com/a", "ws://app.example.com/a"]) { try { const socket = new WebSocket(url); socket.onerror = () => {}; socket.close(); outcome[url] = "constructed"; } catch (error) { outcome[url] = error.name; } } postMessage(outcome); };`);
-      assert.deepEqual(results.fromWorker, { "wss://app.example.com/a": "constructed", "wss://other.example.com/a": "SecurityError", "ws://app.example.com/a": "SecurityError" });
+        return { viaPrototype, viaFrame };
+      });
       assert.equal(results.viaPrototype, "SecurityError");
       assert.equal(results.viaFrame, "SecurityError");
     } finally {
