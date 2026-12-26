@@ -113,14 +113,18 @@ export const MANIFEST_FEATURES = Object.freeze([
     uses: (manifest) => Object.hasOwn(manifest.permissions ?? {}, "files") || Object.hasOwn(manifest.limits ?? {}, "max_file_bytes"),
   },
   {
-    // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox, graphrt 0.13): a graphrt without
-    // them refuses the manifest as having unknown fields. Desktop 0.4.4 (the latest release when this was written, on
-    // graphrt 0.12.1) builds graphrt-plugin without its `sandbox` feature, so no 0.4.x release reads the keys, whatever
-    // graphrt it pins. The first Desktop that does needs a change that turns the feature on, which is a minor
-    // release by the usual rule, so 0.5.0 is the safe floor: it never lets an app that cannot read the keys install
-    // the plugin. It is provisional. The Desktop pull request that enables `sandbox` must set the real number here.
+    // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox): a graphrt-plugin built without its
+    // `sandbox` feature refuses them as unknown fields. Measured on the released Desktops by installing the released
+    // google-tag-manager, notion-api and supabase tarballs from a file and running one of their steps:
+    // - 0.4.5 and older build graphrt-plugin without `sandbox` and refuse the manifest ("made for a newer version").
+    // - 0.4.6 turns `sandbox` on, but pins graphrt 0.12.1 (a commit of main before the 0.13.0 version bump). Every
+    //   official manifest that declares these keys also declares `min_graphrt_version` 0.13.0 or newer
+    //   (SANDBOX_MIN_GRAPHRT_VERSION in plugin-sandbox.mjs), so 0.4.6 refuses it: "needs graphrt 0.13.0 or newer,
+    //   this is graphrt 0.12.1".
+    // - 0.4.7 (graphrt 0.13.0) is the first release that installs and runs them; 0.4.13 (graphrt 2.1.1) does too.
+    // Raising SANDBOX_MIN_GRAPHRT_VERSION past the graphrt of 0.4.7 means raising this floor as well.
     id: "plugin-sandbox",
-    minAppVersion: "0.5.0",
+    minAppVersion: "0.4.7",
     reason: "declares the hosts, folders and programs the plugin uses (manifest `permissions.domains`, `fs`, `exec`)",
     permissionKeys: ["domains", "fs", "exec", "secret_names"],
     uses: (manifest) => ["domains", "fs", "exec", "secret_names"].some((key) => Object.hasOwn(manifest.permissions ?? {}, key)),

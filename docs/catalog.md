@@ -273,7 +273,7 @@ Nobody types that version per plugin. It is the highest of:
 
 | Source | Example |
 |--------|---------|
-| What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](../scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0; `services` and `min_graphrt_version` need 0.3.0 |
+| What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](../scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0; `services` and `min_graphrt_version` need 0.3.0; `permissions.domains`, `fs`, `exec` and `secret_names` need 0.4.7 |
 | A floor in [`plugin-requirements.json`](../plugin-requirements.json), for a need the manifest cannot show | `ui-render`: the app has to draw the cards and charts it returns |
 
 `node scripts/check-app-requirements.mjs --list` prints every plugin that needs a minimum version, with the

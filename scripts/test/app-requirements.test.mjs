@@ -8,6 +8,7 @@ import {
 } from "../lib/app-requirements.mjs";
 import { buildCatalogV2Entry, buildPluginDetail, renderPluginDetail } from "../lib/catalog-v2.mjs";
 import { assembleCatalogEntry, buildCatalogEntry, listPluginNames } from "../lib/plugin-package.mjs";
+import { SANDBOX_MIN_GRAPHRT_VERSION } from "../lib/plugin-sandbox.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
 
 const processManifest = {
@@ -171,4 +172,21 @@ test("a plugin with min_graphrt_version needs Desktop 0.3.0, and the catalog cop
   assert.equal(slackEntry.min_graphrt_version, "0.7.0");
   assert.equal(buildCatalogV2Entry(slackEntry, renderPluginDetail(buildPluginDetail(slack))).min_graphrt_version, "0.7.0");
   assert.ok(!Object.hasOwn(buildCatalogEntry(beforeSandbox(repoManifest("open-meteo")), tarball), "min_graphrt_version"));
+});
+
+test("sandbox permissions need Desktop 0.4.7, the first release whose graphrt reads them and is 0.13.0 or newer", () => {
+  const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
+  // Desktop 0.4.6 reads the keys but runs graphrt 0.12.1, so it refuses every manifest that needs SANDBOX_MIN_GRAPHRT_VERSION.
+  assert.equal(SANDBOX_MIN_GRAPHRT_VERSION, "0.13.0", "Desktop 0.4.7 is the first release on graphrt 0.13.0: raise the plugin-sandbox floor with it");
+  for (const pluginName of ["google-tag-manager", "notion-api", "supabase"]) {
+    const manifest = repoManifest(pluginName);
+    const entry = buildCatalogEntry(manifest, tarball);
+    assert.equal(entry.min_app_version, "0.4.7", pluginName);
+    assert.equal(buildCatalogV2Entry(entry, renderPluginDetail(buildPluginDetail(manifest))).min_app_version, "0.4.7", pluginName);
+  }
+  for (const permissions of [{ domains: [] }, { fs: { read: [], write: [] } }, { exec: false }, { secret_names: [] }]) {
+    const manifest = { ...processManifest, permissions: { ...processManifest.permissions, ...permissions } };
+    assert.equal(describeAppRequirement(manifest, {}).minAppVersion, "0.4.7", Object.keys(permissions)[0]);
+  }
+  assert.equal(describeAppRequirement(beforeSandbox(repoManifest("notion-api"), "0.7.0"), {}).minAppVersion, "0.3.0");
 });

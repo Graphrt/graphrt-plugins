@@ -191,6 +191,11 @@ buckets and objects are `not_found`. Failed writes are never retried blindly: th
 ## Changelog
 All notable changes to this plugin. Versions match the `supabase-v<version>` tags and GitHub Releases; dates are the release dates (UTC).
 
+### [1.0.0-beta.3] - Unreleased
+
+#### Changed
+- No code change. Released again so that the catalog entry asks for Graphrt Desktop 0.4.7 or newer instead of 0.5.0, a release that does not exist: Desktop 0.4.7 is the first that installs and runs a plugin with sandbox permissions (`permissions.domains`, `fs`, `exec`).
+
 ### [1.0.0-beta.1] - Unreleased
 
 #### Changed
