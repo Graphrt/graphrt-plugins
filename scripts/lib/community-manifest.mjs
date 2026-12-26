@@ -45,8 +45,11 @@ function findEntrypointProblems(args, checksums) {
 /** Length caps of manifest- and README-derived text a community plugin shows in the catalog or hands an LLM. */
 export const COMMUNITY_TEXT_LIMITS = {
   description: 300, nodeTitle: 100, nodeDescription: 1000, nodeKind: 128, toolName: 64, toolDescription: 1000, schemaText: 1000, warning: 1000,
+  permissionItem: 512,
 };
 const MAX_PERMISSION_ENV_NAMES = 64;
+/** Most items in `permissions.secret_names`, `domains`, `fs.read`, `fs.write` and an `exec` list. */
+const MAX_PERMISSION_LIST_ITEMS = 64;
 // Control characters, format characters (bidi overrides, zero-width), line/paragraph separators, and the angle
 // brackets an HTML renderer could read as markup.
 const UNSAFE_COMMUNITY_TEXT_PATTERN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u;
@@ -122,12 +125,40 @@ function findPermissionProblems(permissions) {
   for (const flagName of ["network", "secrets"]) {
     if (permissions[flagName] !== undefined && typeof permissions[flagName] !== "boolean") problems.push(`permissions.${flagName} must be true or false`);
   }
+  // The sandbox keys go into the signed catalog entry as written (plugin-package.mjs `catalogPermissions`), and Desktop
+  // 0.4.6+ reads them with strict types while it parses the whole index: one wrong type would make every entry unreadable.
+  for (const listName of ["secret_names", "domains"]) {
+    if (Object.hasOwn(permissions, listName)) problems.push(...findPermissionListProblems(`permissions.${listName}`, permissions[listName]));
+  }
+  if (Object.hasOwn(permissions, "fs")) problems.push(...findFolderProblems(permissions.fs));
+  if (Object.hasOwn(permissions, "exec") && typeof permissions.exec !== "boolean") {
+    problems.push(...(Array.isArray(permissions.exec) ? findPermissionListProblems("permissions.exec", permissions.exec) : ["permissions.exec must be true, false or a list of program names"]));
+  }
   const envNames = permissions.env;
   if (envNames === undefined) return problems;
   if (!Array.isArray(envNames) || envNames.length > MAX_PERMISSION_ENV_NAMES) return [...problems, `permissions.env must be an array of at most ${MAX_PERMISSION_ENV_NAMES} names`];
   const badNames = envNames.filter((envName) => typeof envName !== "string" || !ENV_NAME_PATTERN.test(envName));
   if (badNames.length > 0) problems.push(`permissions.env names must match ${ENV_NAME_PATTERN.source}: ${badNames.slice(0, 5).map((envName) => JSON.stringify(envName)).join(", ")}`);
   return problems;
+}
+
+/** `permissions.fs`: an object with only `read` and `write`, each a list of folder or file paths. */
+function findFolderProblems(folders) {
+  if (!isPlainObject(folders)) return ["permissions.fs must be an object with `read` and `write` lists"];
+  const problems = Object.keys(folders).filter((key) => key !== "read" && key !== "write").map((key) => `permissions.fs has an unknown key \`${key}\` (only read and write)`);
+  for (const access of ["read", "write"]) {
+    if (Object.hasOwn(folders, access)) problems.push(...findPermissionListProblems(`permissions.fs.${access}`, folders[access]));
+  }
+  return problems;
+}
+
+/** A list of at most MAX_PERMISSION_LIST_ITEMS non-empty strings, each passing the community text check. */
+function findPermissionListProblems(label, items) {
+  if (!Array.isArray(items) || items.length > MAX_PERMISSION_LIST_ITEMS) return [`${label} must be a list of at most ${MAX_PERMISSION_LIST_ITEMS} strings`];
+  return items.flatMap((item, index) => {
+    if (typeof item !== "string" || item.trim() === "") return [`${label}[${index}] must be a non-empty string`];
+    return findTextProblems(`${label}[${index}]`, item, COMMUNITY_TEXT_LIMITS.permissionItem);
+  });
 }
 
 function findTextProblems(label, text, maxLength) {

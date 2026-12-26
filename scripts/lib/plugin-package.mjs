@@ -666,10 +666,13 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
  *
  * `network`, `secrets` and `env` are always there, as every Desktop reads them. The sandbox keys
  * (SANDBOX_PERMISSION_KEYS: `secret_names`, `domains`, `fs`, `exec`) are copied as the manifest writes them, and only
- * when the manifest has them: Desktop 0.4.6 and newer read them in the same form (its `CatalogPermissions`), approve
- * exactly what the entry lists, and refuse a tarball whose manifest asks for more ("asks for more than you
- * approved"). Older Desktops, the graphrt CLI and the marketplace service ignore keys they do not know. A plugin
- * without them keeps the entry it always had.
+ * when the manifest has them: Desktop 0.4.6 and newer read them in the same form (its `CatalogPermissions`), show
+ * them, have the person approve exactly what the entry lists, and refuse a tarball whose manifest asks for more ("asks
+ * for more than you approved"). Desktop 0.4.5 and older and the graphrt CLI ignore keys they do not know. The
+ * marketplace service keeps the key names for its `permission` filter, so `exec: false` also matches
+ * `permission=exec` (as `network: false` already matches `permission=network`). A plugin without them keeps the entry
+ * it always had. Community manifests are checked first (community-manifest.mjs), since Desktop reads these keys with
+ * strict types and one wrong type would make the whole index unreadable.
  *
  * @param permissions - The released manifest's `permissions` (object)
  * @returns The entry's `permissions` (object)

@@ -209,7 +209,7 @@ All notable changes to this plugin. Versions match the `notion-api-v<version>` t
 ### [1.1.0-beta.3] - Unreleased
 
 #### Changed
-- No code change. Released again with a corrected catalog entry: it asks for Graphrt Desktop 0.4.7 or newer instead of 0.5.0 (Desktop 0.4.7 is the first with graphrt 0.13.0, which this plugin needs), and it lists the hosts, folders and programs the manifest declares (`permissions.domains`, `fs`, `exec`), which Desktop shows and approves before it installs.
+- No code change. Released again with a corrected catalog entry: it asks for Graphrt Desktop 0.4.7 or newer instead of 0.5.0 (Desktop 0.4.7 is the first with graphrt 0.13.0, which this plugin needs), and it lists what the manifest declares: the host `api.notion.com` and the upload folder (`${GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR}`, read only), and no programs. Desktop does not limit the plugin to that list.
 
 ### [1.1.0-beta.2] - Unreleased
 

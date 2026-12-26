@@ -172,10 +172,43 @@ const isRecord = (value) => value !== null && typeof value === "object" && !Arra
 function permissionsLine(manifest) {
   const permissions = isRecord(manifest?.permissions) ? manifest.permissions : {};
   const env = Array.isArray(permissions.env) ? permissions.env.filter((name) => typeof name === "string") : [];
-  const shown = env.slice(0, 15).map((name) => inert(name, 80));
-  if (env.length > shown.length) shown.push(`and ${env.length - shown.length} more`);
   const malformed = permissions.env !== undefined && !Array.isArray(permissions.env) ? " (the manifest's env is not a list)" : "";
-  return `- Permissions: network ${permissions.network === true}, secrets ${permissions.secrets === true}, env ${shown.join(", ") || "none"}${malformed}`;
+  return [
+    `- Permissions: network ${permissions.network === true}, secrets ${permissions.secrets === true}, env ${shownList(env)}${malformed}`,
+    // The sandbox keys go into the signed catalog entry, and Desktop 0.4.6+ shows them and asks the person to approve them.
+    ...sandboxPermissionLines(permissions),
+  ].join("\n");
+}
+
+/** Up to 15 items of a list through `inert`, then how many more; "none" for an empty list. */
+function shownList(items) {
+  const shown = items.slice(0, 15).map((item) => inert(item, 80));
+  if (items.length > shown.length) shown.push(`and ${items.length - shown.length} more`);
+  return shown.join(", ") || "none";
+}
+
+/** One line per sandbox key the manifest has (`secret_names`, `domains`, `fs`, `exec`); a value of another type is named as such. */
+function sandboxPermissionLines(permissions) {
+  const strings = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string") : null);
+  const listLine = (label, value) => {
+    const items = strings(value);
+    return items === null ? `  - ${label}: not a list (refused by the checks)` : `  - ${label}: ${shownList(items)}`;
+  };
+  const lines = [];
+  if (Object.hasOwn(permissions, "secret_names")) lines.push(listLine("secret_names (plain-text secrets)", permissions.secret_names));
+  if (Object.hasOwn(permissions, "domains")) lines.push(listLine("domains (hosts)", permissions.domains));
+  if (Object.hasOwn(permissions, "fs")) {
+    if (isRecord(permissions.fs)) {
+      lines.push(listLine("fs.read (folders it reads)", permissions.fs.read ?? []), listLine("fs.write (folders it writes)", permissions.fs.write ?? []));
+    } else {
+      lines.push("  - fs: not an object (refused by the checks)");
+    }
+  }
+  if (Object.hasOwn(permissions, "exec")) {
+    const exec = permissions.exec;
+    lines.push(typeof exec === "boolean" ? `  - exec (programs): ${exec ? "any program" : "none"}` : listLine("exec (programs)", exec));
+  }
+  return lines;
 }
 
 /**
