@@ -1,6 +1,6 @@
 {
   "name": "google-tag-manager",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Google Tag Manager API v2, read only: accounts, containers, workspaces, tags, triggers and versions, including the live (published) version (OAuth or service account)",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",

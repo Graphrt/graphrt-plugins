@@ -1,6 +1,6 @@
 {
   "name": "supabase",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "description": "Supabase: table rows via the Data API (PostgREST) with safely encoded filters, inserts/updates/upserts and RPC, and Storage files",
   "min_graphrt_version": "0.13.0",
   "license": "Apache-2.0",

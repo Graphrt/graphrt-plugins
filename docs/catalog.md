@@ -144,6 +144,15 @@ An entry rated `tos_risk` `medium` or `high` also has `"tos_notes"`: the one or 
 banned"). A host shows it as the warning before it installs the plugin; `status_reason` says why the plugin is not
 stable, which is another thing. Lower ratings leave the field out, and readers that do not know it ignore it.
 
+When the released manifest declares them, `permissions` also has the plugin's sandbox keys, copied as written in
+the manifest: `secret_names` (a list of secret names it receives in plain text), `domains` (a list of hosts), `fs`
+(`{"read": [...], "write": [...]}`, folders or files) and `exec` (`true`, `false` or a list of programs). For
+example `"permissions": {"network": true, "secrets": true, "env": ["NOTION_TOKEN"], "domains": ["api.notion.com"],
+"fs": {"read": ["${GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR}"], "write": []}, "exec": false}`. Graphrt Desktop 0.4.6
+and newer show them before an install or an update that asks for more, the person approves exactly that list, and
+the app refuses a tarball whose manifest asks for more than was approved. It does not stop a running plugin from
+doing more. Older readers ignore the keys; an entry of a plugin without them has only `network`, `secrets` and `env`.
+
 A native plugin's entry also has `platforms` (see [Native plugins](#native-plugins)). An entry that needs a newer
 app also has `"min_app_version": "0.2.0"` (see
 [Minimum app version](#minimum-app-version)); readers that do not know the field ignore it.
@@ -273,7 +282,7 @@ Nobody types that version per plugin. It is the highest of:
 
 | Source | Example |
 |--------|---------|
-| What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](../scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0; `services` and `min_graphrt_version` need 0.3.0 |
+| What the released manifest uses, from `MANIFEST_FEATURES` in [`scripts/lib/app-requirements.mjs`](../scripts/lib/app-requirements.mjs) | `triggers`, `runtime: mcp` and `templates` need 0.2.0; `services` and `min_graphrt_version` need 0.3.0; `permissions.domains`, `fs`, `exec` and `secret_names` need 0.4.7 |
 | A floor in [`plugin-requirements.json`](../plugin-requirements.json), for a need the manifest cannot show | `ui-render`: the app has to draw the cards and charts it returns |
 
 `node scripts/check-app-requirements.mjs --list` prints every plugin that needs a minimum version, with the

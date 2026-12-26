@@ -67,7 +67,7 @@ const operations = [
 const basePluginDefinition = withGoogleCredentials(
   defineRestPlugin({
     name: "google-tag-manager",
-    version: "0.1.0-beta.1",
+    version: "0.1.0-beta.2",
     description: "Google Tag Manager API v2, read only: accounts, containers, workspaces, tags, triggers and versions, including the live (published) version (OAuth or service account)",
     apiName: "Google Tag Manager API",
     baseUrl: "https://tagmanager.googleapis.com",

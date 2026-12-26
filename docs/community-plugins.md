@@ -201,8 +201,12 @@ plugins. The PR changes only `community-plugins.json`.
    names and descriptions, schema `description`/`title` strings and the README warning are checked
    automatically: length caps (description 300, node title 100, node and tool descriptions 1000, schema text
    1000, warning 1000), no control or Unicode format characters (bidi overrides, zero-width), no `<` or `>`,
-   node kinds starting with `<name>.`, `permissions.env` an array of `^[A-Z][A-Z0-9_]*$` names and
-   `network`/`secrets` booleans. **Tool and schema descriptions are fed to an LLM**, so reviewers also read them
+   node kinds starting with `<name>.`, `permissions.env` an array of `^[A-Z][A-Z0-9_]*$` names,
+   `network`/`secrets` booleans, and the sandbox keys when present: `secret_names` and `domains` lists of at
+   most 64 non-empty strings, `fs` an object with only `read` and `write` lists of such strings, `exec` `true`,
+   `false` or such a list (each string at most 512 characters, with the same character rules). They are copied
+   as written into the signed catalog entry, where Graphrt Desktop 0.4.6 and newer show them for the person to
+   approve; the review pull request lists them. **Tool and schema descriptions are fed to an LLM**, so reviewers also read them
    for prompt injection: instructions aimed at the model ("ignore previous instructions", "always call this
    tool", requests to reveal secrets or other tools' output), text that disagrees with what the tool does, or
    content that only makes sense to a model. Such text is refused.

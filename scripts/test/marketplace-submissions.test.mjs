@@ -72,6 +72,26 @@ test("the pull request says when it is a publisher's first review", () => {
   assert.match(reviewPullRequest(recordFor(bytes), { display_name: "Acme Inc.", status: "approved" }, written).body, /was approved before/);
 });
 
+test("the pull request shows the reviewer the sandbox permissions the catalog entry will carry", () => {
+  const bytes = upload([["graphrt-plugin.json", manifest]]);
+  const sandboxed = {
+    ...JSON.parse(manifest),
+    permissions: { network: true, secrets: true, env: ["ACME_KEY"], secret_names: ["ACME_KEY"], domains: ["api.acme.com"], fs: { read: ["/in"], write: ["/out"] }, exec: ["git"] },
+  };
+  const body = reviewPullRequest(recordFor(bytes), { display_name: "Acme Inc.", status: "approved" }, { files: ["graphrt-plugin.json"], sourceBytes: 10, manifest: sandboxed }).body;
+  assert.match(body, /- Permissions: network true, secrets true, env `ACME_KEY`\n/);
+  for (const line of ["secret_names (plain-text secrets): `ACME_KEY`", "domains (hosts): `api.acme.com`", "fs.read (folders it reads): `/in`", "fs.write (folders it writes): `/out`", "exec (programs): `git`"]) {
+    assert.ok(body.includes(`  - ${line}`), line);
+  }
+  const plain = reviewPullRequest(recordFor(bytes), { display_name: "Acme Inc.", status: "approved" }, { files: ["graphrt-plugin.json"], sourceBytes: 10, manifest: JSON.parse(manifest) }).body;
+  assert.ok(!/domains \(hosts\)|exec \(programs\)/.test(plain), "a manifest without the keys shows none of them");
+  const wrongTypes = { ...JSON.parse(manifest), permissions: { domains: "api.acme.com", fs: ["/x"], exec: false } };
+  const shown = reviewPullRequest(recordFor(bytes), { display_name: "Acme Inc.", status: "approved" }, { files: ["graphrt-plugin.json"], sourceBytes: 10, manifest: wrongTypes }).body;
+  assert.ok(shown.includes("  - domains (hosts): not a list (refused by the checks)"));
+  assert.ok(shown.includes("  - fs: not an object (refused by the checks)"));
+  assert.ok(shown.includes("  - exec (programs): none"));
+});
+
 test("a merged review approves, a closed one rejects with the reviewer's last comment", () => {
   const record = { id: "x", status: "in_review" };
   const now = new Date("2026-12-03T00:00:00Z");

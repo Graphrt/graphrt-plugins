@@ -22,6 +22,13 @@ import { join } from "node:path";
 import { REPO_ROOT } from "../plugins.mjs";
 
 export const APP_REQUIREMENTS_FILE_NAME = "plugin-requirements.json";
+
+/**
+ * The permission keys of the plugin sandbox (`permissions.secret_names`, `domains`, `fs`, `exec`). Desktop 0.4.6 and
+ * newer read the same keys in a catalog entry's `permissions` and approve exactly what the entry lists, so the catalog
+ * copies them (plugin-package.mjs `catalogPermissions`).
+ */
+export const SANDBOX_PERMISSION_KEYS = Object.freeze(["secret_names", "domains", "fs", "exec"]);
 export const MIN_APP_VERSION_FIELD = "min_app_version";
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -113,17 +120,27 @@ export const MANIFEST_FEATURES = Object.freeze([
     uses: (manifest) => Object.hasOwn(manifest.permissions ?? {}, "files") || Object.hasOwn(manifest.limits ?? {}, "max_file_bytes"),
   },
   {
-    // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox, graphrt 0.13): a graphrt without
-    // them refuses the manifest as having unknown fields. Desktop 0.4.4 (the latest release when this was written, on
-    // graphrt 0.12.1) builds graphrt-plugin without its `sandbox` feature, so no 0.4.x release reads the keys, whatever
-    // graphrt it pins. The first Desktop that does needs a change that turns the feature on, which is a minor
-    // release by the usual rule, so 0.5.0 is the safe floor: it never lets an app that cannot read the keys install
-    // the plugin. It is provisional. The Desktop pull request that enables `sandbox` must set the real number here.
+    // The sandbox declarations of process plugins (Graphrt/graphrt plugin sandbox): a graphrt-plugin built without its
+    // `sandbox` feature refuses them as unknown fields. Measured on the released Linux builds of 0.4.5, 0.4.6, 0.4.7
+    // and 0.4.13, by installing the released google-tag-manager, notion-api and supabase tarballs from a file and
+    // running one step of each:
+    // - 0.4.5 builds graphrt-plugin without `sandbox` and refuses the manifest ("made for a newer version").
+    // - 0.4.6 turns `sandbox` on and reads the keys, but pins graphrt 0.12.1 (a commit of main before the 0.13.0
+    //   version bump). Every official manifest that declares the keys also declares `min_graphrt_version` 0.13.0 or
+    //   newer (SANDBOX_MIN_GRAPHRT_VERSION in plugin-sandbox.mjs), so 0.4.6 refuses it: "needs graphrt 0.13.0 or
+    //   newer, this is graphrt 0.12.1".
+    // - 0.4.7 (graphrt 0.13.0) and 0.4.13 (graphrt 2.1.1) install and run them.
+    // Read, not run: the graphrt of the other releases (their Cargo.lock: 0.4.8 0.13.0, 0.4.9 0.14.0, 0.4.10 0.17.0,
+    // 0.4.11 1.0.0, 0.4.12 1.1.0) and the Windows and macOS builds, which use the same graphrt-plugin features.
+    // The floor only looks at whether a key is present, so it holds only for manifests that need no newer graphrt than
+    // `graphrtVersion`, the one inside Desktop `minAppVersion` (scripts/test/app-requirements.test.mjs checks every
+    // manifest). The catalog entry copies the keys into its `permissions` (plugin-package.mjs `catalogPermissions`).
     id: "plugin-sandbox",
-    minAppVersion: "0.5.0",
+    minAppVersion: "0.4.7",
+    graphrtVersion: "0.13.0",
     reason: "declares the hosts, folders and programs the plugin uses (manifest `permissions.domains`, `fs`, `exec`)",
-    permissionKeys: ["domains", "fs", "exec", "secret_names"],
-    uses: (manifest) => ["domains", "fs", "exec", "secret_names"].some((key) => Object.hasOwn(manifest.permissions ?? {}, key)),
+    permissionKeys: [...SANDBOX_PERMISSION_KEYS],
+    uses: (manifest) => SANDBOX_PERMISSION_KEYS.some((key) => Object.hasOwn(manifest.permissions ?? {}, key)),
   },
 ]);
 
