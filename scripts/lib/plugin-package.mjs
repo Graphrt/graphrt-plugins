@@ -22,7 +22,7 @@ import { REPO_ROOT } from "../plugins.mjs";
 import { ICON_FILE_NAME, readPluginIcon } from "./plugin-icons.mjs";
 import { displayNameFor } from "./plugin-names.mjs";
 import { readPluginStatuses, statusForPlugin } from "./plugin-status.mjs";
-import { appRequirementFields, readDeclaredRequirements } from "./app-requirements.mjs";
+import { SANDBOX_PERMISSION_KEYS, appRequirementFields, readDeclaredRequirements } from "./app-requirements.mjs";
 import { pluginHostFields, readPluginHosts } from "./plugin-hosts.mjs";
 import { describeRuntimes, readRepositoryWasmRuntimes } from "./plugin-runtimes.mjs";
 import { SETTINGS_FILE_NAME, parsePluginSettings } from "./plugin-settings.mjs";
@@ -635,7 +635,7 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     sha256,
     size_bytes: sizeBytes,
     ...(listing.platforms ? { platforms: listing.platforms } : {}),
-    permissions: { network: Boolean(permissions.network), secrets: Boolean(permissions.secrets), env: permissions.env ?? [] },
+    permissions: catalogPermissions(permissions),
     needs_browser: listing.needsBrowser,
     // An MCP preset runs no code, so it needs no Node.js.
     node: isMcpPreset(releasedManifest) ? null : NODE_REQUIREMENT,
@@ -659,6 +659,27 @@ export function assembleCatalogEntry(releasedManifest, { sha256, sizeBytes, read
     ...(releasedManifest.min_graphrt_version ? { min_graphrt_version: releasedManifest.min_graphrt_version } : {}),
     readme_url: listing.readmeUrl,
   };
+}
+
+/**
+ * The `permissions` of a catalog entry: what a host shows and asks the person to approve before it installs.
+ *
+ * `network`, `secrets` and `env` are always there, as every Desktop reads them. The sandbox keys
+ * (SANDBOX_PERMISSION_KEYS: `secret_names`, `domains`, `fs`, `exec`) are copied as the manifest writes them, and only
+ * when the manifest has them: Desktop 0.4.6 and newer read them in the same form (its `CatalogPermissions`), approve
+ * exactly what the entry lists, and refuse a tarball whose manifest asks for more ("asks for more than you
+ * approved"). Older Desktops, the graphrt CLI and the marketplace service ignore keys they do not know. A plugin
+ * without them keeps the entry it always had.
+ *
+ * @param permissions - The released manifest's `permissions` (object)
+ * @returns The entry's `permissions` (object)
+ */
+export function catalogPermissions(permissions) {
+  const entryPermissions = { network: Boolean(permissions.network), secrets: Boolean(permissions.secrets), env: permissions.env ?? [] };
+  for (const key of SANDBOX_PERMISSION_KEYS) {
+    if (Object.hasOwn(permissions, key)) entryPermissions[key] = permissions[key];
+  }
+  return entryPermissions;
 }
 
 /** The `tos_risk` ratings a host warns about; only their `tos_notes` go into the catalog. */

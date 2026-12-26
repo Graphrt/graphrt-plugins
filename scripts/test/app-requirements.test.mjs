@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BASELINE, MANIFEST_FEATURES, appRequirementFields, compareAppVersions, describeAppRequirement, findDeclaredRequirementProblems,
+  BASELINE, MANIFEST_FEATURES, SANDBOX_PERMISSION_KEYS, appRequirementFields, compareAppVersions, describeAppRequirement, findDeclaredRequirementProblems,
   findUnaccountedManifestFeatures, parseAppVersion, readDeclaredRequirements,
 } from "../lib/app-requirements.mjs";
 import { buildCatalogV2Entry, buildPluginDetail, renderPluginDetail } from "../lib/catalog-v2.mjs";
-import { assembleCatalogEntry, buildCatalogEntry, listPluginNames } from "../lib/plugin-package.mjs";
+import { assembleCatalogEntry, buildCatalogEntry, catalogPermissions, listPluginNames } from "../lib/plugin-package.mjs";
 import { SANDBOX_MIN_GRAPHRT_VERSION } from "../lib/plugin-sandbox.mjs";
+import { compareGraphrtVersions } from "../../shared/lib/operations.mjs";
 import { REPO_ROOT } from "../plugins.mjs";
 
 const processManifest = {
@@ -174,10 +175,14 @@ test("a plugin with min_graphrt_version needs Desktop 0.3.0, and the catalog cop
   assert.ok(!Object.hasOwn(buildCatalogEntry(beforeSandbox(repoManifest("open-meteo")), tarball), "min_graphrt_version"));
 });
 
+const sandboxFeature = MANIFEST_FEATURES.find((feature) => feature.id === "plugin-sandbox");
+const usesSandboxKeys = (manifest) => SANDBOX_PERMISSION_KEYS.some((key) => Object.hasOwn(manifest.permissions ?? {}, key));
+
 test("sandbox permissions need Desktop 0.4.7, the first release whose graphrt reads them and is 0.13.0 or newer", () => {
   const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
-  // Desktop 0.4.6 reads the keys but runs graphrt 0.12.1, so it refuses every manifest that needs SANDBOX_MIN_GRAPHRT_VERSION.
-  assert.equal(SANDBOX_MIN_GRAPHRT_VERSION, "0.13.0", "Desktop 0.4.7 is the first release on graphrt 0.13.0: raise the plugin-sandbox floor with it");
+  assert.equal(sandboxFeature.minAppVersion, "0.4.7");
+  assert.equal(sandboxFeature.graphrtVersion, "0.13.0", "the graphrt inside Desktop 0.4.7 (its Cargo.lock)");
+  assert.ok(compareGraphrtVersions(SANDBOX_MIN_GRAPHRT_VERSION, sandboxFeature.graphrtVersion) <= 0, "every sandbox manifest needs SANDBOX_MIN_GRAPHRT_VERSION: the floor's Desktop must have it");
   for (const pluginName of ["google-tag-manager", "notion-api", "supabase"]) {
     const manifest = repoManifest(pluginName);
     const entry = buildCatalogEntry(manifest, tarball);
@@ -189,4 +194,74 @@ test("sandbox permissions need Desktop 0.4.7, the first release whose graphrt re
     assert.equal(describeAppRequirement(manifest, {}).minAppVersion, "0.4.7", Object.keys(permissions)[0]);
   }
   assert.equal(describeAppRequirement(beforeSandbox(repoManifest("notion-api"), "0.7.0"), {}).minAppVersion, "0.3.0");
+});
+
+test("no manifest with sandbox keys needs a newer graphrt than the one inside the floor's Desktop", () => {
+  // The floor only looks at whether a key is there. A plugin that also needs a newer graphrt than Desktop 0.4.7 has
+  // would be offered to 0.4.7 and refused by it: give that need its own MANIFEST_FEATURES entry (or floor) first.
+  const tooNew = listPluginNames().map(repoManifest).filter((manifest) => usesSandboxKeys(manifest)
+    && compareGraphrtVersions(manifest.min_graphrt_version ?? "0.0.0", sandboxFeature.graphrtVersion) > 0);
+  assert.deepEqual(tooNew.map(({ name, min_graphrt_version: needs }) => `${name} needs graphrt ${needs}`), []);
+});
+
+test("the catalog entry lists the sandbox permissions of the three released betas as their manifests write them", () => {
+  const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
+  const expected = {
+    "google-tag-manager": { domains: ["oauth2.googleapis.com", "tagmanager.googleapis.com"], exec: false },
+    "notion-api": { domains: ["api.notion.com"], fs: { read: ["${GRAPHRT_PLUGIN_NOTION_API__UPLOAD_DIR}"], write: [] }, exec: false },
+    supabase: { fs: { read: ["${GRAPHRT_PLUGIN_SUPABASE__UPLOAD_DIR}"], write: ["${GRAPHRT_PLUGIN_SUPABASE__DOWNLOAD_DIR}"] }, exec: false },
+  };
+  for (const [pluginName, sandbox] of Object.entries(expected)) {
+    const manifest = repoManifest(pluginName);
+    const entry = buildCatalogEntry(manifest, tarball);
+    const v2Entry = buildCatalogV2Entry(entry, renderPluginDetail(buildPluginDetail(manifest)));
+    for (const permissions of [entry.permissions, v2Entry.permissions]) {
+      assert.deepEqual(permissions, { network: true, secrets: true, env: manifest.permissions.env, ...sandbox }, pluginName);
+    }
+  }
+});
+
+/**
+ * What a manifest asks for that the entry does not list, in the terms Desktop 0.4.6+ compares
+ * (`PluginPermissions::requests_beyond`): plaintext secrets, settings, secret names, hosts, folders, programs.
+ */
+function askedBeyondEntry(manifestPermissions, entryPermissions) {
+  const missing = [];
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const absent = (wanted, listed) => list(wanted).filter((item) => !list(listed).includes(item));
+  if (manifestPermissions.secrets === true && entryPermissions.secrets !== true) missing.push("plaintext secrets");
+  for (const key of ["env", "secret_names", "domains"]) missing.push(...absent(manifestPermissions[key], entryPermissions[key]).map((item) => `${key} ${item}`));
+  const writable = list(entryPermissions.fs?.write);
+  missing.push(...absent(manifestPermissions.fs?.read, [...list(entryPermissions.fs?.read), ...writable]).map((item) => `fs.read ${item}`));
+  missing.push(...absent(manifestPermissions.fs?.write, writable).map((item) => `fs.write ${item}`));
+  const exec = manifestPermissions.exec;
+  if (exec === true && entryPermissions.exec !== true) missing.push("any program");
+  if (Array.isArray(exec) && entryPermissions.exec !== true) missing.push(...absent(exec, entryPermissions.exec).map((item) => `program ${item}`));
+  return missing;
+}
+
+test("every repo plugin: its catalog entry lists everything its manifest asks for, and unchanged entries stay byte for byte", () => {
+  const tarball = { sha256: "f".repeat(64), sizeBytes: 123 };
+  const problems = [];
+  for (const pluginName of listPluginNames()) {
+    const manifest = repoManifest(pluginName);
+    const permissions = buildCatalogEntry(manifest, tarball).permissions;
+    const missing = askedBeyondEntry(manifest.permissions ?? {}, permissions);
+    if (missing.length > 0) problems.push(`${pluginName}: ${missing.join(", ")}`);
+    if (!usesSandboxKeys(manifest)) {
+      const before = { network: Boolean(manifest.permissions?.network), secrets: Boolean(manifest.permissions?.secrets), env: manifest.permissions?.env ?? [] };
+      if (JSON.stringify(permissions) !== JSON.stringify(before)) problems.push(`${pluginName}: the entry of a plugin without sandbox keys changed`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("the entry check catches an entry that lists less than the manifest", () => {
+  const manifest = { secrets: true, env: ["A"], domains: ["a.example"], fs: { read: ["/r"], write: ["/w"] }, exec: ["git"], secret_names: ["S"] };
+  assert.deepEqual(askedBeyondEntry(manifest, catalogPermissions(manifest)), []);
+  assert.deepEqual(askedBeyondEntry(manifest, { network: true, secrets: true, env: ["A"] }), [
+    "secret_names S", "domains a.example", "fs.read /r", "fs.write /w", "program git",
+  ]);
+  assert.deepEqual(askedBeyondEntry({ fs: { read: ["/w"] } }, { fs: { write: ["/w"] } }), [], "a folder approved for writing covers reading it");
+  assert.deepEqual(askedBeyondEntry({ exec: true }, { exec: false }), ["any program"]);
 });

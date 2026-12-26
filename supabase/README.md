@@ -194,7 +194,12 @@ All notable changes to this plugin. Versions match the `supabase-v<version>` tag
 ### [1.0.0-beta.3] - Unreleased
 
 #### Changed
-- No code change. Released again so that the catalog entry asks for Graphrt Desktop 0.4.7 or newer instead of 0.5.0, a release that does not exist: Desktop 0.4.7 is the first that installs and runs a plugin with sandbox permissions (`permissions.domains`, `fs`, `exec`).
+- No code change. Released again with a corrected catalog entry: it asks for Graphrt Desktop 0.4.7 or newer instead of 0.5.0 (Desktop 0.4.7 is the first with graphrt 0.13.0, which this plugin needs), and it lists the hosts, folders and programs the manifest declares (`permissions.domains`, `fs`, `exec`), which Desktop shows and approves before it installs.
+
+### [1.0.0-beta.2] - Unreleased
+
+#### Changed
+- Every tool declares its effect (`read`, and `write` for inserts, updates, upserts, RPC calls, uploads and `api_request`), so a host can ask before a tool changes data. The WebAssembly builds describe the same effects.
 
 ### [1.0.0-beta.1] - Unreleased
 
